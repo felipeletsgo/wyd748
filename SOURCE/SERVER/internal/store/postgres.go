@@ -48,8 +48,11 @@ var postgresAccountNotesSchema string
 //go:embed postgres_npc_definitions.sql
 var postgresNPCDefinitionsSchema string
 
+//go:embed postgres_account_password.sql
+var postgresAccountPasswordFunction string
+
 const postgresWriteQueueSize = 2048
-const postgresSchemaVersion = 22
+const postgresSchemaVersion = 25
 const postgresOperationTimeout = 10 * time.Second
 const postgresStartupTimeout = 30 * time.Second
 const postgresAutosaveBatchSize = 64
@@ -98,6 +101,9 @@ type PostgresConfig struct {
 	// InstanceChannel scopes instance reads and writes for a single-channel
 	// game process. Zero allows the full aggregate.
 	InstanceChannel byte
+	// UpgradeSchemaFrom authorizes the upgrade of this installed version. Zero
+	// refuses every older version. Only the game server sets it.
+	UpgradeSchemaFrom int
 }
 
 type postgresItem struct {
@@ -128,6 +134,10 @@ type accountSnapshot struct {
 	characters   []postgresCharacter
 	items        []postgresItem
 	leaseSession int64
+	// gold is the total of all characters, sealed characters and Cargo.
+	gold uint64
+	// economy states why this write happens. It never changes the payload.
+	economy *model.EconomyOperation
 }
 
 type postgresCharStateSnapshot struct {
@@ -196,6 +206,8 @@ type PostgresStore struct {
 	operationTimeout time.Duration
 	readTimeout      time.Duration
 	unchanged        unchangedMarks
+	// originKey hides network addresses in account leases (postgres_lease_origin.go).
+	originKey [32]byte
 }
 
 // PersistentPlayerSnapshot is the narrow read model exposed to the staff web
@@ -286,12 +298,15 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	}
 	var s *PostgresStore
 	if err := runPostgresStoreStartup(
-		func() error { return applyPostgresSchema(startupContext, pool) },
+		func() error { return applyPostgresSchema(startupContext, pool, cfg.UpgradeSchemaFrom) },
 		fence,
 		func() {
 			s = newPostgresStore(pool, cfg)
 			s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
 			publishPrimaryPool(pool)
+			if instance != "" {
+				s.recordLostGroundDrops(startupContext, cfg.FenceChannel)
+			}
 			go s.persistLoop()
 		},
 	); err != nil {
@@ -351,6 +366,7 @@ func openPostgresPoolNamed(ctx context.Context, cfg PostgresConfig, name string)
 func newPostgresStore(pool *pgxpool.Pool, cfg PostgresConfig) *PostgresStore {
 	return &PostgresStore{
 		pool:             pool,
+		originKey:        leaseOriginKey(pool),
 		guildsTxtPath:    cfg.GuildsTxtPath,
 		writeQueue:       make(chan postgresWriteJob, postgresWriteQueueSize),
 		overflowAcc:      make(map[string]postgresWriteJob),
@@ -376,12 +392,12 @@ func readTimeout(cfg PostgresConfig) time.Duration {
 	return operationTimeout(cfg)
 }
 
-func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool) error {
+func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool, upgradeFrom int) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	return applyPostgresSchemaTx(ctx, tx)
+	return applyPostgresSchemaTx(ctx, tx, upgradeFrom)
 }
 
 func (s *PostgresStore) persistLoop() {
@@ -799,9 +815,18 @@ func snapshotAccount(acc *model.Account) (*accountSnapshot, error) {
 		key:          strings.ToLower(acc.Name),
 		display:      acc.Name,
 		leaseSession: acc.PersistenceLeaseSession,
+		gold:         accountGold(acc),
+		economy:      acc.Economy,
 	}
 	repairLegacyAlternateFaceUIDs(acc)
 	seenUID := make(map[string]string)
+	created := make(map[uint16]int)
+	defer func() {
+		if len(created) != 0 {
+			// Each producer must name its items. A line here identifies one that did not.
+			log.Printf("store: account %q saved items without a UID, new identities by item: %v", acc.Name, created)
+		}
+	}()
 	for ref := range accountItemRefs(acc) {
 		item := ref.item
 		if item.Index == 0 {
@@ -819,6 +844,7 @@ func snapshotAccount(acc *model.Account) (*accountSnapshot, error) {
 			if err != nil {
 				return nil, err
 			}
+			created[item.Index]++
 		}
 		item.UID = uid
 		if previous, duplicate := seenUID[uid]; duplicate {
@@ -1035,23 +1061,17 @@ func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountS
 }
 
 func writeAccountSnapshotsForChannel(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot, createOnly bool, ownedChannel byte) error {
-	for _, snapshot := range snapshots {
+	history := newEconomyHistory(snapshots, ownedChannel)
+	for i, snapshot := range snapshots {
 		var err error
 		if createOnly {
+			history.gold[i] = 0
 			_, err = tx.Exec(ctx, `
-				INSERT INTO accounts(name_key, payload)
-				VALUES ($1,$2)`,
-				snapshot.key, snapshot.payload)
+				INSERT INTO accounts(name_key, payload, history_gold)
+				VALUES ($1,$2,$3)`,
+				snapshot.key, snapshot.payload, int64(snapshot.gold))
 		} else {
-			_, err = tx.Exec(ctx, `
-				INSERT INTO accounts(name_key, payload)
-				VALUES ($1,$2)
-				ON CONFLICT (name_key) DO UPDATE SET
-					payload=EXCLUDED.payload,
-					version=accounts.version+1,
-					updated_at=now()
-				WHERE accounts.payload IS DISTINCT FROM EXCLUDED.payload`,
-				snapshot.key, snapshot.payload)
+			err = history.upsertAccount(ctx, tx, i, snapshot)
 		}
 		if err != nil {
 			return err
@@ -1063,7 +1083,7 @@ func writeAccountSnapshotsForChannel(ctx context.Context, tx pgx.Tx, snapshots [
 			return err
 		}
 		if same {
-			return reconcileSnapshotItems(ctx, tx, snapshots)
+			return reconcileSnapshotItems(ctx, tx, snapshots, history, createOnly)
 		}
 	}
 	// Reconcile characters first. Removing missing UIDs fires the charstate
@@ -1111,10 +1131,11 @@ func writeAccountSnapshotsForChannel(ctx context.Context, tx pgx.Tx, snapshots [
 		}
 	}
 
-	return reconcileSnapshotItems(ctx, tx, snapshots)
+	return reconcileSnapshotItems(ctx, tx, snapshots, history, createOnly)
 }
 
-func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot) error {
+func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot,
+	history *economyHistory, createOnly bool) error {
 	// Compare the entire owned set in PostgreSQL. Only changed slots cross
 	// back to Go. A UID outside the fenced accounts stays in the database
 	// and fails the guarded insert below.
@@ -1149,7 +1170,8 @@ func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*account
 	}
 	rows, err := tx.Query(ctx, `
 	WITH delta AS MATERIALIZED (
-	SELECT old.uid, w.pos
+	SELECT old.uid, w.pos, old.account_key, old.location, old.item_index, old.effects,
+		old.activated_unix, old.expires_unix
 	FROM (SELECT * FROM item_instances WHERE account_key=ANY($1::text[])) old
 	FULL JOIN unnest($2::uuid[], $3::bytea[]) WITH ORDINALITY AS w(uid, value, pos) ON w.uid=old.uid
 	WHERE old.uid IS NULL OR w.uid IS NULL OR
@@ -1160,7 +1182,9 @@ func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*account
 		DELETE FROM item_instances stored USING delta
 		WHERE stored.uid=delta.uid AND stored.account_key=ANY($1::text[])
 	)
-	SELECT pos FROM delta WHERE pos IS NOT NULL ORDER BY pos`, keys, pgtype.FlatArray[pgtype.UUID](uids), values)
+	SELECT COALESCE(pos,0), uid, COALESCE(account_key,''), COALESCE(location,''), COALESCE(item_index,0),
+		effects, COALESCE(activated_unix,0), COALESCE(expires_unix,0)
+	FROM delta ORDER BY pos NULLS FIRST`, keys, pgtype.FlatArray[pgtype.UUID](uids), values)
 	if err != nil {
 		return err
 	}
@@ -1171,11 +1195,29 @@ func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*account
 	// Walk ordered positions across the original account boundaries.
 	owner, offset, previous := 0, 0, 0
 	uids = uids[:0]
+	var removed, stored map[string][]economyItem
 	for rows.Next() {
-		var pos int64
-		if err := rows.Scan(&pos); err != nil {
+		var pos, wasActivated, wasExpires int64
+		var wasUID pgtype.UUID
+		var wasAccount, wasLocation string
+		var wasIndex int32
+		var wasEffects []byte
+		if err := rows.Scan(&pos, &wasUID, &wasAccount, &wasLocation, &wasIndex, &wasEffects,
+			&wasActivated, &wasExpires); err != nil {
 			rows.Close()
 			return err
+		}
+		if wasUID.Valid {
+			if removed == nil {
+				removed = make(map[string][]economyItem)
+			}
+			was := economyItem{UID: hex.EncodeToString(wasUID.Bytes[:]), Index: uint16(wasIndex),
+				ActivatedUnix: wasActivated, ExpiresUnix: wasExpires, Location: wasLocation}
+			copy(was.Effects[:], wasEffects)
+			removed[wasAccount] = append(removed[wasAccount], was)
+			if pos == 0 {
+				continue // The write no longer holds this item.
+			}
 		}
 		if pos <= int64(previous) || pos > int64(n) {
 			rows.Close()
@@ -1194,14 +1236,25 @@ func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*account
 		effects = append(effects, item.effects[:])
 		activated = append(activated, item.activatedUnix)
 		expires = append(expires, item.expiresUnix)
+		if stored == nil {
+			stored = make(map[string][]economyItem)
+		}
+		stored[keys[owner]] = append(stored[keys[owner]], item.economy())
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if len(uids) == 0 {
-		return nil
+	if len(uids) != 0 {
+		if err := insertLedgerItems(ctx, tx, uids, accounts, locations, indices, effects, activated, expires); err != nil {
+			return err
+		}
 	}
+	return history.record(ctx, tx, snapshots, removed, stored, createOnly)
+}
+
+func insertLedgerItems(ctx context.Context, tx pgx.Tx, uids []pgtype.UUID, accounts, locations []string,
+	indices []int32, effects [][]byte, activated, expires []int64) error {
 	var singleUID string
 	if len(uids) == 1 {
 		singleUID = hex.EncodeToString(uids[0].Bytes[:])

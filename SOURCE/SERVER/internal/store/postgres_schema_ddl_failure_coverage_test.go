@@ -51,7 +51,7 @@ func TestApplyPostgresSchemaRejectsUnversionedOccupiedSchema(t *testing.T) {
 	}
 	defer pool.Close()
 
-	err = applyPostgresSchema(ctx, pool)
+	err = applyPostgresSchema(ctx, pool, 0)
 	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "not empty") {
 		t.Fatalf("conflicting schema DDL returned %v, want occupied schema error", err)
 	}

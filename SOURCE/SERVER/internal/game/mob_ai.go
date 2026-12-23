@@ -41,6 +41,7 @@ func (w *World) moveMobTowardWithin(m *Mob, targetX, targetY uint16, stopDistanc
 	x, y := m.X, m.Y
 	visited := map[uint32]struct{}{uint32(x)<<16 | uint32(y): {}}
 	steps := 0
+	var walked [2 * maxMobMoveSpeed][2]uint16
 	for steps < maxSteps && distance(x, y, targetX, targetY) > stopDistance {
 		nextX, nextY := stepToward(x, y, targetX, targetY)
 		if w.mobStepBlockedFrom(m, x, y, nextX, nextY) {
@@ -55,6 +56,7 @@ func (w *World) moveMobTowardWithin(m *Mob, targetX, targetY uint16, stopDistanc
 		}
 		visited[key] = struct{}{}
 		x, y = nextX, nextY
+		walked[steps] = [2]uint16{x, y}
 		steps++
 	}
 	if steps == 0 {
@@ -64,6 +66,7 @@ func (w *World) moveMobTowardWithin(m *Mob, targetX, targetY uint16, stopDistanc
 	oldX, oldY := m.X, m.Y
 	m.X, m.Y = x, y
 	m.NextMove = now.Add(time.Duration(steps) * mobBaseStepInterval / time.Duration(speed))
+	m.recordTrail(oldX, oldY, walked[:steps], mobMoveDelay(attackRun), now)
 	w.publishMobMove(m, oldX, oldY, speed)
 	return steps
 }

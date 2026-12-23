@@ -14,8 +14,8 @@ import (
 	"wydgo/internal/store"
 )
 
-// Database has no schema or gameplay-write privileges. Registration is the
-// only INSERT; existing accounts can never be updated by this service.
+// Database has no schema or gameplay-write privileges. Registration is the only
+// INSERT. ChangePassword is the only write to an existing account.
 type Database struct {
 	pool   *pgxpool.Pool
 	reader *store.PostgresStore

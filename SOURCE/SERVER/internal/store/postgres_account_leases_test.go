@@ -78,14 +78,14 @@ func TestAccountLeaseIsSingleAcrossProcesses(t *testing.T) {
 	const account = "w9lease1"
 	st, conn := accountLeasesStore(t, account)
 	registerLeaseTestProcesses(t, conn, "w9-test/store/a", "w9-test/store/b")
-	if owner, err := st.ClaimAccountLease("W9Lease1", "w9-test/store/a", 1, 10); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease("W9Lease1", "w9-test/store/a", 1, 10, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("first claim: owner=%q err=%v", owner, err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/b", 2, 20); err != nil || owner != "w9-test/store/a" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/b", 2, 20, LeaseOrigin{}); err != nil || owner != "w9-test/store/a" {
 		t.Fatalf("claim of a live process's account: owner=%q err=%v", owner, err)
 	}
 	// The same process moves the account to a newer session.
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/a", 2, 11); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/a", 2, 11, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("same-process claim: owner=%q err=%v", owner, err)
 	}
 	// A late release of the older session keeps the newer lease.
@@ -98,7 +98,7 @@ func TestAccountLeaseIsSingleAcrossProcesses(t *testing.T) {
 	if err := st.ReleaseAccountLease(account, "w9-test/store/a", 11); err != nil {
 		t.Fatal(err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/b", 2, 20); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/b", 2, 20, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("claim after release: owner=%q err=%v", owner, err)
 	}
 }
@@ -152,17 +152,17 @@ func TestAccountLeaseOfStoppedProcessIsTakenOver(t *testing.T) {
 	const account = "w9lease2"
 	st, conn := accountLeasesStore(t, account)
 	registerLeaseTestProcesses(t, conn, "w9-test/store/stopped", "w9-test/store/live")
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("first claim: owner=%q err=%v", owner, err)
 	}
 	if _, err := conn.Exec(context.Background(), `UPDATE game_processes SET heartbeat_at = now() - interval '1 minute'
 		WHERE process='w9-test/store/stopped'`); err != nil {
 		t.Fatal(err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 3); !errors.Is(err, errGameProcessStale) {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 3, LeaseOrigin{}); !errors.Is(err, errGameProcessStale) {
 		t.Fatalf("expired claimant: owner=%q err=%v", owner, err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/live", 2, 2); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/live", 2, 2, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("takeover: owner=%q err=%v", owner, err)
 	}
 	if process, _ := leaseOwner(t, conn, account); process != "w9-test/store/live" {
@@ -171,7 +171,7 @@ func TestAccountLeaseOfStoppedProcessIsTakenOver(t *testing.T) {
 	if err := st.HeartbeatGameProcess(context.Background(), "w9-test/store/stopped"); err != nil {
 		t.Fatalf("an expired generation still registered may renew: %v", err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 3); err != nil || owner != "w9-test/store/live" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/stopped", 1, 3, LeaseOrigin{}); err != nil || owner != "w9-test/store/live" {
 		t.Fatalf("recovered claimant did not respect takeover: owner=%q err=%v", owner, err)
 	}
 }
@@ -184,7 +184,7 @@ func TestReleasedGameProcessCannotRenewOrClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.ReleaseProcessLeases(process) })
-	if owner, err := st.ClaimAccountLease(account, process, 1, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, process, 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("claim before shutdown: owner=%q err=%v", owner, err)
 	}
 	if err := st.ReleaseProcessLeases(process); err != nil {
@@ -193,7 +193,7 @@ func TestReleasedGameProcessCannotRenewOrClaim(t *testing.T) {
 	if err := st.HeartbeatGameProcess(context.Background(), process); !errors.Is(err, ErrGameProcessFenced) {
 		t.Fatalf("late heartbeat: %v", err)
 	}
-	if owner, err := st.ClaimAccountLease(account, process, 1, 2); !errors.Is(err, ErrGameProcessFenced) {
+	if owner, err := st.ClaimAccountLease(account, process, 1, 2, LeaseOrigin{}); !errors.Is(err, ErrGameProcessFenced) {
 		t.Fatalf("late claim: owner=%q err=%v", owner, err)
 	}
 	if owner, _ := leaseOwner(t, conn, account); owner != "" {
@@ -203,7 +203,7 @@ func TestReleasedGameProcessCannotRenewOrClaim(t *testing.T) {
 
 func TestAccountLeaseOperationsRejectInvalidNamesAndClosedPools(t *testing.T) {
 	empty := &PostgresStore{}
-	if _, err := empty.ClaimAccountLease("  ", "process", 1, 1); err == nil {
+	if _, err := empty.ClaimAccountLease("  ", "process", 1, 1, LeaseOrigin{}); err == nil {
 		t.Fatal("claim accepted an empty account name")
 	}
 	if err := empty.ReleaseAccountLease("", "process", 1); err == nil {
@@ -213,7 +213,7 @@ func TestAccountLeaseOperationsRejectInvalidNamesAndClosedPools(t *testing.T) {
 	const account = "w9leaseclosed"
 	st, _ := accountLeasesStore(t, account)
 	st.pool.Close()
-	if _, err := st.ClaimAccountLease(account, "w9-test/store/closed", 1, 1); err == nil {
+	if _, err := st.ClaimAccountLease(account, "w9-test/store/closed", 1, 1, LeaseOrigin{}); err == nil {
 		t.Fatal("claim hid a closed database pool")
 	}
 	if err := st.ReleaseAccountLease(account, "w9-test/store/closed", 1); err == nil {
@@ -322,7 +322,7 @@ func TestAccountLeaseConcurrentClaimsHaveOneWinner(t *testing.T) {
 		wg.Add(1)
 		go func(i int, process string) {
 			defer wg.Done()
-			results[i], errs[i] = st.ClaimAccountLease(account, process, 1, int64(i+1))
+			results[i], errs[i] = st.ClaimAccountLease(account, process, 1, int64(i+1), LeaseOrigin{})
 		}(i, process)
 	}
 	wg.Wait()
@@ -345,7 +345,7 @@ func TestAccountLeaseReconcileKeepsHeldAndRecentLeases(t *testing.T) {
 	st, conn := accountLeasesStore(t, held, recent, lost)
 	registerLeaseTestProcesses(t, conn, "w9-test/store/r")
 	for i, account := range []string{held, recent, lost} {
-		if owner, err := st.ClaimAccountLease(account, "w9-test/store/r", 1, int64(i+1)); err != nil || owner != "" {
+		if owner, err := st.ClaimAccountLease(account, "w9-test/store/r", 1, int64(i+1), LeaseOrigin{}); err != nil || owner != "" {
 			t.Fatalf("claim %s: owner=%q err=%v", account, owner, err)
 		}
 	}
@@ -367,7 +367,7 @@ func TestExclusiveProcessRegistrationEndsOtherLeases(t *testing.T) {
 	const account = "w9lease7"
 	st, conn := accountLeasesStore(t, account)
 	registerLeaseTestProcesses(t, conn, "w9-test/store/previous")
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/previous", 1, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/previous", 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("claim: owner=%q err=%v", owner, err)
 	}
 	// A restarted process that fenced the previous instance owns the database.
@@ -379,7 +379,7 @@ func TestExclusiveProcessRegistrationEndsOtherLeases(t *testing.T) {
 	if process, _ := leaseOwner(t, conn, account); process != "" {
 		t.Fatalf("lease of the previous instance survived the restart: %q", process)
 	}
-	if owner, err := st.ClaimAccountLease(account, name, 1, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, name, 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("claim after restart: owner=%q err=%v", owner, err)
 	}
 	if err := st.ReleaseProcessLeases(name); err != nil {
@@ -408,7 +408,7 @@ func TestAccountWriteIsFencedByTheLeaseOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerLeaseTestProcesses(t, conn, "w9-test/store/other")
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/other", 2, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/other", 2, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("claim: owner=%q err=%v", owner, err)
 	}
 	err := st.SaveCriticalAccounts(acc)
@@ -422,7 +422,7 @@ func TestAccountWriteIsFencedByTheLeaseOwner(t *testing.T) {
 	if err := st.SaveCriticalAccounts(acc); err != nil {
 		t.Fatalf("write after the owner stopped: %v", err)
 	}
-	if owner, err := st.ClaimAccountLease(account, "w9-test/store/writer", 1, 2); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(account, "w9-test/store/writer", 1, 2, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("takeover: owner=%q err=%v", owner, err)
 	}
 	if err := st.SaveCriticalAccounts(acc); err != nil {

@@ -124,6 +124,7 @@ func (w *World) prepareAccountSave(account *model.Account) (func() error, error)
 		return nil, err
 	}
 	snapshot := accountPersistenceSnapshot(account)
+	w.stampDirectEconomy(snapshot, "", economy(model.EconomyReasonSession, "account save"))
 	return func() error { return w.store.SaveAccount(snapshot) }, nil
 }
 
@@ -152,6 +153,7 @@ func (w *World) saveAccountAsync(account *model.Account) error {
 // Player holds a session, account, selected character, and world ID in memory.
 type Player struct {
 	hellGateRetry, medalRetry claimRetry
+	runeTrackRetry            claimRetry
 	pendingPoison             *poisonReplacement
 	formRevision              uint32
 	guardTimers               [2]time.Time
@@ -319,6 +321,8 @@ type Player struct {
 	kibitaQuote    *pendingKibitaQuote
 	incomingTrade  *TradeState
 	lastInvitation uint64
+	// Session-owned evidence for staff. Character selection does not clear it.
+	activity activityMonitor
 }
 
 // Party is World-owned state, never persisted in the account. Members always
@@ -353,16 +357,18 @@ type Mob struct {
 	SegmentDirection int
 	WaitUntil        time.Time
 	NextMove         time.Time
-	TargetID         uint16
-	NextAttack       time.Time
-	Affects          [16]model.Affect
-	SummonerID       uint16
-	SummonKind       byte
-	SummonRange      int
-	guardKind        guardKind
-	ExpiresAt        time.Time
-	Awake            bool
-	InstanceID       string
+	// trail holds the tiles of the published walk for attack validation.
+	trail       *mobTrail
+	TargetID    uint16
+	NextAttack  time.Time
+	Affects     [16]model.Affect
+	SummonerID  uint16
+	SummonKind  byte
+	SummonRange int
+	guardKind   guardKind
+	ExpiresAt   time.Time
+	Awake       bool
+	InstanceID  string
 
 	pendingDefeat       bool
 	waitingForTile      bool
@@ -870,7 +876,6 @@ type World struct {
 	nightmarePartyReturns  map[string]nightmarePartyReturn
 	hellGateRewards        []model.HellGateRewardClaim
 	runeTrackRewards       map[string][]*runeTrackReward
-	nextRuneTrackReward    time.Time
 	// GambleJackpot/Pool are durable global aggregates owned by World so bets,
 	// accounts, and pools share one writer and transaction.
 	gambleJackpot      uint32
@@ -884,6 +889,8 @@ type World struct {
 	// instance completion must not erase a mutation made after its snapshot.
 	criticalInstanceGeneration   *criticalInstanceGeneration
 	criticalInstanceAdmissionErr error
+	criticalInstanceRetry        criticalRetry
+	criticalInstanceRetryRow     string // last runtime saved alone after a rejection
 }
 
 // firstMobID starts the mob range; lower IDs belong to players.
@@ -2362,6 +2369,9 @@ func (w *World) tick() {
 	if w.shuttingDown {
 		return
 	}
+	// A retained disconnect waits for its retry time. No command or completion
+	// arrives on an idle channel to resume it.
+	w.resumeCriticalDisconnects(criticalCompletionBatchLimit)
 	if match := w.playerChallenge; match != nil && !match.terminal && !w.now().Before(match.endsAt) {
 		w.freezeChallengeResult(w.now())
 	}
@@ -2752,6 +2762,7 @@ func (w *World) handle(cmd command) {
 			return
 		}
 	}
+	w.observeActivity(w.players[cmd.s], h.Type, cmd.pkt, cmd.queuedAt)
 	switch int(h.Type) {
 	case wire.OpConnectAccount:
 		w.onLogin(cmd.s, cmd.pkt)

@@ -19,7 +19,7 @@ func (w *World) queueTimedItemExpiry(p *Player, now time.Time) error {
 	proposed := accountStateSnapshot(p.Account)
 	applyTimedItemRemovals(proposed, removals)
 	// A rejection keeps the items; the next sweep proposes their expiry again.
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonItemExpiry, "timed item")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			// Do not replace the live account or unrelated score/position fields.
 			applyTimedItemRemovals(p.Account, removals)

@@ -65,7 +65,23 @@ def check(args):
             raise ValueError("restored archive or manifest differs from backup")
         if restore["replicaSha256"] != replica["replicaSha256"]:
             raise ValueError("restore used a different independent version")
-    return f"backup {latest['archive']}, independent restore {restore['archive']}"
+    result = f"backup {latest['archive']}, independent restore {restore['archive']}"
+    if args.wal_minutes:
+        result += check_wal(args, now)
+    return result
+
+
+def check_wal(args, now):
+    """The host updates this receipt only when each WAL file since the base is in independent storage."""
+    state = json.loads(read_host(args.host, args.identity, "cat /var/lib/wyd-go-backup/pitr-status.json"))
+    base = state["base"]
+    for name, receipt, limit in (("WAL archive", state, timedelta(minutes=args.wal_minutes)),
+                                 ("base backup", base, timedelta(hours=args.base_hours))):
+        if not timedelta(0) <= now - datetime.fromisoformat(receipt["at"].replace("Z", "+00:00")) <= limit:
+            raise ValueError(f"{name} outside the allowed age. Read the journal of its service")
+    if datetime.fromisoformat(base["retainUntil"].replace("Z", "+00:00")) <= now:
+        raise ValueError("base backup retention has expired")
+    return f", WAL through {state['through']}"
 
 
 def main():
@@ -75,7 +91,11 @@ def main():
     parser.add_argument("--restore", type=Path, required=True)
     parser.add_argument("--backup-hours", type=int, required=True)
     parser.add_argument("--restore-hours", type=int, required=True)
+    parser.add_argument("--wal-minutes", type=int, help="Also check point-in-time recovery")
+    parser.add_argument("--base-hours", type=int)
     args = parser.parse_args()
+    if bool(args.wal_minutes) != bool(args.base_hours):
+        parser.error("Use --wal-minutes and --base-hours together")
     try:
         result = check(args)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:

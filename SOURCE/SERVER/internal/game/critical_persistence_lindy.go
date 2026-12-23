@@ -62,7 +62,7 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 	coins := copyCounters(p)
 	changed := make(map[int]struct{}, 7)
 	consumeCombineItems(prepared, req, 0, 6, changed)
-	write := criticalWrite{accounts: []*model.Account{proposed}}
+	write := criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonCraft, "Lindy composition")}
 	if level == archLockLevel355 {
 		prepared.ArchLevel355, prepared.Equip[15] = true, cape
 		w.recalcPlayer(prepared)

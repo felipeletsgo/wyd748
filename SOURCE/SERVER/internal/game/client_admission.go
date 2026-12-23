@@ -6,6 +6,7 @@ import (
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
+	"wydgo/internal/store"
 )
 
 type compiledNetworkAdmission struct {
@@ -92,6 +93,16 @@ func (w *World) authenticatedClientLimitFor(s *net.Session) int {
 		limit = rule.MaxClients
 	}
 	return limit
+}
+
+// leaseOrigin gives the account lease the same address key and limit as this
+// channel, so the database can apply the limit to all channels together.
+func (w *World) leaseOrigin(s *net.Session) store.LeaseOrigin {
+	key, ok := authenticatedClientIPKey(s)
+	if !ok {
+		return store.LeaseOrigin{}
+	}
+	return store.LeaseOrigin{Key: key, Limit: w.authenticatedClientLimitFor(s)}
 }
 
 func (w *World) networkRejected(s *net.Session) (string, bool) {

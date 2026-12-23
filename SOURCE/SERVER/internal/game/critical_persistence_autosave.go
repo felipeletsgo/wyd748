@@ -34,7 +34,7 @@ func (w *World) queueAccountAutoSave(p *Player, now time.Time) error {
 	if w.criticalWrites == nil || w.criticalWrites.queue == nil {
 		return errCriticalPersistenceUnsupported
 	}
-	write := criticalWrite{accounts: []*model.Account{p.Account}}
+	write := criticalWrite{accounts: []*model.Account{p.Account}, economy: economy(model.EconomyReasonSession, "autosave")}
 	if _, atomic := w.criticalWrites.queue.store.(playerStateStore); atomic {
 		write.character = &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, now)}
 	} else if _, sidecar := w.criticalWrites.queue.store.(charStateStore); sidecar {
@@ -85,6 +85,7 @@ func (w *World) submitCriticalBackgroundWrite(write criticalWrite, p *Player, ap
 	if binding.accountKey == "" || binding.accountKey != accountSessionKey(write.accounts[0].Name) || !binding.current(w) {
 		return 0, errCriticalPersistenceIdentity
 	}
+	write.economy = w.bindEconomy(write.economy, []criticalPlayerBinding{binding})
 	maintenance := func() error {
 		if w.shutdownErr != nil {
 			return errors.New("critical persistence: maintenance prevents publication")

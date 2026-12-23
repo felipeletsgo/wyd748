@@ -68,6 +68,31 @@ deadline. A status query also has a one-second cap within that deadline.
 Durable intent records for a process crash during that window are not
 implemented.
 
+### Rejected background saves
+
+A certified rejection proves that nothing was written. These saves have no player command that could repeat them:
+
+| Save | Kept while it waits | Next attempt |
+| --- | --- | --- |
+| Final disconnect save | Player, account fence and lease | New snapshot of the retained player |
+| Disconnect membership write | Player, fence and room membership | New departure plan |
+| Background instance save | Dirty rooms; no reservation | New snapshot of the dirty rooms |
+
+- The delay grows from 1 second to 10 seconds. The number of attempts has no limit.
+- A login for a retained account stays refused until its save is acknowledged.
+- An unknown COMMIT still enters quarantine. These rules never replay it.
+- A lost lease ends the retry. Another owner has loaded the account, so its durable state is authoritative.
+  A stale heartbeat or a revoked process is not a lost lease.
+- After a rejected room save, each attempt saves one dirty room in rotation. One success restores the normal batch.
+- The log records the first rejection, one line for each further 30 rejections, and the later success.
+
+Shutdown makes one last attempt for each retained session. It includes shop honor that the rejected save carried.
+If PostgreSQL is still unavailable, shutdown logs each account that was not saved. That state is lost.
+Restore PostgreSQL before you stop a channel.
+
+**Remaining exposure.** After an outage longer than 30 seconds, another channel can renew its heartbeat first.
+A player who signs in there before the first channel renews takes the lease and loads the last committed state.
+
 ### W4 durable-record decision (2026-11-01)
 
 Each critical write is one atomic transaction of complete participant state.
@@ -312,7 +337,7 @@ The [December 15 review](../bug-register.md#persistence-review-december-2026) re
 
 - Check the installed catalog inside the schema transaction before instance fencing.
 - Retain temporary name claims through indeterminate outcomes. Let PostgreSQL decide cross-account ownership.
-- Retire matching Hell Gate claims with character deletion across channels in the local cluster.
+- Retire matching Hell Gate and [Rune Track](rune-track.md#schedule-admission-and-lifecycle) claims with character deletion across channels in the local cluster.
 - Reuse a character state mark only for the matching owner and positive lease session.
 - Compare multi-account character rows and name reservations in both directions inside the serializable transaction.
   Skip roster writes only on exact equality. Always reconcile items. Run all retirement checks when any roster differs.
@@ -891,6 +916,9 @@ Completion validates the captured contexts before applying either account;
 install both economic results before publishing existing Carry/close packets.
 Offer-check responses are intention acknowledgements, not economic success.
 
+After a trade commit, discard each waiting packet that names a changed slot without the item UID.
+See [BUG-083](../bug-register.md#bug-083--waiting-removal-reaches-a-traded-item).
+
 `critical_persistence_trade_test.go` covers both character slots, bidirectional items/gold and seal
 collisions, held/completed-unacknowledged repetition and cancellation, a third
 participant, rejection and unknown outcomes, identity/context replacement,
@@ -1258,7 +1286,8 @@ remain inspectable. This hardening applies to the migrated certified
 Added focused transaction tests for successful commit, certified rollback,
 failed rollback with nested rejection, lost commit acknowledgement, server-side
 serialization/deadlock aborts, retry bounds, pre-callback cancellation/begin
-failure and panic cleanup. Unknown outcomes never retry. The real PostgreSQL
+failure and panic cleanup. Unknown outcomes never retry. A certified abort has at
+most eight attempts, defined by `criticalTxAttempts`. The real PostgreSQL
 ledger-conflict test now requires adapter-certified rejection as well as
 unchanged durable account and sidecar state.
 

@@ -1,0 +1,13 @@
+[Unit]
+Description=Store archived WYD WAL
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wyd-compose-pitr /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env ship
+EnvironmentFile=/etc/wyd-go/offsite-backup.env
+TimeoutStartSec=15min
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

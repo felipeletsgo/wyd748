@@ -185,7 +185,13 @@ func (w *World) persistShutdownState() {
 			// still owns an account; do not discard it during terminal shutdown.
 			write, err = w.prepareAccountSave(p.Account)
 		} else {
-			write, err = w.prepareAccountAndCharStateSave(p.Account, p.Char.UID, buildCharState(p, w.now()))
+			state := buildCharState(p, w.now())
+			if w.criticalDisconnects[p.Session] != nil {
+				// Its rejected final save carried this honor. The settled save
+				// advanced the schedule, so the grant never repeats.
+				w.prepareGhostShopDisconnectHonor(p, state)
+			}
+			write, err = w.prepareAccountAndCharStateSave(p.Account, p.Char.UID, state)
 		}
 		if err != nil {
 			failed++

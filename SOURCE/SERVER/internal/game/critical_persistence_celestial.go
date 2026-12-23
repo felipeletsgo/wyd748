@@ -202,7 +202,8 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 			return reject("Free one inventory slot for the second Cythera.")
 		}
 	}
-	write := criticalWrite{character: &criticalCharacterState{uid: ch.UID, state: buildCharState(detached, w.now())}}
+	write := criticalWrite{character: &criticalCharacterState{uid: ch.UID, state: buildCharState(detached, w.now())},
+		economy: economy(model.EconomyReasonConsumable, action)}
 	hooks := criticalAccountMutationHooks{check: func() error {
 		if p.X != oldX || p.Y != oldY {
 			return errCriticalPersistenceIdentity

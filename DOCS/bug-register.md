@@ -102,6 +102,171 @@ in progress. No publication or restart is authorized by this register.
 | BUG-077 | P3 | The Griphon Master panel clips PT names and headers | Included in 7.48.209. `CLIENT-TESTED` in EN and PT. [Visual follow-up](#visual-follow-up--2026-12-22) |
 | BUG-078 | P2 | The camera shows geometry and sky at the Hunter Troll landing | Included in 7.48.209 at `(2529, 1881)`. `CLIENT-TESTED`. [Visual follow-up](#visual-follow-up--2026-12-22) |
 | BUG-079 | P3 | The PT guild invitation label overlaps the Ally button at 800×600 | Included in 7.48.209. `CLIENT-TESTED` at 800×600. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-080 | P1 | A rejected final save locks the account until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
+| BUG-081 | P1 | A rejected instance save keeps the room reserved until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
+| BUG-082 | P2 | Attacks and skills on walking monsters show no hit | Active on both channels since 2026-12-22. In-game acceptance pending. [Walking targets](#bug-082--attacks-on-walking-monsters) |
+| BUG-083 | P2 | A waiting item packet can act on an item received in a trade | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Waiting removals](#bug-083--waiting-removal-reaches-a-traded-item) |
+| BUG-084 | P1 | The Jackpot machine returns more gold than the bets | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. The owner must confirm the return. [Jackpot return](#bug-084--jackpot-returns-more-than-the-bets) |
+| BUG-085 | P2 | The limit of four accounts per address applies to each channel | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Account limit](#bug-085--account-limit-applies-to-each-channel) |
+| BUG-086 | P2 | Big Cube can pay the last answer again after a rejected closure | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Big Cube closure](#bug-086--big-cube-repeats-the-last-answer) |
+| BUG-087 | P2 | A restart loses a deferred Rune Track award | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Deferred award](#bug-087--restart-loses-a-deferred-rune-track-award) |
+| BUG-088 | P3 | Two busy channels refuse some valid writes | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Write conflicts](#bug-088--write-conflicts-between-channels) |
+
+### BUG-082 — Attacks on walking monsters
+
+2026-12-22. `MODERNIZACAO_COMPATIVEL`. The server moves a monster to the end of
+its segment at once. The client draws that walk for up to two seconds. The
+attack check compared the drawn tile, range and line of sight with the segment
+end. It discarded the attack without a response, a counter or a log line.
+
+On channel 1 of 7.48.209, one session sent 223 physical attacks before 04:30 UTC.
+The summaries account for 158, so 65 (29%) had no result. That release records no discard
+reason, so the share caused by this defect is not known.
+
+Use the [walk check](server/operations.md#attacks-on-walking-monsters).
+It is a server-only change and needs no client patch.
+
+**AUTOMATED TESTED.** The regression fails without the recorded walk. It covers
+patrol and pursuit at speeds 1 to 4 and delays up to 500 ms. Expired, future,
+off-route, out-of-range and blocked tiles remain rejected. Focused race checks and vet passed.
+All `internal/game` tests passed in eight parallel shards.
+An earlier full run failed only `TestCriticalActivatedWorldNeverWritesInlineDuringGameplay`.
+That test also failed 9 of 200 runs on unmodified `9f6354bb9` source. Its cause remains open.
+
+Offensive skills, their area and the Iron Spear follow-up now use the same walk.
+A cast reaches a monster that walks away when it was in range at launch.
+The skill regressions cover range, expiry, walls, areas and Iron Spear. The
+Poison Mist regression now rejects the old tile after its time ends, not at the
+start of the walk. No skill loss was measured on the VPS.
+
+### BUG-080 and BUG-081 — Rejected saves without recovery
+
+Both defects were reproduced on 2026-12-22 at `9f6354bb9`.
+
+- **BUG-080.** The final disconnect save had no rejection continuation.
+  In a 60-bot PostgreSQL outage, 37 accounts stayed locked after the database returned.
+- **BUG-081.** The background instance save had the same gap. One certified rejection kept the room reserved.
+  A unit reproduction confirmed it. No live instance outage was run.
+
+A certified rejection has no unresolved transaction ID, so the periodic check and staff recheck cannot release it.
+A process restart releases both. See the [audit record](../.agents/research/launch-audit-2026-12-22.md) and
+[LP-01](launch-plan.md#lp-01--rejected-save-recovery) for the correction and acceptance.
+
+**Correction, 2026-12-22** (`MODERNIZACAO_COMPATIVEL`, no wire or schema change):
+
+- A certified rejection now settles without quarantine in both paths.
+  The [recovery contract](server/critical-persistence-plan.md#rejected-background-saves) owns the retry rules.
+- A rejected disconnect membership write had the same effect as BUG-080. It now uses the same retry.
+- The World tick resumes a retained disconnect, because an idle channel receives no other event.
+- Regression tests are in `critical_persistence_retry_test.go`. Seven of them failed before the correction.
+- The game and store packages passed with PostgreSQL 16. Race checks passed for the changed flow and the store.
+- A local drill stopped PostgreSQL 16 for 33 seconds with 60 bots online.
+  It retained 38 disconnected sessions, saved all 38 after recovery, and admitted 60 of 60 bots again.
+  The audit drill had left 37 of 60 accounts locked.
+
+**Independent review, 2026-12-22.** Codex reviewed the correction with read-only access. Each finding was checked with a test:
+
+| Finding | Result |
+| --- | --- |
+| Shutdown drops shop honor that a rejected final save carried | Confirmed. Shutdown now includes it. |
+| One room that is always rejected keeps other rooms unsaved | Confirmed. After a rejection, rooms are saved one at a time in rotation. |
+| A missing lease row counts as a lost lease | Not reproduced. No path that removes the row of a retained account was found. |
+
+Deployment and observation on the VPS are pending.
+
+### BUG-083 — Waiting removal reaches a traded item
+
+The economy simulation found this defect on 2026-12-22 in 7 of 120 seeds without an unknown COMMIT.
+
+1. Two players confirm a trade. The account write starts.
+2. One player deletes or drops the item in an offered slot. The packet waits for the write.
+3. The trade commits and puts another item with the same index in that slot.
+4. The waiting packet names only the slot and the index, so it removes the received item.
+
+No item or gold is duplicated. The player loses the received item, or drops it on the ground.
+
+Item use, movement, split and firework packets have the same defect. They also name a slot without the item UID.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). A trade commit now discards each waiting packet of these types that names a changed slot.
+A discarded move also makes its two slots uncertain, so later packets for them are discarded.
+The server sends the current items of those slots again. Other waiting packets continue.
+Compositions and quoted sales carry the complete item and need no change.
+`TestDeferredItemPacketsNeverReachTradedItem` covers delete, drop, split, move, use, and move then delete.
+All six cases fail with the old trade code. The firework packet has no test case.
+The final source passed 360 simulation runs.
+
+### BUG-084 — Jackpot returns more than the bets
+
+The review for the simulation of paid services found this defect on 2026-12-22.
+
+- Six million draws of the server code returned 111.6% of each 1,000 bet and 110.1% of each 1,000,000 bet.
+- The reels returned 102.4%. Each losing bet also adds 10% of its value to the jackpot, which a player wins later.
+- One bet accepts up to 1,000,000 gold. The server has no limit on the number of bets.
+- `onDoJackpotBet` does not check that the player stands near a machine. A modified client can bet from any place.
+
+A script could therefore create gold without limit. No evidence shows that a player used the defect.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). `gambleNoPrizeChance` forces a loss in 67% of the draws. The old values were 50% and 60%.
+The long-term average return is now 93.8%: 84.5% from the reels and 9.3% from the jackpot. The prizes and the bet limits did not change.
+One bet on a full jackpot returns more than its stake on average. That gold comes only from 10% of earlier lost bets, so the machine creates none.
+No native 7.48 evidence defines this return, so the owner must confirm it.
+`TestGambleReturnsLessThanTheBet` calculates all 10,648 reel positions. It fails at 97% or more.
+
+**Pending.** Decide whether a bet must require a machine near the player.
+
+### BUG-085 — Account limit applies to each channel
+
+Each channel process counted the accounts of an address in its own memory. Two channels admitted eight accounts instead of four.
+
+**Correction** (`EXTENSAO_COORDENADA`). The transaction that claims the account lease now counts the leases of the address on all channels.
+
+- The lease stores a keyed hash of the IPv4 address or IPv6 `/64`. The key comes from the database password.
+  All channels must therefore use the same database role.
+- Claims of one address run in sequence, so concurrent logins cannot pass the limit together.
+- A channel transfer does not count its own account. A player with four accounts can change channel.
+- A lease of a stopped channel does not use a place. A lease with a pending final save keeps its place.
+- The refused player receives the existing EN/PT message with the limit.
+- A smaller limit for a configured network applies to each address on all channels.
+  The total of that whole network remains a limit of each channel.
+
+`TestLeaseOriginLimitCoversBothChannels` starts 16 concurrent logins on two processes. Each of its five rounds admits exactly four.
+Without the sequence lock, the same test admitted six. Schema 23 adds the column, so activation needs the
+[database upgrade](server/operations.md#upgrade-an-installed-database).
+
+### BUG-086 — Big Cube repeats the last answer
+
+The last correct answer pays experience in one write. A second write then closes the room.
+A certified rejection or a full queue stopped the second write. The next tick found no question and no exit time.
+It opened the same question again, and a correct answer paid the experience again. The room limit of 300 seconds bounded the repeats.
+No item or gold was involved.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The tick opens no question after the last paid answer. It repeats only the closure.
+`TestBigCubeRejectedClosureDoesNotRepeatTheAnswer` fails without the correction.
+
+### BUG-088 — Write conflicts between channels
+
+PostgreSQL aborts one of two conflicting serializable transactions. The server repeated an aborted write at most twice.
+The writer gate prevents most conflicts inside one channel, but it does not cover the other channel.
+In a load test with 300 bots, two channels refused 25 of 36,149 valid writes. The player kept the items and had to repeat the action.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). A write now has up to eight attempts with a variable delay, inside the same time limit.
+Only a certified abort permits another attempt. The same load then committed 36,395 writes and refused none.
+See the [measurement](../.agents/research/launch-audit-2026-12-22.md#commerce-load-and-failures).
+
+### BUG-087 — Restart loses a deferred Rune Track award
+
+A settled room moves the runes, ticket and gold of each member to `runeTrackRewards`. This list existed only in memory.
+The award waits while its character is offline or busy. A planned restart or a crash before delivery lost it.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The server saves each award as a claim beside the Hell Gate claims.
+The room stays open until that save commits. One transaction pays the account and removes the claim.
+The claim uses the existing JSON row, so no schema change is necessary. An old row loads without the new field.
+An older server cannot pay the new claims. The [Rune Track contract](server/rune-track.md#schedule-admission-and-lifecycle)
+defines the retry, channel, deletion and unknown commit rules.
+
+The `TestRuneTrackClaim*`, `TestRuneTrackSettlement*`, `TestRuneTrackTwoClaims*` and `TestRuneTrackPlannedShutdown*` tests
+cover restarts, rejected and unknown commits, two claims, deletion and a full bag. They use a memory store and PostgreSQL 16.
+They fail without the correction.
 
 ### Visual findings — 2026-12-21
 

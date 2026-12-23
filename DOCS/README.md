@@ -18,6 +18,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | --- | --- |
 | Resume work and distinguish source changes from the deployed release | [Current state](current-state.md) |
 | Check the remaining launch gates | [Launch readiness](current-state.md#launch-readiness) |
+| Select, assign or review the remaining launch work | [Launch execution plan](launch-plan.md) |
 | Track current player-reported gameplay defects and acceptance checks | [Gameplay bug register](bug-register.md) |
 | Review reliability design and acceptance gates | [Server correction plan](server/server-correction-plan.md#validation-and-delivery-gates) |
 | Choose and validate optimizations from the server source audit | [Server optimization plan](server/server-correction-plan.md#server-source-audit-optimization-plan) |

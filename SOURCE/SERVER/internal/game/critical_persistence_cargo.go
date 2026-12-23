@@ -22,7 +22,7 @@ func (w *World) queueCargoGoldTransfer(p *Player, deposit bool, amount uint32) e
 		character.Gold += amount
 	}
 	gold, cargo := character.Gold, proposed.CargoGold
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonSession, "cargo gold move")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			// Install only the planned balances. The store copy uses persistence
 			// entry positions and must never replace live character identity/state.

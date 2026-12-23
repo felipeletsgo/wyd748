@@ -43,7 +43,7 @@ func runLoadtest(args []string) error {
 	worldDebug := flags.String("world-debug", "", "optional loopback debug address of the isolated game process")
 	windowsPerPlayer := flags.Int("windows-per-player", 1, "client windows grouped into one player cohort")
 	locationSize := flags.Int("location-size", 0, "bots per spawn location and channel; match loadtest_spawn_group_size")
-	combatProfile := flags.String("combat-profile", "", "scripted combat profile for a disposable loopback server (foema)")
+	combatProfile := flags.String("combat-profile", "", "scripted profile for a disposable loopback server (foema or town)")
 	sourceIPBase := flags.String("source-ip-base", "", "optional IPv4 base; bind each player cohort to the next address")
 	sourceAccount := flags.String("source-account", "felipe", "source account")
 	templateSource := flags.Bool("template-source", false, "seed the disposable target with a synthetic source account if missing")
@@ -104,9 +104,13 @@ func runLoadtest(args []string) error {
 		(*bots%*locationSize != 0 || *locationSize%*windowsPerPlayer != 0)) {
 		return fmt.Errorf("location-size must be zero or divide bots and contain whole player cohorts (maximum 16)")
 	}
-	if *combatProfile != "" && (*combatProfile != loadtest.CombatProfileFoema || *skill != -1 ||
-		!*templateSource || *templateClass != 1 || !*provision || *sourceDatabaseEnv != "") {
-		return fmt.Errorf("foema combat profile requires provisioning from a local class-1 template and no fixed skill")
+	if *combatProfile != "" && (*combatProfile != loadtest.CombatProfileFoema && *combatProfile != loadtest.CombatProfileTown ||
+		*skill != -1 || !*templateSource || !*provision || *sourceDatabaseEnv != "" ||
+		*combatProfile == loadtest.CombatProfileFoema && *templateClass != 1) {
+		return fmt.Errorf("town or foema combat profile requires provisioning from a local template and no fixed skill; foema requires class 1")
+	}
+	if *combatProfile == loadtest.CombatProfileTown && (*locationSize != 0 || *bots%10 != 0) {
+		return fmt.Errorf("the town profile requires a multiple of ten bots and no location-size")
 	}
 	if *locationSize > 0 || *combatProfile != "" {
 		for _, endpoint := range serverAddresses {
@@ -239,7 +243,7 @@ func runLoadtest(args []string) error {
 		Address: *server, ServerAddresses: serverAddresses,
 		WindowsPerPlayer: *windowsPerPlayer, SourceIPBase: *sourceIPBase,
 		LocationSize: *locationSize, CombatProfile: *combatProfile,
-		BotCount: *bots, AccountPrefix: *accountPrefix,
+		BotCount: *bots, AccountPrefix: *accountPrefix, CharacterPrefix: *characterPrefix,
 		Password: password, Ramp: *ramp, Duration: *duration, Skill: *skill,
 		MovePercent: *movePercent, RouteMaxSteps: *routeMaxSteps, AttackInterval: *attackInterval,
 		IntegrityProbes: clientIntegrity.Probes, GroundMasks: groundMasks,

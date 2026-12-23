@@ -92,6 +92,7 @@ func (w *World) marchHellGateAttacker(m, guardian *Mob, now time.Time) {
 		// One adjacent step has an unambiguous native client route, including
 		// detours that initially move away from the target around an obstacle.
 		m.X, m.Y = next[0], next[1]
+		m.recordTrail(current[0], current[1], [][2]uint16{next}, mobMoveDelay(attackRun), now)
 		w.publishMobMove(m, current[0], current[1], speed)
 	}
 }

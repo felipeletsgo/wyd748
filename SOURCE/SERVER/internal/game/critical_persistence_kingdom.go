@@ -51,7 +51,7 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 				if publish != nil {
 					publish()
 				}
-			}, criticalGuildChangeHooks{reject: clearPending})
+			}, criticalGuildChangeHooks{reject: clearPending, economy: economyOf("kingdom cape")})
 		if err == nil {
 			if w.pendingGuildKingdomChanges == nil {
 				w.pendingGuildKingdomChanges = make(map[uint16]struct{})

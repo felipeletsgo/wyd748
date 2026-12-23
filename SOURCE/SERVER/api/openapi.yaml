@@ -867,6 +867,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuditPage' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/staff/economy/events:
+    get:
+      summary: Page the item and gold history newest first (staff.economy.read)
+      description: Requires an item, an account, or a time range of at most 24 hours.
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: item, in: query, schema: { type: string, pattern: '^[a-fA-F0-9]{32}$' }, description: Also returns the events that name the item as the other side of a split or merge }
+        - { name: account, in: query, schema: { type: string, pattern: '^[a-zA-Z0-9]{1,12}$' } }
+        - { name: from, in: query, schema: { type: string, format: date-time }, description: Inclusive }
+        - { name: to, in: query, schema: { type: string, format: date-time }, description: Exclusive }
+        - { name: before, in: query, schema: { type: integer, minimum: 1 }, description: nextBefore from the previous page }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Keyset page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EconomyPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/staff/activity:
+    get:
+      summary: Automation evidence of online players, highest score first (moderation.activity.read)
+      description: Observation only. A score never restricts a player. All limits are initial operator values.
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: account, in: query, schema: { type: string, pattern: '^[a-zA-Z0-9]{0,12}$' }, description: Exact account; empty lists all online players }
+      responses:
+        '200':
+          description: Copied World snapshot with at most 100 players
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityView' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/staff/activity/{account}/relations:
+    get:
+      summary: Same network now and exchanges of one account (moderation.activity.read)
+      description: Context only. A shared network is not evidence and does not change a score. The response has no address.
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: account, in: path, required: true, schema: { type: string, pattern: '^[a-zA-Z0-9]{1,12}$' } }
+      responses:
+        '200':
+          description: Read-only result from the newest 5000 history events of the account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityRelations' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/staff/accounts/{account}/logins:
     get:
       summary: Newest 50 admitted game logins of the account (moderation.player.search); 90-day retention
@@ -2222,6 +2269,112 @@ components:
           maxItems: 100
           items: { $ref: '#/components/schemas/AuditEntry' }
         nextBefore: { type: integer, minimum: 0, description: Zero when there is no older page }
+    EconomyEvent:
+      type: object
+      required: [id, at, operationId, channel, reason, detail, kind, account, characterUid, counterpart, location, itemUid, relatedUid, itemId, itemName, effects, expiresUnix, delta, balanceAfter]
+      properties:
+        id: { type: integer, minimum: 1 }
+        at: { type: string, format: date-time }
+        operationId: { type: string, description: Shared by all events of one committed write }
+        channel: { type: integer, minimum: 0 }
+        reason: { type: string }
+        detail: { type: string }
+        kind: { type: string }
+        account: { type: string }
+        characterUid: { type: string }
+        counterpart: { type: string, description: Other account of a transfer, or ground }
+        location: { type: string }
+        itemUid: { type: string }
+        relatedUid: { type: string }
+        itemId: { type: integer, minimum: 0, maximum: 65535, description: Zero for a gold event }
+        itemName: { type: string }
+        effects: { type: array, maxItems: 6, items: { type: integer, minimum: 0, maximum: 255 } }
+        expiresUnix: { type: integer }
+        delta: { type: integer }
+        balanceAfter: { type: integer, minimum: 0 }
+    EconomyPage:
+      type: object
+      required: [version, asOf, entries, nextBefore]
+      properties:
+        version: { type: integer, const: 1 }
+        asOf: { type: string, format: date-time }
+        entries:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/EconomyEvent' }
+        nextBefore: { type: integer, minimum: 0, description: Zero when there is no older page }
+    ActivityReason:
+      type: object
+      required: [code, points, maximum, value, unit, from, full, supporting]
+      properties:
+        code: { type: string, enum: [steady_intervals, repeated_inputs, repeated_routes, no_pause, attacks_while_walking, attacks_out_of_reach] }
+        points: { type: integer, minimum: 0, maximum: 100 }
+        maximum: { type: integer, minimum: 0, maximum: 100 }
+        value: { type: number, minimum: 0, description: The measurement }
+        unit: { type: string, enum: [share, hours] }
+        from: { type: number, description: Value that starts the points }
+        full: { type: number, description: Value that gives the maximum }
+        supporting: { type: boolean, description: The automatic combat of the client also produces this reason }
+    ActivityRhythm:
+      type: object
+      required: [kind, intervals, meanMillis, variation, steadyShare]
+      properties:
+        kind: { type: string, enum: [attack, skill, move] }
+        intervals: { type: integer, minimum: 0 }
+        meanMillis: { type: integer, minimum: 0 }
+        variation: { type: number, minimum: 0, description: Standard deviation divided by the mean }
+        steadyShare: { type: number, minimum: 0, maximum: 1, description: Largest share inside 200 ms; zero below 60 intervals }
+    ActivityPlayer:
+      type: object
+      required: [uid, name, account, channel, sessionId, state, score, review, actions, activeSeconds, rhythms, reasons]
+      properties:
+        uid: { type: string }
+        name: { type: string }
+        account: { type: string }
+        channel: { type: integer, minimum: 0 }
+        sessionId: { type: integer, minimum: 0 }
+        state: { type: string, enum: [collecting, scored], description: collecting has no score }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        review: { type: boolean }
+        actions: { type: integer, minimum: 0, description: Recent actions; old play loses weight }
+        activeSeconds: { type: integer, minimum: 0 }
+        rhythms: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/ActivityRhythm' } }
+        reasons: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/ActivityReason' } }
+    ActivityView:
+      type: object
+      required: [version, asOf, reviewThreshold, minimumActions, minimumActiveSeconds, online, partial, truncated, players]
+      properties:
+        version: { type: integer, const: 1 }
+        asOf: { type: string, format: date-time }
+        reviewThreshold: { type: integer, minimum: 1, maximum: 100 }
+        minimumActions: { type: integer, minimum: 1 }
+        minimumActiveSeconds: { type: integer, minimum: 1 }
+        online: { type: integer, minimum: 0 }
+        partial: { type: boolean, description: A channel process did not answer }
+        truncated: { type: boolean, description: Lower scores are not listed }
+        players: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/ActivityPlayer' } }
+    ActivityPartner:
+      type: object
+      required: [account, exchanges, itemsIn, itemsOut, goldIn, goldOut, lastAt, sameNetwork]
+      properties:
+        account: { type: string }
+        exchanges: { type: integer, minimum: 1 }
+        itemsIn: { type: integer, minimum: 0 }
+        itemsOut: { type: integer, minimum: 0 }
+        goldIn: { type: integer, minimum: 0 }
+        goldOut: { type: integer, minimum: 0 }
+        lastAt: { type: string, format: date-time }
+        sameNetwork: { type: boolean }
+    ActivityRelations:
+      type: object
+      required: [version, asOf, account, sameNetwork, truncated, partners]
+      properties:
+        version: { type: integer, const: 1 }
+        asOf: { type: string, format: date-time }
+        account: { type: string }
+        sameNetwork: { type: array, maxItems: 50, items: { type: string }, description: Other accounts online now from the same network }
+        truncated: { type: boolean, description: Older events exist and are not counted }
+        partners: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/ActivityPartner' } }
     MetricsPoint:
       type: object
       required: [at, players, mobs, queueDepth, loopLagP99Micros, tickP99Micros, queueAgeP99Micros, commandsPerSecond, budgetExceeded, panics, postgresQueueDepth, postgresFailures, postgresTxMicros, heapBytes, goroutines, gcCycles, transport, pool, critical, channels]

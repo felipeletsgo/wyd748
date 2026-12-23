@@ -24,7 +24,7 @@ func TestL8CounterSwitchPostgres(t *testing.T) {
 	a, b, peer := accounts[0], accounts[1], accounts[2]
 	claim := func(acc *model.Account, id int64) {
 		t.Helper()
-		if who, err := db.ClaimAccountLease(acc.Name, process, 1, id); err != nil || who != "" {
+		if who, err := db.ClaimAccountLease(acc.Name, process, 1, id, LeaseOrigin{}); err != nil || who != "" {
 			t.Fatal(who, err)
 		}
 		acc.PersistenceLeaseSession = id

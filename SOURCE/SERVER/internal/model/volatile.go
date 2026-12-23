@@ -294,9 +294,19 @@ type WaterGroundReward struct {
 	Expire         time.Time `json:"expire"`
 }
 
+// HellGateRewardClaim is one unpaid instance award of a character. A claim
+// with RuneTrack holds a Rune Track award instead of Hell Gate experience.
 type HellGateRewardClaim struct {
-	CharacterUID string `json:"characterUid"`
-	EXP          uint32 `json:"exp"`
+	CharacterUID string           `json:"characterUid"`
+	EXP          uint32           `json:"exp"`
+	RuneTrack    *RuneTrackReward `json:"runeTrack,omitempty"`
+}
+
+// RuneTrackReward holds the rune, ticket and gold chosen at settlement. It
+// never changes after creation, so snapshots can share it.
+type RuneTrackReward struct {
+	Items []Item `json:"items,omitempty"`
+	Gold  uint32 `json:"gold,omitempty"`
 }
 
 // InstanceStateSnapshot is the single durable aggregate for shared event

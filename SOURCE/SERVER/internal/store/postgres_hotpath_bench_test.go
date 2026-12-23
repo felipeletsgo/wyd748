@@ -110,7 +110,7 @@ func openHotpathBenchmarkPool(b *testing.B, tracer pgx.QueryTracer) (context.Con
 	}
 	b.Cleanup(pool.Close)
 
-	if err := applyPostgresSchema(ctx, pool); err != nil {
+	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		b.Fatalf("apply schema: %v", err)
 	}
 	return ctx, pool
@@ -243,7 +243,7 @@ func BenchmarkNormalPlayerStatePostgres(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			if owner, err := st.ClaimAccountLease(acc.Name, process, 1, 1); err != nil || owner != "" {
+			if owner, err := st.ClaimAccountLease(acc.Name, process, 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 				b.Fatalf("claim benchmark account: owner=%q err=%v", owner, err)
 			}
 			acc.PersistenceLeaseSession = 1

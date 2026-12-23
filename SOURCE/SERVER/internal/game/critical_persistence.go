@@ -60,7 +60,10 @@ type criticalWrite struct {
 	colosseumDecision bool
 	accounts          []*model.Account
 	character         *criticalCharacterState
-	instances         *model.InstanceStateSnapshot
+	// economy tells the store why the accounts change and which ground objects
+	// the write moves. It never decides the result of the write.
+	economy   *model.EconomyOperation
+	instances *model.InstanceStateSnapshot
 	// instanceKeys reserves specific runtimes (W8). With a snapshot these
 	// are also the rows to write. A snapshot with nil keys is aggregate-wide.
 	instanceKeys []store.InstanceParticipant
@@ -474,6 +477,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	sort.Strings(characterKeys)
 	// Cloning happens on the actor before publishing the job to any worker.
 	snapshot := criticalWrite{accounts: accountPersistenceSnapshots(write.accounts...), channelTicket: write.channelTicket}
+	q.stampEconomy(snapshot.accounts, write.economy)
 	if write.donate != nil {
 		snapshot.donate = &criticalDonateWrite{
 			credits: slices.Clone(write.donate.credits), ledger: slices.Clone(write.donate.ledger),

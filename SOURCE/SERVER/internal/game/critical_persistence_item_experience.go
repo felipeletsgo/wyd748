@@ -128,7 +128,7 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 	}
 	const failure = "Save failed. The reward was not consumed."
 	if w.criticalWrites != nil {
-		return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, rule.Action, failure, apply, publish, true,
+		return w.queueCriticalAccountWrite(p, proposed, criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}, rule.Action, failure, apply, publish, true,
 			criticalAccountMutationHooks{recipients: recipients, afterAck: publishRecipients})
 	}
 	// Synchronous worlds must also commit every share with the consumed item.

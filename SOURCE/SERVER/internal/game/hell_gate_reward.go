@@ -390,9 +390,10 @@ type channelInstancePlan struct {
 }
 
 // hellGateClaimRetirement holds row-scoped plans that retire frozen and
-// deferred Hell Gate claims for one deleted character UID in the same
-// transaction as character deletion.
+// deferred Hell Gate claims and Rune Track claims for one deleted character
+// UID in the same transaction as character deletion.
 type hellGateClaimRetirement struct {
+	uid   string
 	plans []channelInstancePlan
 	keys  []store.InstanceParticipant
 }
@@ -451,7 +452,7 @@ func (w *World) planHellGateClaimRetirement(characterUID string) (*hellGateClaim
 				}
 			}
 		}
-		hasDeferred := false
+		hasDeferred := len(cw.runeTrackRewards[uid]) != 0
 		for _, claim := range cw.hellGateRewards {
 			if strings.TrimSpace(claim.CharacterUID) == uid {
 				hasDeferred = true
@@ -484,6 +485,7 @@ func (w *World) planHellGateClaimRetirement(characterUID string) (*hellGateClaim
 		}
 		if hasDeferred {
 			plan.proposed.hellGateRewards, _ = filterHellGateClaimsByUID(plan.proposed.hellGateRewards, uid)
+			delete(plan.proposed.runeTrackRewards, uid)
 		}
 		keys := plan.writeKeys(cw)
 		if len(keys) == 0 {
@@ -496,7 +498,7 @@ func (w *World) planHellGateClaimRetirement(characterUID string) (*hellGateClaim
 			}
 		}
 		if retirement == nil {
-			retirement = &hellGateClaimRetirement{}
+			retirement = &hellGateClaimRetirement{uid: uid}
 		}
 		retirement.plans = append(retirement.plans, channelInstancePlan{world: cw, plan: plan, captured: captured})
 		retirement.keys = append(retirement.keys, keys...)
@@ -531,6 +533,7 @@ func (r *hellGateClaimRetirement) install() {
 	}
 	for _, entry := range r.plans {
 		entry.plan.install(entry.world)
+		delete(entry.world.runeTrackRewards, r.uid)
 		entry.world.clearInstanceDirt(entry.captured)
 	}
 }
@@ -591,6 +594,7 @@ func (w *World) commitSyncCharacterDeletionWithInstances(account *model.Account,
 		snapshot = snapshot.Clone()
 	}
 	accSnapshot := accountPersistenceSnapshot(account)
+	w.stampDirectEconomy(accSnapshot, uid, economyOf("character deletion"))
 	keyedCommit := false
 	switch backend := w.store.(type) {
 	case criticalGameStateRowsStore:

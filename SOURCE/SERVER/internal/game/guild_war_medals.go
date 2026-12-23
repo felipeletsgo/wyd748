@@ -233,7 +233,8 @@ func (w *World) deliverWarMedal() error {
 			proposed.Wars.Medals = append(proposed.Wars.Medals[:i], proposed.Wars.Medals[i+1:]...)
 			account.Chars[p.CharSlot].Inv[slot] = item
 			err := w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
-				"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish, criticalGuildChangeHooks{reject: postpone})
+				"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish, criticalGuildChangeHooks{reject: postpone,
+					economy: economy(model.EconomyReasonGuild, "war medal")})
 			if err != nil {
 				postpone()
 			}

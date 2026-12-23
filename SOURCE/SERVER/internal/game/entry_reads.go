@@ -82,7 +82,7 @@ func (w *World) startLoginReload(s *net.Session, auth *loginResult, name string)
 		w.loginReloads = make(map[*net.Session]*loginReload)
 	}
 	w.loginReloads[s] = reload
-	leases, channel, session := w.leases, w.channel, s.ID
+	leases, channel, session, origin := w.leases, w.channel, s.ID, w.leaseOrigin(s)
 	read := func() *loginReloadResult {
 		result := &loginReloadResult{reload: reload}
 		if leases != nil {
@@ -90,9 +90,9 @@ func (w *World) startLoginReload(s *net.Session, auth *loginResult, name string)
 			// read is the state that this process will own. A durable channel
 			// ticket is consumed in the same transaction.
 			if ticket := auth.durableTicket; ticket != nil {
-				result.slot, result.leaseErr = leases.claimWithTicket(name, channel, session, ticket)
+				result.slot, result.leaseErr = leases.claimWithTicket(name, channel, session, ticket, origin)
 			} else {
-				result.leaseErr = leases.claim(name, channel, session)
+				result.leaseErr = leases.claim(name, channel, session, origin)
 			}
 			if result.leaseErr != nil {
 				return result
@@ -166,6 +166,12 @@ func (w *World) onLoginReload(s *net.Session, result *loginReloadResult) {
 		if !s.IsClosed() {
 			s.Send(wire.AlreadyPlaying())
 		}
+		w.failLoginReload(s, reload, "")
+	case errors.Is(result.leaseErr, errAccountOriginLimit):
+		limit := w.authenticatedClientLimitFor(s)
+		log.Printf("[#%d] LOGIN rejected account=%q ip=%q: limit of %d authenticated clients on all channels",
+			s.ID, reload.name, s.RemoteIP(), limit)
+		w.panel(s, "_WG_Client_Network_Limit", limit)
 		w.failLoginReload(s, reload, "")
 	case errors.Is(result.leaseErr, errChannelTicketInvalid):
 		log.Printf("[#%d] LOGIN rejected account=%q: channel ticket is not valid", s.ID, reload.name)

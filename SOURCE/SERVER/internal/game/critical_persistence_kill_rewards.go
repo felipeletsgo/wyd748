@@ -390,7 +390,11 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 	if guildPlan != nil {
 		guildProposal, guildKeys = guildPlan.proposed, guildPlan.keys()
 	}
-	write := criticalWrite{accounts: proposals, guilds: guildProposal, guildKeys: guildKeys, instances: instanceProposal, instanceKeys: instanceKeys}
+	write := criticalWrite{accounts: proposals, guilds: guildProposal, guildKeys: guildKeys, instances: instanceProposal, instanceKeys: instanceKeys,
+		economy: economy(model.EconomyReasonKill, operation)}
+	if pvp != nil && len(plans) == 0 {
+		write.economy.Reason = model.EconomyReasonPvP
+	}
 	if instanceProposal == nil {
 		// The room is process-local. Retain its entities without writing an
 		// instance row alongside the accounts. Nightmare writes its own row.

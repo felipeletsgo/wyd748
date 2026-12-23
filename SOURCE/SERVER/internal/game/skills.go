@@ -600,16 +600,22 @@ func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model
 	return w.skillMonsterTargetsAt(p, req, skill, w.now())
 }
 
-func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill model.SkillDef, now time.Time) []*Mob {
+func skillCastRange(ch *model.Char, skill model.SkillDef) int {
 	bonusRange := 0
-	if specialSkillLearned(p.Char, 101) {
+	if specialSkillLearned(ch, 101) {
 		bonusRange = 1
 	}
-	castRange := uint16(maxInt(attackRange, skill.Range+bonusRange))
+	return skill.Range + bonusRange
+}
+
+func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill model.SkillDef, now time.Time) []*Mob {
+	castRange := skillCastRange(p.Char, skill)
 	primary := w.mobByID(req.TargetID)
-	if primary == nil || primary.Dead || primary.HP == 0 || !w.playerCanInteractWithMobAt(p, primary, now) ||
-		chebyshev(p.X, p.Y, primary.X, primary.Y) > int(castRange) ||
-		!w.combatLineOfSight(p.X, p.Y, primary.X, primary.Y) {
+	if primary == nil || primary.Dead || primary.HP == 0 || !w.playerCanInteractWithMobAt(p, primary, now) {
+		return nil
+	}
+	primaryX, primaryY, ok := w.skillMobTile(p, primary, req, maxInt(attackRange, castRange), now)
+	if !ok {
 		return nil
 	}
 	limit := offensiveSkillTargetLimit(p.Char, skill)
@@ -621,46 +627,47 @@ func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill mod
 	if area == 0 {
 		secondary := w.mobByID(req.SecondaryTargetID)
 		if secondary != nil && secondary != primary && !secondary.Dead && secondary.HP > 0 &&
-			w.playerCanInteractWithMobAt(p, secondary, now) &&
-			chebyshev(p.X, p.Y, secondary.X, secondary.Y) <= maxInt(1, skill.Range+bonusRange) &&
-			w.combatLineOfSight(p.X, p.Y, secondary.X, secondary.Y) {
-			targets = append(targets, secondary)
+			w.playerCanInteractWithMobAt(p, secondary, now) {
+			if _, _, ok := w.skillMobTile(p, secondary, skillCastRequest{}, maxInt(1, castRange), now); ok {
+				targets = append(targets, secondary)
+			}
 		}
 		return targets
 	}
-	centerX, centerY := primary.X, primary.Y
+	centerX, centerY := primaryX, primaryY
 	if skill.TargetType == 5 {
 		centerX, centerY = p.X, p.Y
 	}
-	candidates := w.nearbyMobs(centerX, centerY, area)
-	eligible := candidates[:0]
-	for _, candidate := range candidates {
+	type areaTarget struct {
+		mob      *Mob
+		distance int
+	}
+	var eligible []areaTarget
+	for _, candidate := range w.nearbyMobs(centerX, centerY, area+mobTrailReach) {
 		if candidate == primary || candidate.Dead {
 			continue
 		}
-		if skill.TargetType == 5 &&
-			!skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) {
-			continue
+		// Area damage propagates from the cone origin or the primary impact.
+		x, y, ok := candidate.attackTile(now, func(x, y uint16) bool {
+			return skillAreaContains(p.X, p.Y, primaryX, primaryY, x, y, skill, area) &&
+				w.combatLineOfSight(centerX, centerY, x, y)
+		})
+		if ok {
+			eligible = append(eligible, areaTarget{candidate, chebyshev(centerX, centerY, x, y)})
 		}
-		eligible = append(eligible, candidate)
 	}
-	slices.SortFunc(eligible, func(a, b *Mob) int {
-		distance := chebyshev(centerX, centerY, a.X, a.Y) - chebyshev(centerX, centerY, b.X, b.Y)
-		if distance != 0 {
-			return distance
+	slices.SortFunc(eligible, func(a, b areaTarget) int {
+		if a.distance != b.distance {
+			return a.distance - b.distance
 		}
-		return int(a.ID) - int(b.ID)
+		return int(a.mob.ID) - int(b.mob.ID)
 	})
 	for _, candidate := range eligible {
 		if len(targets) >= limit {
 			break
 		}
-		if !w.playerCanInteractWithMobAt(p, candidate, now) {
-			continue
-		}
-		// Area damage propagates from the cone origin or the primary impact.
-		if w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
-			targets = append(targets, candidate)
+		if w.playerCanInteractWithMobAt(p, candidate.mob, now) {
+			targets = append(targets, candidate.mob)
 		}
 	}
 	return targets
@@ -886,16 +893,20 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 			if skill.TargetType == 5 {
 				centerX, centerY = p.X, p.Y
 			}
-			candidates := w.nearbyMobs(centerX, centerY, area)
+			candidates := w.nearbyMobs(centerX, centerY, area+mobTrailReach)
 			sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 			for _, candidate := range candidates {
 				if len(targets)+len(playerTargets) >= offensiveSkillTargetLimit(p.Char, skill) {
 					break
 				}
-				if isCombatSummon(candidate) && !candidate.Dead && candidate.HP > 0 &&
-					w.playerCanInteractWithMobAt(p, candidate, now) &&
-					skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
-					w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
+				if !isCombatSummon(candidate) || candidate.Dead || candidate.HP == 0 ||
+					!w.playerCanInteractWithMobAt(p, candidate, now) {
+					continue
+				}
+				if _, _, ok := candidate.attackTile(now, func(x, y uint16) bool {
+					return skillAreaContains(p.X, p.Y, primary.X, primary.Y, x, y, skill, area) &&
+						w.combatLineOfSight(centerX, centerY, x, y)
+				}); ok {
 					targets = append(targets, candidate)
 				}
 			}
@@ -916,7 +927,8 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 	if skillIndex == 97 {
 		x, y := req.TargetX, req.TargetY
 		if len(targets) > 0 {
-			x, y = targets[0].X, targets[0].Y
+			// The cast already reached this mob, so the tile exists.
+			x, y, _ = w.skillMobTile(p, targets[0], req, maxInt(attackRange, skillCastRange(p.Char, skill)), now)
 		} else if len(playerTargets) > 0 {
 			x, y = playerTargets[0].X, playerTargets[0].Y
 		}
@@ -1015,7 +1027,9 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(p.Char), int(curMP))
 		setPlayerCurMP(p.Char, explosionBashRetainedMP(p.Char, curMP))
 		if len(targets) > 0 && targets[0].Def != nil && !immobileStructureFace(targets[0].Def.Equip.Elmo.Index, true) {
-			if nx, ny, ok := w.findForcedPlayerPosition(p, targets[0].X, targets[0].Y, 2, now); ok {
+			// Land at the tile that the cast reached, not at the end of the walk.
+			x, y, _ := w.skillMobTile(p, targets[0], req, maxInt(attackRange, skillCastRange(p.Char, skill)), now)
+			if nx, ny, ok := w.findForcedPlayerPosition(p, x, y, 2, now); ok {
 				clearPublishedPlayerMove(p)
 				p.X, p.Y = nx, ny
 				w.syncPublicPosition(p)

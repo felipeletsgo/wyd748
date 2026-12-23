@@ -159,6 +159,7 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 	accountHistory, _ := registration.(control.AccountHistoryStore)
 	accountNotes, _ := registration.(control.AccountNotesStore)
 	worldReads, _ := source.(control.WorldReadSource)
+	activity, _ := source.(control.ActivitySource)
 	var logReader webadmin.LogReader
 	if cfg.WebAdminLogReaderSocket != "" {
 		logReader = logreader.Client{Path: cfg.WebAdminLogReaderSocket}
@@ -197,7 +198,11 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 		Notices:             notices,
 		Shutdown:            shutdown,
 		AuditStore:          auditStore,
-		Metrics:             control.ReadRuntime,
+		// The read-only pool keeps a slow search away from the game writes.
+		EconomyHistory:    db,
+		Activity:          activity,
+		ActivityRelations: db,
+		Metrics:           control.ReadRuntime,
 		// Login history and staff actions use the writer store like the audit;
 		// saved storage is read through the panel's read-only pool.
 		AccountHistory: accountHistory,

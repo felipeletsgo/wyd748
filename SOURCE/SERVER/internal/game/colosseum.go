@@ -738,7 +738,7 @@ func (w *World) reconcileColosseumPendingCreditsOnAdmission(s *net.Session, p *P
 				}
 			}
 		}
-		id, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+		id, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonColosseum, "credit delivery")}, []*Player{p}, false,
 			func(criticalPersistenceResult) error {
 				if len(p.Account.Chars) != len(proposed.Chars) {
 					return errCriticalPersistenceIdentity
@@ -977,7 +977,7 @@ func (w *World) settleColosseumGroup(c *colosseumRuntime, runID uint64, token st
 		}
 	}
 	var err error
-	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts}, players, false,
+	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, economy: economy(model.EconomyReasonColosseum, "settlement")}, players, false,
 		func(criticalPersistenceResult) error {
 			for _, e := range eligible {
 				e.char.ColosseumElixirCredit = false
@@ -1087,7 +1087,8 @@ func (w *World) decideColosseumCombat(c *colosseumRuntime) bool {
 		}
 	}
 	var err error
-	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, colosseumDecision: true}, players, false,
+	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, colosseumDecision: true,
+		economy: economy(model.EconomyReasonColosseum, "decision")}, players, false,
 		func(criticalPersistenceResult) error { return nil },
 		func(criticalPersistenceResult) error {
 			clearPending()
@@ -1470,7 +1471,8 @@ func (w *World) finalizePublishedColosseumRoster(c *colosseumRuntime, entries []
 		}
 	}
 	var err error
-	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, colosseumDecision: true}, players, false,
+	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, colosseumDecision: true,
+		economy: economy(model.EconomyReasonColosseum, "decision")}, players, false,
 		func(criticalPersistenceResult) error { finish(true); return nil }, nil,
 		func(criticalPersistenceResult) error { finish(false); return nil })
 	if err != nil {

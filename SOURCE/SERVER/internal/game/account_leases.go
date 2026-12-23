@@ -22,7 +22,7 @@ import (
 type accountLeaseStore interface {
 	RegisterGameProcess() (string, error)
 	HeartbeatGameProcess(ctx context.Context, process string) error
-	ClaimAccountLease(account, process string, channel byte, session int64) (string, error)
+	ClaimAccountLease(account, process string, channel byte, session int64, origin store.LeaseOrigin) (string, error)
 	ReleaseAccountLease(account, process string, session int64) error
 	ReconcileAccountLeases(process string, held []string) error
 	ReleaseProcessLeases(process string) error
@@ -38,6 +38,7 @@ var (
 	// errAccountTransferPending refuses a plain login while a durable channel
 	// ticket of the account waits (W9 phase 2).
 	errAccountTransferPending = errors.New("account lease: a channel transfer of the account is pending")
+	errAccountOriginLimit     = errors.New("account lease: the network already uses its account limit")
 	errChannelTicketInvalid   = errors.New("channel ticket is not valid")
 )
 
@@ -46,7 +47,7 @@ type channelTicketStore interface {
 	ReserveChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error
 	ActivateChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error
 	ChannelTicketValid(tokenHash []byte, account string, channel byte) (bool, error)
-	ClaimAccountLeaseWithTicket(account, process string, channel byte, session int64, tokenHash []byte) (int, error)
+	ClaimAccountLeaseWithTicket(account, process string, channel byte, session int64, tokenHash []byte, origin store.LeaseOrigin) (int, error)
 	CancelChannelTicket(tokenHash []byte) error
 }
 
@@ -131,12 +132,15 @@ func (l *AccountLeases) Close() {
 
 // claim runs on a login worker. It returns errAccountLeaseHeld when another
 // live process owns the account.
-func (l *AccountLeases) claim(account string, channel byte, session int64) error {
-	owner, err := l.store.ClaimAccountLease(account, l.process, channel, session)
+func (l *AccountLeases) claim(account string, channel byte, session int64, origin store.LeaseOrigin) error {
+	owner, err := l.store.ClaimAccountLease(account, l.process, channel, session, origin)
 	switch {
 	case errors.Is(err, store.ErrChannelTransferPending):
 		metricAccountLeases.Add("claim_refused", 1)
 		return errAccountTransferPending
+	case errors.Is(err, store.ErrLeaseOriginLimit):
+		metricAccountLeases.Add("origin_limit_refused", 1)
+		return errAccountOriginLimit
 	case err != nil:
 		metricAccountLeases.Add("claim_failed", 1)
 		return err
@@ -150,12 +154,15 @@ func (l *AccountLeases) claim(account string, channel byte, session int64) error
 
 // claimWithTicket consumes a durable channel ticket and claims the lease in
 // one transaction. It returns the ticket's character slot.
-func (l *AccountLeases) claimWithTicket(account string, channel byte, session int64, ticket []byte) (int, error) {
-	slot, err := l.tickets.ClaimAccountLeaseWithTicket(account, l.process, channel, session, ticket)
+func (l *AccountLeases) claimWithTicket(account string, channel byte, session int64, ticket []byte, origin store.LeaseOrigin) (int, error) {
+	slot, err := l.tickets.ClaimAccountLeaseWithTicket(account, l.process, channel, session, ticket, origin)
 	switch {
 	case errors.Is(err, store.ErrChannelTicketInvalid):
 		metricAccountLeases.Add("ticket_refused", 1)
 		return 0, errChannelTicketInvalid
+	case errors.Is(err, store.ErrLeaseOriginLimit):
+		metricAccountLeases.Add("origin_limit_refused", 1)
+		return 0, errAccountOriginLimit
 	case err != nil:
 		metricAccountLeases.Add("claim_failed", 1)
 		return 0, err

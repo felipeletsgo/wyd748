@@ -2864,7 +2864,7 @@ func (w *World) tickItemInstances(now time.Time) {
 		}
 		if isBigCubeInstance(inst) && !hardExpired && !scheduleExpired {
 			if inst.QuizAt.IsZero() && inst.TransitionAt.IsZero() &&
-				inst.ExitAt.IsZero() && inst.Remaining == 0 {
+				inst.ExitAt.IsZero() && inst.Remaining == 0 && inst.State != bigCubeCompleteState {
 				if w.startBigCubeQuestion(inst, now) {
 					// startBigCubeQuestion published the authoritative timer and
 					// question. Re-evaluate it on the next tick, not as an already

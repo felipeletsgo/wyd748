@@ -12,7 +12,11 @@ revision `0x07480009` or later in this release line. The portal advertises
 
 The owner authorized a clean test server without a backup. The database started
 empty at schema v22. Earlier accounts, WYD backups and releases no longer exist on the VPS.
-No rollback release or database copy is available. The daily backup timer is disabled at the owner's request.
+No release before 7.48.209 or database copy is available. The daily backup timer is disabled at the owner's request.
+
+Both channels run a later server build since 05:15 UTC with the [BUG-082](bug-register.md#bug-082--attacks-on-walking-monsters) correction.
+It is a server-only working-tree image on uncommitted source. The earlier image remains available for rollback.
+See the [update receipt](../.agents/research/release-history.md#walking-monster-server-update--2026-12-22).
 
 Gameplay acceptance for 7.48.209 on the VPS remains pending.
 The [release receipt](../.agents/research/release-history.md#patch-48209-beta-reset--2026-12-22)
@@ -80,8 +84,9 @@ The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
-The server installs PostgreSQL schema v22 in an empty database. The startup
-gate rejects legacy schemas before it fences game connections. See
+The active server uses PostgreSQL schema v22. The source uses v25 and is not deployed.
+The first activation of v25 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
+The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
 [v22 candidate evidence](../.agents/research/release-history.md#postgresql-v22-beta-candidate-for-7482).
 
@@ -131,6 +136,7 @@ definition on both channels with 1,000,000 HP and zero attack. See the
 ## Launch readiness
 
 Keep the release in beta until these checks have evidence for the selected candidate.
+The [launch execution plan](launch-plan.md) owns the order and acceptance of the remaining work.
 
 | Acceptance | Evidence still required |
 | --- | --- |

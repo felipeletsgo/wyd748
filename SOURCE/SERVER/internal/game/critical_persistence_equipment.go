@@ -58,7 +58,7 @@ func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint
 	promoted := w.promoteOffhandWeapon(planned.Char)
 	mainWeapon, offhandWeapon := planned.Char.Equip[6], planned.Char.Equip[7]
 	mountItem := planned.Char.Equip[mountSlot]
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonSession, "equipment move")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			*src, *dst = sourceItem, destinationItem
 			if promoted {

@@ -557,7 +557,8 @@ until phase 5 passes.
 #### W9 phase 1 status — account leases (2026-11-01, source only)
 
 Schema v17 adds `game_processes(process, started_at, heartbeat_at)` and
-`account_leases(account_key, process, channel, session, claimed_at)`. Older binaries ignore both
+`account_leases(account_key, process, channel, session, claimed_at)`.
+Schema 23 adds `origin_hash` for the [account limit](../bug-register.md#bug-085--account-limit-applies-to-each-channel). Older binaries ignore both
 tables; the rollback script resets the v17 marker.
 
 - Login: the entry-read worker claims the lease before it reloads the account. A lease of another

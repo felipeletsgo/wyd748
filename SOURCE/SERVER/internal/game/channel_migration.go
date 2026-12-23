@@ -278,7 +278,8 @@ func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTr
 	}
 	if w.criticalWrites != nil {
 		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(p.Account)},
-			character: &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, w.now())}}
+			character: &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, w.now())},
+			economy:   economy(model.EconomyReasonSession, "channel transfer")}
 		if remote != nil {
 			write.channelTicket = remote.activation
 		}

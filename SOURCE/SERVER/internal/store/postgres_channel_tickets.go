@@ -147,8 +147,9 @@ func (s *PostgresStore) ChannelTicketValid(tokenHash []byte, account string, cha
 
 // ClaimAccountLeaseWithTicket consumes the ticket and gives the account lease
 // to this process and session in one transaction. It returns the character
-// slot of the ticket.
-func (s *PostgresStore) ClaimAccountLeaseWithTicket(account, process string, channel byte, session int64, tokenHash []byte) (int, error) {
+// slot of the ticket. The account does not count against its own origin, so a
+// player at the limit can change channel. A refusal keeps the ticket unused.
+func (s *PostgresStore) ClaimAccountLeaseWithTicket(account, process string, channel byte, session int64, tokenHash []byte, origin LeaseOrigin) (int, error) {
 	key, err := postgresAccountKey(account)
 	if err != nil {
 		return 0, err
@@ -174,6 +175,9 @@ func (s *PostgresStore) ClaimAccountLeaseWithTicket(account, process string, cha
 		return 0, err
 	}
 	if _, err := claimAccountLeaseTx(ctx, tx, key, process, channel, session, true); err != nil {
+		return 0, err
+	}
+	if err := s.bindLeaseOriginTx(ctx, tx, key, origin); err != nil {
 		return 0, err
 	}
 	return int(slot), tx.Commit(ctx)

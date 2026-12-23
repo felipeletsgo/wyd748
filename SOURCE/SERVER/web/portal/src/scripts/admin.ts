@@ -15,6 +15,8 @@ import { setupSanctions } from './sanctions';
 import { setupStaffNotices } from './staff-notices';
 import { setupMaintenance } from './maintenance';
 import { setupAuditLog } from './audit-log';
+import { setupEconomyHistory } from './economy-history';
+import { setupPlayerActivity } from './player-activity';
 import { setupRuntimeCharts } from './runtime-charts';
 import { playerFilters } from './player-filters';
 import { setupAccountPage } from './account-page';
@@ -128,6 +130,8 @@ const messages: Record<string, string> = {
   notices_unavailable: 'Notices require the panel integrated with tm.exe.',
   shutdown_unavailable: 'Scheduled maintenance requires the panel integrated with tm.exe.',
   audit_unavailable: 'The audit history could not be read from PostgreSQL. The server log still records every action.',
+  economy_unavailable: 'The item and gold history could not be read from PostgreSQL.',
+  relations_unavailable: 'The network and exchanges of this account could not be read from PostgreSQL.',
   temporarily_unavailable: 'The server is under load, so searches, filters and later pages are paused. The first page stays available; try again shortly.',
   metrics_unavailable: 'Server load history requires the panel integrated with tm.exe.',
   history_unavailable: 'Account history requires the panel integrated with tm.exe and PostgreSQL.',
@@ -195,6 +199,8 @@ const sanctionsPanel = setupSanctions(api, explain, account => { selectAccount(a
 const noticesPanel = setupStaffNotices(api, explain);
 const maintenancePanel = setupMaintenance(api, explain);
 const auditPanel = setupAuditLog(api, explain);
+const economyPanel = setupEconomyHistory(api, explain);
+const activityPanel = setupPlayerActivity(api, explain);
 const runtimePanel = setupRuntimeCharts(api, explain);
 function selectAccount(rawAccount: string, options?: { summary?: AccountSummary; scrollTo?: 'account' | 'sanctions' }) {
   const normalized = rawAccount.trim().toLowerCase();
@@ -349,7 +355,7 @@ function resetSnapshot(clearLogin = false) {
   for (const panel of [
     globalDropPanel, quizPanel, bossesPanel, pvpDoorPanel, recoveryPanel, oxEventPanel,
     colosseumPanel, premiumPanel, npcEditorPanel, moderationPanel, teleportPanel, sanctionsPanel,
-    noticesPanel, maintenancePanel, auditPanel, runtimePanel, accountPanel, storagePanel,
+    noticesPanel, maintenancePanel, auditPanel, economyPanel, activityPanel, runtimePanel, accountPanel, storagePanel,
     logsPanel, worldPanel, instancesPanel, contentPanel,
   ]) {
     try { panel.reset(); } catch { /* isolate one panel reset failure */ }

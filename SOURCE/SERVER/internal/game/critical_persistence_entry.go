@@ -113,7 +113,7 @@ func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool,
 		}
 		return nil
 	}
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{planned.Account}}, []*Player{p}, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{planned.Account}, economy: economy(model.EconomyReasonSession, "character entry")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			// The participant binding intentionally retains selection (Char=nil).
 			// Bind the prepared character list too: the same account/session alone

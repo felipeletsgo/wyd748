@@ -53,7 +53,7 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 	defer pool.Close()
 	ready := make(chan error, 2)
 	for range 2 {
-		go func() { ready <- applyPostgresSchema(ctx, pool) }()
+		go func() { ready <- applyPostgresSchema(ctx, pool, 0) }()
 	}
 	for range 2 {
 		if err := <-ready; err != nil {
@@ -82,13 +82,13 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 	if err := st.SaveGameStateWithInstanceState(nil, state); err != nil {
 		t.Fatalf("save combined game state: %v", err)
 	}
-	if err := applyPostgresSchema(ctx, pool); err != nil {
+	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		t.Fatalf("reapplying current schema failed: %v", err)
 	}
 	if _, err := pool.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES ($1)", postgresSchemaVersion+1); err != nil {
 		t.Fatal(err)
 	}
-	if err := applyPostgresSchema(ctx, pool); err == nil {
+	if err := applyPostgresSchema(ctx, pool, 0); err == nil {
 		t.Fatal("newer schema version was accepted")
 	}
 }
@@ -101,7 +101,7 @@ func TestApplyPostgresSchemaRejectsOldVersionWithoutChangingData(t *testing.T) {
 		INSERT INTO accounts VALUES ('old-account');`); err != nil {
 		t.Fatal(err)
 	}
-	if err := applyPostgresSchema(ctx, pool); err == nil || !strings.Contains(err.Error(), "schema v21") {
+	if err := applyPostgresSchema(ctx, pool, 0); err == nil || !strings.Contains(err.Error(), "schema v21") {
 		t.Fatalf("old schema returned %v", err)
 	}
 	var version, accounts int
@@ -127,7 +127,7 @@ func TestApplyPostgresSchemaReturnsAcquireErrorForClosedPool(t *testing.T) {
 	}
 	pool.Close()
 
-	if err := applyPostgresSchema(context.Background(), pool); err == nil {
+	if err := applyPostgresSchema(context.Background(), pool, 0); err == nil {
 		t.Fatal("schema setup accepted a closed connection pool")
 	}
 }

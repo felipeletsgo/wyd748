@@ -80,7 +80,9 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatal(err)
 	}
 	p.Account.Name, p.Account.Chars[0].Name, p.Account.Chars[0].UID = account, account+"Hero", uid
-	p.Account.PasswordHash = "transfer-test-hash"
+	oldHash := "pbkdf2-sha256$600000$" + strings.Repeat("a", 22) + "$" + strings.Repeat("a", 43)
+	newHash := "pbkdf2-sha256$600000$" + strings.Repeat("b", 22) + "$" + strings.Repeat("b", 43)
+	p.Account.PasswordHash = oldHash
 	p.Account.Chars[0].Gold = 321
 	one.onEnterWorld(source, enterWorldPacket(0))
 	if !p.InWorld {
@@ -104,10 +106,15 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	WithRemoteChannels(2)(one)
 	connectTestChannelArrival(t, one)
 	one.accountSessions = map[string]*gameNet.Session{key: source}
-	if err := one.leases.claim(account, 1, source.ID); err != nil {
+	if err := one.leases.claim(account, 1, source.ID, store.LeaseOrigin{}); err != nil {
 		t.Fatalf("source lease: %v", err)
 	}
 	one.holdAccountLease(source, account, true)
+	// The website changes the password while the player is on channel 1.
+	var changed bool
+	if err := conn.QueryRow(ctx, `SELECT wyd_change_account_password($1,$2,$3)`, key, oldHash, newHash).Scan(&changed); err != nil || !changed {
+		t.Fatalf("password change during the session: %t %v", changed, err)
+	}
 
 	one.requestChannelTransfer(p, "2")
 	if one.remoteTransfers[source] == nil || source.QueuedPacketsForTest() != 0 {
@@ -118,7 +125,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatalf("destination reservation failed: %+v", cmd.channelTicket)
 	}
 	// A plain login of the account is refused while the ticket waits.
-	if err := (&AccountLeases{store: pg, process: targetProcess}).claim(account, 2, 99); err != errAccountTransferPending {
+	if err := (&AccountLeases{store: pg, process: targetProcess}).claim(account, 2, 99, store.LeaseOrigin{}); err != errAccountTransferPending {
 		t.Fatalf("plain login during the transfer: %v", err)
 	}
 	one.onChannelTicketReserved(cmd.s, cmd.channelTicket)
@@ -134,7 +141,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	if valid, err := pg.ChannelTicketValid(reservationHash, account, 2); err != nil || valid {
 		t.Fatalf("ticket before final save: valid=%t err=%v", valid, err)
 	}
-	if _, err := pg.ClaimAccountLeaseWithTicket(account, targetProcess, 2, 99, reservationHash); !errors.Is(err, store.ErrChannelTicketInvalid) {
+	if _, err := pg.ClaimAccountLeaseWithTicket(account, targetProcess, 2, 99, reservationHash, store.LeaseOrigin{}); !errors.Is(err, store.ErrChannelTicketInvalid) {
 		t.Fatalf("target attempted to consume before the final save: %v", err)
 	}
 	before, err := pg.LoadAccount(account)
@@ -181,6 +188,9 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	arrived := two.players[destination]
 	if arrived == nil || !arrived.InWorld || arrived.Char.UID != uid || arrived.Char.Gold != 4321 {
 		t.Fatalf("target did not enter the committed character: %+v", arrived)
+	}
+	if arrived.Account.PasswordHash != newHash {
+		t.Fatal("the transfer restored the password of the source session")
 	}
 	var owner string
 	var session int64

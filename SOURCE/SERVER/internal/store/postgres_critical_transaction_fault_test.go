@@ -136,7 +136,7 @@ func TestCertifiedTransactionPostgresExhaustedSerializationRetries(t *testing.T)
 		_, err := tx.Exec(ctx, `DO $$ BEGIN RAISE EXCEPTION 'injected conflict' USING ERRCODE = '40001'; END $$`)
 		return err
 	})
-	if !IsWriteRejected(err) || attempts != 3 {
+	if !IsWriteRejected(err) || attempts != criticalTxAttempts {
 		t.Fatalf("serialization retries: attempts=%d err=%v", attempts, err)
 	}
 	assertRecovered(t, st, table, "retry")

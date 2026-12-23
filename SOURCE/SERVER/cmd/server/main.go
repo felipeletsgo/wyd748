@@ -380,11 +380,16 @@ func main() {
 		if !cfg.Channel2Enabled {
 			instanceChannel = byte(cfg.ChannelID)
 		}
+		upgradeFrom, err := schemaUpgradeFrom(os.Getenv(schemaUpgradeEnv))
+		if err != nil {
+			log.Fatal(err)
+		}
 		postgresStore, err = store.NewPostgresStore(context.Background(), store.PostgresConfig{
 			URL: databaseURL, MaxConns: int32(cfg.DatabaseMaxConns), GuildsTxtPath: *guildsTxtPath,
 			OperationTimeout:  time.Duration(cfg.CriticalPersistenceTimeoutMS) * time.Millisecond,
 			ReadTimeout:       time.Duration(cfg.DatabaseReadTimeoutMS) * time.Millisecond,
 			FenceGameInstance: true,
+			UpgradeSchemaFrom: upgradeFrom,
 			FenceChannel:      channelProcess(cfg),
 			InstanceChannel:   instanceChannel,
 		})
@@ -476,6 +481,7 @@ func main() {
 	}
 	peerCtx, stopPeers := context.WithCancel(context.Background())
 	defer stopPeers()
+	startMonitors(peerCtx, postgresStore, byte(cfg.ChannelID), os.Getenv)
 	if outbox != nil {
 		if cfg.WebAdminEnabled {
 			go postgresStore.ListenChannelCapacity(peerCtx, func(payload string) { feed.receive(cfg.ChannelPeers, payload, time.Now()) })

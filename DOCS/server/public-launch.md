@@ -776,6 +776,7 @@ Configure [backup retention and monitoring](#backup-retention-and-monitoring) be
 
 Native and Compose captures share the backup lock and publication routine.
 Keep staging and archives on one filesystem that supports hard links.
+Use [point-in-time recovery](#point-in-time-recovery) when a loss of one day is not acceptable.
 Name collisions stop capture without replacing the existing archive or manifest.
 Only a verified pair can update the latest receipt.
 An orderly service stop removes incomplete capture files and preserves any complete pair.
@@ -839,9 +840,177 @@ Use `python3 -B check_backup.py --host <ssh-alias> --identity <file> --restore /
 Use a restricted SSH account with read access to the timer, service status, `status.json` and `offsite-status.json`.
 Route exit code 2 to the on-call operator. Route the next exit code 0 as recovery.
 The check requires active retention for a replica that matches the latest capture.
+With [point-in-time recovery](#verify-and-monitor-recovery), add its two options.
 If the restore used that capture, the independent version digest must also match.
 A `restore.pending` marker indicates an incomplete or failed rehearsal.
 Run the check after the backup and rehearsal windows.
+
+### Point-in-time recovery
+
+`MODERNIZACAO_COMPATIVEL`. The daily dump restores only the moment of its capture.
+This separate path restores any selected time after the first base backup. It does not replace the dump.
+It is off by default. The host does not run it yet.
+
+| Part | Function |
+| --- | --- |
+| [archive-wal.sh](../../tools/deployment/vps/compose/archive-wal.sh) | PostgreSQL copies each WAL segment to a private spool |
+| `wyd-wal.timer` | Each minute, encrypts and uploads the spool, then removes the plaintext |
+| `wyd-base-backup.timer` | Each day, runs `pg_basebackup` and compares each file with the PostgreSQL manifest |
+| [backup_pitr.py](../../tools/deployment/vps/backup_pitr.py) | Program for both timers and for the recovery host |
+
+It uses the age recipients, bucket, owner and compliance retention of the [independent copy](#independent-backup-copy).
+It refuses to run without that configuration. Encrypted local copies stay in `/var/backups/wyd-go/pitr/`.
+
+With `WYD_WAL_ARCHIVE_TIMEOUT=300`, the usual maximum loss is about seven minutes.
+It is the archive timeout, one timer minute and the upload time. An upload failure increases it.
+
+**Retention.** `WYD_PITR_DAYS` sets the local window. The default is 7 days.
+Each base backup removes local files that no time in that window needs.
+`WYD_BACKUP_RETENTION_DAYS` protects the independent objects. Set it to at least the window plus two days.
+The independent account owns the removal of expired objects below `wydgo/pitr/`.
+
+**Disk guard.** `WYD_WAL_RESERVE_MB` is the free space that archiving must leave. The default is 3072 MB.
+Above the reserve, PostgreSQL keeps each segment until the copy succeeds.
+Below the reserve, the archive command drops segments, because a full disk stops the game.
+The database log then shows `WAL ARCHIVE GAP`. Recovery cannot cross a gap. Only a new base backup closes it.
+
+#### Enable recovery
+
+1. Complete the [database backup](#database-backup) and the [independent copy](#independent-backup-copy).
+2. Give the backup role `s3:PutObject`, `s3:PutObjectRetention` and `s3:GetObjectRetention` for `wydgo/pitr/*`.
+3. Check with `df -h` that free space is clearly larger than the reserve plus two database sizes.
+4. Install the programs. `archive-wal.sh` must be beside the Compose file.
+
+```sh
+cd /srv/wyd-go/deployment
+sudo install -d -m 0700 -o 999 -g 999 /srv/wyd-go/compose/wal-spool
+sudo install -m 0644 backup_recovery.py backup_offsite.py backup_pitr.py /usr/local/lib/wyd-go/
+sudo install -m 0755 compose/pitr.sh /usr/local/sbin/wyd-compose-pitr
+sudo install -m 0644 compose/wyd-wal.service compose/wyd-wal.timer \
+  compose/wyd-base-backup.service compose/wyd-base-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+5. Add these lines to `/srv/wyd-go/compose/release.env`:
+
+```text
+WYD_WAL_ARCHIVE=on
+WYD_WAL_ARCHIVE_TIMEOUT=300
+WYD_WAL_RESERVE_MB=3072
+```
+
+6. Get maintenance authority. Stop both channels from the staff panel. The next command restarts PostgreSQL.
+
+```sh
+dc() { sudo docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml "$@"; }
+dc up -d --no-deps --pull never --wait database
+sudo systemctl start wyd-base-backup.service && sudo systemctl enable --now wyd-wal.timer wyd-base-backup.timer
+```
+
+7. Start the channels with the [start command](#channel-stop-restart-and-boot).
+
+This Compose file changes the database service. The first `up` after its installation recreates that container,
+also when archiving stays off. Do it during maintenance.
+
+To disable recovery, set `WYD_WAL_ARCHIVE=off` and `WYD_WAL_ARCHIVE_TIMEOUT=0`. Repeat the `up` command.
+Then disable both timers and remove the monitor options. Do not stop only the timers: the spool would grow to the reserve.
+
+#### Verify and monitor recovery
+
+```sh
+cat /var/lib/wyd-go-backup/pitr-status.json
+sudo journalctl -u wyd-wal.service -u wyd-base-backup.service --since '-1 hour'
+dc exec -T --user postgres database psql -X -d wydgo -c 'SELECT * FROM pg_stat_archiver'
+```
+
+The status time advances only when all these conditions are true:
+
+- The spool is in independent storage and the segments since the last base have no gap.
+- PostgreSQL has no segment that waited more than five minutes.
+- Free disk space is above the reserve.
+- The base belongs to the present cluster and timeline.
+
+Add `--wal-minutes 15 --base-hours 30` to the [monitor command](#backup-retention-and-monitoring).
+A late status, late base or expired retention then gives exit code 2. The service journal shows the cause.
+
+| Journal message | Action |
+| --- | --- |
+| `cannot archive ... WAL files` | Read the database log. Check the spool owner and free space. |
+| `WAL segment ... is missing` | Find the cause. Then start `wyd-base-backup.service`. |
+| `cluster or timeline changed` | Start `wyd-base-backup.service`. |
+| `Free disk space is ...` | Release disk space immediately. Then take a new base backup. |
+
+#### Restore a selected time on another host
+
+Use a host without the production network address. Install Docker, Python 3.12 or later, the AWS CLI v2 and age.
+Use the recovery identity and an AWS role with `s3:ListBucketVersions` and `s3:GetObjectVersion`.
+Reserve the database size plus 16 MB for each WAL segment. One day can have 288 segments or more.
+Use the PostgreSQL image digest of production. Select a time before the damage, with its UTC offset.
+Use `latest` instead of a time after the loss of a host.
+
+```sh
+sudo -i
+umask 077
+target=2026-01-31T18:30:00Z
+image=<production PostgreSQL image digest>
+work=/srv/wyd-restore
+install -d -m 0700 "$work"
+python3 -B backup_pitr.py fetch --bucket <bucket> --owner <account> --target "$target" "$work/store"
+python3 -B backup_pitr.py prepare --target "$target" "$work/store" <identity> "$work/volume"
+chown -R 999:999 "$work/volume"
+docker run --rm --user 999:999 --network none -v "$work/volume:/var/lib/postgresql" "$image" \
+  pg_verifybackup --no-parse-wal /var/lib/postgresql/18/docker
+docker run -d --name wyd-restore --network none -v "$work/volume:/var/lib/postgresql" "$image"
+docker logs -f wyd-restore
+```
+
+Run `fetch` again after an interruption. It keeps verified files. If the bucket has more than one cluster, it lists them.
+Select the cluster with `--system`. The status file of the lost host has this value as `systemId`.
+Recovery is complete when the log shows `archive recovery complete`. `recovery stopping before commit` shows the exact point.
+`recovery ended before configured recovery target was reached` means that no commit after the target exists, or that WAL has a gap.
+Remove `$work/volume`, select an earlier time and run `prepare` again.
+
+Compare the result with the expected state before any use:
+
+```sh
+docker exec -i --user postgres wyd-restore psql -X -v ON_ERROR_STOP=1 -d wydgo <<'SQL'
+SELECT pg_is_in_recovery();
+SELECT max(updated_at) FROM accounts;
+SELECT (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM characters) AS characters,
+       (SELECT count(*) FROM item_instances) AS items;
+SELECT sum(value::text::numeric) AS gold
+FROM accounts, jsonb_path_query(payload, 'strict $.**.gold') AS value;
+SELECT count(*), sum(delta) FROM donate_ledger;
+SQL
+```
+
+`pg_is_in_recovery` must be `f`. Record the target, the last account time, the counts and the elapsed time.
+For a rehearsal, stop here. Remove the container and `$work`. They contain decrypted player data.
+
+To use the result as the production database, prepare the [Compose state](#compose-deployment) on that host first.
+Keep the old host stopped. Two hosts must never accept writes. Then continue as root:
+
+```sh
+docker exec -i --user postgres wyd-restore psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+ALTER SYSTEM RESET restore_command;
+ALTER SYSTEM RESET recovery_target_time;
+ALTER SYSTEM RESET recovery_target_action;
+SQL
+docker stop -t 60 wyd-restore
+dc() { docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml "$@"; }
+dc create database
+docker run --rm --network none -v wyd_database:/target -v "$work/volume/18:/source:ro" --entrypoint sh "$image" -ec \
+  'test ! -e /target/18/docker; install -d -o 999 -g 999 /target/18; cp -a /source/docker /target/18/'
+dc up -d --no-deps --pull never --wait database
+```
+
+The restored roles keep their old passwords. If `private/` has new passwords, set them before starting the channels.
+Use `\password wyd_game` and `\password wyd_player` in `psql` as `postgres`.
+The restored database starts a new timeline. Enable recovery on this host and take a base backup before players connect.
+
+**AUTOMATED TESTED.** On 2026-12-22, `test_backup_pitr.py` restored a selected time and the latest state on Windows.
+It used PostgreSQL 16.16, age 1.2.1 and a simulated bucket. A missing segment stopped the recovery.
+CI repeats this test on Linux with PostgreSQL 18. That run, a real bucket and the VPS remain unverified.
 
 ### Database restore rehearsal
 

@@ -25,6 +25,7 @@ const (
 	outboxStaffKick     = "staff.kick"
 	outboxStaffTeleport = "staff.teleport"
 	outboxStaffMessage  = "staff.message"
+	outboxStaffActivity = "staff.activity"
 	// remoteTeleportWait bounds how long a peer waits for its teleport to
 	// settle before it stops waiting to reply.
 	remoteTeleportWait = 10 * time.Second
@@ -216,6 +217,17 @@ func (w *World) onRemoteStaffRequest(kind string, payload outboxPayload) {
 		}
 		body, _ := json.Marshal(result)
 		w.outbox.reply(payload, outboxPayload{Body: body})
+	case outboxStaffActivity:
+		var account string
+		if json.Unmarshal(payload.Body, &account) != nil || account != "" && !control.ValidAccountKey(account) {
+			return
+		}
+		samples, online := w.activitySamples(account)
+		outbox := w.outbox
+		go func() {
+			body, _ := json.Marshal(scoreActivity(samples, online))
+			outbox.reply(payload, outboxPayload{Body: body})
+		}()
 	case outboxStaffKick:
 		var cmd remoteStaffCommand
 		if json.Unmarshal(payload.Body, &cmd) != nil || cmd.Kick.Validate() != nil {

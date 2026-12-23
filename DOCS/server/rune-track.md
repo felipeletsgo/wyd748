@@ -59,11 +59,29 @@ declare a global client/server release ready.
 - Move ungranted awards to character UID claims at settlement. Deliver each
   independently on the public map. Reserve fallback ground drops, then publish
   them with owner protection after confirmation. For room and deferred drops,
-  start both protection and expiry at publication. Certified rejection retains
-  the claim for retry. Pending claims last for the lifetime of the process.
+  start both protection and expiry at publication.
+
+Choose the rune, ticket and gold of each claim once. The channel's row in
+`instance_channel_state` saves them beside the Hell Gate claims, with a
+`runeTrack` field. Keep the room open until that save commits. A planned
+restart also saves claims that still wait for it.
+
+- One transaction pays the account and removes its claim. After a restart, the
+  server restores only unpaid claims.
+- Deliver one claim at a time, because all claims of a channel share one row.
+- A certified rejection keeps the claim. The delay before a retry increases
+  from 1 to 30 seconds for that character.
+- An unknown commit keeps the claim and reserves the row until a restart. The
+  restart reads the true result. Until then, all other writes of that row wait:
+  claims, Jackpot bets and Nightmare counts. A room with awards stays open.
+- A claim stays on the channel of its room. The character receives it there,
+  on the public map, while it is online and has no pending write or trade.
+- Character deletion retires the claims in the same transaction. A claim blocks
+  Celestial sealing.
 
 The runtime is process-local: registration and encounter progress are not
-restart-resumable. Character, ticket, gold, relocation and reward writes use
+restart-resumable. An award becomes durable at settlement or when the room pays
+it during combat. Character, ticket, gold, relocation and reward writes use
 the existing critical-persistence coordinator. Detached writes keep proposed
 state and packets hidden until confirmation; rejection rolls back for retry,
 and an unknown outcome retains containment instead of issuing another grant.

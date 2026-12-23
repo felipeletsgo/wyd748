@@ -22,6 +22,8 @@ type criticalPersistenceOwner struct {
 	versioned     *World
 	queue         *criticalPersistence
 	continuations map[uint64]*criticalContinuation
+	// groundDrops holds the identities that players put on the ground.
+	groundDrops map[string]struct{}
 }
 
 type criticalContinuation struct {

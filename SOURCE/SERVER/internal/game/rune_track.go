@@ -56,6 +56,7 @@ type runeTrackRuntime struct {
 	PopulationDeferred bool
 	DangerPaused       bool
 	ObjectiveWon       bool
+	RewardsUnsaved     bool
 	Settled            bool
 	Ticks              int
 }
@@ -511,7 +512,7 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 		}
 		inst.State = "combat"
 	}
-	if cycleExpired {
+	if cycleExpired && inst.State != "settling" {
 		combatStarted := inst.State == "combat"
 		inst.State = "settling"
 		if combatStarted && inst.UxmalRoom == 1 {
@@ -543,8 +544,6 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 				}
 			}
 		}
-		inst.RuneTrack.Settled = true
-		inst.HardDeadline = now
 		// A queued kill owns the room key and must resolve before this tick.
 		// The encounter ends here even if an account still needs a durable exit.
 		w.retireItemInstanceEntities(inst)
@@ -552,6 +551,13 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 		clear(inst.MobIDs)
 		clear(inst.NPCIDs)
 		inst.Remaining = 0
+	}
+	if cycleExpired {
+		if inst.RuneTrack.RewardsUnsaved && !w.runeTrackRewardsSaved() {
+			return true
+		}
+		inst.RuneTrack.Settled = true
+		inst.HardDeadline = now
 		return false
 	}
 	populationDue := !now.Before(rt.NextTick)

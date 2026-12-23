@@ -392,7 +392,7 @@ func (w *World) submitEggIncubationHours(p *Player, hours int) {
 	}
 	proposal.Chars[p.CharSlot].Equip[mountSlot] = newEgg
 	next := p.NextEggIncubationTick.Add(time.Duration(hours) * eggIncubationHour)
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposal}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposal}, economy: economy(model.EconomyReasonMount, "egg incubation")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			p.Char.Equip[mountSlot] = newEgg
 			p.NextEggIncubationTick = next

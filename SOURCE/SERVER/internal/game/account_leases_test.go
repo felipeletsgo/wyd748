@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -23,6 +24,7 @@ type fakeLeaseStore struct {
 	owner    string // another process that holds every account
 	claimErr error
 	claims   []leaseCall
+	origins  []store.LeaseOrigin
 	released chan leaseCall
 	held     [][]string
 }
@@ -35,9 +37,10 @@ func (f *fakeLeaseStore) RegisterGameProcess() (string, error)               { r
 func (f *fakeLeaseStore) HeartbeatGameProcess(context.Context, string) error { return nil }
 func (f *fakeLeaseStore) ReleaseProcessLeases(string) error                  { return nil }
 
-func (f *fakeLeaseStore) ClaimAccountLease(account, _ string, _ byte, session int64) (string, error) {
+func (f *fakeLeaseStore) ClaimAccountLease(account, _ string, _ byte, session int64, origin store.LeaseOrigin) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.origins = append(f.origins, origin)
 	f.claims = append(f.claims, leaseCall{account, session})
 	return f.owner, f.claimErr
 }
@@ -114,6 +117,31 @@ func TestLoginLeaseFailureAsksToRetry(t *testing.T) {
 
 // The lease ends with the account claim, but only after the account's
 // critical writes settle; a quarantined account keeps it through reconcile.
+// Four accounts play on the other channel. This channel has no session of the
+// address, so only the shared limit can refuse the login.
+func TestLoginReportsTheAccountLimitOfAllChannels(t *testing.T) {
+	s := newLoginTestSession(5, 8)
+	defer s.Close()
+	st := &loginReloadStore{account: loginTestAccount()}
+	w := loginResultWorld(st, s)
+	w.operational.MaxAuthenticatedClientsPerIP = 4
+	leases := newFakeLeaseStore()
+	leases.claimErr = store.ErrLeaseOriginLimit
+	w.leases = &AccountLeases{store: leases, process: "p1"}
+	w.onLoginResult(s, &loginResult{accountName: "Felipe", account: loginTestAccount()})
+	pkt, ok := s.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel ||
+		!strings.Contains(string(pkt[12:]), "Only 4 game clients") {
+		t.Fatal("the player did not receive the account limit")
+	}
+	if len(leases.origins) != 1 || leases.origins[0].Key == "" || leases.origins[0].Limit != 4 {
+		t.Fatalf("lease origin=%+v", leases.origins)
+	}
+	if st.loads != 0 || w.accountSessions["felipe"] != nil || len(w.authClientsByIP) != 0 {
+		t.Fatal("a refused login read the account or kept a claim")
+	}
+}
+
 func TestAccountLeaseReleaseWaitsForSettledWrites(t *testing.T) {
 	s := newLoginTestSession(6, 64)
 	defer s.Close()

@@ -66,7 +66,7 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 		}
 		return nil
 	}
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts}, participants, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts, economy: economy(model.EconomyReasonGuild, "guild creation")}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err
@@ -200,7 +200,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		}
 		return nil
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts},
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts, economy: economy(model.EconomyReasonGuild, "guild recruitment")},
 		participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {

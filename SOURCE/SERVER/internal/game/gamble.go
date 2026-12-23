@@ -18,8 +18,11 @@ const (
 	gambleJackpotMax = uint32(2_000_000_000)
 	gamblePoolMax    = uint64(4_000_000_000)
 	gambleReelLength = 22
-	gambleSilver100M = uint16(4010)
-	gambleSilver1B   = uint16(4011)
+	// The reels alone return 256% of a bet. With the jackpot contribution, this
+	// forced-loss share returns 94%. A return above 100% creates unlimited gold.
+	gambleNoPrizeChance = 67
+	gambleSilver100M    = uint16(4010)
+	gambleSilver1B      = uint16(4011)
 )
 
 var gambleMultipliers = [...]uint32{
@@ -283,12 +286,8 @@ func (w *World) rollGamble(kind uint32, bet uint32) gambleOutcome {
 }
 
 func (w *World) rollGambleWithJackpot(kind uint32, bet, jackpot uint32) gambleOutcome {
-	noPrizeChance := 50
-	if kind >= 1 {
-		noPrizeChance = 60
-	}
 	var stops [3]byte
-	if w.intn(100) < noPrizeChance {
+	if w.intn(100) < gambleNoPrizeChance {
 		stops = w.noPrizeGambleStops()
 	} else {
 		stops = w.randomGambleStops()

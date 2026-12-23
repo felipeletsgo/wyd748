@@ -125,7 +125,8 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 	if changesAffects || eliteCape {
 		w.recalcPlayer(ch)
 	}
-	write := criticalWrite{character: &criticalCharacterState{uid: ch.UID, state: buildCharState(detached, now)}}
+	write := criticalWrite{character: &criticalCharacterState{uid: ch.UID, state: buildCharState(detached, now)},
+		economy: economy(model.EconomyReasonConsumable, rule.Action)}
 	return w.queueCriticalAccountWrite(p, proposed, write, rule.Action,
 		"Item use could not be saved. Please try again later.", func() {
 			p.Char.Inv = ch.Inv

@@ -81,7 +81,7 @@ func (c ProvisionConfig) normalize() (ProvisionConfig, error) {
 	if !account.ValidPassword(c.BotPassword) {
 		return c, fmt.Errorf("senha dos bots deve ter 4 a 10 caracteres ASCII visiveis")
 	}
-	if c.CombatProfile != "" && c.CombatProfile != CombatProfileFoema {
+	if c.CombatProfile != "" && c.CombatProfile != CombatProfileFoema && c.CombatProfile != CombatProfileTown {
 		return c, fmt.Errorf("unknown load-test combat profile %q", c.CombatProfile)
 	}
 	return c, nil
@@ -164,6 +164,8 @@ func ProvisionBotsFromSource(target, source AccountStore, cfg ProvisionConfig) (
 		}
 		if cfg.CombatProfile == CombatProfileFoema {
 			prepareFoema(&clone.Chars[0])
+		} else if cfg.CombatProfile == CombatProfileTown {
+			prepareTown(clone, i)
 		}
 		if err := target.CreateAccount(clone); err != nil {
 			if isAlreadyExists(err) {

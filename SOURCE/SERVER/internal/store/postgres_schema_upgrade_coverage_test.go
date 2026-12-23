@@ -49,7 +49,7 @@ func TestApplyPostgresSchemaReturnsAdvisoryLockError(t *testing.T) {
 
 	applyCtx, stop := context.WithTimeout(ctx, 5*time.Second)
 	defer stop()
-	err = applyPostgresSchema(applyCtx, pool)
+	err = applyPostgresSchema(applyCtx, pool, 0)
 	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "statement timeout") {
 		t.Fatalf("advisory lock timeout error=%v", err)
 	}

@@ -15,7 +15,7 @@ func (w *World) queueSkillLearning(p *Player, proposed *model.Account, globalSki
 	gold, learned, shortcuts := ch.Gold, ch.LearnedSkill, ch.ShortSkill
 	score, runtime := *ch.Score, *ch.RuntimeScore
 	attackSpeed := ch.RuntimeAttackSpeedPercent
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonSkill, "skill learning")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			p.Char.Gold, p.Char.LearnedSkill, p.Char.ShortSkill = gold, learned, shortcuts
 			*p.Char.Score = score // Keep the retained live score identity.

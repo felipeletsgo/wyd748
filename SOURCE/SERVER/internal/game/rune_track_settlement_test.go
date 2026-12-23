@@ -230,6 +230,15 @@ func TestRuneTrackObjectiveUsesLethalHitBeforeDeadline(t *testing.T) {
 				t.Fatal("confirmed pre-cutoff kill did not award its objective after the cutoff")
 			}
 			w.tickItemInstances(clock.Now())
+			if outcome == "commit" {
+				write := awaitCriticalWrite(t, backend.entered)
+				if inst.RuneTrack.Settled || len(write.accounts) != 0 || len(write.instances.HellGateRewards) != 2 {
+					t.Fatal("room must stay open until both awards are saved")
+				}
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+				w.tickItemInstances(clock.Now())
+			}
 			if !inst.RuneTrack.Settled || (len(w.runeTrackRewards) == 2) != (outcome == "commit") {
 				t.Fatal("settlement should close with awards for the confirmed objective only")
 			}

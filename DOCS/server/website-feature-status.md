@@ -11,6 +11,7 @@ Deployment identities and validation limits are in [current state](../current-st
 | Public navigation/theme | Home, News, Account, Ranking, Guilds, Download; shared modern 7.48-inspired theme | Play and Database are hidden from navigation; their guide/catalogue URLs remain |
 | Registration | Same-origin account creation with Turnstile and durable quotas | Five network attempts/hour is not a verified five-account-per-person limit |
 | Player authentication | Secure session cookie, login/logout, profile, session listing and revoke/revoke-all | Session controls do not replace in-game authority |
+| Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | In source, not deployed. It needs schema v25 and the current privilege script for the [password function](#password-change). Recovery is not implemented |
 | Account characters | Private saved character summaries, attributes, equipment appearance, kingdom, CP, Fame, Gold and experience | Owned slot selectors only; saved/cached state, not a live World mirror |
 | Inventory and Cargo | Private read-only snapshots with item presentation | No website item mutation, withdrawal or trading |
 | Progression advice | Saved-state Arch, Celestial and SubCelestial advice | Advisory only; no web ascension or guaranteed live eligibility |
@@ -128,7 +129,44 @@ reads check account ownership and do not expose internal UIDs. Anonymous private
 reads remain rejected. This describes implemented controls, not a penetration
 test or a guarantee against SQL injection, credential stuffing or DDoS.
 
+## Password change
+
+`EXTENSAO_COORDENADA`. `POST /api/player/v1/password` accepts `currentPassword`,
+`newPassword` and `newPasswordConfirmation` from a signed-in website session.
+The session selects the account. The request requires the exact Origin and the CSRF token.
+
+- New passwords follow the registration rules: 8 to 10 ASCII characters without spaces.
+- The hourly limits equal the login limits, with separate counters for this action.
+  The API also permits eight attempts per minute for each account and network.
+- A success ends the other website sessions of the account. The current session stays open.
+- A sign-in that verified the previous password during the change gets no session.
+- Two concurrent changes have one winner. The other request receives 409.
+- If the database answer is lost, the API reads the stored hash once.
+  Without a confirmation it ends the other sessions and reports an unknown result.
+- The API log records account, outcome and network prefix (`/24` or `/48`).
+  It contains no password, hash, token or full address.
+
+The stored account row is the only authority for the hash. A game save must keep
+the stored hash, because the session holds the hash that it loaded at login.
+The website role changes the hash only through `wyd_change_account_password`.
+Schema v25 contains the function, and each server that opens v25 keeps the stored hash.
+Without the function or its grant, the API answers 503.
+
+**Active game session.** The game stays connected, and autosave, logout and channel
+transfer keep the new password. The next password login uses the new password.
+Character deletion compares the hash in memory. It requires the previous password
+until the player signs in to the game again.
+
+**Accepted limit.** `wyd_player` has `SELECT` on `accounts` and can read every hash.
+The function accepts that hash as proof. A compromised portal process or role credential
+can therefore change the password of any account.
+The database check of the current hash prevents lost updates. It does not authenticate the player.
+Only the API verifies the current password. Protect the role credential as access to all accounts.
+The function still gives no write to items, gold or another account field.
+
 ## Outstanding product-plan features
+
+- Password recovery. It waits for the owner decision about email in the [launch plan](../launch-plan.md#lp-07--password-change-and-recovery).
 
 - Event calendar/registration/results and dedicated competitive rankings.
 - Web marketplace, payments, cash/shop or website-authorized item transfers.

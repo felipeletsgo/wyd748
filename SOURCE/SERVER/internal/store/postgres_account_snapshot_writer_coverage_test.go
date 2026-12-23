@@ -23,6 +23,13 @@ func (tx *accountSnapshotWriterTx) Exec(_ context.Context, query string, args ..
 }
 
 func (tx *accountSnapshotWriterTx) QueryRow(_ context.Context, query string, args ...any) pgx.Row {
+	if strings.Contains(query, "INSERT INTO accounts") {
+		// The upsert returns the previous state only if it changed the row.
+		if _, err := tx.execFunc(query, args...); err != nil {
+			return accountSnapshotWriterRow{err: err}
+		}
+		return accountSnapshotWriterRow{err: pgx.ErrNoRows}
+	}
 	return tx.queryRowFunc(query, args...)
 }
 
@@ -55,7 +62,7 @@ func (rows *accountSnapshotWriterRows) Scan(dest ...any) error {
 	if rows.scanErr != nil {
 		return rows.scanErr
 	}
-	if rows.index == 0 || rows.index > len(rows.items) || len(dest) != 1 {
+	if rows.index == 0 || rows.index > len(rows.items) || len(dest) == 0 {
 		return errors.New("unexpected item row scan")
 	}
 	item := rows.items[rows.index-1]

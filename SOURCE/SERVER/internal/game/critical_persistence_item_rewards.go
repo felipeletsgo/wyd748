@@ -78,7 +78,8 @@ func (w *World) queueItemReward(p *Player, slot byte, rule model.VolatileRule) e
 		}
 		w.recalcPlayer(ch)
 	}
-	return w.queueCriticalAccountMutation(p, proposed, rule.Action,
+	return w.queueCriticalAccountWrite(p, proposed,
+		criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}, rule.Action,
 		"Item use could not be saved. Please try again later.", func() {
 			p.Char.Inv = ch.Inv
 			if mountPos >= 0 {
@@ -105,7 +106,7 @@ func (w *World) queueItemReward(p *Player, slot byte, rule model.VolatileRule) e
 				}
 				p.Session.Send(wire.MessagePanel(w.trFor(p, message)))
 			}
-		}, true)
+		}, true, criticalAccountMutationHooks{})
 }
 
 func (w *World) admitItemReward(p *Player, slot byte, rule model.VolatileRule) {

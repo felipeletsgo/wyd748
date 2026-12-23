@@ -61,7 +61,7 @@ func (s *accountLeaseLifecycleStore) HeartbeatGameProcess(ctx context.Context, _
 	}
 }
 
-func (s *accountLeaseLifecycleStore) ClaimAccountLease(string, string, byte, int64) (string, error) {
+func (s *accountLeaseLifecycleStore) ClaimAccountLease(string, string, byte, int64, store.LeaseOrigin) (string, error) {
 	return s.claimOwner, s.claimErr
 }
 
@@ -94,7 +94,7 @@ func (s *accountLeaseLifecycleStore) ChannelTicketValid([]byte, string, byte) (b
 	return true, nil
 }
 
-func (s *accountLeaseLifecycleStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte) (int, error) {
+func (s *accountLeaseLifecycleStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte, store.LeaseOrigin) (int, error) {
 	return s.ticketSlot, s.ticketErr
 }
 
@@ -245,33 +245,33 @@ func TestAccountLeaseLifecycleTranslatesClaimAndTicketOutcomes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := leases.claim("account", 1, 10); err != nil {
+	if err := leases.claim("account", 1, 10, store.LeaseOrigin{}); err != nil {
 		t.Fatalf("successful claim: %v", err)
 	}
 	backend.claimOwner = "other-process"
-	if err := leases.claim("account", 1, 10); !errors.Is(err, errAccountLeaseHeld) {
+	if err := leases.claim("account", 1, 10, store.LeaseOrigin{}); !errors.Is(err, errAccountLeaseHeld) {
 		t.Fatalf("held claim: %v", err)
 	}
 	backend.claimOwner = ""
 	backend.claimErr = store.ErrChannelTransferPending
-	if err := leases.claim("account", 2, 11); !errors.Is(err, errAccountTransferPending) {
+	if err := leases.claim("account", 2, 11, store.LeaseOrigin{}); !errors.Is(err, errAccountTransferPending) {
 		t.Fatalf("pending transfer claim: %v", err)
 	}
 	backend.claimErr = errors.New("database unavailable")
-	if err := leases.claim("account", 1, 12); err == nil || err.Error() != "database unavailable" {
+	if err := leases.claim("account", 1, 12, store.LeaseOrigin{}); err == nil || err.Error() != "database unavailable" {
 		t.Fatalf("backend claim failure: %v", err)
 	}
 
 	backend.ticketSlot = 3
-	if slot, err := leases.claimWithTicket("account", 2, 13, []byte("valid")); err != nil || slot != 3 {
+	if slot, err := leases.claimWithTicket("account", 2, 13, []byte("valid"), store.LeaseOrigin{}); err != nil || slot != 3 {
 		t.Fatalf("ticket claim slot=%d err=%v", slot, err)
 	}
 	backend.ticketErr = store.ErrChannelTicketInvalid
-	if slot, err := leases.claimWithTicket("account", 2, 14, []byte("invalid")); slot != 0 || !errors.Is(err, errChannelTicketInvalid) {
+	if slot, err := leases.claimWithTicket("account", 2, 14, []byte("invalid"), store.LeaseOrigin{}); slot != 0 || !errors.Is(err, errChannelTicketInvalid) {
 		t.Fatalf("invalid ticket slot=%d err=%v", slot, err)
 	}
 	backend.ticketErr = errors.New("database unavailable")
-	if _, err := leases.claimWithTicket("account", 2, 15, []byte("retry")); err == nil || err.Error() != "database unavailable" {
+	if _, err := leases.claimWithTicket("account", 2, 15, []byte("retry"), store.LeaseOrigin{}); err == nil || err.Error() != "database unavailable" {
 		t.Fatalf("ticket backend failure: %v", err)
 	}
 }

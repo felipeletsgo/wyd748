@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"wydgo/internal/account"
@@ -87,6 +88,7 @@ type Handler struct {
 	loginVerifySlots  chan struct{}
 	registrationSlots chan struct{}
 	registrationLimit registrationLimiter
+	passwordChanges   atomic.Uint64
 	now               func() time.Time
 	rankMu            sync.Mutex
 	rank              []Character
@@ -125,6 +127,7 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("POST /api/player/v1/sessions/revoke", h.revokeSession)
 	h.mux.HandleFunc("POST /api/player/v1/sessions/revoke-all", h.revokeAllSessions)
 	h.mux.HandleFunc("POST /api/player/v1/accounts", h.register)
+	h.mux.HandleFunc("POST /api/player/v1/password", h.changePassword)
 	h.mux.HandleFunc("GET /api/player/v1/profile", h.profile)
 	h.mux.HandleFunc("GET /api/player/v1/characters/{slot}", h.characterDetail)
 	h.mux.HandleFunc("GET /api/player/v1/characters/{slot}/inventory", h.inventory)
@@ -401,6 +404,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { <-h.slots }()
+	changes := h.passwordChanges.Load()
 	a, err := account.Authenticate(h.cfg.Backend, c.Username, c.Password)
 	if errors.Is(err, account.ErrInvalidCredentials) {
 		failure(w, 401, "Invalid username or password")
@@ -413,6 +417,11 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.issue(w, r, a.Name)
 	if !ok {
 		failure(w, 503, "Session capacity reached")
+		return
+	}
+	if h.signInSuperseded(changes, a.Name, a.PasswordHash, s.ID) {
+		w.Header().Del("Set-Cookie")
+		failure(w, 401, "Invalid username or password")
 		return
 	}
 	sessionReply(w, s)

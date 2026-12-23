@@ -129,9 +129,10 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 			if delta := metricSyncPersistenceRejected.Value() - rejectedBefore; delta != 0 || len(w.syncPersistenceRejected) != 0 {
 				t.Fatalf("activated gameplay attempted %d unmigrated inline write(s): %v", delta, w.syncPersistenceRejected)
 			}
-			if w.players[leave.Session] != nil || !stay.PKMode || stay.Char.CP == -3 {
+			// Shutdown can finish before the socket removal that waits behind the logout save.
+			if left := w.players[leave.Session]; left != nil && left.InWorld || !stay.PKMode || stay.Char.CP == -3 {
 				t.Fatalf("activated gameplay: logout=%t PK mode=%t CP=%d",
-					w.players[leave.Session] == nil, stay.PKMode, stay.Char.CP)
+					left == nil || !left.InWorld, stay.PKMode, stay.Char.CP)
 			}
 			return
 		case <-time.After(10 * time.Millisecond):

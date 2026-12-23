@@ -157,7 +157,7 @@ func TestCertifiedSerializableTxAdmissionAndRetryLimit(t *testing.T) {
 			if mode == "begin-failure" {
 				wantAttempts = 1
 			} else if mode == "retry-limit" {
-				wantAttempts, wantCallbacks = 3, 3
+				wantAttempts, wantCallbacks = criticalTxAttempts, criticalTxAttempts
 			}
 			if !IsWriteRejected(err) || attempts != wantAttempts || callbacks != wantCallbacks {
 				t.Fatalf("rejection=%v attempts=%d callbacks=%d", err, attempts, callbacks)

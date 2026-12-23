@@ -41,7 +41,7 @@ func (s *durableLoginTestStore) ChannelTicketValid(hash []byte, account string, 
 	return s.valid, s.ticketErr
 }
 
-func (*durableLoginTestStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte) (int, error) {
+func (*durableLoginTestStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte, store.LeaseOrigin) (int, error) {
 	return 0, nil
 }
 

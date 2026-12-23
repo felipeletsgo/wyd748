@@ -98,6 +98,7 @@ func (w *World) submitCriticalWriteWithRejection(write criticalWrite, participan
 		}
 		bindings[i] = binding
 	}
+	write.economy = w.bindEconomy(write.economy, bindings)
 	checkIdentity := func() error {
 		// No accepted job may settle after World entered maintenance.
 		if w.shutdownErr != nil {
@@ -302,6 +303,7 @@ type criticalDisconnect struct {
 	instancesSaved      bool
 	instanceRowsPending bool
 	admissionErr        error
+	retry               criticalRetry
 }
 
 // Transport/authentication accounting can be released immediately; account,
@@ -340,7 +342,7 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 			delete(w.criticalDisconnects, session)
 			continue
 		}
-		if w.criticalPlayerWriteReserved(player) || retained.admissionErr != nil {
+		if w.criticalPlayerWriteReserved(player) || retained.admissionErr != nil || retained.retry.waiting(w.now()) {
 			continue
 		}
 		if player.PersistencePoisoned && !retained.saved {
@@ -372,7 +374,7 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 			continue
 		}
 		var applyGhostShopHonor func()
-		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(player.Account)}}
+		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(player.Account)}, economy: economy(model.EconomyReasonSession, "disconnect")}
 		if player.InWorld && player.Char != nil {
 			_, atomic := w.criticalWrites.queue.store.(playerStateStore)
 			if !atomic {
@@ -389,7 +391,7 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 				continue
 			}
 		}
-		_, err := w.submitCriticalWriteBound(write, []*Player{player}, true, func(criticalPersistenceResult) error {
+		_, err := w.submitCriticalWriteWithRejection(write, []*Player{player}, true, func(criticalPersistenceResult) error {
 			if w.criticalDisconnects[session] != retained {
 				return errCriticalPersistenceIdentity
 			}
@@ -397,6 +399,22 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 				applyGhostShopHonor()
 			}
 			retained.saved = true
+			retained.settleRetry("final save")
+			return nil
+		}, nil, func(result criticalPersistenceResult) error {
+			if w.criticalDisconnects[session] != retained {
+				return errCriticalPersistenceIdentity
+			}
+			if store.IsAccountLeaseLost(result.err) {
+				// Another owner has loaded the account. Its durable state is
+				// authoritative and this snapshot can never be accepted.
+				player.PersistencePoisoned = true
+				retained.saved, retained.committedRecovery = true, true
+				log.Printf("CRITICAL: [#%d] final save for %q lost its account lease; discarding this session's state: %v",
+					session.ID, player.Account.Name, result.err)
+				return nil
+			}
+			retained.rejectRetry(w.now(), "final save", result.err)
 			return nil
 		})
 		if err != nil && !errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
@@ -480,13 +498,13 @@ func (w *World) queueDisconnectInstanceRows(retained *criticalDisconnect) error 
 			w.clearInstanceDirt(captured)
 			retained.instanceRowsPending = false
 			retained.instancesSaved = true
+			retained.settleRetry("instance membership")
 			return nil
 		}, nil, func(result criticalPersistenceResult) error {
 			// A certified abort leaves membership untouched and allows other
-			// writers to use the row. Retain this session for shutdown.
+			// writers to use the row. Plan the departure again later.
 			retained.instanceRowsPending = false
-			retained.admissionErr = result.err
-			log.Printf("[#%d] disconnect membership write rejected; retaining ownership: %v", session.ID, result.err)
+			retained.rejectRetry(w.now(), "instance membership", result.err)
 			return nil
 		})
 	retained.instanceRowsPending = err == nil

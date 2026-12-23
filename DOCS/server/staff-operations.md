@@ -79,6 +79,8 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 | `server.notice` | Broadcast/schedule notices; message one player |
 | `server.shutdown` | Schedule, reschedule and cancel a maintenance shutdown or restart |
 | `staff.audit.read` | Read the persisted audit history |
+| `staff.economy.read` | Search the item and gold history of any account. No tracked staff file grants it by default |
+| `moderation.activity.read` | Read the [automation evidence](#automation-evidence) of online players. No tracked staff file grants it by default |
 | `content.npc.shop` | Edit active NPC JSON definitions per channel; see [NPC definition management](../protocol/npc-definitions.md) |
 | `game.persistence.recovery` | List quarantined critical writes and request an audited exact-outcome check; see [server operations](operations.md#critical-persistence-operation). No staff file grants it by default |
 
@@ -118,6 +120,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   the player must retry with a fresh snapshot instead of restoring a revoked
   mute or bypassing an in-flight sanction change.
 - Accounts are identified by the canonical lowercase name (1–12 `[a-z0-9]`).
+- For a suspected duplication, follow the [freeze procedure](operations.md#freeze-one-account).
 
 ## Notices and staff messages
 
@@ -391,6 +394,61 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   previous staff session cannot repopulate player/account names, coordinates
   or instance members, overwrite new-session errors, or release the new
   session's in-flight request guard. Terrain image callbacks use the same fence.
+
+## Automation evidence
+
+`MODERNIZACAO_COMPATIVEL`. The server observes the play rhythm of online players. It only records and shows evidence.
+A score never restricts, delays or informs a player, and it never changes a reward.
+
+- Panel section: **Automation evidence**. The capability `moderation.activity.read` protects both endpoints.
+- `GET /api/v1/staff/activity` returns at most 100 online players, highest score first.
+- `GET /api/v1/staff/activity/{account}/relations` returns the network and exchanges of one account.
+
+**Collection.** Each session has a fixed memory block inside the World actor. The block has no names, addresses or packets.
+It ends with the session. The server writes nothing to the database.
+The counters halve at 4096 actions, so old play loses its weight.
+
+**Score.** The score is the sum of the reasons, limited to 100. Review starts at 60.
+A score needs 150 actions and 3 minutes of play. Before that, the state is `collecting`.
+All limits are initial operator values in
+[`activity_score.go`](../../SOURCE/SERVER/internal/game/activity_score.go). They are not native game rules.
+Measure them in the closed beta before any decision uses them.
+
+| Reason | Measurement | Points start | Maximum at | Points |
+| --- | --- | ---: | ---: | ---: |
+| `attacks_while_walking` | Attacks and skills sent more than 750 ms before the walk ends | 10% | 20% | 50 |
+| `attacks_out_of_reach` | Attacks and skills on a mob more than 4 tiles beyond the reach | 10% | 20% | 50 |
+| `steady_intervals` | Largest share of intervals inside 200 ms | 60% | 95% | 20 |
+| `repeated_inputs` | Actions equal to an action at one fixed distance in the sequence | 50% | 90% | 10 |
+| `repeated_routes` | Moves to a remembered destination | 50% | 90% | 10 |
+| `no_pause` | Longest play without a pause of 2 minutes | 2 h | 8 h | 10 |
+
+**Automatic combat.** Timing alone cannot separate a bot from a legitimate player.
+The 7.48 client repeats attacks at a fixed interval and has [automatic combat](../client/combat-control.md).
+The last four reasons are supporting reasons. Together they give 50 points, so they cannot start a review.
+The official client does not attack while it walks, and it walks to a target that is out of reach.
+Only these two measurements can raise a score to the review level. One of them also needs a supporting reason.
+
+**Limits of the evidence.** The score cannot find an external macro that controls the official client.
+It also cannot find a bot that copies the walk and reach rules of the client.
+A bot that stands still and attacks looks like a person who holds the attack. Both stay below review.
+A fast character ends a short walk in less than 750 ms, so its walking attacks are not counted.
+
+**Local measurement, 2026-12-22.** Twelve load-test bots played for 5.5 minutes on a local server.
+Five bots that walked often scored 70 to 72. Two scored 49 and 58.
+Five bots that almost stood still scored 28 to 30.
+Simulated clients scored 24 for a held attack, 31 for ten hours of automatic combat and 0 for irregular play.
+No person played in this measurement.
+
+A low score is not proof of a person, and a high score is not proof of a bot.
+
+**Relations.** They are context and never change a score. Families and internet cafes share one network.
+The query uses `account_leases` for accounts online now on the same network. It shows no address.
+It groups the newest 5000 history events of the account by trade or player shop partner.
+The query cannot relate offline accounts by address, because `account_logins` has no index for that search.
+A dedicated panel database role needs SELECT on `account_leases`, `game_processes` and `game_events`.
+
+**Use.** Follow [Review automation evidence](operations.md#review-automation-evidence).
 
 ## Case notes
 
@@ -753,21 +811,196 @@ reads; and writing a case note re-checks permission right before the write.
 <a id="implementation-plan-wp8--event-outbox-stage-4-measured"></a>
 #### WP8 — event outbox (stage 4, measured)
 
-A single append-only `game_events` table written inside the same critical
-transaction as the change it describes: staff grants/removals, trades, NPC
-shop and a configurable list of rare drops. Premium currency keeps its
-existing `donate_ledger`; `game_events` does not duplicate it. No autosave or
-per-tick rows. It serves:
+Status on 2026-12-22: schema version 24 and all account writes record the history. PostgreSQL tests cover it.
+The staff search is implemented. The retention job is not. A 300-bot run is measured, but real play is not. No release contains this work.
+[LP-04](../launch-plan.md#lp-04--economy-history) owns this work.
 
-- item and gold history by UID (F05) and the event explorer, as a second
-  source in the existing audit viewer next to `staff_audit` and
-  `donate_ledger` (F26);
-- Discord webhooks read by a worker outside the World with backoff and rate
-  limits (F28);
+`game_events` is the only history of items and gold. Do not define a second event table.
+One write adds its events in the transaction that changes the accounts.
+Every durable change of an item or of gold has an event, for each operation and not for a selected list.
+`donate_ledger` stays the authority for Donate. A premium purchase writes the Donate debit there and the new item here.
+
+The table also supplies:
+
+- the item and gold history (F05) and the event explorer, next to `staff_audit` and `donate_ledger` (F26);
+- Discord webhooks, read by a worker outside the World with backoff and rate limits (F28);
 - the source data for analytics rollups (WP10).
 
-Gate: commit latency, WAL growth and critical-write queue impact in a local
-load comparison. If it exceeds the budget it stays off.
+**Derivation.** [`economy_events.go`](../../SOURCE/SERVER/internal/store/economy_events.go) compares the holdings of all accounts of one write.
+No producer writes an event by hand, so a new feature cannot bypass the history.
+Holdings are the equipment, inventory and other celestial form of each character, each sealed character, and Cargo.
+The adapter calls it inside the transaction callback. A serialization retry then compares again.
+The previous items come from `item_instances`. The previous gold comes from `accounts.history_gold`.
+That column holds the gold that the history already explains, and the same statement updates it with the payload.
+A direct payload edit changes neither source. The next write then shows the difference as a `create` or a `gold` event.
+The registration website cannot write events. The first game write of the account records its starter items as `registration`.
+Upgrade 24 fills `history_gold` and adds one `opening` event for each stored item and each gold balance.
+
+**Errors.** The history never repairs or guesses a state.
+
+| Case | Result in production |
+| --- | --- |
+| Missing or unknown reason | The event has the reason `unknown`; a log line for each label and a counter report it |
+| Wrong ground context, for example an object without identity | The change appears as `create` or `destroy`; log and counter |
+| Unreadable first payload of a registered account | The write continues; log and counter |
+| States that contradict each other, for example one identity at two places | The write is a certified rejection; nothing is stored and the player keeps the previous state |
+| Failed INSERT of the events | The whole transaction fails, so neither the save nor its events commit |
+
+A failed INSERT with a PostgreSQL error is a certified rejection. The database keeps the previous state.
+The player command fails with its normal save message. An autosave keeps the live state, logs the rejection and tries again.
+The first successful save then stores the live state and records the complete difference.
+While the cause remains, each economic save fails. If the process ends in that time, the live changes since the last commit are lost.
+The error log reports the cause. The server never continues without history to avoid this case.
+A lost connection during COMMIT follows the unknown-result rules, and is not a history case.
+
+The metrics are `postgres_economy_events_total`, `postgres_economy_unknown_reason_total`,
+`postgres_economy_context_errors_total` and `postgres_economy_rejected_writes_total`.
+
+**Columns.**
+
+| Column | Content |
+| --- | --- |
+| `id`, `created_at` | Order and database time |
+| `operation_id`, `ordinal` | One committed store write and the position of the event in it; unique together |
+| `channel` | Channel that submitted the write; 0 for a tool |
+| `reason`, `detail` | Closed reason and the short label of the operation, for example the recipe or the NPC service |
+| `kind` | What happened to the item or the gold |
+| `account_key`, `character_uid` | Account that owns the change, and its active character |
+| `counterpart` | Other account of a transfer, or `ground` |
+| `location` | Place in the format of `item_instances.location` |
+| `item_uid`, `related_uid` | Changed instance, and the other instance of a split or merge |
+| `item_index`, `effects`, `expires_unix` | Value of the instance after the event, or before its removal |
+| `delta`, `balance_after` | Signed change and result: units of the instance, or total gold of the account |
+
+| Kind | Meaning |
+| --- | --- |
+| `create`, `destroy` | The instance starts or ends with this quantity |
+| `quantity` | The same instance gains or loses units that no other instance explains |
+| `split_out`, `split_in`, `merge_out`, `merge_in` | Units move between two instances with equal attributes |
+| `transfer_out`, `transfer_in` | The instance changes account inside one write |
+| `transform_out`, `transform_in` | The same instance changes its item index |
+| `ground_drop`, `ground_pickup` | The instance leaves an account for the ground, or enters one from it |
+| `ground_expiry`, `ground_lost` | A dropped object expired, or its channel process ended; `delta` is 0 |
+| `attributes` | Refinement, effects, deadline, mount level or mount lives changed; `delta` is 0 |
+| `gold` | The total gold of the account changed |
+| `opening` | Balance at the start of the history or at a retention cut |
+
+These rules hold for each account:
+
+- The sum of `delta` for one item index equals the units that the account owns.
+- The sum of the `gold` events equals the gold of all characters, sealed characters and Cargo.
+- Each `balance_after` equals the previous balance of that instance or account plus `delta`.
+- All split, merge and transfer events of one operation sum to zero.
+
+A new stack is a split only if its source still exists. A replaced identity is a `destroy` and a `create`.
+
+**Reasons.** The set is closed in code. An unknown or missing reason becomes `unknown`.
+A test scans the account writes of the critical coordinator in the game package. It fails if one has no reason.
+The synchronous fallbacks, for example `saveGuildState`, `saveAccountsAtomic` and `saveTradeAccounts`, supply no context.
+Production cannot reach them: the configuration requires a critical worker, and the synchronous gate refuses them during play.
+Only the final save of a shutdown passes that gate. It uses `session`, but an account without an active character uses `unknown`.
+Such an account has no gameplay change after its last commit, so it normally records nothing.
+
+| Reason | Operations |
+| --- | --- |
+| `opening`, `registration` | Start of the history; starter items of a new account |
+| `character_create`, `character_delete`, `session` | Character changes; autosave, logout, channel transfer and final save |
+| `kill`, `pvp`, `quest` | Mob rewards and drops; player death; quest rewards and costs |
+| `instance_entry`, `instance_reward`, `world_event` | Tickets; room rewards; quiz, OX, Rune Track and similar events |
+| `shop_purchase`, `shop_sale`, `npc_service`, `premium` | NPC trade, paid NPC services, premium shop and coins |
+| `trade`, `player_shop` | Exchange between players |
+| `craft`, `consumable`, `skill`, `mount`, `seal`, `stack` | Item use and composition |
+| `ground`, `discard`, `item_expiry` | Drop, pickup and ground end; deletion by the player; end of a timed item |
+| `guild`, `treasury`, `gamble`, `colosseum` | Costs, withdrawals, bets, prizes and credits |
+| `staff`, `maintenance`, `unknown` | Staff action, offline tool, missing reason |
+
+A `session` event that creates units or gold is an anomaly. The [economy audit](operations.md#economy-audit-and-alerts) reports it.
+It also reports `unknown` and each unexplained gain in `trade`, `player_shop` and `stack`.
+
+**Operation context.** The accounts cannot show the reason, the ground object or the active character.
+The producer sets the reason and detail in `criticalWrite`, together with the ground objects that it picks up or drops.
+Shared write helpers take the reason from their operation label in
+[`critical_persistence_economy.go`](../../SOURCE/SERVER/internal/game/critical_persistence_economy.go).
+The coordinator adds the channel and each active character when it copies the accounts for the worker.
+The store creates the operation ID. The coordinator attaches the context to the detached account copies. The live account never holds it, and JSON never contains it.
+The adapters keep their signatures. The account snapshot carries the context to the shared write function.
+The function derives counterpart accounts from the write.
+`detail` is the label of the operation. It does not name the shop, room, guild or city yet.
+
+**Not recorded.**
+
+- A move between slots, equipment, characters, a seal and Cargo of one account. This includes gold deposits.
+- An autosave that changes no item and no gold.
+- HP, food and hunting progress of a mount, and the pause time of a fairy.
+- An ordinary mob drop while it lies on the ground. Its history starts at the pickup.
+- Named character counters, such as fame and Kefra entries. An item that becomes a counter is only a `destroy` or `quantity`.
+- City treasury and jackpot balances. The account side has an event; the shared balance has none.
+
+**Ground objects.** They exist only in the channel process, except a retained Water reward.
+A pickup and a drop belong to the account transaction.
+Expiry writes one `ground_expiry` event for an object that a player dropped. This write is asynchronous.
+At startup, after the process fence, the store writes `ground_lost` for each earlier drop of the channel without a later event.
+This includes an expiry that the ended process did not store. Each dropped identity then has exactly one end.
+A restored Water reward comes from a mob. It has no `ground_drop`, so this rule does not affect it.
+Two pickups of one UID without a drop between them prove a duplication. The economy audit reports this case.
+
+**Idempotency.** The events and the accounts share one COMMIT.
+The [transaction ID](critical-persistence-plan.md#w4-durable-record-decision-2026-11-01) stays the outcome record.
+A committed unknown result contains its events, and an aborted one contains none. Neither is replayed.
+The comparison uses the stored state, so a second application of the same accounts finds no change and adds no event.
+A new attempt after a certified rejection has a new operation ID.
+
+**Protection.** `wyd_game` owns the database and applies the schema. `REVOKE` does not stop an owner.
+The first version therefore prevents accidents only: no code path contains an UPDATE or DELETE of this table.
+The off-host backups are the independent copy.
+Stronger protection needs an administrator step outside the game role:
+
+1. Create a role without login and a separate schema that this role owns.
+2. Move the table to that schema. An owner of `public` can drop any table in `public`.
+3. Grant only SELECT and INSERT to `wyd_game`.
+4. Change the schema contract, which reads one schema and rejects functions and triggers.
+
+The owner of a database can still drop the database. Ownership by another role closes that path too.
+
+**Retention.** The 365-day rule of `staff_audit` does not apply. Delete nothing before the LP-14 measurement.
+Then keep `consumable` quantity events for 90 days and all other events for at least 365 days.
+A cut removes old events and adds one `opening` event with their sum, in one transaction.
+The balance rules then stay valid. A plain delete by date is not allowed.
+Do not partition the table before a measurement needs it.
+
+**Account deletion.** The table has no foreign key, so its events remain.
+A later account with the same name starts with `registration` events. No production code deletes accounts now.
+
+**Staff search.** One read-only endpoint uses the panel pool and pages by descending `id`, with at most 100 events.
+It accepts an item UID, an account, and a time range. A search without UID or account has a maximum range of 24 hours.
+The item search also returns events that name the UID in `related_uid`. This follows a stack through splits and merges.
+The capability `staff.economy.read` protects it. No tracked staff file grants it by default.
+
+- Endpoint: `GET /api/v1/staff/economy/events`. Panel section: **Item and gold history**.
+- Select an account or an item UID in a result to continue the search from it.
+- A time search first finds the first and last `id` of the range with the time index.
+  On 1,000,000 generated rows, this reduced one search from 268 ms to 32 ms.
+- A dedicated panel database role needs SELECT on `game_events`. Without it, the search reports `economy_unavailable`.
+
+**Estimated volume.** These values are assumptions, not measurements.
+
+| Item | Estimate |
+| --- | --- |
+| Active player | 0.1 potion, 0.03 gold reward and 0.03 other change each second |
+| 300 active players | About 48 events/s, or 170,000 rows/h |
+| Storage | About 360 bytes for each row with its indexes, or 60 MB/h |
+| Day at one third of that activity | About 0.5 GB |
+
+A gold reward occurs in one of 19 kills of a mob at level 50 or above. Other kills without a drop add no event.
+Each event accompanies an account write that already exists, so the number of transactions does not increase.
+
+A paired local benchmark on 2026-12-22 used PostgreSQL 16 and one account with 300 items.
+A save without an economic change adds 0 rows, a gold change 1 row, and a potion with gold 2 rows.
+Each save took about 4 to 5 ms with and without the history. The difference is below the noise of that machine.
+This is not a load test. It does not measure 300 players, WAL or table growth.
+
+**Gate.** Compare commit latency, WAL growth, rows per hour and the critical-write queue in a paired local load run at 300 players.
+If the result exceeds the budget, reduce the row size or group potion events. Do not disable the history without an owner decision.
 
 <a id="implementation-plan-wp9--typed-commands-v2-stage-4-after-wp8"></a>
 #### WP9 — typed commands v2 (stage 4, after WP8)

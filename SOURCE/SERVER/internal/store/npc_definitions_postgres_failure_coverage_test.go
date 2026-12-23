@@ -52,7 +52,7 @@ func newIsolatedPostgresStoreForCoverage(t *testing.T) (*PostgresStore, context.
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := applyPostgresSchema(ctx, pool); err != nil {
+	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		t.Fatalf("apply isolated PostgreSQL schema: %v", err)
 	}
 	return newPostgresStore(pool, PostgresConfig{}), ctx

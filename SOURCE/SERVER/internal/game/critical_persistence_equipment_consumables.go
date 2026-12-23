@@ -31,7 +31,7 @@ func (w *World) queueEquipmentConsumable(p *Player, slot byte, req useItemReques
 	var target *model.Item
 	var targetType, targetPos uint32
 	message := ""
-	write := criticalWrite{}
+	write := criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}
 	if rule.Action == "refine_set" {
 		if ch.Score == nil || rule.MortalOnly && !matchesEvolution(ch, "mortal") {
 			return reject("This item is exclusive to Mortals.")

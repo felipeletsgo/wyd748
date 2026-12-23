@@ -70,7 +70,7 @@ func (w *World) submitChaosRecovery(p *Player, now time.Time) error {
 	proposal := accountStateSnapshot(p.Account)
 	newCP := model.ClampCP(int(p.Char.CP) + 1)
 	proposal.Chars[p.CharSlot].CP = newCP
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposal}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposal}, economy: economy(model.EconomyReasonSession, "CP recovery")}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			p.Char.CP = newCP
 			p.NextCPRecovery = now.Add(chaosRecoveryInterval)

@@ -152,7 +152,7 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 		return nil
 	}
 	var beforeVitals partyVitals
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts}, participants, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, economy: economy(model.EconomyReasonConsumable, rule.Action)}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err

@@ -22,7 +22,7 @@ func (w *World) queueGhostShopPurchase(buyer, seller *Player, shop *GhostShop, p
 	buyerAccount, sellerAccount := accountStateSnapshot(buyer.Account), accountStateSnapshot(seller.Account)
 	buyerAccount.Chars[buyer.CharSlot].Inv, buyerAccount.Chars[buyer.CharSlot].Gold = buyerInv, buyerGold
 	sellerAccount.Cargo, sellerAccount.CargoGold = sellerCargo, sellerCargoGold
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{buyerAccount, sellerAccount}},
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{buyerAccount, sellerAccount}, economy: economy(model.EconomyReasonPlayerShop, "ghost shop purchase")},
 		[]*Player{buyer, seller}, false, func(criticalPersistenceResult) error {
 			if seller.GhostShop != shop || w.ghostShops[context.ID] != shop || *shop != context ||
 				buyer.BrowsingGhostShopID != context.ID {

@@ -48,10 +48,10 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	const one, two, nextTwo = "w9fence1", "w9fence2", "w9fence2-next"
 	oldOne, channelTwo := open(1), open(2)
 	oldPID, twoPID := pid(oldOne), pid(channelTwo)
-	if owner, err := channelTwo.ClaimAccountLease(two, *channelTwo.leaseProcess.Load(), 2, 1); err != nil || owner != "" {
+	if owner, err := channelTwo.ClaimAccountLease(two, *channelTwo.leaseProcess.Load(), 2, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("channel 2 lease: owner=%q err=%v", owner, err)
 	}
-	if owner, err := oldOne.ClaimAccountLease(one, *oldOne.leaseProcess.Load(), 1, 1); err != nil || owner != "" {
+	if owner, err := oldOne.ClaimAccountLease(one, *oldOne.leaseProcess.Load(), 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("channel 1 lease: owner=%q err=%v", owner, err)
 	}
 	t.Cleanup(func() {
@@ -87,7 +87,7 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	if err := channelTwo.HeartbeatGameProcess(ctx, *channelTwo.leaseProcess.Load()); err != nil {
 		t.Fatalf("channel 2 process lost its connection: %v", err)
 	}
-	if owner, err := channelTwo.ClaimAccountLease(nextTwo, *channelTwo.leaseProcess.Load(), 2, 8); err != nil || owner != "" {
+	if owner, err := channelTwo.ClaimAccountLease(nextTwo, *channelTwo.leaseProcess.Load(), 2, 8, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("channel 2 could not admit a new account: owner=%q err=%v", owner, err)
 	}
 
@@ -101,7 +101,7 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	if _, err := oldOne.RegisterGameProcess(); err == nil {
 		t.Error("a store registered the same generation again after replacement")
 	}
-	if owner, err := oldOne.ClaimAccountLease(one, oldProcess, 1, 2); !errors.Is(err, ErrGameProcessFenced) {
+	if owner, err := oldOne.ClaimAccountLease(one, oldProcess, 1, 2, LeaseOrigin{}); !errors.Is(err, ErrGameProcessFenced) {
 		t.Errorf("replaced plain claim: owner=%q err=%v", owner, err)
 	}
 	if err := oldOne.ReleaseAccountLease(one, oldProcess, 2); err != nil {
@@ -119,7 +119,7 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	}
 	twoProcess := *channelTwo.leaseProcess.Load()
 	ticket.SourceProcess, ticket.SourceSession = twoProcess, 7
-	if owner, err := channelTwo.ClaimAccountLease(one, twoProcess, 2, ticket.SourceSession); err != nil || owner != "" {
+	if owner, err := channelTwo.ClaimAccountLease(one, twoProcess, 2, ticket.SourceSession, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("peer claim after replacement: owner=%q err=%v", owner, err)
 	}
 	if err := channelTwo.ReserveChannelTicket(ctx, ticket, time.Minute); err != nil {
@@ -128,10 +128,10 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	if err := channelTwo.ActivateChannelTicket(ctx, ticket, time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if slot, err := oldOne.ClaimAccountLeaseWithTicket(one, oldProcess, 1, 3, token); !errors.Is(err, ErrGameProcessFenced) {
+	if slot, err := oldOne.ClaimAccountLeaseWithTicket(one, oldProcess, 1, 3, token, LeaseOrigin{}); !errors.Is(err, ErrGameProcessFenced) {
 		t.Errorf("replaced transfer claim: slot=%d err=%v", slot, err)
 	}
-	if slot, err := newOne.ClaimAccountLeaseWithTicket(one, newProcess, 1, 4, token); err != nil || slot != 2 {
+	if slot, err := newOne.ClaimAccountLeaseWithTicket(one, newProcess, 1, 4, token, LeaseOrigin{}); err != nil || slot != 2 {
 		t.Errorf("replacement could not consume the ticket: slot=%d err=%v", slot, err)
 	}
 	// Check an account without a lease as well as the leased admission paths.
@@ -150,7 +150,7 @@ func TestChannelProcessFencesOnlyItsChannel(t *testing.T) {
 	if err := channelTwo.HeartbeatGameProcess(ctx, twoProcess); err != nil {
 		t.Fatalf("channel 2 could not renew after a temporary interruption: %v", err)
 	}
-	if owner, err := channelTwo.ClaimAccountLease(two, twoProcess, 2, 9); err != nil || owner != "" {
+	if owner, err := channelTwo.ClaimAccountLease(two, twoProcess, 2, 9, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("recovered channel 2 could not claim: owner=%q err=%v", owner, err)
 	}
 }

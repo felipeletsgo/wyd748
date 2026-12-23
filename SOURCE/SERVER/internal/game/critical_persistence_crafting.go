@@ -126,7 +126,7 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		}
 		return nil
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts}, participants, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, economy: economy(model.EconomyReasonCraft, artisan)}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err

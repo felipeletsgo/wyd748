@@ -31,7 +31,7 @@ func TestRemL2SchemaDerivesCanonicalContract(t *testing.T) {
 		"guild_rows", "guild_registry_state",
 		"game_processes", "account_leases",
 		"channel_tickets", "channel_messages",
-		"game_maintenance", "game_maintenance_operations",
+		"game_maintenance", "game_maintenance_operations", "game_events",
 	}
 	if len(contract.Tables) != len(wantTables) {
 		t.Fatalf("derived %d tables, want %d", len(contract.Tables), len(wantTables))
@@ -554,7 +554,7 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 			version:   postgresSchemaVersion,
 			catalog:   cloneObservedCatalog(validCatalog),
 		}
-		if err := applyPostgresSchemaTx(context.Background(), tx); err != nil {
+		if err := applyPostgresSchemaTx(context.Background(), tx, 0); err != nil {
 			t.Fatalf("matching installed schema rejected: %v", err)
 		}
 		if !tx.committed {
@@ -573,7 +573,7 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 			version:   postgresSchemaVersion,
 			catalog:   broken,
 		}
-		err := applyPostgresSchemaTx(context.Background(), tx)
+		err := applyPostgresSchemaTx(context.Background(), tx, 0)
 		if !errors.Is(err, ErrPostgresSchemaIncompatible) || !strings.Contains(err.Error(), `missing table "donate_ledger"`) {
 			t.Fatalf("unexpected error for incomplete installed schema: %v", err)
 		}
@@ -591,8 +591,8 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 			version:   postgresSchemaVersion - 1,
 			catalog:   cloneObservedCatalog(validCatalog),
 		}
-		err := applyPostgresSchemaTx(context.Background(), tx)
-		if err == nil || errors.Is(err, ErrPostgresSchemaIncompatible) || !strings.Contains(err.Error(), "schema v21") {
+		err := applyPostgresSchemaTx(context.Background(), tx, 0)
+		if err == nil || errors.Is(err, ErrPostgresSchemaIncompatible) || !strings.Contains(err.Error(), fmt.Sprintf("authorize the upgrade from v%d", postgresSchemaVersion-1)) {
 			t.Fatalf("unexpected version mismatch error: %v", err)
 		}
 		if tx.committed || tx.catalogQueries != 0 {
@@ -605,7 +605,7 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 			installed:    false,
 			freshCatalog: cloneObservedCatalog(validCatalog),
 		}
-		if err := applyPostgresSchemaTx(context.Background(), tx); err != nil {
+		if err := applyPostgresSchemaTx(context.Background(), tx, 0); err != nil {
 			t.Fatalf("fresh matching schema rejected: %v", err)
 		}
 		if !tx.committed {
@@ -614,8 +614,9 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 		if tx.catalogQueries != 5 {
 			t.Fatalf("fresh install ran %d catalog queries, want 5", tx.catalogQueries)
 		}
-		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+1 {
-			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+1)
+		// Lock, canonical DDL, password function and version row.
+		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+2 {
+			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+2)
 		}
 	})
 
@@ -626,7 +627,7 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 			installed:    false,
 			freshCatalog: broken,
 		}
-		err := applyPostgresSchemaTx(context.Background(), tx)
+		err := applyPostgresSchemaTx(context.Background(), tx, 0)
 		if !errors.Is(err, ErrPostgresSchemaIncompatible) || !strings.Contains(err.Error(), `missing portal view "player_public_guilds"`) {
 			t.Fatalf("unexpected fresh mismatch error: %v", err)
 		}
@@ -673,7 +674,7 @@ func TestRemL2SchemaRejectsIncompleteSchemaBeforeFencingOrWorkerStartup(t *testi
 			fenceCalled := false
 			workerStarted := false
 			err := runPostgresStoreStartup(
-				func() error { return applyPostgresSchemaTx(context.Background(), tx) },
+				func() error { return applyPostgresSchemaTx(context.Background(), tx, 0) },
 				func() error {
 					fenceCalled = true
 					return nil
@@ -704,7 +705,7 @@ func TestRemL2SchemaRejectsIncompleteSchemaBeforeFencingOrWorkerStartup(t *testi
 	if err := runPostgresStoreStartup(
 		func() error {
 			order = append(order, "schema")
-			return applyPostgresSchemaTx(context.Background(), tx)
+			return applyPostgresSchemaTx(context.Background(), tx, 0)
 		},
 		func() error {
 			order = append(order, "fence")

@@ -63,6 +63,25 @@ jobs:
       - name: Validate research records
         run: python3 .agents/skills/wyd-client748-research/scripts/validate_research.py
 
+  recovery:
+    name: Point-in-time recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Restore a selected time with PostgreSQL 18 and age
+        # The Debian release differs from production because this one supplies Python 3.12 or later.
+        shell: bash
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" postgres:18-trixie bash -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends age python3
+            runuser -u postgres -- env WYD_TEST_PG_BIN=/usr/lib/postgresql/18/bin \
+              python3 -B -m unittest discover -v -s /repo/tools/deployment/tests -p test_backup_pitr.py
+          ' 2>&1 | tee "$RUNNER_TEMP/recovery.log"
+          grep 'RECOVERED_TO_TIME PostgreSQL 18' "$RUNNER_TEMP/recovery.log"
+
   go:
     name: Go validation
     runs-on: ubuntu-latest
@@ -73,7 +92,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        # Production uses this major version. The dump and restore below use its client tools.
+        image: postgres:18-bookworm
         env:
           POSTGRES_USER: wydgo
           POSTGRES_PASSWORD: wydgo
@@ -139,6 +159,13 @@ jobs:
 
       - name: Test store with race detector
         run: go test -race -count=1 ./internal/store
+
+      - name: Test economy and critical persistence with race detector
+        # The complete test above already runs the default economy seeds.
+        env:
+          WYD_ECONOMY_SEEDS: 1
+          WYD_ECONOMY_STEPS: 2000
+        run: go test -race -count=1 -run '^(TestEconomy|TestCritical|TestDeferred)' ./internal/game
 
       - name: Vet server
         run: go vet ./...

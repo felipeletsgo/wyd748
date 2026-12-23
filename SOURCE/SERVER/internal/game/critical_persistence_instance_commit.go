@@ -99,7 +99,7 @@ func (w *World) commitInstanceMutation(operation string, accounts []*model.Accou
 		}
 		return plan.check(w)
 	}
-	write := criticalWrite{accounts: proposals, instances: snapshot, instanceKeys: plan.keyed(w)}
+	write := criticalWrite{accounts: proposals, instances: snapshot, instanceKeys: plan.keyed(w), economy: economyOf(operation)}
 	apply := func(result criticalPersistenceResult) error {
 		if result.err != nil {
 			return result.err

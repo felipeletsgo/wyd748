@@ -20,7 +20,7 @@ func TestChannelTicketMethodsRejectEmptyAccountsBeforeStorage(t *testing.T) {
 	if valid, err := st.ChannelTicketValid(token, "  ", 2); err != nil || valid {
 		t.Fatalf("ChannelTicketValid(empty account) = (%t, %v), want (false, nil)", valid, err)
 	}
-	if _, err := st.ClaimAccountLeaseWithTicket("  ", "target", 2, 1, token); err == nil {
+	if _, err := st.ClaimAccountLeaseWithTicket("  ", "target", 2, 1, token, LeaseOrigin{}); err == nil {
 		t.Fatal("ClaimAccountLeaseWithTicket accepted an empty account")
 	}
 }
@@ -40,7 +40,7 @@ func TestChannelTicketMethodsReportClosedPoolFailures(t *testing.T) {
 	if valid, err := st.ChannelTicketValid(token, account, 2); err == nil || valid {
 		t.Fatalf("ChannelTicketValid(closed pool) = (%t, %v), want error", valid, err)
 	}
-	if _, err := st.ClaimAccountLeaseWithTicket(account, "target", 2, 1, token); err == nil {
+	if _, err := st.ClaimAccountLeaseWithTicket(account, "target", 2, 1, token, LeaseOrigin{}); err == nil {
 		t.Fatal("ClaimAccountLeaseWithTicket accepted a closed pool")
 	}
 	if err := st.CancelChannelTicket(token); err == nil {

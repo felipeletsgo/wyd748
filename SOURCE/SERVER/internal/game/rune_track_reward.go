@@ -1,19 +1,88 @@
 package game
 
 import (
+	"errors"
 	"log"
+	"maps"
 	"reflect"
+	"slices"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
 // A settled room can close before an eligible character can take the award.
-// The World holds those awards by character UID for the lifetime of the process.
+// The World holds those awards by character UID. The globals row of the channel
+// saves them, and the transaction that pays one removes it from that row.
+// An award never changes after creation.
 type runeTrackReward struct {
 	items [2]model.Item
 	gold  uint32
+}
+
+// appendRuneTrackClaims adds the unpaid awards to the claims of the globals row.
+func (w *World) appendRuneTrackClaims(claims []model.HellGateRewardClaim) []model.HellGateRewardClaim {
+	for _, uid := range slices.Sorted(maps.Keys(w.runeTrackRewards)) {
+		for _, reward := range w.runeTrackRewards[uid] {
+			saved := &model.RuneTrackReward{Gold: reward.gold}
+			for _, item := range reward.items {
+				if item.Index != 0 {
+					saved.Items = append(saved.Items, item)
+				}
+			}
+			claims = append(claims, model.HellGateRewardClaim{CharacterUID: uid, RuneTrack: saved})
+		}
+	}
+	return claims
+}
+
+// restoreRuneTrackClaims takes the Rune Track awards and returns the others.
+func (w *World) restoreRuneTrackClaims(claims []model.HellGateRewardClaim) []model.HellGateRewardClaim {
+	var others []model.HellGateRewardClaim
+	for _, claim := range claims {
+		if claim.RuneTrack == nil {
+			others = append(others, claim)
+			continue
+		}
+		reward := &runeTrackReward{gold: claim.RuneTrack.Gold}
+		copy(reward.items[:], claim.RuneTrack.Items)
+		w.addRuneTrackReward(claim.CharacterUID, reward)
+	}
+	return others
+}
+
+func (w *World) addRuneTrackReward(uid string, reward *runeTrackReward) {
+	if w.runeTrackRewards == nil {
+		w.runeTrackRewards = make(map[string][]*runeTrackReward)
+	}
+	w.runeTrackRewards[uid] = append(w.runeTrackRewards[uid], reward)
+}
+
+// removeRuneTrackReward drops the oldest award of one character.
+func (w *World) removeRuneTrackReward(uid string) {
+	if rest := w.runeTrackRewards[uid][1:]; len(rest) != 0 {
+		w.runeTrackRewards[uid] = rest
+	} else {
+		delete(w.runeTrackRewards, uid)
+	}
+}
+
+// runeTrackRewardsSaved reports that the globals row holds every chosen award.
+// Otherwise it starts the save. A rejected save stays dirty for the next tick.
+func (w *World) runeTrackRewardsSaved() bool {
+	if w.criticalWrites == nil {
+		w.flushInstanceStateIfDirty()
+	}
+	version, dirty := w.instanceDirtyRuntimes[""]
+	if dirty && w.criticalWrites != nil && !w.criticalInstanceRuntimeReserved("") {
+		if err := w.queueHellGateRewardCheckpoint("", version); err != nil &&
+			!errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) {
+			log.Printf("Rune Track awards wait for a save: %v", err)
+		}
+	}
+	return !dirty
 }
 
 func (w *World) retainRuneTrackRewards(inst *ItemInstance, party *runeTrackParty) {
@@ -31,25 +100,26 @@ func (w *World) retainRuneTrackRewards(inst *ItemInstance, party *runeTrackParty
 				setItemSanc(&reward.items[1], config.TicketNextSanc[inst.UxmalRoom])
 			}
 		}
-		if w.runeTrackRewards == nil {
-			w.runeTrackRewards = make(map[string][]*runeTrackReward)
-		}
-		uid := member.Char.UID
-		w.runeTrackRewards[uid] = append(w.runeTrackRewards[uid], reward)
+		w.addRuneTrackReward(member.Char.UID, reward)
+		inst.RuneTrack.RewardsUnsaved = true
+		w.markInstanceGlobalsDirty()
 	}
 	party.PendingReward = false
 }
 
 func (w *World) deliverRuneTrackRewards(now time.Time) {
-	if len(w.runeTrackRewards) == 0 || now.Before(w.nextRuneTrackReward) || w.shuttingDown {
+	if w.shuttingDown {
 		return
 	}
-	w.nextRuneTrackReward = now.Add(time.Second)
 	for uid, pending := range w.runeTrackRewards {
+		// Every claim is in one row, so one award is in progress at a time.
+		if w.criticalInstanceRuntimeReserved("") {
+			return
+		}
 		p := w.playersByCharacterUID[uid]
 		if p == nil || p.Char == nil || p.Char.UID != uid || w.runeTrackPlayer(runeTrackRef(p)) != p ||
 			p.Account == nil || p.Session == nil || p.Session.IsClosed() || w.gameplaySpaceForPlayer(p) != "" ||
-			w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) {
+			w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) || p.runeTrackRetry.waiting(uid, now) {
 			continue
 		}
 		w.deliverRuneTrackReward(p, uid, pending[0])
@@ -83,6 +153,7 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 			drop.criticalDrop = 0
 			w.unregisterGroundItem(drop)
 		}
+		p.runeTrackRetry.postpone(uid, w.now())
 	}
 	for _, descriptor := range reward.items {
 		if descriptor.Index == 0 {
@@ -121,21 +192,18 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 		return nil
 	}
 	publish := func() {
-		claims := w.runeTrackRewards[uid]
-		if len(claims) == 1 {
-			delete(w.runeTrackRewards, uid)
-		} else {
-			claims[0] = nil
-			w.runeTrackRewards[uid] = claims[1:]
-		}
+		p.runeTrackRetry = claimRetry{}
 		if accountCarryOrGoldChanged(before, proposal) {
 			w.closeTradeContext(p, "Rune Track reward")
 		}
 		w.publishRuneDrops(drops)
 		w.publishRuneReward(p, &before.Chars[p.CharSlot], drops)
 	}
+	claims := w.runeTrackRewards[uid]
+	w.removeRuneTrackReward(uid)
 	if w.criticalWrites == nil {
-		if err := w.saveAccountsAtomic(proposal); err != nil {
+		if err := w.saveAccountsAndInstanceState(proposal); err != nil {
+			w.runeTrackRewards[uid] = claims
 			release()
 			log.Printf("Rune Track deferred reward: %v", err)
 			return
@@ -144,7 +212,10 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 		publish()
 		return
 	}
-	write := criticalWrite{accounts: []*model.Account{proposal}}
+	write := criticalWrite{accounts: []*model.Account{proposal}, instances: w.instanceStateSnapshot(),
+		instanceKeys: []store.InstanceParticipant{{Channel: w.instanceRowChannel()}},
+		economy:      economy(model.EconomyReasonWorldEvent, "Rune Track reward")}
+	w.runeTrackRewards[uid] = claims // unpaid until the commit is known
 	_, err := w.submitCriticalSharedWriteWithRejection(write, []*Player{p}, func(criticalPersistenceResult) error {
 		if err := check(); err != nil {
 			return err
@@ -152,6 +223,7 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 		if !installAccountInPlace(p.Account, proposal) {
 			return errCriticalPersistenceIdentity
 		}
+		w.removeRuneTrackReward(uid)
 		return nil
 	}, func(criticalPersistenceResult) error {
 		publish()

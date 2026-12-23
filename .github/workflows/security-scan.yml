@@ -1,0 +1,68 @@
+name: Security scan
+
+# A failure in the fuzz job prints the new input. Record it in the bug register.
+# To repeat it, save the input in the printed testdata/fuzz path and run the target.
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+    inputs:
+      fuzz_time:
+        description: Time for each fuzz target
+        required: false
+        default: 5m
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    name: Known Go vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: SOURCE/SERVER/go.mod
+          cache-dependency-path: SOURCE/SERVER/go.sum
+      - name: Run govulncheck
+        working-directory: SOURCE/SERVER
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  fuzz:
+    name: Fuzz targets
+    runs-on: ubuntu-latest
+    # The instrumented build of internal/game needs more than 2 GB and can take a long time.
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: SOURCE/SERVER/go.mod
+          cache-dependency-path: SOURCE/SERVER/go.sum
+      - name: Run each fuzz target
+        working-directory: SOURCE/SERVER
+        shell: bash
+        env:
+          FUZZ_TIME: ${{ inputs.fuzz_time || '5m' }}
+        # Reverse order runs the small wire package before internal/game.
+        run: |
+          count=0
+          failed=0
+          while IFS=: read -r file declaration; do
+            target=${declaration#func }
+            count=$((count + 1))
+            echo "fuzz target: $target"
+            go test -run '^$' -fuzz "^$target\$" -fuzztime "$FUZZ_TIME" "$(dirname "$file")" < /dev/null || failed=1
+          done < <(grep -rHoE '^func Fuzz[A-Za-z0-9_]+' --include='*_test.go' . | sort -r)
+          echo "fuzz targets: $count"
+          [[ "$count" -gt 0 && "$failed" == 0 ]]
+      - name: Print new failing inputs
+        if: failure()
+        working-directory: SOURCE/SERVER
+        run: find . -path '*/testdata/fuzz/*' -type f -print -exec cat {} \;

@@ -43,7 +43,8 @@ class BackupMonitorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(monitor, "read_host", side_effect=read_host):
             path = Path(folder) / "restore.json"
             path.write_text(json.dumps(restore), encoding="utf-8")
-            args = SimpleNamespace(host="fixture", identity="fixture", restore=path, backup_hours=3, restore_hours=24)
+            args = SimpleNamespace(host="fixture", identity="fixture", restore=path, backup_hours=3, restore_hours=24,
+                                   wal_minutes=None, base_hours=None)
             with self.assertRaisesRegex(FileNotFoundError, "missing independent"):
                 monitor.check(args)
             argv = ["check_backup.py", "--host", args.host, "--identity", args.identity, "--restore", str(path),
@@ -65,6 +66,17 @@ class BackupMonitorTests(unittest.TestCase):
             with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(monitor.main(), 0)
                 self.assertIn(capture["archive"], output.getvalue())
+            state = dict(at=now.isoformat(), through="000000010000000000000009",
+                         base=dict(at=point.isoformat(), retainUntil=independent["retainUntil"]))
+            stale = (now - timedelta(minutes=20)).isoformat()
+            for change, message in ((dict(at=stale), "WAL archive outside"),
+                                    (dict(base=dict(state["base"], at=(now - timedelta(hours=31)).isoformat())), "base backup outside"),
+                                    (dict(base=dict(state["base"], retainUntil=stale)), "retention"), ({}, None)):
+                remote["cat /var/lib/wyd-go-backup/pitr-status.json"] = dict(state, **change)
+                with (patch.object(sys, "argv", [*argv, "--wal-minutes", "15", "--base-hours", "30"]),
+                      redirect_stdout(io.StringIO()) as output):
+                    self.assertEqual(monitor.main(), 2 if message else 0)
+                self.assertIn(message or "WAL through 000000010000000000000009", output.getvalue())
             older_point = point - timedelta(hours=4)
             older = dict(restore, archive=older_point.strftime("wydgo-%Y%m%dT%H%M%SZ.dump"), replicaSha256="e" * 64)
             path.write_text(json.dumps(older), encoding="utf-8")

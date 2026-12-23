@@ -1,0 +1,16 @@
+<section id="activity" class="panel staff-ops-panel" aria-labelledby="activity-title">
+  <div class="players-heading">
+    <div><span class="eyebrow">OBSERVATION ONLY</span><h2 id="activity-title">Automation evidence</h2></div>
+    <form id="activity-form" class="search-form">
+      <label class="sr-only" for="activity-account">Account</label>
+      <input id="activity-account" maxlength="12" pattern="[a-zA-Z0-9]{0,12}" placeholder="Account (empty: all)" />
+      <button class="button subtle" type="submit">Read online players</button>
+    </form>
+  </div>
+  <p class="muted">A score is a reason to look, not a proof. It never restricts a player. The client has automatic combat, so steady attacks alone are normal play.</p>
+  <p id="activity-status" class="account-directory-status" role="status" aria-live="polite">No query has been made.</p>
+  <div class="table-scroll"><table><thead><tr><th>PLAYER</th><th>SCORE</th><th>REASONS</th><th>INTERVALS</th><th>SAMPLE</th><th>RELATIONS</th></tr></thead><tbody id="activity-rows"><tr><td colspan="6" class="empty">No query has been made.</td></tr></tbody></table></div>
+  <h3 id="activity-relations-title">Network and exchanges</h3>
+  <p id="activity-relations-status" class="muted" role="status" aria-live="polite">Select an account in the list.</p>
+  <div class="table-scroll"><table><thead><tr><th>OTHER ACCOUNT</th><th>EXCHANGES</th><th>ITEMS IN / OUT</th><th>GOLD IN / OUT</th><th>LAST</th></tr></thead><tbody id="activity-relations-rows"><tr><td colspan="5" class="empty">No account selected.</td></tr></tbody></table></div>
+</section>

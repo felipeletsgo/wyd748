@@ -55,7 +55,10 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 		slot = changed[0]
 		item = character.Inv[slot]
 	}
-	write := criticalWrite{accounts: []*model.Account{proposed}}
+	write := criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonGround, "pickup")}
+	if g.Item.UID != "" {
+		write.economy.Picked = economyGround(p, g.Item)
+	}
 	var water *criticalInstanceDeparture
 	if g.waterRewardRuntime != "" {
 		if w.criticalInstanceRuntimeReserved(g.waterRewardRuntime) {
@@ -103,6 +106,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 			}
 			// No actor command can interleave removal with persistence acknowledgement.
 			g.criticalPickup = 0
+			w.forgetGroundDrop(context.Item.UID)
 			w.publishItemRemove(g)
 			w.unregisterGroundItem(g)
 			if !p.Session.IsClosed() {
@@ -196,12 +200,15 @@ func (w *World) queueGroundDrop(p *Player, g *GroundItem, req dropItemRequest, i
 		}
 		return nil
 	}
-	operation, err = w.submitCriticalSharedWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p},
+	reason := economy(model.EconomyReasonGround, "drop")
+	reason.Dropped = economyGround(p, item)
+	operation, err = w.submitCriticalSharedWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: reason}, []*Player{p},
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err
 			}
 			*playerSlotOf(p, req.srcType, req.srcPos) = model.Item{}
+			w.noteGroundDrop(item.UID)
 			g.criticalDrop = 0
 			if g.OwnerUID != "" {
 				g.deferProtectionStart = true

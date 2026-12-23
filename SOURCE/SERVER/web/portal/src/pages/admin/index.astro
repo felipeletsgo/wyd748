@@ -19,6 +19,8 @@ import Sanctions from '../../components/Sanctions.astro';
 import StaffNotices from '../../components/StaffNotices.astro';
 import Maintenance from '../../components/Maintenance.astro';
 import AuditLog from '../../components/AuditLog.astro';
+import EconomyHistory from '../../components/EconomyHistory.astro';
+import PlayerActivity from '../../components/PlayerActivity.astro';
 import RuntimeCharts from '../../components/RuntimeCharts.astro';
 import AccountPage from '../../components/AccountPage.astro';
 import ServerLogs from '../../components/ServerLogs.astro';
@@ -55,6 +57,8 @@ import ContentIndex from '../../components/ContentIndex.astro';
           <a class="nav-link" href="#maintenance"><span aria-hidden="true">⏻</span> Maintenance</a>
           <a class="nav-link" href="#logs"><span aria-hidden="true">⌸</span> Server logs</a>
           <a class="nav-link" href="#audit"><span aria-hidden="true">☰</span> Audit history</a>
+          <a class="nav-link" href="#economy"><span aria-hidden="true">⇄</span> Item and gold history</a>
+          <a class="nav-link" href="#activity"><span aria-hidden="true">◷</span> Automation evidence</a>
           <a class="nav-link" href="#events"><span aria-hidden="true">✦</span> Events</a>
           <a class="nav-link" href="#quiz"><span aria-hidden="true">?</span> Math quiz</a>
           <a class="nav-link" href="#bosses"><span aria-hidden="true">♜</span> Bosses</a>
@@ -149,6 +153,8 @@ import ContentIndex from '../../components/ContentIndex.astro';
             <Maintenance />
             <ServerLogs />
             <AuditLog />
+            <EconomyHistory />
+            <PlayerActivity />
             <AccountCreate />
             <GlobalDrop />
             <Quiz />

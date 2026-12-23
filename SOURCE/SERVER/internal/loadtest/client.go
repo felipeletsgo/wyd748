@@ -31,18 +31,20 @@ type RunConfig struct {
 	CombatProfile    string
 	// SourceIPBase optionally binds each player cohort to a consecutive IPv4
 	// address. This lets local tests exercise per-IP admission limits.
-	SourceIPBase   string
-	BotCount       int
-	AccountPrefix  string
-	Password       string
-	Ramp           time.Duration
-	Duration       time.Duration
-	Skill          int
-	AttackInterval time.Duration
-	MovePercent    int
-	RouteMaxSteps  int
-	SpawnX         uint16
-	SpawnY         uint16
+	SourceIPBase  string
+	BotCount      int
+	AccountPrefix string
+	// CharacterPrefix lets a town bot find its trade partner by name.
+	CharacterPrefix string
+	Password        string
+	Ramp            time.Duration
+	Duration        time.Duration
+	Skill           int
+	AttackInterval  time.Duration
+	MovePercent     int
+	RouteMaxSteps   int
+	SpawnX          uint16
+	SpawnY          uint16
 	// IntegrityProbes are the expected asset bytes in the server manifest.
 	// Test clients use them to answer the server's 7.48 integrity challenge.
 	IntegrityProbes []model.ClientIntegrityProbe
@@ -79,6 +81,7 @@ type RunReport struct {
 	Endpoints             []EndpointReport
 	Locations             []LocationReport `json:",omitempty"`
 	Combat                *CombatReport    `json:",omitempty"`
+	Town                  *TownReport      `json:",omitempty"`
 	Timeline              RunTimeline
 	WorldLatency          *WorldLatencyReport `json:",omitempty"`
 }
@@ -148,6 +151,7 @@ type loadCounters struct {
 	physicalRequests      atomic.Int64
 	buffRequests          atomic.Int64
 	healRequests          atomic.Int64
+	town                  townCounters
 }
 
 func (c *loadCounters) recordEntryStats(score []byte) {
@@ -301,6 +305,7 @@ type bot struct {
 	maxHP                  atomic.Uint32
 	currentMP              atomic.Uint32
 	combat                 foemaCombat
+	town                   *town
 }
 
 type targetPosition struct {
@@ -359,6 +364,8 @@ func RunBots(ctx context.Context, cfg RunConfig, logger *log.Logger) RunReport {
 		routingGroup := cohort
 		if cfg.LocationSize > 0 {
 			routingGroup = loadtestPlayerCohort(i, cfg.LocationSize)
+		} else if cfg.CombatProfile == CombatProfileTown {
+			routingGroup = loadtestPlayerCohort(i, townGroupSize)
 		}
 		endpointIndex := loadtestEndpointIndex(routingGroup, len(endpoints))
 		endpoint := endpoints[endpointIndex]
@@ -393,6 +400,9 @@ func RunBots(ctx context.Context, cfg RunConfig, logger *log.Logger) RunReport {
 				config: botConfig, index: i, localIP: localIP, endpoint: endpoint, counters: counters,
 				entered: make(chan struct{}), targets: make(map[uint16]targetPosition),
 				rng: mathrand.New(mathrand.NewSource(int64(i) * 7919)),
+			}
+			if cfg.CombatProfile == CombatProfileTown {
+				b.town = newTown()
 			}
 			if err := b.run(ctx); err != nil {
 				counters.errors.Add(1)
@@ -436,6 +446,7 @@ func RunBots(ctx context.Context, cfg RunConfig, logger *log.Logger) RunReport {
 		Endpoints:     endpointReports(endpoints),
 		Locations:     counters.locationReports(),
 		Combat:        counters.combatReport(cfg.CombatProfile),
+		Town:          counters.townReport(cfg.CombatProfile),
 		Timeline: RunTimeline{
 			StartedAt: started.UTC(), StoppedAt: stopped.UTC(),
 			AllBotsStartedAt: counters.allBotsStartedAt.Load(),
@@ -621,6 +632,12 @@ func (b *bot) readLoop(ctx context.Context) error {
 		b.counters.packets.Add(1)
 		b.counters.bytesRecv.Add(int64(len(pkt)))
 		h := wire.ParseHeader(pkt)
+		if b.town != nil {
+			b.town.read(b, pkt)
+			if err := b.answerTown(pkt); err != nil {
+				return err
+			}
+		}
 		switch h.Type {
 		case wire.OpCharList:
 			if err := b.send(characterLoginPacket(0)); err != nil {
@@ -758,6 +775,13 @@ func (b *bot) activityLoop(ctx context.Context) error {
 		case <-attack.C:
 			now := time.Now()
 			b.advancePredictedMovement(now)
+			if b.town != nil {
+				if err := b.townAction(now); err != nil {
+					return err
+				}
+				attack.Reset(attackInterval)
+				continue
+			}
 			send := b.sendAttack
 			if b.config.CombatProfile == CombatProfileFoema {
 				send = func() (bool, error) { return b.foemaAction(now) }
@@ -775,11 +799,17 @@ func (b *bot) activityLoop(ctx context.Context) error {
 }
 
 func (b *bot) sendMove() (bool, error) {
+	if b.townBusy() {
+		return false, nil
+	}
 	now := time.Now()
 	b.moveMu.Lock()
 	b.advancePredictedMovementLocked(now)
 	x, y := uint16(b.predictedX.Load()), uint16(b.predictedY.Load())
 	_, target := b.nearestTarget()
+	if b.town != nil {
+		target = b.townGoal()
+	}
 	if target.x == 0 || target.y == 0 || (targetPosition{x: x, y: y}) == target {
 		b.moveMu.Unlock()
 		// Do not invent a random route without a visible target: it only

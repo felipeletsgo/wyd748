@@ -227,6 +227,7 @@ func (w *World) queuePremiumPurchase(p *Player, entry store.PremiumCatalogEntry,
 	}}
 	_, err = w.submitCriticalWriteWithRejection(criticalWrite{
 		accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{ledger: ledger, catalogVersion: req.CatalogVersion},
+		economy: economy(model.EconomyReasonPremium, "premium purchase"),
 	}, []*Player{p}, false, func(criticalPersistenceResult) error {
 		p.Char.Inv[dst], p.Account.Donate = bought, balance
 		if !p.Session.IsClosed() {
@@ -305,6 +306,7 @@ func (w *World) admitDonateCoin(p *Player, slot byte, rule model.VolatileRule) {
 	}}
 	_, err := w.submitCriticalWriteWithRejection(criticalWrite{
 		accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{ledger: ledger},
+		economy: economy(model.EconomyReasonPremium, "premium coin"),
 	}, []*Player{p}, false, func(criticalPersistenceResult) error {
 		p.Char.Inv[slot], p.Account.Donate = remaining, balance
 		if !s.IsClosed() {
@@ -458,6 +460,7 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		}
 		writeID, err := w.submitCriticalWriteWithRejection(criticalWrite{
 			accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{credits: ids, ledger: ledger},
+			economy: economy(model.EconomyReasonPremium, "premium credit"),
 		}, []*Player{p}, false, func(criticalPersistenceResult) error {
 			release()
 			p.Account.Donate = balance

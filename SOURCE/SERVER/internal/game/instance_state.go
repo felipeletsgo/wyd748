@@ -53,7 +53,7 @@ func (w *World) instanceRowsSnapshotForActions(now time.Time, keys map[string]ui
 				snapshot.NightmarePartyRuns[key] = count
 			}
 		}
-		snapshot.HellGateRewards = append([]model.HellGateRewardClaim(nil), w.hellGateRewards...)
+		snapshot.HellGateRewards = w.appendRuneTrackClaims(append([]model.HellGateRewardClaim(nil), w.hellGateRewards...))
 		snapshot.GambleJackpot, snapshot.GamblePool = w.gambleJackpot, w.gamblePool
 	}
 	appendRuntime := func(runtimeID string, inst *ItemInstance) {
@@ -431,7 +431,7 @@ func (w *World) restoreInstanceState() error {
 	w.gambleJackpot = min(snapshot.GambleJackpot, gambleJackpotMax)
 	w.gamblePool = min(snapshot.GamblePool, gamblePoolMax)
 	now := w.now()
-	w.hellGateRewards = append([]model.HellGateRewardClaim(nil), snapshot.HellGateRewards...)
+	w.hellGateRewards = w.restoreRuneTrackClaims(snapshot.HellGateRewards)
 	for _, saved := range snapshot.Instances {
 		if saved.RuntimeID == "" || saved.ConfigID == "" {
 			continue

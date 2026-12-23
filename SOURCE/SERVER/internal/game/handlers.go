@@ -2368,6 +2368,26 @@ func acceptClientSkill(p *Player, pkt []byte, skillIndex int, now time.Time) boo
 	return true
 }
 
+// Reasons a physical attack receives no response. Keep this a closed set.
+const (
+	attackDiscardSettling       = "settling"
+	attackDiscardDead           = "attacker_dead"
+	attackDiscardCadence        = "cadence"
+	attackDiscardTargetMissing  = "target_missing"
+	attackDiscardTargetDenied   = "target_denied"
+	attackDiscardTargetPosition = "target_position"
+	attackDiscardRange          = "range"
+	attackDiscardLineOfSight    = "line_of_sight"
+)
+
+func (w *World) discardPhysicalAttack(p *Player, req skillCastRequest, reason string) {
+	if isLearnedClassSkill(p.Char, req.Skill) {
+		return
+	}
+	metricPhysicalAttackDiscards.Add(reason, 1)
+	w.gameplayLogf("discard", "[#%d] discarded physical attack target=%d reason=%s", p.Session.ID, req.TargetID, reason)
+}
+
 // onAttack: 0x39D/0x367/0x39E. The packet nominates TargetID only.
 // The server resolves existence, gameplay space, distance, terrain,
 // line of sight, and other requirements before applying damage.
@@ -2397,6 +2417,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		}
 	}
 	if w.criticalPlayerReserved(p) {
+		w.discardPhysicalAttack(p, req, attackDiscardSettling)
 		return
 	}
 	// Reserve the entire reward set before consuming attack/skill clocks or
@@ -2404,9 +2425,11 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	targetMob, secondaryMob := w.mobByID(req.TargetID), w.mobByID(req.SecondaryTargetID)
 	if (targetMob != nil || secondaryMob != nil) &&
 		w.criticalKillParticipantsReserved(p, targetMob, secondaryMob) {
+		w.discardPhysicalAttack(p, req, attackDiscardSettling)
 		return
 	}
 	if playerCurHP(p.Char) == 0 && !(req.Skill == 99 && specialSkillLearned(p.Char, 99)) {
+		w.discardPhysicalAttack(p, req, attackDiscardDead)
 		return
 	}
 	now := w.now()
@@ -2433,6 +2456,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	attackClock, clockOK := validateClientAttackClock(p, pkt, now)
 	if !clockOK {
 		metricPhysicalAttackRejected.Add(1)
+		w.discardPhysicalAttack(p, req, attackDiscardCadence)
 		return
 	}
 	// TargetID is at @44 in compact 7.48. Client-supplied damage,
@@ -2444,15 +2468,27 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	m := w.mobByID(req.TargetID)
 	if m == nil {
 		target := w.playerByID(req.TargetID)
+		if target == nil {
+			w.discardPhysicalAttack(p, req, attackDiscardTargetMissing)
+			return
+		}
 		if !w.canInitiatePvP(p, target) || target == p || !target.InWorld || target.Char == nil ||
 			playerCurHP(target.Char) == 0 || sameSupportGroup(p, target) ||
-			!w.playersShareGameplaySpace(p, target) ||
-			chebyshev(p.X, p.Y, target.X, target.Y) > maxRange ||
-			!w.combatLineOfSight(p.X, p.Y, target.X, target.Y) {
+			!w.playersShareGameplaySpace(p, target) {
+			w.discardPhysicalAttack(p, req, attackDiscardTargetDenied)
+			return
+		}
+		if chebyshev(p.X, p.Y, target.X, target.Y) > maxRange {
+			w.discardPhysicalAttack(p, req, attackDiscardRange)
+			return
+		}
+		if !w.combatLineOfSight(p.X, p.Y, target.X, target.Y) {
+			w.discardPhysicalAttack(p, req, attackDiscardLineOfSight)
 			return
 		}
 		if req.TargetX != 0 && req.TargetY != 0 &&
 			chebyshev(req.TargetX, req.TargetY, target.X, target.Y) > 1 {
+			w.discardPhysicalAttack(p, req, attackDiscardTargetPosition)
 			return
 		}
 		commitClientAttackClock(p, attackClock, now)
@@ -2532,12 +2568,13 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		})
 		return
 	}
-	if m == nil || !w.playerCanInteractWithMobAt(p, m, now) ||
-		chebyshev(p.X, p.Y, m.X, m.Y) > maxRange ||
-		!w.combatLineOfSight(p.X, p.Y, m.X, m.Y) {
+	if !w.playerCanInteractWithMobAt(p, m, now) {
+		w.discardPhysicalAttack(p, req, attackDiscardTargetDenied)
 		return
 	}
-	if req.TargetX != 0 && req.TargetY != 0 && chebyshev(req.TargetX, req.TargetY, m.X, m.Y) > 1 {
+	hitX, hitY, reason := w.physicalMobReach(p, m, req, maxRange, now)
+	if reason != "" {
+		w.discardPhysicalAttack(p, req, reason)
 		return
 	}
 	commitClientAttackClock(p, attackClock, now)
@@ -2554,7 +2591,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	if !hit.Hit {
 		secondary := ironSpearSecondaryResult{}
 		if ironSpearEligible {
-			secondary = w.applyHuntressIronSpearSecondary(p, req, m.ID, m.X, m.Y,
+			secondary = w.applyHuntressIronSpearSecondary(p, req, m.ID, hitX, hitY,
 				hit.Double, hit.Critical, now)
 		}
 		w.settlePhysicalAttack(p, nil, false, physicalMobHit{}, secondary, now, func(committed bool) {
@@ -2592,7 +2629,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	w.stageMobDamage(&reactions, m, oldHP, p.ID, dmg)
 	secondary := ironSpearSecondaryResult{}
 	if ironSpearEligible && hit.Flank == 0 {
-		secondary = w.applyHuntressIronSpearSecondary(p, req, m.ID, m.X, m.Y,
+		secondary = w.applyHuntressIronSpearSecondary(p, req, m.ID, hitX, hitY,
 			hit.Double, hit.Critical, now)
 	}
 	// 0x181 updates the bar; only 0x39D triggers animation and
@@ -2722,21 +2759,26 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 	// Select one authorized neighbour on the server; a client nomination is
 	// neither required nor trusted. Stable ID order prevents map-order changes.
 	id := uint16(0)
+	reachable := func(x, y uint16) bool {
+		return ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, x, y) &&
+			w.combatLineOfSight(attacker.X, attacker.Y, x, y)
+	}
 	if attacker != nil && attacker.Char != nil {
-		eligible := func(candidateID, x, y uint16) bool {
-			return candidateID != primaryID && candidateID != attacker.ID &&
-				ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, x, y) &&
-				w.combatLineOfSight(attacker.X, attacker.Y, x, y) && (id == 0 || candidateID < id)
+		eligible := func(candidateID uint16) bool {
+			return candidateID != primaryID && candidateID != attacker.ID && (id == 0 || candidateID < id)
 		}
-		for _, m := range w.nearbyMobs(primaryX, primaryY, 1) {
-			if !m.Dead && m.HP > 0 && w.playerCanInteractWithMobAt(attacker, m, now) && eligible(m.ID, m.X, m.Y) {
+		for _, m := range w.nearbyMobs(primaryX, primaryY, 1+mobTrailReach) {
+			if m.Dead || m.HP == 0 || !eligible(m.ID) || !w.playerCanInteractWithMobAt(attacker, m, now) {
+				continue
+			}
+			if _, _, ok := m.attackTile(now, reachable); ok {
 				id = m.ID
 			}
 		}
 		for _, p := range w.nearbyWorldPlayers(primaryX, primaryY, 1) {
 			if p.Char != nil && p.InWorld && playerCurHP(p.Char) > 0 &&
 				!w.criticalPlayerReserved(p) && w.playersShareGameplaySpace(attacker, p) &&
-				w.canInitiatePvP(attacker, p) && !sameSupportGroup(attacker, p) && eligible(p.ID, p.X, p.Y) {
+				w.canInitiatePvP(attacker, p) && !sameSupportGroup(attacker, p) && eligible(p.ID) && reachable(p.X, p.Y) {
 				id = p.ID
 			}
 		}
@@ -2747,9 +2789,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 	}
 
 	if m := w.mobByID(id); m != nil {
-		if w.criticalKillParticipantsReserved(attacker, m) || m.Dead || m.HP == 0 || !w.playerCanInteractWithMobAt(attacker, m, now) ||
-			!ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, m.X, m.Y) ||
-			!w.combatLineOfSight(attacker.X, attacker.Y, m.X, m.Y) {
+		if w.criticalKillParticipantsReserved(attacker, m) {
 			return ironSpearSecondaryResult{}
 		}
 		w.setMobRetaliationTarget(m, attacker.ID)

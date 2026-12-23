@@ -93,7 +93,10 @@ func (plan *criticalInstanceDeparture) computeScope() criticalInstanceScope {
 		}
 	}
 	delete(scope.runtimes, "")
-	scope.globals = !equalInstanceGlobals(before, proposed)
+	// Rune Track claims stay live: a room can add one during any write. Only
+	// the operation that removes a claim installs that change.
+	scope.globals = !equalInstanceGlobals(before, proposed) ||
+		!maps.EqualFunc(before.runeTrackRewards, proposed.runeTrackRewards, slices.Equal[[]*runeTrackReward])
 	return scope
 }
 

@@ -2,13 +2,11 @@ package game
 
 import (
 	"context"
-	"os"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
@@ -19,30 +17,18 @@ type runeTrackPostgresStore struct {
 	rejectNext atomic.Bool
 }
 
-func (s *runeTrackPostgresStore) SaveCriticalAccounts(accounts ...*model.Account) error {
+func (s *runeTrackPostgresStore) SaveCriticalInstanceRows(state *model.InstanceStateSnapshot,
+	keys []store.InstanceParticipant, accounts ...*model.Account) error {
 	if s.rejectNext.Swap(false) {
 		// Force a real item-ledger conflict after the account update starts.
 		accounts[0].Chars[0].Inv[0] = s.foreign
 	}
-	return s.PostgresStore.SaveCriticalAccounts(accounts...)
+	return s.PostgresStore.SaveCriticalInstanceRows(state, keys, accounts...)
 }
 
 func TestRuneTrackSettlementKeepsDeferredRewardPostgres(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
-	}
 	ctx := context.Background()
-	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pg.Close)
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close(ctx) })
+	pg, conn := newIsolatedAccountStoreWithConn(t) // this test writes the row of channel 1
 	w, leader, member, _, clock := runeTrackTestWorld(t)
 	for _, p := range []*Player{leader, member} {
 		uid, err := model.NewCharacterUID()
@@ -52,12 +38,6 @@ func TestRuneTrackSettlementKeepsDeferredRewardPostgres(t *testing.T) {
 		p.Account.Name, p.Account.PasswordHash = "rt"+uid[:9], "rune-track-test-hash"
 		p.Char.Name, p.Char.UID = "RT"+uid[:9], uid
 		w.indexPlayerCharacter(p)
-		key := p.Account.Name
-		t.Cleanup(func() {
-			if _, err := conn.Exec(ctx, `DELETE FROM accounts WHERE name_key=$1`, key); err != nil {
-				t.Error(err)
-			}
-		})
 	}
 	inst := enterRuneTrack(t, w, leader, clock, 0)
 	clock.Advance(31 * time.Second)
@@ -105,7 +85,9 @@ func TestRuneTrackSettlementKeepsDeferredRewardPostgres(t *testing.T) {
 	inst.RuneTrack.Parties[0].PendingReward = true
 	clock.Advance(inst.RuneTrack.Start.Add(runeTrackDuration).Sub(clock.Now()))
 	w.tickItemInstances(clock.Now())
-	acknowledge()
+	acknowledge() // the awards
+	w.tickItemInstances(clock.Now())
+	acknowledge() // the member's exit
 	if !inst.RuneTrack.Settled || len(inst.MobIDs) != 0 || len(inst.RuneTrack.Generators) != 0 ||
 		!slices.Equal(inst.MemberIDs, []uint16{leader.ID}) || w.playerRuntimeInstanceID(member.ID) != "" {
 		t.Fatal("busy leader delayed the other member's exit or room teardown")

@@ -6,12 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"wydgo/internal/account"
@@ -167,6 +169,9 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		}
 	}
 
+	testRegistrationColumns(t, ctx, db, *a)
+	testRestrictedPrivileges(t, ctx, owner)
+
 	verifyConcurrentRegistration(t, db, *a, "RacePlayer")
 
 	uid, err := model.NewCharacterUID()
@@ -189,6 +194,7 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	testProgressionSchemaReopen(t, owner, ownerURL)
+	testRestrictedPasswordChange(t, ctx, writer, owner, db, a)
 	testSavedPublicGuildsDatabase(t, ctx, writer, owner, db)
 	if _, err := account.Authenticate(db, "WebPlayer", "Safe1234"); err != nil {
 		t.Fatal(err)
@@ -464,4 +470,65 @@ func verifyConcurrentRegistration(t *testing.T, db *Database, seed model.Account
 		t.Fatalf("duplicate race: successes=%d duplicates=%d", successes.Load(), duplicates.Load())
 	}
 	t.Logf("concurrent insert: successes=%d duplicates=%d", successes.Load(), duplicates.Load())
+}
+
+// Each column of accounts needs a rule in the registration trigger or a reason
+// to have none. The two timestamps have no effect on the game or its history.
+func testRegistrationColumns(t *testing.T, ctx context.Context, db *Database, a model.Account) {
+	t.Helper()
+	a.Name, a.Cargo = "BadPlayer", [model.MaxCargo]model.Item{}
+	payload, err := json.Marshal(&a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for column, value := range map[string]string{"version": "2", "history_gold": "1000"} {
+		_, err := db.pool.Exec(ctx, "INSERT INTO accounts(name_key,payload,"+column+") VALUES('badplayer',$1::jsonb,"+value+")", string(payload))
+		var pgerr *pgconn.PgError
+		if !errors.As(err, &pgerr) || pgerr.Code != "23514" {
+			t.Errorf("the registration role selected %s: %v", column, err)
+		}
+	}
+	rows, err := db.pool.Query(ctx, `SELECT attname::text FROM pg_attribute WHERE attrelid='accounts'::regclass AND attnum>0 AND NOT attisdropped ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	slices.Sort(columns)
+	if want := []string{"created_at", "history_gold", "name_key", "payload", "updated_at", "version"}; err != nil || !slices.Equal(columns, want) {
+		t.Errorf("columns of accounts=%v, the registration rules cover %v: %v", columns, want, err)
+	}
+}
+
+// testRestrictedPrivileges compares every right of the role with the
+// documented set, so a new table or definer function cannot open by accident.
+func testRestrictedPrivileges(t *testing.T, ctx context.Context, owner *pgxpool.Pool) {
+	t.Helper()
+	rows, err := owner.Query(ctx, `
+		SELECT c.relname || ' ' || p.name FROM pg_class c
+			CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p(name)
+			WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p','v','m','f')
+				AND CASE WHEN p.name IN ('SELECT','INSERT','UPDATE','REFERENCES')
+					THEN has_any_column_privilege('wyd_player',c.oid,p.name) ELSE has_table_privilege('wyd_player',c.oid,p.name) END
+		UNION ALL SELECT c.relname || ' SEQUENCE' FROM pg_class c
+			WHERE c.relnamespace='public'::regnamespace
+				AND CASE WHEN c.relkind='S' THEN has_sequence_privilege('wyd_player',c.oid,'USAGE,SELECT,UPDATE') END
+		UNION ALL SELECT f.proname || ' DEFINER' FROM pg_proc f
+			WHERE f.pronamespace='public'::regnamespace AND f.prosecdef AND has_function_privilege('wyd_player',f.oid,'EXECUTE')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	granted, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(granted)
+	want := []string{
+		"accounts INSERT", "accounts SELECT",
+		"player_character_progression SELECT", "player_guild_mark_targets SELECT", "player_public_guilds SELECT",
+		"web_auth_limits DELETE", "web_auth_limits INSERT", "web_auth_limits SELECT", "web_auth_limits UPDATE",
+		"wyd_change_account_password DEFINER",
+	}
+	if !slices.Equal(granted, want) {
+		t.Errorf("rights of wyd_player=%v, want %v", granted, want)
+	}
 }

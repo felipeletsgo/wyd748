@@ -25,14 +25,17 @@ func (w *World) queueTrade(a, b *Player, aInv, bInv [model.MaxCarry]model.Item, 
 		return err
 	}
 	rejected := w.rejectDetachedProposal("trade", "Save failed. The inventory was not changed.", w.resendInventory, a, b)
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{aAccount, bAccount}}, []*Player{a, b}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{aAccount, bAccount}, economy: economy(model.EconomyReasonTrade, "player trade")}, []*Player{a, b}, false,
 		func(criticalPersistenceResult) error {
 			// Identity binding protects accounts/characters; this separately binds
 			// the shared trade context before either economic result is installed.
 			if a.Trade != aTrade || b.Trade != bTrade || *aTrade != aOffer || *bTrade != bOffer {
 				return errCriticalPersistenceIdentity
 			}
+			aBefore, bBefore := a.Char.Inv, b.Char.Inv
 			a.Char.Inv, b.Char.Inv = aCopy.Char.Inv, bCopy.Char.Inv
+			w.dropRetargetedItemPackets(a, aBefore)
+			w.dropRetargetedItemPackets(b, bBefore)
 			a.Char.Gold, b.Char.Gold = aGold, bGold
 			a.Account.CelestialCapsules, b.Account.CelestialCapsules = aAccount.CelestialCapsules, bAccount.CelestialCapsules
 			w.finishTrade(a, b)

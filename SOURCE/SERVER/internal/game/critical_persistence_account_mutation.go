@@ -137,6 +137,9 @@ func (w *World) queueCriticalAccountWriteID(p *Player, proposed *model.Account, 
 		}
 	}
 	write.accounts = accounts
+	if write.economy == nil {
+		write.economy = economyOf(operation)
+	}
 	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {

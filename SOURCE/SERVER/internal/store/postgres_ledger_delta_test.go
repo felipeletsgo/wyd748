@@ -62,6 +62,8 @@ func TestPostgresLedgerDelta(t *testing.T) {
 		}
 	}
 	a, b := pair[0], pair[1]
+	// The first write looks once for starter items that no event records.
+	check("first write", 2)
 	check("unchanged", 0)
 	a.items[0].effects[5] = 255
 	check("effect", 1)
@@ -73,7 +75,8 @@ func TestPostgresLedgerDelta(t *testing.T) {
 	check("swap", 2)
 	check("stable owners", 0)
 	a.items = nil
-	check("removal", 0)
+	// The economy history needs the previous value of a removed item.
+	check("removal", 1)
 	var count int
 	if err := tx.QueryRow(ctx, "SELECT count(*) FROM item_instances WHERE account_key=$1", a.key).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("orphan rows %d %v", count, err)

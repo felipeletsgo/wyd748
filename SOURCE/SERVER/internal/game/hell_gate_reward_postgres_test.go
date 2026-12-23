@@ -89,7 +89,7 @@ func TestHellGateRewardSurvivesReplacementAndSettlesOncePostgres(t *testing.T) {
 	}
 	claim := func(backend *store.PostgresStore, leases *AccountLeases, p *Player) {
 		t.Helper()
-		owner, err := backend.ClaimAccountLease(p.Account.Name, leases.Process(), channel, p.Session.ID)
+		owner, err := backend.ClaimAccountLease(p.Account.Name, leases.Process(), channel, p.Session.ID, store.LeaseOrigin{})
 		if err != nil || owner != "" {
 			t.Fatalf("claim %q: owner=%q err=%v", p.Account.Name, owner, err)
 		}

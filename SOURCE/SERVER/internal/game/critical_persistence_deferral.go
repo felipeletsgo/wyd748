@@ -1,10 +1,13 @@
 package game
 
 import (
+	"encoding/binary"
 	"log"
+	"slices"
 	"sync/atomic"
 	"time"
 
+	"wydgo/internal/model"
 	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
@@ -173,22 +176,83 @@ func (w *World) hasEarlierDeferredTrade(s *net.Session, tradeID, beforeSeq uint6
 }
 
 func (w *World) dropCriticalDeferredTradeID(s *net.Session, tradeID uint64) {
-	if s == nil || tradeID == 0 {
-		return
+	if tradeID != 0 {
+		w.discardCriticalDeferred(s, func(item deferredCommand) bool { return item.tradeID == tradeID })
 	}
-	queued := w.criticalDeferred[s]
-	if len(queued) == 0 {
-		return
-	}
-	kept := queued[:0]
-	dropped := 0
-	for _, item := range queued {
-		if item.tradeID == tradeID {
-			dropped++
-			continue
+}
+
+type itemPlace struct{ place, slot byte }
+
+// dropRetargetedItemPackets discards waiting packets that name an inventory
+// slot which received another item from a trade. They carry no item identity,
+// so they would act on an item that the player had not seen there. A discarded
+// move also invalidates later packets that depend on its slots.
+func (w *World) dropRetargetedItemPackets(p *Player, before [model.MaxCarry]model.Item) {
+	changed := make(map[itemPlace]bool)
+	for slot := range before {
+		if before[slot] != p.Char.Inv[slot] {
+			changed[itemPlace{placeInv, byte(slot)}] = true
 		}
-		kept = append(kept, item)
 	}
+	w.discardCriticalDeferred(p.Session, func(item deferredCommand) bool {
+		places := unidentifiedItemPlaces(item.command.pkt)
+		if !slices.ContainsFunc(places, func(at itemPlace) bool { return changed[at] }) {
+			return false
+		}
+		moved := wire.ParseHeader(item.command.pkt).Type == wire.OpSwapItem
+		for _, at := range places {
+			changed[at] = changed[at] || moved
+			if current := playerSlotOf(p, at.place, at.slot); current != nil && !p.Session.IsClosed() {
+				p.Session.Send(wire.SendItem(p.ID, at.place, at.slot, *current))
+			}
+		}
+		return true
+	})
+}
+
+// unidentifiedItemPlaces returns the slots of a packet that does not prove
+// which item it means. Compositions and quoted sales carry the complete item
+// and are validated against it.
+func unidentifiedItemPlaces(pkt []byte) []itemPlace {
+	if len(pkt) < 12 {
+		return nil
+	}
+	switch wire.ParseHeader(pkt).Type {
+	case wire.OpDeleteItem, wire.OpSplitItem:
+		if len(pkt) >= 16 {
+			if slot := binary.LittleEndian.Uint32(pkt[12:16]); slot < model.PlayerCarrySlots {
+				return []itemPlace{{placeInv, byte(slot)}}
+			}
+		}
+	case wire.OpDropItem:
+		if req, ok := parseDropItemRequest(pkt); ok {
+			return []itemPlace{{req.srcType, req.srcPos}}
+		}
+	case wire.OpSwapItem:
+		if len(pkt) == 20 {
+			return []itemPlace{{pkt[12], pkt[13]}, {pkt[14], pkt[15]}}
+		}
+	case wire.OpUseItem:
+		if req, ok := parseUseItemRequest(pkt); ok {
+			return []itemPlace{{placeInv, byte(req.srcPos)}, {byte(req.dstType), byte(req.dstPos)}}
+		}
+	case wire.OpUsePremiumFirework:
+		if req, ok := parsePremiumFireworkRequest(pkt); ok {
+			return []itemPlace{{placeInv, byte(req.sourcePos)}}
+		}
+	}
+	return nil
+}
+
+func (w *World) discardCriticalDeferred(s *net.Session, discard func(deferredCommand) bool) {
+	queued := w.criticalDeferred[s]
+	kept := queued[:0]
+	for _, item := range queued {
+		if !discard(item) {
+			kept = append(kept, item)
+		}
+	}
+	dropped := len(queued) - len(kept)
 	if dropped == 0 {
 		return
 	}

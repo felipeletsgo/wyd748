@@ -68,6 +68,8 @@ var (
 	// skills points at client timing; a normal counter with no damage points at
 	// target/cooldown/mana validation inside the skill handler.
 	metricPhysicalAttackRejected = expvar.NewInt("world_physical_attack_rejected_total")
+	// Discards by reason include the cadence rejections above.
+	metricPhysicalAttackDiscards = expvar.NewMap("world_physical_attack_discards_total")
 	metricSkillPacketRejected    = expvar.NewInt("world_skill_packet_rejected_total")
 	metricSkillPacketAccepted    = expvar.NewInt("world_skill_packet_accepted_total")
 	// metricPanicsTotal counts panics contained by safeHandle. Any value other

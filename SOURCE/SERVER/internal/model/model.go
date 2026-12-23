@@ -721,6 +721,8 @@ type Account struct {
 	Donate uint32 `json:"donate,omitempty"`
 	// A leased login binds all copies of this aggregate to its original session.
 	PersistenceLeaseSession int64 `json:"-"`
+	// Economy is the history context of one write. Only a detached copy holds it.
+	Economy *EconomyOperation `json:"-"`
 }
 
 // UnmarshalJSON requires all structural cargo entries. Account.Validate

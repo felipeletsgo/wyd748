@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 243.
+Markdown documents: 246.
 
 | Document | Type |
 | --- | --- |
@@ -161,6 +161,8 @@ Markdown documents: 243.
 | [.agents/research/client748/inventory/scene-transition-evidence-log.md](<../.agents/research/client748/inventory/scene-transition-evidence-log.md>) | Research evidence |
 | [.agents/research/client748/inventory/set-my-human-magic-noop.md](<../.agents/research/client748/inventory/set-my-human-magic-noop.md>) | Research evidence |
 | [.agents/research/client748/README.md](<../.agents/research/client748/README.md>) | Research evidence |
+| [.agents/research/codex-launch-review-2026-12-22.md](<../.agents/research/codex-launch-review-2026-12-22.md>) | Research evidence |
+| [.agents/research/launch-audit-2026-12-22.md](<../.agents/research/launch-audit-2026-12-22.md>) | Research evidence |
 | [.agents/research/loadtest-900-pprof-20261119.md](<../.agents/research/loadtest-900-pprof-20261119.md>) | Research evidence |
 | [.agents/research/native-combat-audit-2026-10-21.md](<../.agents/research/native-combat-audit-2026-10-21.md>) | Research evidence |
 | [.agents/research/release-history.md](<../.agents/research/release-history.md>) | Research evidence |
@@ -220,6 +222,7 @@ Markdown documents: 243.
 | [DOCS/GUIA/README.md](<GUIA/README.md>) | External reference |
 | [DOCS/guild-wars.md](<guild-wars.md>) | Canonical (guild-wars) |
 | [DOCS/language-migration.md](<language-migration.md>) | Historical record. [Current owner](<agent-environments.md>) |
+| [DOCS/launch-plan.md](<launch-plan.md>) | Canonical (launch-execution-plan) |
 | [DOCS/login-dispatch.md](<login-dispatch.md>) | Canonical (client-build-admission) |
 | [DOCS/protocol/data-consistency.md](<protocol/data-consistency.md>) | Canonical (data-consistency) |
 | [DOCS/protocol/drop-list.md](<protocol/drop-list.md>) | Canonical (drop-search) |

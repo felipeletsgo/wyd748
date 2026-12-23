@@ -44,6 +44,8 @@ func TestPoisonMistAfterApproachToMovingMonster(t *testing.T) {
 		w.handle(command{s: caster.Session, pkt: pkt})
 	}
 	beforeMP := playerCurMP(caster.Char)
+	// The client stops drawing the first tile after one step and the lag allowance.
+	clock.Advance(mobMoveDelay(2) + mobTrailLag + time.Millisecond)
 	cast(1000, 2106)
 	if mob.HP != initialHP || playerCurMP(caster.Char) != beforeMP || !caster.SkillReady[skill].IsZero() {
 		t.Fatal("a monster's former tile must not be used to accept an out-of-range cast")

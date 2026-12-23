@@ -87,7 +87,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 	if rule.Action == "magical_pill" {
 		w.recalcPlayer(ch)
 	}
-	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, rule.Action,
+	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}, rule.Action,
 		"Item use could not be saved. Please try again later.", func() {
 			p.Char.Inv[slot] = ch.Inv[slot]
 			switch rule.Action {

@@ -22,15 +22,16 @@ const (
 const gameplayLogSummaryInterval = time.Minute
 
 type gameplayLogStats struct {
-	Skills  uint64
-	Attacks uint64
-	PvP     uint64
-	Misses  uint64
-	Kills   uint64
-	Drops   uint64
-	Gold    uint64
-	Pickups uint64
-	Batches uint64
+	Skills   uint64
+	Attacks  uint64
+	PvP      uint64
+	Misses   uint64
+	Kills    uint64
+	Drops    uint64
+	Gold     uint64
+	Pickups  uint64
+	Batches  uint64
+	Discards uint64
 }
 
 // WithGameplayLog selects quiet, summary or verbose. Invalid values fall back
@@ -71,6 +72,8 @@ func (w *World) gameplayLogf(kind, format string, args ...interface{}) {
 		w.gameplayLog.Pickups++
 	case "batch":
 		w.gameplayLog.Batches++
+	case "discard":
+		w.gameplayLog.Discards++
 	}
 	if w.gameplayLogMode == gameplayLogVerbose {
 		log.Printf(format, args...)
@@ -88,8 +91,8 @@ func (w *World) flushGameplayLog(now time.Time, initial bool) {
 	}
 	stats := w.gameplayLog
 	if initial || stats != (gameplayLogStats{}) {
-		log.Printf("GAMEPLAY summary: skills=%d attacks=%d pvp=%d misses=%d kills=%d drops=%d gold=%d pickups=%d batches=%d",
-			stats.Skills, stats.Attacks, stats.PvP, stats.Misses, stats.Kills, stats.Drops, stats.Gold, stats.Pickups, stats.Batches)
+		log.Printf("GAMEPLAY summary: skills=%d attacks=%d pvp=%d misses=%d kills=%d drops=%d gold=%d pickups=%d batches=%d discards=%d",
+			stats.Skills, stats.Attacks, stats.PvP, stats.Misses, stats.Kills, stats.Drops, stats.Gold, stats.Pickups, stats.Batches, stats.Discards)
 	}
 	w.gameplayLog = gameplayLogStats{}
 	w.nextGameplayLog = now.Add(gameplayLogSummaryInterval)

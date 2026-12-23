@@ -16,7 +16,20 @@ services:
     volumes:
       - database:/var/lib/postgresql
       - ./database-init.sh:/docker-entrypoint-initdb.d/20-wyd.sh:ro
-    command: [postgres, -c, max_connections=32, -c, shared_buffers=128MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+      - ./archive-wal.sh:/archive-wal.sh:ro
+      - ${WYD_STATE_ROOT}/wal-spool:/var/spool/wyd-wal
+    environment:
+      WYD_WAL_RESERVE_MB: ${WYD_WAL_RESERVE_MB:-3072}
+    command:
+      - postgres
+      - -cmax_connections=32
+      - -cshared_buffers=128MB
+      - -cwork_mem=4MB
+      - -cmaintenance_work_mem=64MB
+      # Archiving stays off until the operator prepares the spool and its timers.
+      - -carchive_mode=${WYD_WAL_ARCHIVE:-off}
+      - -carchive_timeout=${WYD_WAL_ARCHIVE_TIMEOUT:-0}
+      - -carchive_command=sh /archive-wal.sh "%p" "%f"
     healthcheck:
       # Use TCP. The temporary server used by the image initializer listens only on Unix sockets.
       test: [CMD, pg_isready, -h, 127.0.0.1, -d, wydgo]

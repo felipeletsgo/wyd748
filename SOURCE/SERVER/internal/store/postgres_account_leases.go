@@ -30,9 +30,11 @@ CREATE TABLE IF NOT EXISTS account_leases (
     process     text NOT NULL CHECK (length(process) BETWEEN 1 AND 80),
     channel     smallint NOT NULL CHECK (channel BETWEEN 0 AND 255),
     session     bigint NOT NULL,
-    claimed_at  timestamptz NOT NULL DEFAULT now()
+    claimed_at  timestamptz NOT NULL DEFAULT now(),
+    origin_hash bytea CHECK (origin_hash IS NULL OR octet_length(origin_hash) = 32)
 );
-CREATE INDEX IF NOT EXISTS account_leases_process_idx ON account_leases(process);`
+CREATE INDEX IF NOT EXISTS account_leases_process_idx ON account_leases(process);
+CREATE INDEX IF NOT EXISTS account_leases_origin_idx ON account_leases(origin_hash) WHERE origin_hash IS NOT NULL;`
 
 // AccountLeaseStaleAfter is how long a process may miss heartbeats before
 // another process takes over its leases. Heartbeats run every third of it.
@@ -129,8 +131,9 @@ func lockLiveGameProcess(ctx context.Context, tx pgx.Tx, process string) error {
 
 // ClaimAccountLease gives the account to this process and session. It
 // returns the owning process when another live process holds the account,
-// and ErrChannelTransferPending while a channel ticket of the account waits.
-func (s *PostgresStore) ClaimAccountLease(account, process string, channel byte, session int64) (string, error) {
+// ErrChannelTransferPending while a channel ticket of the account waits, and
+// ErrLeaseOriginLimit when the origin already uses its account limit.
+func (s *PostgresStore) ClaimAccountLease(account, process string, channel byte, session int64, origin LeaseOrigin) (string, error) {
 	key, err := postgresAccountKey(account)
 	if err != nil {
 		return "", err
@@ -154,10 +157,13 @@ func (s *PostgresStore) ClaimAccountLease(account, process string, channel byte,
 		return "", ErrChannelTransferPending
 	}
 	owner, err := claimAccountLeaseTx(ctx, tx, key, process, channel, session, false)
-	if err != nil {
+	if err != nil || owner != "" {
+		return owner, err
+	}
+	if err := s.bindLeaseOriginTx(ctx, tx, key, origin); err != nil {
 		return "", err
 	}
-	return owner, tx.Commit(ctx)
+	return "", tx.Commit(ctx)
 }
 
 // claimAccountLeaseTx claims the lease in tx. With force, a live owner is
@@ -258,6 +264,14 @@ func (s *PostgresStore) ReleaseProcessLeases(process string) error {
 
 // ErrAccountLeaseFenced rejects an account write that lost its process or lease.
 var ErrAccountLeaseFenced = errors.New("store: another game process owns the account")
+
+// IsAccountLeaseLost reports a write refused because another session or process
+// holds the account. No later attempt of that snapshot can succeed. A stale
+// heartbeat or a revoked process is not a lost lease.
+func IsAccountLeaseLost(err error) bool {
+	return errors.Is(err, ErrAccountLeaseFenced) &&
+		!errors.Is(err, errGameProcessStale) && !errors.Is(err, ErrGameProcessFenced)
+}
 
 var metricAccountLeaseFenced = expvar.NewInt("postgres_account_lease_fenced_total")
 

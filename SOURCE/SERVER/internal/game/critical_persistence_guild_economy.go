@@ -104,7 +104,7 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 		}
 		return nil
 	}
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts}, participants, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts, economy: economy(model.EconomyReasonTreasury, "city treasury")}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err

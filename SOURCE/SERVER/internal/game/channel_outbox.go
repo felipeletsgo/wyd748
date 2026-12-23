@@ -435,7 +435,7 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 			defer cancel()
 			w.pushSanctionState(ctx, backend, account, notify)
 		}()
-	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport, outboxStaffMessage:
+	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport, outboxStaffMessage, outboxStaffActivity:
 		w.onRemoteStaffRequest(message.Kind, payload)
 	case outboxNPCCatalog, outboxNPCValidate, outboxNPCWake:
 		w.onRemoteNPCDefinition(message.Kind, payload)

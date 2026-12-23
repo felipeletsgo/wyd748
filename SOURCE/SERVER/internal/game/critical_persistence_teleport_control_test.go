@@ -92,3 +92,54 @@ func TestCriticalStaffTeleportRetainsPendingAndTerminalReceipts(t *testing.T) {
 		})
 	}
 }
+
+func TestCriticalPlayerTeleportSettlement(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection", "unknown"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, p, _, _, base, q, release := criticalTreasuryFixture(t, 100)
+			w.warConfig.Enabled = false
+			before, x, y := accountStateSnapshot(p.Account), p.X, p.Y
+			if outcome == "rejection" {
+				base.failure = criticalCertifiedRejection(t)
+			} else if outcome == "unknown" {
+				base.failure = errors.New("teleport acknowledgement lost")
+			}
+			arrived, rejected := 0, 0
+			request := func() bool {
+				return w.requestPlayerTeleport(p, x+20, y+20, func() { arrived++ }, func() { rejected++ })
+			}
+			if !request() {
+				t.Fatal("teleport was not admitted")
+			}
+			proposal := awaitCriticalWrite(t, base.entered)
+			if !reflect.DeepEqual(proposal.accounts[0], accountPersistenceSnapshot(before)) {
+				t.Fatal("teleport changed more than the live position")
+			}
+			if request() || len(base.entered) != 0 {
+				t.Fatal("a second teleport was admitted before the acknowledgement")
+			}
+			if p.X != x || p.Y != y || arrived != 0 || rejected != 0 || p.Session.QueuedPacketsForTest() != 0 ||
+				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+				t.Fatal("teleport changed the player before the acknowledgement")
+			}
+			release()
+			awaitReadyCriticalResults(t, q, 1)
+			w.processCriticalCompletions(1)
+			switch outcome {
+			case "commit":
+				if arrived != 1 || rejected != 0 || chebyshev(p.X, p.Y, x+20, y+20) > 1 || w.criticalPlayerReserved(p) {
+					t.Fatalf("commit: arrived=%d rejected=%d position=%d,%d", arrived, rejected, p.X, p.Y)
+				}
+			case "rejection":
+				if arrived != 0 || rejected != 1 || p.X != x || p.Y != y || w.criticalPlayerReserved(p) ||
+					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+					t.Fatalf("rejection: arrived=%d rejected=%d position=%d,%d", arrived, rejected, p.X, p.Y)
+				}
+			case "unknown":
+				if arrived != 0 || p.X != x || p.Y != y || !w.criticalPlayerReserved(p) {
+					t.Fatalf("unknown: arrived=%d position=%d,%d", arrived, p.X, p.Y)
+				}
+			}
+		})
+	}
+}

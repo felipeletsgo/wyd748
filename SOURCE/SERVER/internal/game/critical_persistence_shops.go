@@ -76,6 +76,10 @@ func (w *World) submitCriticalShopItem(p *Player, proposed *model.Account, slot,
 	rejected string, closeTrade bool, publish func()) error {
 	item, gold := proposed.Chars[p.CharSlot].Inv[slot], proposed.Chars[p.CharSlot].Gold
 	apply := func() { p.Char.Inv[slot], p.Char.Gold = item, gold }
+	reason := economy(model.EconomyReasonShopPurchase, "merchant purchase")
+	if closeTrade {
+		reason = economyOf("shop sale")
+	}
 	if treasury != 0 {
 		if w.guilds == nil || city < 0 || city >= len(cityWarZones) {
 			return fmt.Errorf("invalid city treasury")
@@ -85,7 +89,7 @@ func (w *World) submitCriticalShopItem(p *Player, proposed *model.Account, slot,
 		if err := (&World{guilds: guilds}).creditCityTreasury(city, treasury); err != nil {
 			return err
 		}
-		var hooks criticalGuildChangeHooks
+		hooks := criticalGuildChangeHooks{economy: reason}
 		if closeTrade {
 			hooks.closeTradeOnCommit = "shop sale"
 		}
@@ -96,7 +100,7 @@ func (w *World) submitCriticalShopItem(p *Player, proposed *model.Account, slot,
 	if closeTrade {
 		return w.queueCriticalSlotWrite(p, proposed, "shop sale", apply, publish, reject)
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: reason}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			apply()
 			if !p.Session.IsClosed() {

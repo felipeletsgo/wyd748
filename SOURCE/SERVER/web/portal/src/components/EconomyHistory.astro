@@ -1,0 +1,17 @@
+<section id="economy" class="panel staff-ops-panel" aria-labelledby="economy-title">
+  <div class="players-heading">
+    <div><span class="eyebrow">TRACEABILITY</span><h2 id="economy-title">Item and gold history</h2></div>
+    <form id="economy-form" class="search-form">
+      <label class="sr-only" for="economy-item">Item UID</label>
+      <input id="economy-item" maxlength="36" placeholder="Item UID" />
+      <label class="sr-only" for="economy-account">Account</label>
+      <input id="economy-account" maxlength="12" pattern="[a-zA-Z0-9]{0,12}" placeholder="Account" />
+      <label>From <input id="economy-from" type="datetime-local" /></label>
+      <label>To <input id="economy-to" type="datetime-local" /></label>
+      <button class="button subtle" type="submit">Search</button>
+    </form>
+  </div>
+  <p id="economy-status" class="account-directory-status" role="status" aria-live="polite">Enter an item UID, an account, or a time range of at most 24 hours.</p>
+  <div class="table-scroll"><table><thead><tr><th>TIME</th><th>ACCOUNT</th><th>EVENT</th><th>ITEM</th><th>CHANGE</th><th>REASON</th></tr></thead><tbody id="economy-rows"><tr><td colspan="6" class="empty">No query has been made.</td></tr></tbody></table></div>
+  <footer class="table-footer"><span id="economy-page">Newest first · 50 events per page</span><div><button id="economy-newest" class="button pager" type="button" disabled aria-label="Newest economy events">⇤</button><button id="economy-older" class="button pager" type="button" disabled aria-label="Older economy events">→</button></div></footer>
+</section>

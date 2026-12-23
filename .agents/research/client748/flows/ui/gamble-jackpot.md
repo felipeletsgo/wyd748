@@ -281,3 +281,6 @@ referência de compatibilidade 7.59, não prova nativa 7.48.
   O executável gerado tem SHA-256
   `44119E08934AA1CFB4E7468D4AA2E302B80E3C84723106900733045242956B0B`.
 - Validação visual em jogo permanece pendente.
+- On 2026-12-22, the old forced-loss share of 50% or 60% returned about 111% of the bets.
+  The current share is 67%, and the exact return is 93.8%. No native evidence defines the value.
+  See [BUG-084](../../../../../DOCS/bug-register.md#bug-084--jackpot-returns-more-than-the-bets).

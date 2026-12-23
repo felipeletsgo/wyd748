@@ -12,10 +12,7 @@ Donate balance, validation and settlement remain on the game connection.
 No password, HTTP checkout or second catalog is introduced. The local page
 may display the account name supplied by the client; it is not sent to an
 official authentication endpoint.
-Known defect (A18-08, 2026-11-01): the current client passes the transformed
-login buffer (upper case, each byte offset by its index), not the account
-name, so the header shows wrong text. The contract stays the plain account
-name; correct the client, not this contract.
+The client passes the plain account name from `m_szAccountDisplay`. This corrects defect A18-08 of 2026-11-01.
 Only shop type 4 prepares browser item details. Ordinary merchants populate the native grid directly.
 Clear the premium catalog on close or merchant replacement. Retain the balance and protect unresolved purchases.
 The native shop remains the fallback when WebView2 is unavailable.

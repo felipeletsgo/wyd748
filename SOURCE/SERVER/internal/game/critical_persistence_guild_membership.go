@@ -24,6 +24,7 @@ type criticalGuildChangeHooks struct {
 	check              func() error
 	reject             func()
 	closeTradeOnCommit string
+	economy            *model.EconomyOperation // default: a guild change
 }
 
 // Registry changes retain the complete account/trade closure even when an
@@ -67,7 +68,11 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 		return conflict.busy()
 	}
 	var closeTradeOnCommit string
+	reason := economy(model.EconomyReasonGuild, "guild change")
 	for _, hook := range hooks {
+		if hook.economy != nil {
+			reason = hook.economy
+		}
 		if hook.closeTradeOnCommit != "" {
 			closeTradeOnCommit = hook.closeTradeOnCommit
 		}
@@ -157,7 +162,7 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 	if err := checkRetained(); err != nil {
 		return err
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposed, guildKeys: plan.keys(), accounts: accounts},
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposed, guildKeys: plan.keys(), accounts: accounts, economy: reason},
 		participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {

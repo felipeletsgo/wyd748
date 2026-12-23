@@ -82,7 +82,7 @@ func TestApplyPostgresSchemaRollsBackDDLFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = applyPostgresSchemaTx(ctx, failingSchemaTx{Tx: tx, ddl: test.ddl})
+			err = applyPostgresSchemaTx(ctx, failingSchemaTx{Tx: tx, ddl: test.ddl}, 0)
 			var databaseError *pgconn.PgError
 			if !errors.As(err, &databaseError) || databaseError.Code != "42P01" {
 				t.Fatalf("expected the injected DDL failure, got %v", err)
@@ -91,7 +91,7 @@ func TestApplyPostgresSchemaRollsBackDDLFailure(t *testing.T) {
 			if err := pool.QueryRow(ctx, `SELECT to_regclass('schema_migrations') IS NOT NULL OR to_regclass('accounts') IS NOT NULL`).Scan(&leftover); err != nil || leftover {
 				t.Fatalf("failed bootstrap left partial tables: %v, %v", leftover, err)
 			}
-			if err := applyPostgresSchema(ctx, pool); err != nil {
+			if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 				t.Fatalf("retry bootstrap: %v", err)
 			}
 		})

@@ -450,6 +450,9 @@ func (w *World) blocksSealForRewards(uid string) bool {
 			}
 		}
 	}
+	if len(w.runeTrackRewards[uid]) != 0 {
+		return true
+	}
 	for _, claim := range w.hellGateRewards {
 		if strings.TrimSpace(claim.CharacterUID) == uid {
 			return true

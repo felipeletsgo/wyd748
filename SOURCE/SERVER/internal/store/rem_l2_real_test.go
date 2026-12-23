@@ -8,7 +8,7 @@ import (
 func TestRemL2CatalogReal(t *testing.T) {
 	st, ctx := newIsolatedPostgresStoreForCoverage(t)
 
-	if err := applyPostgresSchema(ctx, st.pool); err != nil {
+	if err := applyPostgresSchema(ctx, st.pool, 0); err != nil {
 		t.Fatalf("applyPostgresSchema rejected installed schema: %v", err)
 	}
 
@@ -16,7 +16,7 @@ func TestRemL2CatalogReal(t *testing.T) {
 		t.Fatalf("alter item_instances.effects: %v", err)
 	}
 
-	if err := applyPostgresSchema(ctx, st.pool); !errors.Is(err, ErrPostgresSchemaIncompatible) {
+	if err := applyPostgresSchema(ctx, st.pool, 0); !errors.Is(err, ErrPostgresSchemaIncompatible) {
 		t.Fatalf("expected ErrPostgresSchemaIncompatible, got %v", err)
 	}
 }

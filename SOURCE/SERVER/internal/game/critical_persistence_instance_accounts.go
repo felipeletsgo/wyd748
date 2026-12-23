@@ -30,6 +30,10 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 	if w.criticalWrites == nil || actor == nil || plan == nil || apply == nil {
 		return errCriticalPersistenceIdentity
 	}
+	reason := economy(model.EconomyReasonInstanceReward, "instance reward")
+	if retainParty {
+		reason = economy(model.EconomyReasonInstanceEntry, "instance entry")
+	}
 	// A keyed plan waits only for a whole write here; the queue refuses one
 	// whose own runtime is reserved (W8).
 	if w.criticalInstanceWholeReserved() || plan.whole && w.criticalInstanceReserved() {
@@ -133,7 +137,7 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 	if err := check(); err != nil {
 		return err
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, instances: plan.snapshot(), instanceKeys: plan.writeKeys(w)}, participants, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, instances: plan.snapshot(), instanceKeys: plan.writeKeys(w), economy: reason}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err

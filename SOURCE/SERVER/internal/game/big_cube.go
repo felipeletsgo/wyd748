@@ -52,6 +52,10 @@ func (w *World) startBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	return true
 }
 
+// bigCubeCompleteState marks a paid last answer. The room then waits only for
+// its closure, which the tick repeats after a rejected write.
+const bigCubeCompleteState = "big_cube_complete"
+
 // resolveBigCubeQuestion is deliberately separate from the regular Cube
 // resolver.  Big Cube has no combat wave and can finish on its last question;
 // reusing the linear Cube resolver would schedule a nonexistent next room and
@@ -140,7 +144,7 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	} else if lastQuestion {
 		// completeItemInstance uses HardDeadline as the absolute safety limit;
 		// leaving CombatDeadline empty allows the final answer to award normally.
-		inst.State = "big_cube_complete"
+		inst.State = bigCubeCompleteState
 	} else {
 		delay := inst.Config.TransitionSeconds
 		if delay < 0 {

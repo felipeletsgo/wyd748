@@ -34,6 +34,7 @@ func cloneCriticalInstanceMembership(w *World) *World {
 		pendingInstanceLeaders: maps.Clone(w.pendingInstanceLeaders),
 		nightmarePartyRuns:     maps.Clone(w.nightmarePartyRuns),
 		hellGateRewards:        slices.Clone(w.hellGateRewards),
+		runeTrackRewards:       maps.Clone(w.runeTrackRewards),
 		waterGroundRewards:     maps.Clone(w.waterGroundRewards),
 		gambleJackpot:          w.gambleJackpot, gamblePool: w.gamblePool,
 	}
@@ -104,6 +105,7 @@ func (plan *criticalInstanceDeparture) check(w *World) error {
 		return plan.checkScoped(w)
 	}
 	current := cloneCriticalInstanceMembership(w)
+	current.runeTrackRewards = plan.before.runeTrackRewards // live, see computeScope
 	if w.criticalInstanceGeneration != plan.generation || !maps.Equal(w.itemInstances, plan.originals) ||
 		!reflect.DeepEqual(current.itemInstances, plan.before.itemInstances) ||
 		!maps.Equal(current.playerInstance, plan.before.playerInstance) ||

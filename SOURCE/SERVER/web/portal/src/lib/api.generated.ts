@@ -2012,6 +2012,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/economy/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page the item and gold history newest first (staff.economy.read)
+         * @description Requires an item, an account, or a time range of at most 24 hours.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Also returns the events that name the item as the other side of a split or merge */
+                    item?: string;
+                    account?: string;
+                    /** @description Inclusive */
+                    from?: string;
+                    /** @description Exclusive */
+                    to?: string;
+                    /** @description nextBefore from the previous page */
+                    before?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Keyset page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EconomyPage"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation evidence of online players, highest score first (moderation.activity.read)
+         * @description Observation only. A score never restricts a player. All limits are initial operator values.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Exact account; empty lists all online players */
+                    account?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Copied World snapshot with at most 100 players */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivityView"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/activity/{account}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Same network now and exchanges of one account (moderation.activity.read)
+         * @description Context only. A shared network is not evidence and does not change a score. The response has no address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    account: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Read-only result from the newest 5000 history events of the account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivityRelations"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/accounts/{account}/logins": {
         parameters: {
             query?: never;
@@ -3626,6 +3762,123 @@ export interface components {
             entries: components["schemas"]["AuditEntry"][];
             /** @description Zero when there is no older page */
             nextBefore: number;
+        };
+        EconomyEvent: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            /** @description Shared by all events of one committed write */
+            operationId: string;
+            channel: number;
+            reason: string;
+            detail: string;
+            kind: string;
+            account: string;
+            characterUid: string;
+            /** @description Other account of a transfer */
+            counterpart: string;
+            location: string;
+            itemUid: string;
+            relatedUid: string;
+            /** @description Zero for a gold event */
+            itemId: number;
+            itemName: string;
+            effects: number[];
+            expiresUnix: number;
+            delta: number;
+            balanceAfter: number;
+        };
+        EconomyPage: {
+            /** @constant */
+            version: 1;
+            /** Format: date-time */
+            asOf: string;
+            entries: components["schemas"]["EconomyEvent"][];
+            /** @description Zero when there is no older page */
+            nextBefore: number;
+        };
+        ActivityReason: {
+            /** @enum {string} */
+            code: "steady_intervals" | "repeated_inputs" | "repeated_routes" | "no_pause" | "attacks_while_walking" | "attacks_out_of_reach";
+            points: number;
+            maximum: number;
+            /** @description The measurement */
+            value: number;
+            /** @enum {string} */
+            unit: "share" | "hours";
+            /** @description Value that starts the points */
+            from: number;
+            /** @description Value that gives the maximum */
+            full: number;
+            /** @description The automatic combat of the client also produces this reason */
+            supporting: boolean;
+        };
+        ActivityRhythm: {
+            /** @enum {string} */
+            kind: "attack" | "skill" | "move";
+            intervals: number;
+            meanMillis: number;
+            /** @description Standard deviation divided by the mean */
+            variation: number;
+            /** @description Largest share inside 200 ms; zero below 60 intervals */
+            steadyShare: number;
+        };
+        ActivityPlayer: {
+            uid: string;
+            name: string;
+            account: string;
+            channel: number;
+            sessionId: number;
+            /**
+             * @description collecting has no score
+             * @enum {string}
+             */
+            state: "collecting" | "scored";
+            score: number;
+            review: boolean;
+            /** @description Recent actions; old play loses weight */
+            actions: number;
+            activeSeconds: number;
+            rhythms: components["schemas"]["ActivityRhythm"][];
+            reasons: components["schemas"]["ActivityReason"][];
+        };
+        ActivityView: {
+            /** @constant */
+            version: 1;
+            /** Format: date-time */
+            asOf: string;
+            reviewThreshold: number;
+            minimumActions: number;
+            minimumActiveSeconds: number;
+            online: number;
+            /** @description A channel process did not answer */
+            partial: boolean;
+            /** @description Lower scores are not listed */
+            truncated: boolean;
+            players: components["schemas"]["ActivityPlayer"][];
+        };
+        ActivityPartner: {
+            account: string;
+            exchanges: number;
+            itemsIn: number;
+            itemsOut: number;
+            goldIn: number;
+            goldOut: number;
+            /** Format: date-time */
+            lastAt: string;
+            sameNetwork: boolean;
+        };
+        ActivityRelations: {
+            /** @constant */
+            version: 1;
+            /** Format: date-time */
+            asOf: string;
+            account: string;
+            /** @description Other accounts online now from the same network */
+            sameNetwork: string[];
+            /** @description Older events exist and are not counted */
+            truncated: boolean;
+            partners: components["schemas"]["ActivityPartner"][];
         };
         /** @description Histogram p99 fields use fixed-bucket upper bounds (0 = no observation, 1000001 = above one second). Measured durations such as pool.acquireMeanMicros and channels[].heartbeatAgeMicros carry numeric microseconds without an overflow sentinel. Counts are per interval or merged group. */
         MetricsPoint: {

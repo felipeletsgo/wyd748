@@ -55,6 +55,7 @@ func (w *World) expireGroundItems(now time.Time) {
 	}
 	w.ensureGroundExpiryIndex()
 	var held []groundItemExpiry
+	var dropped []string
 	for len(w.groundExpiry) > 0 && !w.groundExpiry[0].expire.After(now) {
 		due := heap.Pop(&w.groundExpiry).(groundItemExpiry)
 		scheduled, active := w.groundExpiryByID[due.id]
@@ -70,6 +71,9 @@ func (w *World) expireGroundItems(now time.Time) {
 			held = append(held, due)
 			continue
 		}
+		if w.forgetGroundDrop(item.Item.UID) {
+			dropped = append(dropped, item.Item.UID)
+		}
 		w.expireWaterGroundReward(item.waterRewardRuntime)
 		w.publishItemRemove(item)
 		w.unregisterGroundItem(item)
@@ -78,4 +82,5 @@ func (w *World) expireGroundItems(now time.Time) {
 	for _, due := range held {
 		heap.Push(&w.groundExpiry, due)
 	}
+	w.recordGroundExpiry(dropped)
 }

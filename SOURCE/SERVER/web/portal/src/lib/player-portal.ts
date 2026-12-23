@@ -6,6 +6,7 @@ import { CelestialAdvisor } from './celestial-advisor';
 import { SubCelestialAdvisor } from './subcelestial-advisor';
 import { StorageView } from './storage-view';
 import { GuildManager } from './guild-manager';
+import { PasswordChange } from './password-change';
 import type { components } from './api.generated';
 import { activePortalLocale } from './portal-locale';
 
@@ -27,6 +28,7 @@ let characterDetails: CharacterDetails | undefined;
 let inventoryView: StorageView | undefined;
 let cargoView: StorageView | undefined;
 let guildManager: GuildManager | undefined;
+let passwordChange: PasswordChange | undefined;
 let registrationChallenge: RegistrationChallenge | undefined;
 let registrationSubmitting = false;
 let registrationChallengeError = false;
@@ -156,6 +158,7 @@ function clearProfile() {
   status('profile-status', '');
   if (element('logout-status')) status('logout-status', '');
   accountSessions?.clear();
+  passwordChange?.clear();
   characterDetails?.clear();
   inventoryView?.clear(); cargoView?.clear();
   guildManager?.clear();
@@ -265,6 +268,12 @@ async function initialize() {
     accountSessions = new AccountSessions(sessionList, sessionStatus, refresh, revokeAll, api,
       () => session?.authenticated ? session.csrf : undefined,
       () => { session = undefined; clearProfile(); location.reload(); });
+  }
+  const passwordForm = element<HTMLFormElement>('password-form'), passwordStatus = element('password-status');
+  const passwordSubmit = element<HTMLButtonElement>('password-submit');
+  if (passwordForm && passwordStatus && passwordSubmit) {
+    passwordChange = new PasswordChange(passwordForm, passwordSubmit, passwordStatus, api,
+      () => session?.authenticated ? session.csrf : undefined, () => { void accountSessions?.load(); });
   }
   const logoutButton = element<HTMLButtonElement>('logout-button');
   if (logoutButton) {

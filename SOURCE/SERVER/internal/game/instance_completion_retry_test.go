@@ -65,3 +65,56 @@ func TestUntimedCubeRetriesFinalClear(t *testing.T) {
 		})
 	}
 }
+
+// The last answer pays its experience in one write and closes the room in
+// another. A rejected closure must not open the paid question again.
+func TestBigCubeRejectedClosureDoesNotRepeatTheAnswer(t *testing.T) {
+	w, leader, _, _, clock := instanceTestWorld()
+	inst := &ItemInstance{Config: bigCubeTestConfig(), RuntimeID: "big-cube-test", CurrentStage: 0,
+		LeaderID: leader.ID, MemberIDs: []uint16{leader.ID}, State: "big_cube_quiz",
+		HardDeadline: clock.Now().Add(5 * time.Minute)}
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
+	w.playerInstance = map[uint16]string{leader.ID: inst.RuntimeID}
+	quiz := inst.Config.Stages[0].Quiz
+	leader.X, leader.Y = quiz.TrueX, quiz.TrueY
+	leader.Char.X, leader.Char.Y = leader.X, leader.Y
+	w.openInstanceQuiz(inst, clock.Now())
+	claimCriticalTestPlayers(t, w, leader)
+	base := &criticalTestStore{entered: make(chan criticalWrite, 2)}
+	queue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}, 1, 1)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	settle := func() criticalWrite {
+		t.Helper()
+		write := awaitCriticalWrite(t, base.entered)
+		w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+		return write
+	}
+
+	w.tickItemInstances(clock.Now())
+	answer := awaitCriticalWrite(t, base.entered)
+	result := awaitCriticalResult(t, queue)
+	base.failure = criticalCertifiedRejection(t)
+	before := leader.Char.Exp
+	w.applyCriticalCompletion(result)
+	paid := leader.Char.Exp
+	if len(answer.accounts) != 1 || inst.State != bigCubeCompleteState {
+		t.Fatalf("the last answer did not settle: state=%q accounts=%d", inst.State, len(answer.accounts))
+	}
+	if closure := settle(); len(closure.accounts) != 0 || inst.RewardGranted || !inst.ExitAt.IsZero() {
+		t.Fatal("the closure was not rejected")
+	}
+	base.failure = nil
+
+	clock.Advance(time.Second)
+	w.tickItemInstances(clock.Now())
+	if !inst.QuizAt.IsZero() {
+		t.Fatal("the rejected closure opened the paid question again")
+	}
+	settle()
+	if !inst.RewardGranted || inst.ExitAt.IsZero() {
+		t.Fatal("the tick did not close the room")
+	}
+	if leader.Char.Exp != paid || w.shuttingDown {
+		t.Fatalf("experience before=%d paid=%d now=%d", before, paid, leader.Char.Exp)
+	}
+}

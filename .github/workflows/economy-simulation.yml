@@ -1,0 +1,49 @@
+name: Economy simulation
+
+# Each night uses new seeds. A failure prints its seed, step and last actions.
+# Repeat it with WYD_ECONOMY_FIRST_SEED and WYD_ECONOMY_SEEDS=1.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      first_seed:
+        description: First seed (empty uses the run number)
+        required: false
+      seeds:
+        description: Number of seeds for each mode
+        required: false
+        default: "300"
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: Long random simulation (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        # Empty is the base profile. TestEconomyNightlyRunsEveryProfile checks this list.
+        profile: ["", Services, Rewards, Evolution, Instances]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: SOURCE/SERVER/go.mod
+          cache-dependency-path: SOURCE/SERVER/go.sum
+      - name: Run new seeds
+        working-directory: SOURCE/SERVER
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+          FIRST_SEED: ${{ inputs.first_seed }}
+          WYD_ECONOMY_SEEDS: ${{ inputs.seeds || '300' }}
+        run: |
+          export WYD_ECONOMY_FIRST_SEED="${FIRST_SEED:-$((GITHUB_RUN_NUMBER * 1000))}"
+          echo "first seed: $WYD_ECONOMY_FIRST_SEED"
+          go test -count=1 -timeout 100m -run "^TestEconomy${PROFILE}Simulation\$" ./internal/game

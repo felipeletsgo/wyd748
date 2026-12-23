@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -97,10 +98,20 @@ func certifiedSerializableTx(ctx context.Context, begin postgresCriticalBegin,
 	return certifiedSerializableTxWithGate(ctx, begin, run, nil)
 }
 
+// criticalTxAttempts bounds the repetition of an aborted transaction. The gate
+// removes most conflicts inside one channel, but not those with other channels.
+// Three attempts rejected 25 of 36,149 writes in a load test with two channels.
+const criticalTxAttempts = 8
+
+// criticalRetryDelay spreads the attempts of the channels that conflicted.
+func criticalRetryDelay(attempt int) time.Duration {
+	return time.Duration(min(attempt+1, 4))*10*time.Millisecond + rand.N(10*time.Millisecond)
+}
+
 func certifiedSerializableTxWithGate(ctx context.Context, begin postgresCriticalBegin,
 	run func(context.Context, pgx.Tx) error, gate *postgresCriticalGate) error {
 	var last error
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; attempt < criticalTxAttempts; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return rejectWrite(fmt.Errorf("store: critical transaction deadline: %w", err))
 		}
@@ -109,11 +120,11 @@ func certifiedSerializableTxWithGate(ctx context.Context, begin postgresCritical
 			return err
 		}
 		last = err
-		if attempt == 2 {
+		if attempt == criticalTxAttempts-1 {
 			break
 		}
 		metricPostgresTxRetries.Add(1)
-		timer := time.NewTimer(time.Duration(attempt+1) * 10 * time.Millisecond)
+		timer := time.NewTimer(criticalRetryDelay(attempt))
 		select {
 		case <-timer.C:
 		case <-ctx.Done():

@@ -114,7 +114,7 @@ func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 		}
 		return nil
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, instances: instances, instanceKeys: instanceKeys}, participants, false,
+	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, instances: instances, instanceKeys: instanceKeys, economy: economy(model.EconomyReasonGamble, "gamble")}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err

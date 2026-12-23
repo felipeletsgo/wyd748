@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     version        bigint NOT NULL DEFAULT 1,
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now(),
+    history_gold   bigint NOT NULL DEFAULT 0 CHECK (history_gold >= 0),
     CHECK (name_key = lower(name_key)),
     CHECK (name_key <> '')
 );

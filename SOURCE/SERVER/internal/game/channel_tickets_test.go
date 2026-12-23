@@ -37,7 +37,7 @@ func (f *fakeTicketStore) ActivateChannelTicket(_ context.Context, ticket store.
 	return f.activateErr
 }
 func (f *fakeTicketStore) ChannelTicketValid([]byte, string, byte) (bool, error) { return true, nil }
-func (f *fakeTicketStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte) (int, error) {
+func (f *fakeTicketStore) ClaimAccountLeaseWithTicket(string, string, byte, int64, []byte, store.LeaseOrigin) (int, error) {
 	return 0, nil
 }
 func (f *fakeTicketStore) CancelChannelTicket(hash []byte) error {

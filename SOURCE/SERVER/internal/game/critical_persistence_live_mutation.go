@@ -228,7 +228,7 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		}
 		return nil
 	}
-	write := criticalWrite{accounts: proposals, character: sidecar}
+	write := criticalWrite{accounts: proposals, character: sidecar, economy: economyOf(operation)}
 	if options.instances != nil {
 		write.instances = options.instances.snapshot(w)
 		write.instanceKeys = options.instances.keys

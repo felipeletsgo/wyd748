@@ -10,6 +10,7 @@ func accountStateSnapshot(account *model.Account) *model.Account {
 		return nil
 	}
 	snapshot := *account
+	snapshot.Economy = nil // the context belongs to one write, never to a state
 	snapshot.Chars = make([]model.Char, len(account.Chars))
 	for i := range account.Chars {
 		snapshot.Chars[i] = cloneCharacterState(&account.Chars[i])

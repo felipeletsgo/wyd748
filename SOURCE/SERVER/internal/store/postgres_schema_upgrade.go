@@ -1,0 +1,106 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// postgresSchemaUpgrades maps a schema version to the DDL that produces the
+// next version. Each entry must leave the catalog equal to a new installation.
+// Never edit an entry after its release: installed databases already ran it.
+var postgresSchemaUpgrades = map[int]string{
+	22: `
+ALTER TABLE account_leases ADD COLUMN origin_hash bytea
+    CHECK (origin_hash IS NULL OR octet_length(origin_hash) = 32);
+CREATE INDEX account_leases_origin_idx ON account_leases(origin_hash) WHERE origin_hash IS NOT NULL;`,
+	// Version 24 adds the economy history. The opening events make every later
+	// sum equal to the balance of the account.
+	23: `
+ALTER TABLE accounts ADD COLUMN history_gold bigint NOT NULL DEFAULT 0 CHECK (history_gold >= 0);
+CREATE TABLE game_events (
+    id             bigserial PRIMARY KEY,
+    operation_id   uuid NOT NULL,
+    ordinal        integer NOT NULL CHECK (ordinal >= 0),
+    channel        smallint NOT NULL DEFAULT 0 CHECK (channel >= 0),
+    reason         text NOT NULL CHECK (reason <> ''),
+    detail         text NOT NULL DEFAULT '',
+    kind           text NOT NULL CHECK (kind IN ('opening', 'create', 'destroy', 'quantity', 'split_out', 'split_in',
+        'merge_out', 'merge_in', 'transfer_out', 'transfer_in', 'transform_out', 'transform_in',
+        'ground_pickup', 'ground_drop', 'ground_expiry', 'ground_lost', 'attributes', 'gold')),
+    account_key    text NOT NULL DEFAULT '',
+    character_uid  uuid,
+    counterpart    text NOT NULL DEFAULT '',
+    location       text NOT NULL DEFAULT '',
+    item_uid       uuid,
+    related_uid    uuid,
+    item_index     integer NOT NULL DEFAULT 0 CHECK (item_index BETWEEN 0 AND 65535),
+    effects        bytea,
+    expires_unix   bigint NOT NULL DEFAULT 0,
+    delta          bigint NOT NULL,
+    balance_after  bigint NOT NULL CHECK (balance_after >= 0),
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (operation_id, ordinal)
+);
+CREATE INDEX game_events_item_idx ON game_events(item_uid, id) WHERE item_uid IS NOT NULL;
+CREATE INDEX game_events_related_idx ON game_events(related_uid, id) WHERE related_uid IS NOT NULL;
+CREATE INDEX game_events_account_idx ON game_events(account_key, id);
+CREATE INDEX game_events_time_idx ON game_events USING brin (created_at);
+CREATE INDEX game_events_ground_idx ON game_events(channel, id) WHERE kind = 'ground_drop';
+UPDATE accounts SET history_gold = COALESCE((payload->>'cargoGold')::bigint, 0)
+    + COALESCE((SELECT sum(COALESCE((c->>'gold')::bigint, 0)) FROM jsonb_path_query(payload, '$.chars[*]') c), 0)
+    + COALESCE((SELECT sum(COALESCE((c->'character'->>'gold')::bigint, 0)) FROM jsonb_path_query(payload, '$.celestialCapsules[*]') c), 0);
+INSERT INTO game_events(operation_id, ordinal, reason, kind, account_key, location, item_uid, item_index, effects, expires_unix, delta, balance_after)
+SELECT gen_random_uuid(), 0, 'opening', 'opening', account_key, location, uid, item_index, effects, expires_unix, units, units
+FROM (SELECT i.*, CASE WHEN item_index BETWEEN 2300 AND 2389 THEN 1
+    WHEN get_byte(effects, 0) = 61 THEN greatest(1, get_byte(effects, 1))
+    WHEN get_byte(effects, 2) = 61 THEN greatest(1, get_byte(effects, 3))
+    WHEN get_byte(effects, 4) = 61 THEN greatest(1, get_byte(effects, 5)) ELSE 1 END AS units
+    FROM item_instances i) stored;
+INSERT INTO game_events(operation_id, ordinal, reason, kind, account_key, delta, balance_after)
+SELECT gen_random_uuid(), 0, 'opening', 'opening', name_key, history_gold, history_gold FROM accounts WHERE history_gold <> 0;`,
+	// Version 25 adds the password function. To renumber: change this key and
+	// postgresSchemaVersion. Copy the text here before a later version changes it.
+	24: postgresAccountPasswordFunction,
+}
+
+var errPostgresSchemaInUse = errors.New("store: a game process still uses the database; stop every channel before the schema upgrade")
+
+// upgradePostgresSchemaTx runs every pending upgrade in the caller's
+// transaction. The caller holds the schema lock and validates the result, so a
+// failure at any step leaves the previous version and its data unchanged.
+//
+// The operator names the installed version. A restart therefore cannot change
+// a database that has no verified backup.
+func upgradePostgresSchemaTx(ctx context.Context, tx schemaTx, installed, upgradeFrom int) error {
+	if installed > postgresSchemaVersion {
+		return fmt.Errorf("schema v%d is newer than this binary, which requires v%d", installed, postgresSchemaVersion)
+	}
+	for version := installed; version < postgresSchemaVersion; version++ {
+		if postgresSchemaUpgrades[version] == "" {
+			return fmt.Errorf("schema v%d; this binary requires v%d in a new database", installed, postgresSchemaVersion)
+		}
+	}
+	if upgradeFrom != installed {
+		return fmt.Errorf("schema v%d; this binary requires v%d. Take a verified backup, then authorize the upgrade from v%d",
+			installed, postgresSchemaVersion, installed)
+	}
+	// A running channel has prepared statements and code for the old version.
+	var live bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM game_processes
+		WHERE heartbeat_at >= clock_timestamp() - make_interval(secs => $1))`, AccountLeaseStaleAfter.Seconds()).Scan(&live); err != nil {
+		return err
+	}
+	if live {
+		return errPostgresSchemaInUse
+	}
+	for version := installed; version < postgresSchemaVersion; version++ {
+		if _, err := tx.Exec(ctx, postgresSchemaUpgrades[version]); err != nil {
+			return fmt.Errorf("upgrade schema v%d to v%d: %w", version, version+1, err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES ($1)`, version+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}

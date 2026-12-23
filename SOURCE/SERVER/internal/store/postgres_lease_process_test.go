@@ -48,7 +48,7 @@ func TestLeaseWriterProcess(t *testing.T) {
 		t.Fatal("missing lease takeover signal")
 	}
 	const session = 2
-	if owner, err := st.ClaimAccountLease(key, process, 2, session); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(key, process, 2, session, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("takeover owner=%q err=%v", owner, err)
 	}
 	account, err := st.LoadAccount(key)
@@ -109,7 +109,7 @@ func TestAccountSnapshotLeaseCannotSurviveProcessTakeover(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Exec(context.Background(), `DELETE FROM accounts WHERE name_key=$1`, key)
-	if owner, err := st.ClaimAccountLease(key, process, 1, 1); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(key, process, 1, 1, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("initial lease owner=%q err=%v", owner, err)
 	}
 	account.PersistenceLeaseSession = 1
@@ -186,7 +186,7 @@ func TestAccountSnapshotLeaseCannotSurviveProcessTakeover(t *testing.T) {
 		t.Fatalf("the expired but registered process could not renew: %v", err)
 	}
 	checkFenced()
-	if owner, err := st.ClaimAccountLease(key, process, 1, 3); err != nil || owner != "" {
+	if owner, err := st.ClaimAccountLease(key, process, 1, 3, LeaseOrigin{}); err != nil || owner != "" {
 		t.Fatalf("new session owner=%q err=%v", owner, err)
 	}
 	checkFenced()

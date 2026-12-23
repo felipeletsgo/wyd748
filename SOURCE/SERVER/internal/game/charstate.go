@@ -249,6 +249,7 @@ func (w *World) prepareAccountAndCharStateSave(account *model.Account, uid strin
 		return nil, err
 	}
 	snapshot := accountPersistenceSnapshot(account)
+	w.stampDirectEconomy(snapshot, uid, economy(model.EconomyReasonSession, "final save"))
 	if transactional, ok := w.store.(playerStateStore); ok {
 		return func() error { return transactional.SavePlayerState(nil, snapshot, uid, state) }, nil
 	}

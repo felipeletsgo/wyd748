@@ -236,7 +236,7 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 	before, coins := accountStateSnapshot(p.Account), copyCounters(p)
 	old := &before.Chars[p.CharSlot]
 	prepared := &plan.account.Chars[p.CharSlot]
-	write := criticalWrite{accounts: []*model.Account{plan.account}}
+	write := criticalWrite{accounts: []*model.Account{plan.account}, economy: economy(model.EconomyReasonCraft, "advanced composition")}
 	if plan.sidecar {
 		write.character = &criticalCharacterState{uid: prepared.UID,
 			state: buildCharState(&Player{Char: prepared, SpecialCoins: plan.coins}, w.now())}

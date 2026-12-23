@@ -64,6 +64,20 @@ def encrypt(archive, manifest, destination, recipients):
                     process.kill()
 
 
+def store_object(args, encrypted, encrypted_sha, key):
+    if encrypted.stat().st_size > S3_PUT_LIMIT:
+        raise ValueError("Encrypted archive exceeds the single-object upload limit")
+    checksum = base64.b64encode(bytes.fromhex(encrypted_sha)).decode("ascii")
+    until = (utc_now() + timedelta(days=args.retention_days)).replace(microsecond=0)
+    response = s3(args, "put-object", "--key", key, "--body", str(encrypted), "--if-none-match", "*",
+                  "--checksum-algorithm", "SHA256", "--checksum-sha256", checksum,
+                  "--object-lock-mode", "COMPLIANCE", "--object-lock-retain-until-date", until.isoformat())
+    version = response.get("VersionId")
+    if response.get("ChecksumSHA256") != checksum or require_retention(args, key, version) < until:
+        raise ValueError("Off-site service did not verify the encrypted payload and retention")
+    return version, until
+
+
 def replicate(args):
     if not re.fullmatch(ARCHIVE, args.archive.name):
         raise ValueError("Invalid backup archive name")
@@ -76,18 +90,9 @@ def replicate(args):
         encrypt(args.archive, manifest, encrypted, args.recipients)
         if verify_files(args.archive, manifest) != (archive_sha, manifest_sha):
             raise ValueError("Source backup changed during encryption")
-        if encrypted.stat().st_size > S3_PUT_LIMIT:
-            raise ValueError("Encrypted archive exceeds the single-object upload limit")
         encrypted_sha = file_digest(encrypted)
-        checksum = base64.b64encode(bytes.fromhex(encrypted_sha)).decode("ascii")
         key = f"wydgo/{args.archive.name}.{encrypted_sha}.tar.age"
-        until = (utc_now() + timedelta(days=args.retention_days)).replace(microsecond=0)
-        response = s3(args, "put-object", "--key", key, "--body", str(encrypted), "--if-none-match", "*",
-                      "--checksum-algorithm", "SHA256", "--checksum-sha256", checksum,
-                      "--object-lock-mode", "COMPLIANCE", "--object-lock-retain-until-date", until.isoformat())
-        version = response.get("VersionId")
-        if response.get("ChecksumSHA256") != checksum or require_retention(args, key, version) < until:
-            raise ValueError("Off-site service did not verify the encrypted payload and retention")
+        version, until = store_object(args, encrypted, encrypted_sha, key)
     receipt = {
         "at": utc_now().isoformat(), "archive": args.archive.name, "sha256": archive_sha,
         "manifestSha256": manifest_sha, "encryptedSha256": encrypted_sha,
@@ -142,14 +147,23 @@ def recover(args):
     print(f"Recovered verified backup: {archive.name}")
 
 
-def scheduled():
+def settings():
     variables = ("WYD_BACKUP_BUCKET", "WYD_BACKUP_BUCKET_OWNER",
                  "WYD_BACKUP_AGE_RECIPIENTS", "WYD_BACKUP_RETENTION_DAYS")
     bucket, owner, recipients, retention = (os.environ.get(key) for key in variables)
     if not any((bucket, owner, recipients, retention)):
-        return
+        return None
     if not all((bucket, owner, recipients, retention)):
         raise ValueError("Off-site backup configuration is incomplete")
+    if not re.fullmatch(r"[0-9]{12}", owner) or int(retention) < 1:
+        raise ValueError("Invalid off-site backup owner or retention")
+    return argparse.Namespace(bucket=bucket, owner=owner, recipients=Path(recipients), retention_days=int(retention))
+
+
+def scheduled():
+    args = settings()
+    if args is None:
+        return
     status = Path("/var/lib/wyd-go-backup")
     capture = json.loads((status / "status.json").read_bytes())
     name = capture["archive"]
@@ -158,11 +172,8 @@ def scheduled():
     archive = Path("/var/backups/wyd-go") / name
     if verify_files(archive, archive.with_suffix(".manifest.json")) != (capture["sha256"], capture["manifestSha256"]):
         raise ValueError("Off-site backup differs from the local backup receipt")
-    if not re.fullmatch(r"[0-9]{12}", owner) or int(retention) < 1:
-        raise ValueError("Invalid off-site backup owner or retention")
-    receipt = replicate(argparse.Namespace(bucket=bucket, owner=owner, archive=archive,
-                                          recipients=Path(recipients), retention_days=int(retention),
-                                          receipt=status / "offsite.json"))
+    args.archive, args.receipt = archive, status / "offsite.json"
+    receipt = replicate(args)
     monitor = {field: receipt[field] for field in ("at", "archive", "sha256", "manifestSha256", "retainUntil")}
     monitor["replicaSha256"] = replica_identity(receipt)
     write_json(status / "offsite-status.json", monitor, 0o644)

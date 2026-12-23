@@ -24,7 +24,7 @@ func (w *World) criticalInstanceReserved() bool {
 // depends on this flush. Only one snapshot can persist through acknowledgement.
 // Disconnect ownership is the exception: it waits for a covering snapshot.
 func (w *World) queueInstanceState() {
-	if w.shuttingDown || w.criticalInstanceAdmissionErr != nil {
+	if w.shuttingDown || w.criticalInstanceAdmissionErr != nil || w.criticalInstanceRetry.waiting(w.now()) {
 		return
 	}
 	if !w.instanceStateDirty {
@@ -52,7 +52,7 @@ func (w *World) queueInstanceState() {
 			waiters = append(waiters, waiter{retained, binding})
 		}
 	}
-	_, err := w.criticalWrites.submit(criticalWrite{instances: w.instanceStateSnapshot()},
+	_, err := w.criticalWrites.submitWithRejection(criticalWrite{instances: w.instanceStateSnapshot()},
 		func(result criticalPersistenceResult) error {
 			if result.err != nil {
 				return result.err
@@ -74,8 +74,9 @@ func (w *World) queueInstanceState() {
 			for _, waiting := range waiters {
 				waiting.retained.instancesSaved = true
 			}
+			w.settleInstanceSave()
 			return nil
-		})
+		}, nil, w.rejectInstanceSave)
 	if err != nil && !errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
 		// Rejected work has not reached storage. Retain dirty state/ownership,
 		// log once and leave the explicit terminal snapshot available.
@@ -91,12 +92,15 @@ func (w *World) queueInstanceRows() {
 	if len(keys) == 0 {
 		return
 	}
+	if w.criticalInstanceRetry.rejections > 0 && len(keys) > 1 {
+		captured, keys = w.nextRejectedInstanceRow(captured, keys)
+	}
 	var rows map[string]uint64
 	if _, ok := w.criticalWrites.queue.store.(criticalInstanceRowsStore); ok {
 		rows = captured
 	}
 	snapshot := w.instanceRowsSnapshotAt(w.now(), rows)
-	_, err := w.criticalWrites.submit(criticalWrite{instances: snapshot, instanceKeys: keys},
+	_, err := w.criticalWrites.submitWithRejection(criticalWrite{instances: snapshot, instanceKeys: keys},
 		func(result criticalPersistenceResult) error {
 			if result.err != nil {
 				return result.err
@@ -105,8 +109,9 @@ func (w *World) queueInstanceRows() {
 				return errors.New("critical persistence: maintenance prevents instance acknowledgement")
 			}
 			w.clearInstanceDirt(captured)
+			w.settleInstanceSave()
 			return nil
-		})
+		}, nil, w.rejectInstanceSave)
 	if err != nil && !errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
 		w.criticalInstanceAdmissionErr = err
 		log.Printf("instance persistence admission failed; retaining dirty state and ownership: %v", err)

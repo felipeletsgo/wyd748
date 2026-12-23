@@ -59,6 +59,9 @@ type Config struct {
 	Notices               control.NoticeSource
 	Shutdown              control.ShutdownSource
 	AuditStore            control.AuditStore // nil keeps only the structured log
+	EconomyHistory        control.EconomyHistoryStore
+	Activity              control.ActivitySource
+	ActivityRelations     control.ActivityRelationsStore
 	Metrics               func() control.RuntimeReading
 	AccountHistory        control.AccountHistoryStore
 	Storage               StorageReader
@@ -190,6 +193,9 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("GET /api/v1/staff/server/shutdown", h.shutdown)
 	h.mux.HandleFunc("POST /api/v1/staff/server/shutdown", h.shutdown)
 	h.mux.HandleFunc("GET /api/v1/staff/audit", h.auditLog)
+	h.mux.HandleFunc("GET /api/v1/staff/economy/events", h.economyHistory)
+	h.mux.HandleFunc("GET /api/v1/staff/activity", h.activity)
+	h.mux.HandleFunc("GET /api/v1/staff/activity/{account}/relations", h.activityRelations)
 	h.mux.HandleFunc("GET /api/v1/staff/metrics", h.metricsHistory)
 	h.mux.HandleFunc("GET /api/v1/staff/accounts/{account}/logins", h.accountLogins)
 	h.mux.HandleFunc("GET /api/v1/staff/accounts/{account}/actions", h.accountActions)

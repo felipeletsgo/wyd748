@@ -23,6 +23,7 @@
     { "topic": "gameplay-bug-status", "path": "bug-register.md" },
     { "topic": "ground-items", "path": "server/ground-items.md" },
     { "topic": "guild-wars", "path": "guild-wars.md" },
+    { "topic": "launch-execution-plan", "path": "launch-plan.md" },
     { "topic": "hell-gate-store", "path": "protocol/hell-gate-store.md" },
     { "topic": "hidden-valley", "path": "server/hidden-valley-access.md" },
     { "topic": "inventory-stacks-and-cp", "path": "client/inventory-stack-and-cp-contract.md" },

@@ -336,8 +336,9 @@ and remaining time. The normal fairy keeps its catalog duration.
 The public portal submits empty Cargo. Its PostgreSQL registration trigger
 creates the same items with database-generated identities. Apply the current
 [`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) to
-enable this behavior on an existing portal database. The change requires
-no new table or column. The web role retains its existing grants.
+enable this behavior on an existing portal database. The script needs the current
+schema version. The trigger also refuses a registration that sets the row version
+or `history_gold`, the start of the economy history.
 Other account registration paths populate the Cargo in Go.
 
 **STATICALLY VERIFIED.** The effect uses the existing item and PostgreSQL formats.

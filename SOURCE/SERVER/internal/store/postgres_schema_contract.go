@@ -22,7 +22,7 @@ var postgresCanonicalSchemaDDLs = []string{
 	postgresStaffOpsSchema, postgresAccountHistorySchema, postgresAccountNotesSchema,
 	postgresNPCDefinitionsSchema, postgresInstanceRowsSchema, postgresGuildRowsSchema, postgresGuildPublicSchema,
 	postgresAccountLeasesSchema, postgresChannelTicketsSchema, postgresChannelMessagesSchema,
-	postgresMaintenanceSchema,
+	postgresMaintenanceSchema, postgresGameEventsSchema,
 }
 
 type schemaCatalogQuerier interface {
@@ -155,7 +155,9 @@ func runPostgresStoreStartup(apply func() error, fence func() error, finish func
 	return nil
 }
 
-func applyPostgresSchemaTx(ctx context.Context, tx schemaTx) error {
+// applyPostgresSchemaTx installs the schema in an empty database or opens the
+// current version. An older version changes only when upgradeFrom names it.
+func applyPostgresSchemaTx(ctx context.Context, tx schemaTx, upgradeFrom int) error {
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
 		return err
@@ -171,7 +173,10 @@ func applyPostgresSchemaTx(ctx context.Context, tx schemaTx) error {
 			return err
 		}
 		if version != postgresSchemaVersion {
-			return fmt.Errorf("schema v%d; this binary requires v%d in a new database", version, postgresSchemaVersion)
+			if err := upgradePostgresSchemaTx(ctx, tx, version, upgradeFrom); err != nil {
+				return err
+			}
+			version = postgresSchemaVersion
 		}
 		if err := validatePostgresSchemaCatalog(ctx, tx, version); err != nil {
 			return err
@@ -193,6 +198,10 @@ func applyPostgresSchemaTx(ctx context.Context, tx schemaTx) error {
 		if _, err := tx.Exec(ctx, ddl); err != nil {
 			return err
 		}
+	}
+	// The catalog contract describes relations only, so the function is separate.
+	if _, err := tx.Exec(ctx, postgresAccountPasswordFunction); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES ($1)`, postgresSchemaVersion); err != nil {
 		return err

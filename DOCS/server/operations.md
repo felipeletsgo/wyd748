@@ -339,7 +339,8 @@ The server has these systems. The server has authority on each system.
 
 - **Accounts** — The server hashes each password with PBKDF2. It gives an HTTP
   signup interface and a local command-line tool. It refuses a second login of
-  the same account and limits one public IPv4 or IPv6 `/64` to four authenticated game clients.
+  the same account and limits one public IPv4 or IPv6 `/64` to four authenticated game clients in total.
+  The [account lease](../bug-register.md#bug-085--account-limit-applies-to-each-channel) applies this limit to all channels together.
   Pre-auth socket limits remain separate, so incomplete handshakes cannot use
   the four gameplay slots. The server does not keep a password as plain text.
 - **Characters** — Each account can make four characters in four classes. The
@@ -790,19 +791,50 @@ CREATE DATABASE wydgo OWNER wydgo;
 ```
 
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
-the game server installs schema v22 in an empty schema in one transaction.
+the game server installs schema v25 in an empty schema in one transaction.
 An advisory lock serializes startup of the two standalone channels. The server
-opens an installed v22 schema without changing its data. Other versions and
-unversioned schemas with tables are rejected.
+opens an installed v25 schema without changing its data. It changes v22 to v24 only
+through the [authorized upgrade](#upgrade-an-installed-database). Newer versions,
+older versions and unversioned schemas with tables are rejected.
 
 For the beta reset, provision a separate empty database owned by `wyd_game`.
 Install the new schema before granting the player API its existing privileges.
 Point both channels and the player API at the same database at cutover. Keep
 the previous database and release together for rollback. Truncating the old
-tables does not install v22.
+tables does not install a new version.
 This database baseline change is `EXTENSAO_COORDENADA`.
 See the [schema version in source](../../SOURCE/SERVER/internal/store/postgres.go)
 and the [Windows prerequisites](../../README.md#1-prerequisites).
+
+### Upgrade an installed database
+
+Upgrades start at v22. The game server runs all pending upgrades in one transaction and validates the result.
+A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COORDENADA`.
+
+1. Stop both channels and wait 30 seconds. The server refuses the upgrade while a channel heartbeat is recent.
+2. Create a backup and verify its restoration. Keep the previous server image with it.
+3. Set `WYD_DATABASE_UPGRADE_FROM` to the installed version in the environment of channel 1. For example, use `22`.
+   In the Compose deployment, this file is `private/channel1.env`. Channel 2 starts after channel 1 is healthy.
+4. Start the channels. Confirm the new version:
+
+   ```sql
+   SELECT version, applied_at FROM schema_migrations ORDER BY version;
+   ```
+
+5. Remove the variable. It has no effect on an upgraded database.
+6. Apply the current [`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) as the database owner.
+   Compose applies it in the `player-grants` service. The script refuses a schema without the password function.
+
+| Version | Change |
+| --- | --- |
+| 23 | Network of each [account lease](../bug-register.md#bug-085--account-limit-applies-to-each-channel) |
+| 24 | [Economy history](staff-operations.md#implementation-plan-wp8--event-outbox-stage-4-measured) |
+| 25 | [Password function](website-feature-status.md#password-change) |
+
+An older server refuses a newer schema. To return, restore the backup and start the previous image together.
+Player changes after the upgrade are lost in that case.
+
+A startup must finish its schema work in 30 seconds. Rehearse each upgrade on a restored copy with the real data size.
 
 ### Check guild mark access on existing v22 databases
 
@@ -951,6 +983,8 @@ use the gameplay summary below; verbose mode still writes each line.
 and loot counters once per minute instead of synchronously writing one line per
 hit. Use `gameplay_log=verbose` only for a short reproduction; `quiet` disables
 those hot-path diagnostics while preserving errors and security events.
+The `discards` counter records physical attacks that received no response. For
+the cause, read `world_physical_attack_discards_total` at `/debug/vars`.
 The drop counter records successful deliveries. The verbose ground-delivery
 line identifies the loot source after placement succeeds.
 
@@ -1067,6 +1101,7 @@ account containment=true`. Through the private diagnostic endpoint
 | `world_critical_busy_total` | Refusals by resource. Staff metrics expose interval counts in `critical.busyByResource` for account, character, guild, instance and object guards. |
 | `world_critical_quarantine_released_total` | Operations resolved after a verified transaction outcome or a known unsent write. An earlier reservation can still block an account. |
 | `world_critical_parked_total` | Writes that waited behind a background autosave of a participant instead of holding that player's input |
+| `world_physical_attack_discards_total` | Physical attacks without a response, by reason: `settling`, `attacker_dead`, `cadence`, `target_missing`, `target_denied`, `target_position`, `range` or `line_of_sight` |
 | `world_instance_tick_skipped_total` | Ticks that skipped instance lifecycle work because an instance write was in flight; compare with two ticks per second per channel |
 | `world_login_replacement_total` | Logins that waited for a closed previous session to settle (`waiting`), then entered (`admitted`), gave up at five seconds (`timed_out`) or closed while waiting (`abandoned`) |
 | `world_account_lease_total` | Account leases (W9): `claimed`, `claim_refused` (another live game process owns the account, or a channel transfer is pending), `claim_failed` (database error; the player retries), `ticket_claimed` and `ticket_refused` (durable channel tickets), and failed `release`, `reconcile` or `heartbeat` work |
@@ -1130,6 +1165,141 @@ the future recovery workflow, not an executable recovery recipe. The
 track that work; the [October 7 audit](s2-closure-audit-2026-10-07.md)
 records automated coverage and its limitations.
 
+## Economy audit and alerts
+
+`MODERNIZACAO_COMPATIVEL`. One server process compares the durable economy records on a schedule.
+It reads one database snapshot. It never changes an account or an item.
+[LP-05](../launch-plan.md#lp-05--reconciliation-and-alerts) owns this work.
+
+The audit uses its own database connection, which accepts only reads. The pool of the game does not supply it.
+The connection holds an advisory lock, so one channel process is the runner. Another process takes over at its next interval.
+Each statement stops after 30 seconds and each audit after 20 minutes. The audit waits as long as it works between account groups.
+The first audit starts five minutes after the server.
+
+A local measurement on 2026-12-22 used PostgreSQL 16, 5,000 accounts and 1.5 million items.
+One audit took 24 seconds with 1.5 million events and 40 seconds with 6.5 million events. Half of that time is waiting.
+The development PC held the data in memory. The VPS is not measured, and the time increases with the history.
+
+Set these variables in the environment of both channels. In the Compose deployment, use `private/channel1.env` and `private/game.env`.
+A wrong value disables only its part and writes an `ERROR` line. Restart the channel to apply a change.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `WYD_ECONOMY_AUDIT_INTERVAL` | `6h` | Time between audits. The minimum is `10m`; `0` disables the audit |
+| `WYD_ECONOMY_GOLD_PER_HOUR` | `0` | Report an account that creates more gold in one clock hour. `0` reports none |
+| `WYD_ECONOMY_UNEXPLAINED_UNITS` | `1` | Smallest item gain without a valid reason that the audit reports |
+| `WYD_ALERT_WEBHOOK_URL` | Empty | One HTTPS address that receives the alerts. Empty disables alerts, but not the log |
+
+The limits are operator settings, not game rules. Read `max_gold_hour` for some days before you set the gold limit.
+Exchanges between players are not new gold. All other positive gold events count.
+
+### Read the audit result
+
+Search the log for `ECONOMY`. Each audit writes one line for each finding, at most 100 of each type, and one summary line.
+The totals in the summary are exact.
+
+```bash
+journalctl CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2 --since -1d | grep ECONOMY
+```
+
+`/debug/vars` shows `economy_audit_runs_total`, `economy_audit_findings_total`, `economy_audit_last` and `alerts_total`.
+A `skipped` run is normal: the other channel is the runner.
+
+| Difference | Expected and actual value |
+| --- | --- |
+| `gold` | Sum of the gold history, gold in the account |
+| `item_units` | Sum of the history for one item index, units in the account |
+| `item_missing` | An item row exists, but the account does not hold the item |
+| `item_unrecorded` | The account holds an item without an item row |
+| `item_changed` | The item row has another index, effect or deadline |
+| `item_identity` | The account holds an item without a valid identity |
+| `item_repeated` | One account holds the same identity more than once |
+| `item_two_owners` | Two accounts hold the same identity; `other` names the second account |
+| `donate` | Last balance in `donate_ledger`, Donate in the account |
+| `account_unreadable` | The server cannot decode the stored account |
+
+| Growth | Meaning |
+| --- | --- |
+| `unexplained_item` | Units appeared with the reason `unknown`, `session`, `trade`, `player_shop` or `stack` |
+| `unexplained_gold` | Gold appeared with one of these reasons, or an exchange created gold |
+| `gold_per_hour` | The account created more gold than the limit in the hour of the line |
+| `double_pickup` | One ground item was picked up twice without a drop between the pickups |
+
+These states are not differences:
+
+- An account from before schema version 24. Its [`opening` events](staff-operations.md#implementation-plan-wp8--event-outbox-stage-4-measured) are the baseline.
+- A website account without a game write. Its starter items count as `pending_items`, and the audit cannot verify them.
+- An alternate celestial face without an identity in an old account.
+- Events of a deleted account with the same name.
+
+The audit does not compare item locations. It does not find a change that a player already moved through a valid write.
+An offline edit of an account shows as a difference until the next game write, and then as growth.
+
+### Alert messages
+
+The server sends one JSON object by POST. `text` contains a readable message.
+The other fields are `alert`, `channel`, `new`, `total` and `time`.
+No field contains an account, an address or a secret. Read the log for these details.
+Keep the webhook address private, because it can contain a token. The server never logs it.
+
+The server sends an open finding again after 24 hours. A restart or a change of the runner clears this memory.
+It makes three attempts for each message and keeps at most 32 messages.
+A failed or dropped message writes an `ERROR` line and increases `alerts_total`.
+
+| Alert | Meaning | Response |
+| --- | --- | --- |
+| `server_started` | A channel process started, and the destination works | Confirm that the restart was planned. Else, read the log before the start |
+| `economy_difference` | Two durable records contradict each other | Read the `ECONOMY difference` lines. [Freeze](#freeze-one-account) an account with new gold, units or a second owner. Keep the evidence |
+| `economy_growth` | A gain has no valid reason, or it exceeds a limit | Read the `ECONOMY growth` lines and the history of the account. For `double_pickup`, freeze the accounts of both pickups |
+| `economy_audit_failed` | An audit stopped before its end | Read the cause in the log. For a timeout, check the database load and increase the interval |
+| `persistence_quarantine` | The result of a critical write is unknown | Follow [Recognize containment](#recognize-containment). Do not restart to clear it |
+| `economy_write_rejected` | The history refused a contradictory write. The player kept the previous state | Find the rejected save in the log. Look for one identity at two places |
+| `database_write_failed` | A background save failed | Check the database, its disk and its log. The save repeats, but a restart can lose it |
+| `database_unavailable` | The database did not answer three checks in three minutes | Check the `database` service, its disk and the connection pool |
+
+A stopped process cannot send an alert. Use an external monitor for the host, each game port, the website and the disk.
+For backups, use [`check_backup.py`](public-launch.md#backup-retention-and-monitoring) from the recovery host.
+
+### Freeze one account
+
+Use this procedure when an account can hold duplicated items or gold. Only a person makes this decision.
+The operator needs the [`moderation.account.ban`](staff-operations.md#capabilities) capability.
+
+1. Record the `ECONOMY` lines, their time and the account names.
+2. Open the account in the staff panel. In the Sanctions section, apply a permanent ban.
+   Write the alert and its time as the reason, but no accusation.
+3. Confirm the result. `applied` closed the sessions after a normal save, and `offline` stops the next login.
+   For `pending`, apply the action again and confirm that the player is offline.
+4. Repeat steps 2 and 3 for each other owner or trade partner that still holds a suspicious item.
+5. Read the history of the account and of each item. This statement only reads:
+
+   ```sql
+   SELECT id, created_at, channel, reason, detail, kind, counterpart, item_index, item_uid, delta, balance_after
+   FROM game_events WHERE account_key = '<account>' ORDER BY id DESC LIMIT 200;
+   ```
+
+6. Add a [case note](staff-operations.md#case-notes) with the conclusion.
+7. Revoke the ban if the account is valid. The reason and both actions stay in the audit history.
+
+A ban does not remove, return or lock an item that already left the account.
+Do not edit the payload, the history or the item rows, because an edit destroys the evidence.
+A correction of items or gold needs an owner decision and a verified backup.
+
+## Review automation evidence
+
+The [automation evidence](staff-operations.md#automation-evidence) is an observation. The server takes no action from it.
+The limits are initial operator values. Do not restrict an account because of a score alone.
+
+1. Add `moderation.activity.read` to the staff entry. Sign in again.
+2. Open **Automation evidence** in the staff panel and read the online players.
+3. Read each reason and its measurement. Ignore a player in the `Collecting` state.
+4. Select **Show relations**. Do not use a shared network as evidence.
+5. Observe the player in the game before any decision.
+6. Record the score, the reasons and your observation in a [case note](staff-operations.md#case-notes).
+
+During the closed beta, record the scores of known people, also with automatic combat and a poor connection.
+Change the limits only from these measurements.
+
 ## Local writer and destination admission
 
 Seal outbound admission when accepting the final migration frame. Bound the drain by the original client deadline.
@@ -1137,6 +1307,19 @@ After a short write, count the reported bytes and complete frames. Preserve the 
 Join the writer before logging final counts. Retire only unclaimed tickets after proven incomplete delivery.
 A destination actor admits the ticket digest before the source save. Critical activation confirms the reservation within the original deadline.
 Keep final login checks authoritative. An incompatible destination cannot approve the reservation.
+
+### Attacks on walking monsters
+
+A monster takes its segment destination at once, while clients draw one step per
+interval. The server keeps the tiles and times of that walk. An attack is valid
+when its reported tile is within one tile of the destination or a tile occupied
+in the last 500 ms. Range and line of sight use that server tile. The
+reported coordinates never become a position.
+
+Offensive skills use the same tiles. A skill reaches a monster that walks away
+when one of those tiles is in range with a clear line of sight. The tile that
+the client aimed at centers an area skill. Each area target and the Iron Spear
+follow-up are checked on their own walk.
 
 ## Channel processes on the VPS
 
@@ -1435,6 +1618,12 @@ Its synthetic mana budget keeps the spell rotation active in long runs.
 `Combat` counts client requests. `world_loadtest_admitted_skills` counts casts
 after server validation, and `world_loadtest.skill_damage_applied` counts HP
 removed from mobs by direct casts.
+
+Use `-combat-profile town -template-source -template-class 1 -source-slot 0 -provision` to exercise commerce.
+The bots trade, sell in personal shops, buy, drop, pick up, delete and use the Compositor. They do not fight.
+Use a multiple of ten bots, no `-location-size`, and a server without `loadtest_spawn`.
+Provision a new database for each measurement. The shop and Compositor stock of a bot is finite.
+`Town` separates requests from results. The server can refuse a request, so `game_events` has the committed changes.
 
 Set `-attack-interval` to change the generator's attack schedule. The default
 is one second after each attempt. Movement still checks every 900 ms.

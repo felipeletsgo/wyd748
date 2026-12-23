@@ -5,6 +5,25 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Walking monster server update — 2026-12-22
+
+The owner authorized publication and a restart of both channels for [BUG-082](../../DOCS/bug-register.md#bug-082--attacks-on-walking-monsters).
+Both channels became healthy at 05:15:57 UTC with zero players connected before the restart.
+This is a server-only `working-tree` package. The client, patch `48209`, portal, data and schema did not change.
+
+- Source is commit `9f6354bb94f9a79e8e80990d5751a7d49a8d0e08` plus ten uncommitted files in `SOURCE/SERVER/internal/game/`.
+  Local `build/mob-walk-release/` keeps the source snapshot, `changed-files.sha256` and `activate.log`.
+- The unmodified commit reproduced the previously active server byte for byte (`88819940c8e51d506c9abcf7156b009ddcf4bcb777ae1e0e0ac0f3903abc9753`).
+- The new `wyd-server` SHA-256 is `052e6021fd16d89a2584093b6326c6ef433f3015405e0740f4344b5bdf26b87d`. Both running processes match it.
+- Image `wyd:48209-052e6021fd16` derives from `wyd:48209-665e1d8aa9b8` and replaces only that file.
+  Its ID is `sha256:521fa5f02d44a692e3704b0940b13944097d99460f7e500bccdffca3c3185531`.
+- Only `channel1`, `channel2` and `staff-socket` were recreated. The player API and its relay keep the earlier image with the same API binary.
+- Both shutdowns completed without failures. The public portal, readiness, panel route and both game ports passed.
+- `/srv/wyd-go/current` still holds release `20261222T025344Z` with the earlier server binary. `recover.py` does not cover this derived image.
+
+To roll back, set `WYD_IMAGE=wyd:48209-665e1d8aa9b8` in `release.env` and recreate the same three services.
+The schema and saved data are compatible. No database backup was taken. In-game acceptance remains pending.
+
 ### Patch 48209 beta reset — 2026-12-22
 
 The owner authorized a clean installation of the test server on the VPS.
