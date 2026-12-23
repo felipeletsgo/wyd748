@@ -788,6 +788,11 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   Automated tests exercise the menu packet, teams, arena isolation, castle
   calendar, gate breach, seal settlement, cleanup and replay protection.
 
+## Season simulation
+
+The `guild_cycle` tests in `SOURCE/SERVER/internal/game/` play complete weeks with four guilds and a controlled clock.
+[LP-12](launch-plan.md#lp-12--event-rehearsals) has the results and the limits.
+
 ## Remaining validation
 
 Run the built 7.48 client with opposing guilds to verify warnings and

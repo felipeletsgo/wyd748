@@ -67,6 +67,7 @@ var (
 	// enabling a synchronous log line for every packet.  A spike in rejected
 	// skills points at client timing; a normal counter with no damage points at
 	// target/cooldown/mana validation inside the skill handler.
+	metricSecurityDisconnects    = expvar.NewInt("world_security_disconnects_total")
 	metricPhysicalAttackRejected = expvar.NewInt("world_physical_attack_rejected_total")
 	// Discards by reason include the cadence rejections above.
 	metricPhysicalAttackDiscards = expvar.NewMap("world_physical_attack_discards_total")

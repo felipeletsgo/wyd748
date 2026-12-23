@@ -491,6 +491,7 @@ _WG_Only_Leader_Can_Remove_Members	Only the leader can remove members.
 
 # premium_shop.go
 _WG_Received_D_Donate_Balance_D	You received %d donate. Balance: %d.
+_WG_Donate_Reversed_D_Debt_D	A refund removed %d Donate. Open debt: %d.
 
 # protocol_misc.go
 _WG_Selected_Player_No_Longer_Nearby	The selected player is no longer nearby.

@@ -304,7 +304,8 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     }
     account = value;
     text('donate-name', value.account);
-    text('donate-balance', value.balance.toLocaleString('en-US'));
+    text('donate-balance', value.balance.toLocaleString('en-US')
+      + (value.debt ? ` (${portuguese ? 'dívida' : 'debt'} ${value.debt.toLocaleString('en-US')})` : ''));
     firstPage.hidden = !cursor;
     nextPage.hidden = !value.nextPending;
     const status = value.nextPending
@@ -312,7 +313,7 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       : cursor ? (portuguese ? 'Última página.' : 'Last page.') : '';
     text('donate-page-status', status);
     const locale = portuguese ? 'pt-BR' : 'en-US';
-    const lines = items.map(p => `#${p.id} · +${p.amount.toLocaleString(locale)} · ${p.actor || p.source}`);
+    const lines = items.map(p => `#${p.id} · ${p.amount > 0 ? '+' : ''}${p.amount.toLocaleString(locale)} · ${p.actor || p.source}`);
     text('donate-pending', lines.join('\n') || (portuguese ? 'Nenhum crédito nesta página.' : 'No credits on this page.'));
     el('donate-pending').scrollTop = 0;
     const body = el('donate-ledger');
@@ -322,7 +323,7 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     } else {
       for (const entry of value.ledger) {
         const tr = document.createElement('tr');
-        const kind = { credit: 'Credit', purchase: 'Purchase', coin_use: 'Wyden coin' }[entry.kind] ?? entry.kind;
+        const kind = { credit: 'Credit', purchase: 'Purchase', coin_use: 'Wyden coin', reversal: 'Refund or dispute' }[entry.kind] ?? entry.kind;
         for (const content of [new Date(entry.createdAt).toLocaleString('en-US'), kind,
           `${entry.delta > 0 ? '+' : ''}${entry.delta.toLocaleString('en-US')}`, entry.balanceAfter.toLocaleString('en-US'),
           [entry.itemId ? `${entry.itemId}${entry.itemName ? ` ${entry.itemName}` : ''}` : '', entry.character].filter(Boolean).join(' · ') || '—']) {

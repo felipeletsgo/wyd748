@@ -27,7 +27,7 @@ func TestValidateDonateCreditBoundaries(t *testing.T) {
 		{name: "empty account", edit: func(c *DonateCredit) { c.Account = "  " }},
 		{name: "long account", edit: func(c *DonateCredit) { c.Account = strings.Repeat("a", 13) }},
 		{name: "zero amount", edit: func(c *DonateCredit) { c.Amount = 0 }},
-		{name: "amount exceeds balance", edit: func(c *DonateCredit) { c.Amount = model.MaxDonateBalance + 1 }},
+		{name: "amount exceeds balance", edit: func(c *DonateCredit) { c.Amount = int64(model.MaxDonateBalance) + 1 }},
 		{name: "short reason", edit: func(c *DonateCredit) { c.Reason = " x " }},
 		{name: "long reason", edit: func(c *DonateCredit) { c.Reason = strings.Repeat("x", 201) }},
 		{name: "invalid UTF-8", edit: func(c *DonateCredit) { c.Reason = string([]byte{0xff, 'a', 'b'}) }},

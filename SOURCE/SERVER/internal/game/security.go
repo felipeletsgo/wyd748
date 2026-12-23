@@ -374,6 +374,12 @@ func (w *World) recordSecurityViolation(s *net.Session, opcode uint16, reason st
 		state.lastLog = now
 	}
 	if state.violations >= securityViolationLimit {
+		// Port scanners have no account. Only a player's client is an anomaly.
+		if p := w.players[s]; state.violations == securityViolationLimit && p != nil && p.Account != nil {
+			metricSecurityDisconnects.Add(1)
+			log.Printf("WARNING: [#%d] SECURITY account=%q disconnected after %d rejected packets",
+				s.ID, p.Account.Name, state.violations)
+		}
 		s.Close()
 	}
 }

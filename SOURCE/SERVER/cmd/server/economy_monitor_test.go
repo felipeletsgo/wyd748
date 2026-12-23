@@ -159,7 +159,7 @@ func TestEachAlertReachesTheWebhook(t *testing.T) {
 	go watchProcess(ctx, alerts, func(context.Context) error { return errors.New("down") }, time.Millisecond)
 
 	want := map[string]bool{"server_started": true, "economy_difference": true, "economy_growth": true, "economy_audit_failed": true,
-		"persistence_quarantine": true, "economy_write_rejected": true, "database_write_failed": true, "database_unavailable": true}
+		"persistence_quarantine": true, "economy_write_rejected": true, "database_write_failed": true, "database_unavailable": true, "rejected_actions": true}
 	for len(want) != 0 {
 		message := receive(t, received)
 		if !want[message.Alert] {

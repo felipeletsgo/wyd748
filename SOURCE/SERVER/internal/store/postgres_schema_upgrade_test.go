@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -27,6 +29,69 @@ func TestPostgresSchemaUpgradesHaveNoGap(t *testing.T) {
 	}
 	if len(postgresSchemaUpgrades) != postgresSchemaVersion-oldestUpgradableSchema {
 		t.Errorf("upgrades=%d do not match versions %d to %d", len(postgresSchemaUpgrades), oldestUpgradableSchema, postgresSchemaVersion)
+	}
+}
+
+// deadlineTx records the time left for each statement.
+type deadlineTx struct {
+	pgx.Tx
+	left map[string]time.Duration
+}
+
+func (tx deadlineTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	if deadline, limited := ctx.Deadline(); limited {
+		tx.left[sql] = time.Until(deadline)
+	}
+	return tx.Tx.Exec(ctx, sql, args...)
+}
+
+// An upgrade of 10,000 accounts and 3 million items exceeded the normal limit.
+// A variable that the operator forgot must not give it to later starts.
+func TestSchemaUpgradeHasItsOwnTimeLimit(t *testing.T) {
+	pool, ctx := installSchemaFixture(t, oldestUpgradableSchema)
+	const lock = `SELECT pg_advisory_xact_lock($1)`
+	apply := func() map[string]time.Duration {
+		t.Helper()
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		left := make(map[string]time.Duration)
+		if err := applyPostgresSchemaTx(context.Background(), deadlineTx{tx, left}, oldestUpgradableSchema); err != nil {
+			t.Fatal(err)
+		}
+		if limit := left[lock]; limit <= 0 || limit > postgresStartupTimeout {
+			t.Fatalf("the start waits %s for the schema lock", limit)
+		}
+		return left
+	}
+	if limit := apply()[postgresSchemaUpgrades[oldestUpgradableSchema]]; limit < 10*postgresStartupTimeout {
+		t.Fatalf("the upgrade stops after %s", limit)
+	}
+	if left := apply(); len(left) != 1 {
+		t.Fatalf("a start after the upgrade ran %v", left)
+	}
+}
+
+// A frozen channel has no heartbeat, but it can write again after the upgrade.
+func TestSchemaUpgradeFindsConnectedChannel(t *testing.T) {
+	pool, ctx := installSchemaFixture(t, oldestUpgradableSchema)
+	config := pool.Config().ConnConfig.Copy()
+	config.RuntimeParams["application_name"] = gameInstancePrefix(2) + "0123456789abcdef"
+	old, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = old.Close(context.Background()) }()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	for after, want := range map[time.Duration]bool{0: true, time.Hour: false} {
+		if live, err := gameProcessConnected(ctx, tx, after); err != nil || live != want {
+			t.Errorf("connection older than %s: live=%v err=%v, want %v", after, live, err, want)
+		}
 	}
 }
 

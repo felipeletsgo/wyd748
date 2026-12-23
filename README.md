@@ -24,7 +24,7 @@ account, and leaves the game server listening on TCP port `8281`.
 ### 1. Prerequisites
 
 - PowerShell 7;
-- the Go version specified in [`SOURCE/SERVER/go.mod`](SOURCE/SERVER/go.mod) (currently `1.26.11`);
+- the Go version specified in [`SOURCE/SERVER/go.mod`](SOURCE/SERVER/go.mod) (currently `1.27.5`);
 - Node.js `22.12` or later, with `npm`;
 - PostgreSQL 16 or later, with `psql` available in the terminal.
 

@@ -488,6 +488,7 @@ _WG_Only_Leader_Can_Remove_Members	Somente o líder pode remover membros.
 
 # premium_shop.go
 _WG_Received_D_Donate_Balance_D	Você recebeu %d de donate. Saldo: %d.
+_WG_Donate_Reversed_D_Debt_D	Um estorno removeu %d de donate. Dívida em aberto: %d.
 
 # protocol_misc.go
 _WG_Selected_Player_No_Longer_Nearby	O jogador selecionado não está mais por perto.

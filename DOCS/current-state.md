@@ -84,8 +84,8 @@ The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
-The active server uses PostgreSQL schema v22. The source uses v25 and is not deployed.
-The first activation of v25 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
+The active server uses PostgreSQL schema v22. The source uses v26 and is not deployed.
+The first activation of v26 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
 The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
 [v22 candidate evidence](../.agents/research/release-history.md#postgresql-v22-beta-candidate-for-7482).

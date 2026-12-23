@@ -109,7 +109,7 @@ func (s *PostgresStore) AddDonateCredit(ctx context.Context, credit DonateCredit
 		SELECT $1, $2, $3, $4, $5, $6 WHERE EXISTS (SELECT 1 FROM accounts WHERE name_key=$1)
 		ON CONFLICT (request_id) DO NOTHING
 		RETURNING id, created_at`,
-		key, int64(credit.Amount), strings.TrimSpace(credit.Reason), credit.Source, credit.Actor, requestID).
+		key, credit.Amount, strings.TrimSpace(credit.Reason), credit.Source, credit.Actor, requestID).
 		Scan(&out.ID, &out.CreatedAt)
 	if err == nil {
 		return out, false, nil
@@ -146,7 +146,7 @@ func (s *PostgresStore) donateCreditByRequest(ctx context.Context, requestID str
 	if err != nil {
 		return DonateCredit{}, err
 	}
-	c.Amount = uint32(amount)
+	c.Amount = amount
 	if request != nil {
 		c.RequestID = *request
 	}
@@ -215,10 +215,10 @@ func readPendingDonateCredits(ctx context.Context, q interface {
 		if err := rows.Scan(&c.ID, &c.Account, &amount, &c.Reason, &c.Source, &c.Actor, &c.RequestID, &c.CreatedAt); err != nil {
 			return nil, err
 		}
-		if amount <= 0 || amount > int64(model.MaxDonateBalance) {
+		if amount == 0 || amount > int64(model.MaxDonateBalance) || amount < -int64(model.MaxDonateBalance) {
 			return nil, fmt.Errorf("store: donate credit %d has invalid amount %d", c.ID, amount)
 		}
-		c.Amount = uint32(amount)
+		c.Amount = amount
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -325,19 +325,19 @@ func (s *PostgresStore) DonateSummaryPage(ctx context.Context, account string, l
 		return DonateSummary{}, err
 	}
 	defer rollbackCertifiedTx(tx)
-	var balance int64
-	err = tx.QueryRow(ctx,
-		`SELECT COALESCE((payload->>'donate')::bigint, 0) FROM accounts WHERE name_key=$1`, key).Scan(&balance)
+	var balance, debt int64
+	err = tx.QueryRow(ctx, `SELECT COALESCE((payload->>'donate')::bigint, 0), COALESCE((payload->>'donateDebt')::bigint, 0)
+		FROM accounts WHERE name_key=$1`, key).Scan(&balance, &debt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DonateSummary{}, fmt.Errorf("%w: account %q", errAccountMissing, key)
 	}
 	if err != nil {
 		return DonateSummary{}, err
 	}
-	if balance < 0 || balance > int64(model.MaxDonateBalance) {
+	if balance < 0 || balance > int64(model.MaxDonateBalance) || debt < 0 || debt > int64(model.MaxDonateBalance) {
 		return DonateSummary{}, fmt.Errorf("store: account %q has invalid donate balance", key)
 	}
-	summary.Balance = uint32(balance)
+	summary.Balance, summary.Debt = uint32(balance), uint32(debt)
 	pending, err := readPendingDonateCredits(ctx, tx, []string{key}, pageSize+1, after, math.MaxInt64)
 	if err != nil {
 		return DonateSummary{}, err

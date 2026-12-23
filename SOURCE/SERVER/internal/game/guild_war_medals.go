@@ -125,7 +125,7 @@ func (w *World) ejectTowerOpponents(kingdom byte) {
 }
 
 func (w *World) towerRewardGuild(p *Player) *model.Guild {
-	if p == nil || p.Account == nil || !towerWarArena.contains(p.X, p.Y) ||
+	if p == nil || p.Account == nil || p.Session == nil || p.Session.IsClosed() || !towerWarArena.contains(p.X, p.Y) ||
 		!validPlayerMobParticipant(p) || w.gameplaySpaceForPlayer(p) != "" {
 		return nil
 	}

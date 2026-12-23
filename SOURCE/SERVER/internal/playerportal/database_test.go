@@ -195,6 +195,7 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	}
 	testProgressionSchemaReopen(t, owner, ownerURL)
 	testRestrictedPasswordChange(t, ctx, writer, owner, db, a)
+	testRestrictedOrders(t, ctx, owner, db)
 	testSavedPublicGuildsDatabase(t, ctx, writer, owner, db)
 	if _, err := account.Authenticate(db, "WebPlayer", "Safe1234"); err != nil {
 		t.Fatal(err)
@@ -523,10 +524,10 @@ func testRestrictedPrivileges(t *testing.T, ctx context.Context, owner *pgxpool.
 	}
 	slices.Sort(granted)
 	want := []string{
-		"accounts INSERT", "accounts SELECT",
+		"accounts INSERT", "accounts SELECT", "payment_orders SELECT",
 		"player_character_progression SELECT", "player_guild_mark_targets SELECT", "player_public_guilds SELECT",
 		"web_auth_limits DELETE", "web_auth_limits INSERT", "web_auth_limits SELECT", "web_auth_limits UPDATE",
-		"wyd_change_account_password DEFINER",
+		"wyd_change_account_password DEFINER", "wyd_request_payment_order DEFINER",
 	}
 	if !slices.Equal(granted, want) {
 		t.Errorf("rights of wyd_player=%v, want %v", granted, want)

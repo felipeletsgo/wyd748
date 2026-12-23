@@ -157,7 +157,11 @@ func runPostgresStoreStartup(apply func() error, fence func() error, finish func
 
 // applyPostgresSchemaTx installs the schema in an empty database or opens the
 // current version. An older version changes only when upgradeFrom names it.
-func applyPostgresSchemaTx(ctx context.Context, tx schemaTx, upgradeFrom int) error {
+// Only the upgrade itself has the long limit. A normal start, also with an old
+// upgradeFrom, keeps the short one.
+func applyPostgresSchemaTx(parent context.Context, tx schemaTx, upgradeFrom int) error {
+	ctx, cancel := context.WithTimeout(parent, postgresStartupTimeout)
+	defer cancel()
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
 		return err
@@ -173,9 +177,14 @@ func applyPostgresSchemaTx(ctx context.Context, tx schemaTx, upgradeFrom int) er
 			return err
 		}
 		if version != postgresSchemaVersion {
-			if err := upgradePostgresSchemaTx(ctx, tx, version, upgradeFrom); err != nil {
+			upgrade, cancelUpgrade := context.WithTimeout(parent, postgresUpgradeTimeout)
+			defer cancelUpgrade()
+			if err := upgradePostgresSchemaTx(upgrade, tx, version, upgradeFrom); err != nil {
 				return err
 			}
+			validation, cancelValidation := context.WithTimeout(parent, postgresStartupTimeout)
+			defer cancelValidation()
+			ctx = validation
 			version = postgresSchemaVersion
 		}
 		if err := validatePostgresSchemaCatalog(ctx, tx, version); err != nil {
@@ -199,9 +208,11 @@ func applyPostgresSchemaTx(ctx context.Context, tx schemaTx, upgradeFrom int) er
 			return err
 		}
 	}
-	// The catalog contract describes relations only, so the function is separate.
-	if _, err := tx.Exec(ctx, postgresAccountPasswordFunction); err != nil {
-		return err
+	// The catalog contract describes relations only, so the functions are separate.
+	for _, function := range []string{postgresAccountPasswordFunction, postgresPaymentOrderFunction} {
+		if _, err := tx.Exec(ctx, function); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES ($1)`, postgresSchemaVersion); err != nil {
 		return err

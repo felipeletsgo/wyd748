@@ -100,7 +100,7 @@ type DonateCreditResult struct {
 
 type DonatePendingView struct {
 	ID        int64     `json:"id"`
-	Amount    uint32    `json:"amount"`
+	Amount    int64     `json:"amount"` // negative for a reversed payment
 	Reason    string    `json:"reason"`
 	Source    string    `json:"source"`
 	Actor     string    `json:"actor"`
@@ -123,6 +123,7 @@ type DonateAccountView struct {
 	Version     int                 `json:"version"`
 	Account     string              `json:"account"`
 	Balance     uint32              `json:"balance"`
+	Debt        uint32              `json:"debt"`
 	Pending     []DonatePendingView `json:"pending"`
 	Ledger      []DonateLedgerView  `json:"ledger"`
 }

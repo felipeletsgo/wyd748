@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"time"
 )
 
 // postgresSchemaUpgrades maps a schema version to the DDL that produces the
@@ -59,9 +61,60 @@ FROM (SELECT i.*, CASE WHEN item_index BETWEEN 2300 AND 2389 THEN 1
     FROM item_instances i) stored;
 INSERT INTO game_events(operation_id, ordinal, reason, kind, account_key, delta, balance_after)
 SELECT gen_random_uuid(), 0, 'opening', 'opening', name_key, history_gold, history_gold FROM accounts WHERE history_gold <> 0;`,
-	// Version 25 adds the password function. To renumber: change this key and
-	// postgresSchemaVersion. Copy the text here before a later version changes it.
+	// Version 25 adds the password function. Copy the text here before a later
+	// version changes it.
 	24: postgresAccountPasswordFunction,
+	// Version 26 adds Donate payments (DOCS/protocol/donate-payments.md).
+	25: `
+-- Donate payments (DOCS/protocol/donate-payments.md). The website requests an
+-- order. The payment process sets its terms, reads the provider and settles it.
+-- An order stays when its account is deleted.
+CREATE TABLE payment_orders (
+    order_id         uuid PRIMARY KEY,
+    account_key      text NOT NULL CHECK (account_key <> ''),
+    package_id       text NOT NULL CHECK (length(package_id) BETWEEN 1 AND 32),
+    locale           text NOT NULL CHECK (locale IN ('en', 'pt')),
+    state            text NOT NULL DEFAULT 'requested'
+        CHECK (state IN ('requested', 'open', 'paid', 'expired', 'failed', 'review')),
+    live             boolean,
+    currency         text NOT NULL DEFAULT '',
+    amount           bigint NOT NULL DEFAULT 0 CHECK (amount >= 0),
+    donate           integer NOT NULL DEFAULT 0 CHECK (donate >= 0),
+    reversed_amount  bigint NOT NULL DEFAULT 0,
+    reversed_donate  integer NOT NULL DEFAULT 0,
+    session_id       text UNIQUE,
+    payment_intent   text UNIQUE,
+    checkout_url     text NOT NULL DEFAULT '',
+    problem          text NOT NULL DEFAULT '',
+    attempts         integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    checks           bigint NOT NULL DEFAULT 0 CHECK (checks >= 0),
+    next_check_at    timestamptz DEFAULT now(),
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    paid_at          timestamptz,
+    CHECK (reversed_amount BETWEEN 0 AND amount),
+    CHECK (reversed_donate BETWEEN 0 AND donate)
+);
+CREATE INDEX payment_orders_account_idx ON payment_orders(account_key, created_at DESC);
+CREATE INDEX payment_orders_due_idx ON payment_orders(next_check_at) WHERE next_check_at IS NOT NULL;
+
+-- Each verified provider event, once. The content stays with the provider.
+CREATE TABLE payment_events (
+    event_id     text PRIMARY KEY CHECK (length(event_id) BETWEEN 1 AND 255),
+    kind         text NOT NULL,
+    order_id     uuid NOT NULL REFERENCES payment_orders(order_id) ON DELETE CASCADE,
+    received_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX payment_events_order_idx ON payment_events(order_id);
+
+ALTER TABLE donate_credits ADD COLUMN payment_order uuid REFERENCES payment_orders(order_id);
+ALTER TABLE donate_credits DROP CONSTRAINT donate_credits_amount_check;
+ALTER TABLE donate_credits ADD CONSTRAINT donate_credits_amount_check
+    CHECK (amount > 0 OR (amount < 0 AND payment_order IS NOT NULL));
+CREATE INDEX donate_credits_order_idx ON donate_credits(payment_order) WHERE payment_order IS NOT NULL;
+ALTER TABLE donate_ledger DROP CONSTRAINT donate_ledger_kind_check;
+ALTER TABLE donate_ledger ADD CONSTRAINT donate_ledger_kind_check
+    CHECK (kind IN ('credit', 'purchase', 'coin_use', 'reversal'));
+` + postgresPaymentOrderFunction,
 }
 
 var errPostgresSchemaInUse = errors.New("store: a game process still uses the database; stop every channel before the schema upgrade")
@@ -85,14 +138,17 @@ func upgradePostgresSchemaTx(ctx context.Context, tx schemaTx, installed, upgrad
 		return fmt.Errorf("schema v%d; this binary requires v%d. Take a verified backup, then authorize the upgrade from v%d",
 			installed, postgresSchemaVersion, installed)
 	}
-	// A running channel has prepared statements and code for the old version.
-	var live bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM game_processes
-		WHERE heartbeat_at >= clock_timestamp() - make_interval(secs => $1))`, AccountLeaseStaleAfter.Seconds()).Scan(&live); err != nil {
+	live, err := gameProcessConnected(ctx, tx, AccountLeaseStaleAfter)
+	if err != nil {
 		return err
 	}
 	if live {
 		return errPostgresSchemaInUse
+	}
+	log.Printf("PostgreSQL schema upgrade v%d to v%d started. Do not stop this process", installed, postgresSchemaVersion)
+	// A forgotten transaction must not hold the upgrade for its full time limit.
+	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '30s'`); err != nil {
+		return err
 	}
 	for version := installed; version < postgresSchemaVersion; version++ {
 		if _, err := tx.Exec(ctx, postgresSchemaUpgrades[version]); err != nil {
@@ -103,4 +159,18 @@ func upgradePostgresSchemaTx(ctx context.Context, tx schemaTx, installed, upgrad
 		}
 	}
 	return nil
+}
+
+// gameProcessConnected finds a channel that can still write. Such a channel
+// has prepared statements and code for the old version. A process without a
+// heartbeat counts while it holds a connection older than the given time.
+// Another channel that starts now has only new connections and waits.
+func gameProcessConnected(ctx context.Context, tx schemaTx, after time.Duration) (live bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM game_processes
+			WHERE heartbeat_at >= clock_timestamp() - make_interval(secs => $1))
+		OR EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+			AND application_name LIKE $2 AND application_name <> current_setting('application_name')
+			AND backend_start < clock_timestamp() - make_interval(secs => $1))`,
+		after.Seconds(), gameInstanceApplicationPrefix+"%").Scan(&live)
+	return live, err
 }

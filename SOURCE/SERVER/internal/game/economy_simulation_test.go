@@ -245,8 +245,8 @@ func (e *economySimulation) addItem(total *economyTotals, item model.Item, where
 
 func (e *economySimulation) addAccount(total *economyTotals, account *model.Account) error {
 	total.gold += uint64(account.CargoGold)
-	if account.Donate != 0 {
-		total.items[economyDonate] += uint64(account.Donate)
+	if net := netDonate(account); net != 0 {
+		total.items[economyDonate] += uint64(net) // the sum wraps, and the ledger reads it as signed
 	}
 	for c := range account.Chars {
 		total.gold += uint64(account.Chars[c].Gold)
@@ -992,8 +992,11 @@ func (e *economySimulation) snapshot() (economyTotals, error) {
 // sameEconomy ignores slot positions. A move inside one account waits for the
 // next autosave, but every other change must already be durable.
 func sameEconomy(live, stored *model.Account) error {
-	if live.Donate != stored.Donate {
-		return fmt.Errorf("donate %d/%d", live.Donate, stored.Donate)
+	if live.Donate != stored.Donate || live.DonateDebt != stored.DonateDebt {
+		return fmt.Errorf("donate %d/%d, debt %d/%d", live.Donate, stored.Donate, live.DonateDebt, stored.DonateDebt)
+	}
+	if live.Donate != 0 && live.DonateDebt != 0 {
+		return fmt.Errorf("donate %d with a debt of %d", live.Donate, live.DonateDebt)
 	}
 	if live.CargoGold != stored.CargoGold {
 		return fmt.Errorf("cargo gold %d/%d", live.CargoGold, stored.CargoGold)

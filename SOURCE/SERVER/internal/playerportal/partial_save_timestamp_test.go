@@ -44,6 +44,8 @@ func TestPartialSaveTimestampsAcrossPortalAndStaff(t *testing.T) {
 		}
 		return detail.AsOf
 	}
+	// The first save always writes both accounts to record the starter items.
+	save(nil)
 	initial, peerStamp := readStaff(owner.Name), readStaff(peer.Name)
 	save(state)
 	fameStamp := readPortal(0, 12)

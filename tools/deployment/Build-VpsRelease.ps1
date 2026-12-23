@@ -55,6 +55,10 @@ if (!(Test-Path -LiteralPath $archivedBuilder -PathType Leaf)) {
 $runnerText = (Get-Content -LiteralPath $PSCommandPath -Raw) -replace '\r\n', [string][char]10
 $archivedRunner = (Get-Content -LiteralPath $archivedBuilder -Raw) -replace '\r\n', [string][char]10
 if ($runnerText -cne $archivedRunner) { throw 'Run the release builder from the selected source commit' }
+if ((Get-Content -Raw -LiteralPath (Join-Path $source 'SOURCE/SERVER/go.mod')) -cnotmatch '(?m)^go (\d+\.\d+\.\d+)\r?$') { throw 'go.mod has no exact Go version' }
+$requiredGo = "go$($Matches[1])"
+$currentGo = & go env GOVERSION
+if ($LASTEXITCODE -ne 0 -or $currentGo -cne $requiredGo) { throw "The release requires $requiredGo; PATH has $currentGo" }
 . (Join-Path $source 'tools/deployment/Get-VpsRuntimeInventory.ps1')
 $inventory = Get-VpsRuntimeInventory -Repository $source -Launch -VersionedFiles $paths -AdditionalRuntimeData $AdditionalRuntimeData
 function Get-InputRecords([string[]]$Paths, [string]$Root) {
@@ -131,6 +135,8 @@ try {
         if (!$GameOnly) {
         go build -mod=readonly -buildvcs=false -trimpath -o "$release/game/wyd-player-api" ./cmd/player-api
         if ($LASTEXITCODE -ne 0) { throw 'Player API cross-build failed' }
+        go build -mod=readonly -buildvcs=false -trimpath -o "$release/game/wyd-payment-api" ./cmd/payment-api
+        if ($LASTEXITCODE -ne 0) { throw 'Payment API cross-build failed' }
         go build -mod=readonly -buildvcs=false -trimpath -o "$release/game/wyd-log-reader" ./cmd/log-reader
         if ($LASTEXITCODE -ne 0) { throw 'Log reader cross-build failed' }
         go test -mod=readonly -buildvcs=false -trimpath -c -o "$stage/playerportal.test" ./internal/playerportal

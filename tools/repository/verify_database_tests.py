@@ -10,6 +10,7 @@ SERVER = {
     RESTORE,
     ("wydgo/internal/playerportal", "TestGuildMark41RowsBeforeExport"),
     ("wydgo/internal/authlimit", "TestDurableQuotaIntegration"),
+    ("wydgo/internal/payments", "TestPaymentOrdersIntegration"),
     ("wydgo/cmd/server", "TestStartWebAdminPostgres"),
 }
 

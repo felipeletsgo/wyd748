@@ -42,12 +42,14 @@ const (
 	EconomyDifferenceTwoOwners  = "item_two_owners"    // two accounts hold the UID
 	EconomyDifferenceDonate     = "donate"             // last ledger balance, payload balance
 	EconomyDifferencePayload    = "account_unreadable" // the payload does not decode
+	EconomyDifferencePayment    = "payment"            // Donate of a paid order, sum of its credits
+	EconomyDifferenceReview     = "payment_review"     // the provider contradicts the order
 )
 
 // EconomyDifference is one contradiction. Expected comes from the history, the
 // item rows or the ledger. Actual comes from the account payload.
 type EconomyDifference struct {
-	Kind, Account, Other, ItemUID string
+	Kind, Account, Other, ItemUID string // Other is an account, or the order of a payment
 	ItemIndex                     uint16
 	Expected, Actual              int64
 }
@@ -182,6 +184,9 @@ func (a *EconomyAuditor) Run(ctx context.Context, since time.Time) (report *Econ
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+	if err := run.payments(ctx); err != nil {
+		return nil, err
 	}
 	if err := run.growth(ctx, since); err != nil {
 		return nil, err
@@ -425,6 +430,22 @@ func (r *economyAudit) findOwners(ctx context.Context, items []rowlessItem) erro
 		r.differs(difference)
 	}
 	return nil
+}
+
+// payments compares each paid order with its credits. The payment process
+// writes both, so this process is an independent check.
+func (r *economyAudit) payments(ctx context.Context) error {
+	difference := EconomyDifference{}
+	return r.each(ctx, `SELECT CASE WHEN o.state = 'review' THEN $1 ELSE $2 END, o.account_key, o.order_id::text, o.expected, o.given
+		FROM (SELECT p.state, p.account_key, p.order_id, p.created_at, CASE WHEN p.paid_at IS NULL THEN 0 ELSE p.donate - p.reversed_donate END::bigint AS expected,
+			COALESCE((SELECT sum(c.amount) FROM donate_credits c WHERE c.payment_order = p.order_id), 0)::bigint AS given
+			FROM payment_orders p) o
+		WHERE o.state = 'review' OR (o.expected <> o.given AND EXISTS (SELECT 1 FROM accounts a WHERE a.name_key = o.account_key AND a.created_at <= o.created_at)) ORDER BY o.order_id`,
+		[]any{EconomyDifferenceReview, EconomyDifferencePayment},
+		[]any{&difference.Kind, &difference.Account, &difference.Other, &difference.Expected, &difference.Actual}, func() error {
+			r.differs(difference)
+			return nil
+		})
 }
 
 // growth reads the events since the start of the hour that contains since.

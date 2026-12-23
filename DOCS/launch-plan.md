@@ -55,7 +55,7 @@ Priority `P0` blocks a public opening. `P1` blocks it unless the owner accepts t
 | [LP-05](#lp-05--reconciliation-and-alerts) | The operator learns about an anomaly before the players | P0 | M | Operations | D4; LP-04 for economy checks | In progress |
 | [LP-06](#lp-06--toolchain-and-dependencies) | Builds use patched tools and the production database version | P0 | S | Operations | None | In progress |
 | [LP-07](#lp-07--password-change-and-recovery) | Players can change and recover passwords | P0 | M | Web | None for change; D1 for recovery | In review |
-| [LP-08](#lp-08--automatic-payments) | A verified payment credits Donate exactly once | P0 | L | Web | All other P0 packages except LP-14 and LP-15; D2, D5 | Waiting |
+| [LP-08](#lp-08--automatic-payments) | A verified payment credits Donate exactly once | P0 | L | Web | All other P0 packages except LP-14 and LP-15; D2, D5 | In review |
 | [LP-09](#lp-09--bot-and-abuse-detection) | Staff see evidence of automation | P1 | M | Core | LP-03 | In progress |
 | [LP-10](#lp-10--protected-production-host) | The game ports have attack protection | P0 | M | Operations | D3 | Waiting |
 | [LP-11](#lp-11--backup-and-restore) | Data survives the loss of the VPS | P0 | M | Operations | None locally; LP-10 for the final host | In progress |
@@ -108,7 +108,7 @@ Use these rules to prevent partial commits and lost edits.
 4. Reserve shared files for one agent at a time:
    `postgres_schema.sql`, `postgres_schema_contract.go`, `handlers.go`, `world.go`, `ci.yml`, `go.mod`,
    `player-privileges.sql`, `wyd-site.caddy`, `compose.yaml`, the locale files and this plan.
-5. Allocate schema versions in merge order. The active server uses 22. The source uses 25. The next change takes 26.
+5. Allocate schema versions in merge order. The active server uses 22. The source uses 26. The next change takes 27.
    Add the upgrade to `postgresSchemaUpgrades` in the same change. A test fails when a version has no upgrade.
 6. Run heavy tests from one agent at a time. Set `GOMEMLIMIT` and use `-p 2` on the development PC.
 7. Use the lane agent for implementation and a different agent for review.
@@ -151,7 +151,7 @@ Report defects with file, line, reproduction and player impact.
 
 ### LP-01 — Rejected save recovery
 
-**Status, 2026-12-22.** The correction is in source and `AUTOMATED TESTED`. It is not committed or deployed.
+**Status, 2026-12-22.** The correction is in source and `AUTOMATED TESTED`. It is not deployed.
 The [bug register](bug-register.md#bug-080-and-bug-081--rejected-saves-without-recovery) records the evidence.
 Codex completed the independent review on 2026-12-22. The two confirmed findings are corrected.
 
@@ -186,7 +186,7 @@ Only a process restart releases them. The existing XID recovery still handles an
 
 ### LP-02 — Economy simulation in CI
 
-**Status, 2026-12-22.** The simulation is in source and passes locally. It is not committed, so CI has not run it.
+**Status, 2026-12-22.** The simulation is in source and passes locally. GitHub has not completed a run of it yet.
 The complete Go suite, `go vet` and the race checks of this package passed on the combined source with PostgreSQL 16.
 It found and led to the correction of [BUG-083](bug-register.md#bug-083--waiting-removal-reaches-a-traded-item).
 
@@ -242,6 +242,7 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
 - The count includes only runs that passed before the owner check. With that check, each profile passed at least 16 new runs.
   Services and Evolution passed 60 more.
   The final code passed at least 8 new runs for each profile and the PostgreSQL mirror.
+  On 2026-12-23, the source with BUG-088 to BUG-090 corrected passed 40 more new seeds for each profile, from seed 2026122301.
 - An account with an unknown COMMIT can now return. The run then requires the result that PostgreSQL confirmed, exactly once.
 - Stored and live totals must be equal for gold and for each item. Accounts in quarantine are the only permitted difference.
 - An instance write with an unknown COMMIT keeps its rooms closed until a restart. This is the designed containment.
@@ -298,7 +299,7 @@ Also complete these checks:
 ### LP-04 — Economy history
 
 **Status, 2026-12-22.** The history is in source with schema version 24 and `AUTOMATED TESTED` on PostgreSQL 16.
-It is not committed or deployed. A second agent reviewed it, and Codex found one missing pickup event. That event is corrected.
+It is not deployed. A second agent reviewed it, and Codex found one missing pickup event. That event is corrected.
 
 - `TestEconomyMirrorPostgres` compared the history with every simulated account in ten sessions. All sums were equal.
 - Each write stores its events in the same transaction. If the history refuses a write, the save is rejected and retried.
@@ -306,7 +307,8 @@ It is not committed or deployed. A second agent reviewed it, and Codex found one
 - Staff can search the history by item, account and time. The capability `staff.economy.read` protects the search.
   Store, API and panel tests pass. The page was checked in a browser with generated answers. No staff file grants the capability.
 - A run with 300 bots is [measured](../.agents/research/launch-audit-2026-12-22.md#load-with-the-economy-history).
-  A paired run without the history, the rows per hour of real play and the retention job are missing.
+  A [paired run](../.agents/research/launch-audit-2026-12-22.md#cost-of-the-economy-history) added about 31% to the WAL, and no write was rejected.
+  The rows per hour of real play and the retention job are missing.
 - An item on the ground exists only in memory. A restart removes it, and the history then shows a drop without a later event.
 
 **Problem.** `item_instances` stores only the current state. Gold has no history.
@@ -348,14 +350,15 @@ This history has a different purpose. Keep the transaction ID as the outcome rec
 ### LP-05 — Reconciliation and alerts
 
 **Status, 2026-12-22.** The economy audit and the alert sender are in source and `AUTOMATED TESTED` on PostgreSQL 16.
-They are not committed or deployed.
+They are not deployed.
 
 - One process compares history, accounts, item rows and the Donate ledger every six hours. It cannot write.
 - Thirteen injected defects were found. Ten simulated sessions gave no difference during 1,063 audits.
 - An audit of 5,000 accounts and 6.5 million events took 40 seconds on the development PC. The VPS is not measured.
 - Alerts use one HTTPS webhook and stay off until D4. Each alert has an [operator response](server/operations.md#economy-audit-and-alerts).
   The [freeze procedure](server/operations.md#freeze-one-account) covers one account.
-- Remaining: D4 and a test event at the real destination, the gold limit, and repeated rejected actions.
+- A client that sends many invalid actions now causes the alert `rejected_actions`.
+- Remaining: D4 and a test event at the real destination, and the gold limit.
   An external monitor must cover the host, ports, website and disk.
 
 **Work.**
@@ -372,7 +375,13 @@ They are not committed or deployed.
 ### LP-06 — Toolchain and dependencies
 
 **Status, 2026-12-22.** CI uses PostgreSQL 18, and `security-scan.yml` runs `govulncheck` and the fuzz targets. GitHub has not run either change.
-Items 1 to 4 remain. They need downloads.
+GitHub ran the PostgreSQL 18 job for `c71bffa2a` on 2026-12-23, and its server tests failed.
+A local run with the environment of that job found one failure: `TestPartialSaveTimestampsAcrossPortalAndStaff`.
+The test ignored that the first save always records the starter items. The test is corrected, and the server code did not change.
+The next GitHub run must confirm this cause. A failed test now appears as a public annotation of the job.
+
+**Status, 2026-12-23.** Items 1, 3 and 4 are in source. The [dependency results](../.agents/research/launch-audit-2026-12-22.md#dependency-results) have the checks and the remaining npm findings.
+A `govulncheck` run with Go 1.27.5 and a passing GitHub run remain.
 
 **Work.**
 
@@ -393,7 +402,7 @@ Items 1 to 4 remain. They need downloads.
 ### LP-07 — Password change and recovery
 
 **Status, 2026-12-22.** The password change is in source with schema version 25 and `AUTOMATED TESTED` on PostgreSQL 16.
-It is not committed or deployed. The Codex review found no way to change items or gold and no lost password.
+It is not deployed. The Codex review found no way to change items or gold and no lost password.
 Browser acceptance and recovery (D1) remain.
 
 - Upgrade the schema, apply `player-privileges.sql`, and then start the player API. Compose keeps this order.
@@ -428,8 +437,16 @@ Browser acceptance and recovery (D1) remain.
 
 ### LP-08 — Automatic payments
 
-`donate_credits` already accepts source `web` and has a unique `request_id`. Reuse it.
-The [Donate contract](protocol/premium-shop.md#state) owns the balance.
+**Status, 2026-12-23.** The service, page, reversals and deployment files are in source with schema version 26.
+They are `AUTOMATED TESTED` with a simulated provider and PostgreSQL 16. The service is off by default.
+The [payment contract](protocol/donate-payments.md) owns the behavior. The [shop contract](protocol/premium-shop.md#state) owns the balance.
+
+| Work | State |
+| --- | --- |
+| 1 to 8 | Done in source. The default for D5 is a debt that later credits pay first |
+| 9 and 10 | Prepared. The owner uses the Stripe account and key of another project, without a second webhook. The owner enters the key and runs the sandbox |
+| Acceptance 1 and 2 | Met with the simulated provider |
+| Acceptance 3 | Pending |
 
 **Stripe conditions.** Reviewed on 2026-12-22 in the official documentation.
 
@@ -440,7 +457,7 @@ The [Donate contract](protocol/premium-shop.md#state) owns the balance.
 - [Webhooks](https://docs.stripe.com/webhooks) can arrive repeated or out of order. Live delivery retries for up to three days.
   Signature verification requires the unchanged request body.
 
-**Constraints found in the source.**
+**Constraints found before the implementation.**
 
 - `wyd_player` cannot write `donate_credits`. Use a dedicated role or a narrow function for confirmed payments.
 - `donate_credits` accepts only positive amounts. `donate_ledger` accepts only `credit`, `purchase` and `coin_use`.
@@ -480,7 +497,11 @@ The [Donate contract](protocol/premium-shop.md#state) owns the balance.
 - Timing cannot separate a stationary bot from a person who holds the attack.
   The score also cannot find a macro that controls the official client.
 - Offline accounts are not related by address, because `account_logins` has no index for that search.
-- Item 4, the closed-beta measurement and a run with two real channel processes remain.
+- Item 4 was reviewed on 2026-12-23. More file probes would not find a bot, because the client source and the expected values are public.
+  A wrong probe would disconnect a legitimate player. Recommendation: keep the present probe and rely on items 1 to 3 and 5.
+- On 2026-12-23, one panel showed ten bots on two real channel processes. Seven that walked often scored 70 to 72, and three scored 30.
+  After a forced end of channel 2, the panel kept the players of channel 1 and reported the missing channel.
+- The closed-beta measurement remains.
 
 Start in observation mode. Do not ban automatically.
 
@@ -500,11 +521,16 @@ Container limits on that host total about 4.2 GB. Three other projects share it.
 
 1. Select a host with permanent TCP protection for ports 8281 and 8282.
    Cloudflare does not proxy these ports in the present setup.
+   Get written answers before purchase: always-on filtering for custom TCP ports, action during a large attack,
+   and permission for this private server. Require full root access, KVM and at least 4 vCPU and 8 GB RAM.
+   Pay for one month first, and measure step 5 before a longer contract.
+   Do not record the candidate or selected provider in this public repository.
 2. Prefer a host dedicated to WYD. Keep total container limits below physical memory.
 3. Set new CPU, memory and PostgreSQL limits from a measurement on the new host.
 4. Recalculate the connection budget. The configured pools and listeners use up to about 25 of 32 connections.
    LP-05, LP-08 and LP-11 must fit in the remaining margin.
 5. Measure CPU steal, disk latency and player network latency before migration.
+   Use the [candidate host measurement](server/public-launch.md#candidate-host-measurement).
 6. Publish a mandatory client patch with the new address in `serverlist.bin`.
    The client accepts only a literal IPv4 address there. Raise both client revisions.
 7. Update the complete client package on the external download. Test an old and a clean installation.
@@ -546,6 +572,10 @@ Recommend step 4 for this launch. A one-day rollback would erase trades and paid
 - The 299 cases, five times each, showed no duplicate and no unexplained loss. The PostgreSQL cases cut a real COMMIT.
 - The tests detected nine of ten injected defects. An existing arena test detects the tenth.
 - The controlled clock exists only in test files. The schedule keys, for example `castle_war_hour`, remain in the server configuration.
+- The `guild_cycle` tests play complete weeks: foundation, recruitment, tower, bids, city wars, Noatum, dissolution and the weekly reset.
+  An independent audit checks each stored write for fame, territory, gold, items and medals.
+  On 2026-12-23, 1,000 random seasons of four weeks with failed writes, lost connections and restarts had no difference.
+  The audit detected 11 of 11 injected defects. Codex reviewed the tests and found the tower medal case of the defect below. The work led to [BUG-089](bug-register.md#bug-089--disconnected-player-scores-in-a-city-war).
 - The player challenge has no bet in the source. The tests check that its entry and result change no value.
 
 These losses remain after a crash or an unknown COMMIT. They create no value. The owner decides if they need a correction before the opening:
@@ -557,6 +587,9 @@ These losses remain after a crash or an unknown COMMIT. They create no value. Th
 | Kill with a full bag | The item for the ground does not appear |
 | Unknown guild write | Captures, bids, settlement and medals stop until the channel restarts |
 
+A guild of the castle owner's kingdom cannot earn tower fame. A successful attack reduces the fame of all territory owners of that kingdom.
+Such a guild gets fame for bids only from Kefra, a city or the castle. This follows the reference rules.
+
 Two cooperating guilds can alternate tower captures to collect medals. No NPC redeems medals now.
 
 Use a controlled clock or test schedule on loopback for early rehearsals.
@@ -565,7 +598,7 @@ Confirm that the production build cannot use that override.
 | Event | Required live check |
 | --- | --- |
 | Tower | Capture, recapture, medals, fame and restart during combat |
-| Four cities | Bids, entry, scoring, closing, ownership and tax |
+| Four cities | Bids, entry, scoring, closing and ownership. Fame wars have no tax |
 | Noatum | Preparation, gates, seal, closing and both channels |
 | Colosseum | Admission, waves, disconnect, reward and full inventory |
 | Player challenge | Entry, bet, result and disconnect |
@@ -608,6 +641,7 @@ On 2026-12-23, 300 bots traded, sold, bought and crafted on one channel and on t
 Refused writes, a database stop, a client network loss and a killed channel caused no difference.
 The [commerce load](../.agents/research/launch-audit-2026-12-22.md#commerce-load-and-failures) has the values. It led to the correction of [BUG-088](bug-register.md#bug-088--write-conflicts-between-channels).
 A run with 450 bots, 300 with commerce and 150 with combat, also had no difference.
+The same failures with simulated [payments and refunds](../.agents/research/launch-audit-2026-12-22.md#payments-during-the-failures) gave no wrong Donate balance.
 A full disk, the 12-hour run and the release candidate remain.
 
 1. Run 300 clients across two channels with movement, combat, trade, shops, crafting and relogin.
@@ -641,7 +675,7 @@ Do not start this work during the release freeze.
 
 ### LP-17 — Schema upgrade path
 
-**Status, 2026-12-22.** The upgrade path is in source and passes on PostgreSQL 16. It is not committed, so CI has not run it.
+**Status, 2026-12-22.** The upgrade path is in source and passes on PostgreSQL 16. GitHub has not completed a run of it yet.
 The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is the owner of the operation steps.
 
 - `postgres_schema_upgrade.go` runs ordered upgrades in the startup transaction and validates the final catalog.
@@ -650,7 +684,10 @@ The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is t
 - `TestUpgradePostgresSchemaKeepsPlayers` starts from the released version 22 with an account, an item and ledger rows.
   It compares every row, column, constraint and index. It also covers refusal, interruption and two concurrent starts.
 
-Pending: independent review, PostgreSQL 18, and a rehearsal on a restored copy of the beta database.
+Codex reviewed the package on 2026-12-23 and found no defect that changes player data.
+A size test on the same day found and corrected [BUG-090](bug-register.md#bug-090--schema-upgrade-time-limit): large upgrades exceeded the startup limit.
+
+Pending: PostgreSQL 18, and a rehearsal on a restored copy of the beta database.
 
 **Problem.** `applyPostgresSchemaTx` started only on an empty database or the exact schema version.
 A binary with another version refused to start. No upgrade path preserved existing players.
@@ -667,7 +704,12 @@ A binary with another version refused to start. No upgrade path preserved existi
 ### LP-18 — Account limit across channels
 
 **Status, 2026-12-22.** Corrected in source as [BUG-085](bug-register.md#bug-085--account-limit-applies-to-each-channel). Not deployed.
-Pending: independent review and a check with real clients on both channels.
+Codex reviewed the package on 2026-12-23. It confirmed the limit, the transfer and the release after a stopped process.
+The address appears in the private server log, like in the other login lines. The database holds only a keyed hash.
+Both channels must use the same database password, because it is the key of that hash. The Compose files do this.
+On 2026-12-23, eight load-test accounts from one address logged in to two real channel processes, with PostgreSQL 16.
+Exactly four entered each time: at first, after a logout, and after a forced end and restart of channel 1.
+Pending: a check with real clients on both channels.
 
 **Problem.** Each channel process held the limit of four accounts per IP in its own memory.
 Two channels therefore admitted up to eight accounts from one address. The owner decision is four in total.

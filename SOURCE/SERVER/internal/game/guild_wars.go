@@ -576,7 +576,7 @@ type cityCandidate struct {
 func (w *World) cityCandidates() [len(cityWarZones)][]cityCandidate {
 	var teams [len(cityWarZones)][]cityCandidate
 	for _, p := range w.players {
-		if p == nil || p.GhostShop != nil {
+		if p == nil || p.GhostShop != nil || p.Session == nil || p.Session.IsClosed() {
 			continue
 		}
 		for city, zone := range cityWarZones {
@@ -643,8 +643,9 @@ func warMortal(ch *model.Char) bool {
 	return ch.Evolution == "" || strings.EqualFold(ch.Evolution, "mortal")
 }
 
+// The World keeps a disconnected player until its last save is stored.
 func (w *World) cityFighterValid(p *Player, f cityFighter) bool {
-	if !validPlayerMobParticipant(p) || w.players[p.Session] != p || !cityWarZones[f.city].arena.contains(p.X, p.Y) {
+	if !validPlayerMobParticipant(p) || p.Session == nil || p.Session.IsClosed() || w.players[p.Session] != p || !cityWarZones[f.city].arena.contains(p.X, p.Y) {
 		return false
 	}
 	g := w.warGuildOf(p)

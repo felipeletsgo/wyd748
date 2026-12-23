@@ -34,6 +34,7 @@
     { "topic": "opcode-native-comparison", "path": "protocol/opcode-compatibility-matrix.md" },
     { "topic": "party-manager", "path": "protocol/party-manager.md" },
     { "topic": "persistence-recovery", "path": "server/critical-persistence-plan.md" },
+    { "topic": "donate-payments", "path": "protocol/donate-payments.md" },
     { "topic": "premium-shop", "path": "protocol/premium-shop.md" },
     { "topic": "release-and-launch-status", "path": "current-state.md" },
     { "topic": "rune-track", "path": "server/rune-track.md" },

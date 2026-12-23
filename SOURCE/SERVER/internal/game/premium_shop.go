@@ -290,29 +290,28 @@ func (w *World) admitDonateCoin(p *Player, slot byte, rule model.VolatileRule) {
 		return
 	}
 	value := rule.Counters[donateCounter]
-	if value == 0 || uint64(p.Account.Donate)+uint64(value) > uint64(model.MaxDonateBalance) {
-		reject("Your donate balance is full.")
-		return
-	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
 	used := ch.Inv[slot]
 	consumeOne(&ch.Inv[slot])
-	proposed.Donate += value
-	remaining, balance := ch.Inv[slot], proposed.Donate
-	ledger := []store.DonateLedgerEntry{{
-		Account: proposed.Name, Delta: int64(value), BalanceAfter: balance,
-		Kind: store.DonateKindCoinUse, ItemIndex: used.Index, ItemUID: used.UID, Character: ch.Name,
-	}}
+	ledger, ok := store.ApplyDonate(proposed, int64(value), store.DonateLedgerEntry{
+		Kind: store.DonateKindCoinUse, ItemIndex: used.Index, ItemUID: used.UID, Character: ch.Name})
+	if !ok {
+		reject("Your donate balance is full.")
+		return
+	}
+	remaining, balance, debt := ch.Inv[slot], proposed.Donate, proposed.DonateDebt
+	paid := p.Account.DonateDebt - debt
 	_, err := w.submitCriticalWriteWithRejection(criticalWrite{
 		accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{ledger: ledger},
 		economy: economy(model.EconomyReasonPremium, "premium coin"),
 	}, []*Player{p}, false, func(criticalPersistenceResult) error {
-		p.Char.Inv[slot], p.Account.Donate = remaining, balance
+		p.Char.Inv[slot], p.Account.Donate, p.Account.DonateDebt = remaining, balance, debt
 		if !s.IsClosed() {
 			s.Send(wire.SendItem(p.ID, placeInv, slot, remaining))
 			s.Send(wire.PremiumBalance(p.ID, balance))
 			s.Send(wire.MessagePanel(w.msg("_WG_Received_D_Donate_Balance_D", value, balance)))
+			w.sendDonateReversal(p, int64(paid))
 		}
 		log.Printf("[#%d] donate coin item=%d +%d balance=%d", s.ID, used.Index, value, balance)
 		return nil
@@ -326,6 +325,13 @@ func (w *World) admitDonateCoin(p *Player, slot byte, rule model.VolatileRule) {
 	if err != nil {
 		log.Printf("[#%d] donate coin not submitted: %v", s.ID, err)
 		reject("Item use is unavailable. Please try again later.")
+	}
+}
+
+// sendDonateReversal explains why a refund or dispute reduced the balance.
+func (w *World) sendDonateReversal(p *Player, amount int64) {
+	if amount > 0 || p.Account.DonateDebt > 0 {
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Donate_Reversed_D_Debt_D", amount, p.Account.DonateDebt)))
 	}
 }
 
@@ -427,24 +433,27 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		proposed := accountStateSnapshot(p.Account)
 		var ids []int64
 		var ledger []store.DonateLedgerEntry
-		var total uint32
+		var received, reversed int64
 		for _, credit := range pending {
-			if uint64(proposed.Donate)+uint64(credit.Amount) > uint64(model.MaxDonateBalance) {
+			rows, ok := store.ApplyDonate(proposed, credit.Amount, store.DonateLedgerEntry{
+				Kind: store.DonateKindCredit, CreditID: credit.ID, Character: p.Char.Name})
+			if !ok {
 				log.Printf("donate credit %d for %q exceeds the balance cap; left pending", credit.ID, key)
 				continue
 			}
-			proposed.Donate += credit.Amount
-			total += credit.Amount
+			received += max(credit.Amount, 0)
+			for _, row := range rows {
+				if row.Kind == store.DonateKindReversal {
+					reversed -= row.Delta
+				}
+			}
 			ids = append(ids, credit.ID)
-			ledger = append(ledger, store.DonateLedgerEntry{
-				Account: proposed.Name, Delta: int64(credit.Amount), BalanceAfter: proposed.Donate,
-				Kind: store.DonateKindCredit, CreditID: credit.ID, Character: p.Char.Name,
-			})
+			ledger = append(ledger, rows...)
 		}
 		if len(ids) == 0 {
 			continue
 		}
-		balance := proposed.Donate
+		balance, debt := proposed.Donate, proposed.DonateDebt
 		released := false
 		release := func() {
 			if released {
@@ -463,12 +472,16 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 			economy: economy(model.EconomyReasonPremium, "premium credit"),
 		}, []*Player{p}, false, func(criticalPersistenceResult) error {
 			release()
-			p.Account.Donate = balance
+			p.Account.Donate, p.Account.DonateDebt = balance, debt
 			if !p.Session.IsClosed() {
 				p.Session.Send(wire.PremiumBalance(p.ID, balance))
-				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Received_D_Donate_Balance_D", total, balance)))
+				if received > 0 {
+					p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Received_D_Donate_Balance_D", received, balance)))
+				}
+				w.sendDonateReversal(p, reversed)
 			}
-			log.Printf("[#%d] donate credits %v applied to %q: +%d balance=%d", p.Session.ID, ids, key, total, balance)
+			log.Printf("[#%d] donate credits %v applied to %q: +%d reversed=%d balance=%d debt=%d",
+				p.Session.ID, ids, key, received, reversed, balance, debt)
 			return nil
 		}, nil, func(criticalPersistenceResult) error {
 			release()

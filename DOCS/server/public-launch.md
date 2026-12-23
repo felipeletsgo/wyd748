@@ -49,6 +49,9 @@ Recovery stops if the feed cannot establish all three client catalogs.
 It checks the game and API binaries, both channel heartbeats, staff and player sockets, and public readiness.
 It preserves the replaced portal and environment under the printed recovery directory.
 Exit 93 reports incomplete recovery and the failing phase. Inspect actual state before retrying.
+With `COMPOSE_PROFILES=payments`, it also checks the [payment service](#payment-service) and starts it last.
+A failure of that service leaves the game and portals recovered, with exit 93.
+For a release without `wyd-payment-api`, it stops the service and removes the profile.
 The command leaves PostgreSQL running and does not restore data. Use the separate backup procedure for database recovery.
 
 ## Compose deployment
@@ -101,6 +104,26 @@ for its image, configuration and verification.
   Use the same options for the isolated `up --wait` rehearsal. Verify API
   readiness, both channels, database ownership, socket permissions, the
   original client IP, host journal queries, and shutdown persistence.
+
+### Candidate host measurement
+
+Measure a new host before the migration, and before its refund period ends.
+Copy `tools/deployment/vps/check_host.py` to the host. It installs nothing and sends nothing.
+Run it in the evening, when other customers use the host. Run it again for a full day.
+
+```sh
+python3 check_host.py --minutes 60 --directory /srv
+```
+
+| Measurement | Initial limit | Meaning |
+| --- | --- | --- |
+| Processors and memory | 4 and 7.5 GiB | The minimum of the [launch plan](../launch-plan.md#lp-10--protected-production-host) |
+| Steal, 95% of the rounds | 3% | The host gives processor time to other customers |
+| Speed with all processors busy | 0.4 of one busy processor | A lower value shows an overloaded host. Two threads of one core give about 0.5 |
+| Flush of 8 KiB, p99 | 10 ms | Each critical write waits for this flush |
+
+These limits are operator values, not measured needs. The tool does not measure network latency or attack protection.
+Measure the latency from the networks of several players. Get the protection terms in writing.
 
 ### Channel stop, restart and boot
 
@@ -157,6 +180,44 @@ makes its visitors share one quota. Regenerate the Compose copy from the reviewe
 Set `WYD_TEST_CADDY` when `caddy` is not in `PATH`. Without Caddy, the live cases skip.
 The VPS loaded this rule on 2026-12-22. A capture at the player API showed the real visitor address through Cloudflare.
 A direct request with forged headers kept its peer address.
+
+### Payment service
+
+`EXTENSAO_COORDENADA`. The Compose profile `payments` is off by default. The [payment contract](../protocol/donate-payments.md) owns its behavior.
+Without the profile, the stack starts without `payment.env` and the payment routes return 502.
+
+Prepare these items before you enable it:
+
+1. Activate a game release with schema 26 and `wyd-payment-api`.
+2. Install the matching deployment files at `/srv/wyd-go/deployment/`. Compose 2.24 or later is necessary.
+3. Check that UID 10051 is free on the host.
+4. Write `/srv/wyd-go/compose/config/payment-packages.json` with mode 0644.
+5. Generate `config/wyd-site.caddy` again from the reviewed source.
+   Map `127.0.0.1:8084` to `unix//srv/wyd-go/compose/proxy/payment.sock`. Validate it before you load it.
+
+Run the script as root. It asks for the provider key and the optional webhook secret without echo:
+
+```sh
+sudo bash /srv/wyd-go/deployment/compose/enable-payments.sh \
+  /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env test Account1,Account2
+```
+
+Use `live` without accounts for real payments. Run the script again to replace the keys. Each run also replaces the database password.
+The script writes `private/payment.env` with mode 0600, applies
+[`payment-privileges.sql`](../../tools/deployment/vps/payment-privileges.sql) and starts only the payment services.
+It does not restart the channels. After a successful start it writes `COMPOSE_PROFILES=payments` in `release.env`.
+Read the log with `journalctl CONTAINER_TAG=wyd-compose-payment`.
+
+To stop payments, run this command. Then delete the line `COMPOSE_PROFILES=payments` from `release.env`.
+
+```sh
+sudo docker compose --env-file /srv/wyd-go/compose/release.env \
+  -f /srv/wyd-go/deployment/compose/compose.yaml --profile payments stop payment-socket payment
+```
+
+A backup contains grants to `wyd_payment`. Create that role on a host before you restore the backup.
+
+**AUTOMATED TESTED** with stub commands, PostgreSQL 16, Caddy 2.11.9 and `docker compose config`. No container was started.
 
 ## Scope and release gates
 

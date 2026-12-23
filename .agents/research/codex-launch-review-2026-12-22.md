@@ -95,3 +95,35 @@ Codex read the uncommitted work of 2026-12-23. It did not run tests. It reported
 | The simulated store accepts the same Donate credit twice in one batch | Confirmed gap of the test. Corrected. The PostgreSQL adapter already refuses it. |
 
 The check also found that no focused test covered the common player teleport. `TestCriticalPlayerTeleportSettlement` now covers commit, rejection and unknown COMMIT.
+
+## Fourth review: schema upgrade, account limit and rejected actions
+
+Codex read the uncommitted work of 2026-12-23 in two runs. It did not run tests. It reported no defect that changes player data.
+
+| Finding | Result |
+| --- | --- |
+| The procedure named v24 as the result of the upgrade | Confirmed. Corrected to v25. |
+| The address of a refused login is in the server log | True and deliberate. The log is private, and the other login lines have the address too. |
+| Different database passwords would separate the account limit of each channel | True, but the Compose files give both channels one password. The plan records this condition. |
+| An old channel without a heartbeat can stay connected during the upgrade | Confirmed by reading. Corrected. The upgrade now refuses such a connection, and a lock wait stops after 30 seconds. |
+| A forgotten upgrade variable gives later starts the limit of 30 minutes | Confirmed. Corrected and tested. |
+| Late movement packets can cause the alert for rejected actions | Not reproduced. The existing disconnect limit did not change, and the operator response names an old or damaged client. |
+
+## Fifth review: Donate payments
+
+Codex read the uncommitted payment feature on 2026-12-23. It did not run tests.
+It found no defect in the webhook, worker, reversals, debt, upgrade, routes or deployment files.
+
+| Finding | Result |
+| --- | --- |
+| Two concurrent inserts of the payment role can both pass the credit limit of one order | Confirmed for a leaked credential. The service already locks the order. Corrected: the trigger locks it too, and a test covers the wait. |
+| A leaked payment credential can change the terms of an order and give Donate | True. The database cannot verify a payment without the provider. Accepted and documented. The role reaches no item, account or ledger. |
+
+After this review, the service accepted a shared provider key and an optional webhook by owner decision. Codex then read that change:
+
+| Finding | Result |
+| --- | --- |
+| A new account with the name of a deleted account receives the Donate of its paid order again | Confirmed. Corrected in the credit trigger and tested. |
+| A checkout of another project can pay an order | Only with the same random order ID, so not a practical case. Corrected: the mark `application=wyd` is mandatory. |
+
+Eleven inserted defects were run. Ten failed a test at once. The missed one, an event during a check, now has a test that finds it.

@@ -46,8 +46,8 @@ func (e *economySimulation) holdings() economyHoldingState {
 	state.count[economyFloor] = map[uint16]int64{}
 	for i, p := range e.players {
 		state.count[i] = map[uint16]int64{}
-		if p.Account.Donate != 0 {
-			state.count[i][economyDonate] = int64(p.Account.Donate)
+		if net := netDonate(p.Account); net != 0 {
+			state.count[i][economyDonate] = net
 		}
 		state.gold[i] = int64(p.Account.CargoGold)
 		for c := range p.Account.Chars {
@@ -228,6 +228,10 @@ func (e *economySimulation) checkHolders(event string, before, now economyHoldin
 			for index, units := range rest[holder].items {
 				if holder != economyFloor && intent.shares != nil && units > intent.shares[holder][index] {
 					return fmt.Errorf("%s (%s) paid %s more than one share: %s", event, intent.action, e.holder(holder), rest[holder])
+				}
+				// A refund reverses its own credit, and only the Donate.
+				if intent.action == "credit" && index == economyDonate {
+					continue
 				}
 				if units < 0 && holder != economyFloor {
 					return fmt.Errorf("%s (%s) took items from %s: %s", event, intent.action, e.holder(holder), rest[holder])

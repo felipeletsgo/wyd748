@@ -128,6 +128,8 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("POST /api/player/v1/sessions/revoke-all", h.revokeAllSessions)
 	h.mux.HandleFunc("POST /api/player/v1/accounts", h.register)
 	h.mux.HandleFunc("POST /api/player/v1/password", h.changePassword)
+	h.mux.HandleFunc("POST /api/player/v1/orders", h.requestOrder)
+	h.mux.HandleFunc("GET /api/player/v1/orders", h.listOrders)
 	h.mux.HandleFunc("GET /api/player/v1/profile", h.profile)
 	h.mux.HandleFunc("GET /api/player/v1/characters/{slot}", h.characterDetail)
 	h.mux.HandleFunc("GET /api/player/v1/characters/{slot}/inventory", h.inventory)
@@ -171,7 +173,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && (r.URL.Path == "/api/player/v1/ranking" || strings.HasPrefix(r.URL.Path, "/api/player/v1/guilds/")) {
 		peerBucket = "pub:" + limitNetwork(h.peer(r))
 	}
-	if !h.allow(peerBucket, 120) || !h.allow("read:global", 1200) {
+	globalBucket := "read:global"
+	if r.Method == http.MethodGet && r.URL.Path == "/api/player/v1/orders" {
+		// The purchase page repeats this request. It must not use the quota of other pages.
+		peerBucket, globalBucket = "orders:"+limitNetwork(h.peer(r)), "orders:global"
+	}
+	if !h.allow(peerBucket, 120) || !h.allow(globalBucket, 1200) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}

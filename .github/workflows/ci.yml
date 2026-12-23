@@ -109,6 +109,8 @@ jobs:
     env:
       WYD_TEST_PLAYER_OWNER_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
       WYD_TEST_PLAYER_DATABASE_URL: postgres://wyd_player:fixture_player@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
+      WYD_TEST_PAYMENT_OWNER_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_payment_validation?sslmode=disable
+      WYD_TEST_PAYMENT_DATABASE_URL: postgres://wyd_payment:fixture_payment@127.0.0.1:5432/wyd_payment_validation?sslmode=disable
       WYD_WEB_TEST_DATABASE_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
       WYD_TEST_RESTORE_DATABASE_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_restore_validation?sslmode=disable
       WYD_TEST_POSTGRES_URL: postgres://wydgo:wydgo@127.0.0.1:5432/wydgo_test?sslmode=disable
@@ -132,11 +134,14 @@ jobs:
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U wydgo -d wydgo_test <<'SQL'
           CREATE ROLE wyd_game LOGIN PASSWORD 'fixture_game';
           CREATE ROLE wyd_player LOGIN PASSWORD 'fixture_player';
+          CREATE ROLE wyd_payment LOGIN PASSWORD 'fixture_payment';
           CREATE DATABASE wyd_portal_validation OWNER wyd_game;
+          CREATE DATABASE wyd_payment_validation OWNER wyd_game;
           CREATE DATABASE wyd_restore_validation OWNER wyd_game;
           CREATE DATABASE fixture_marks41 OWNER wydgo;
           SQL
           echo "WYD_TEST_PLAYER_PRIVILEGES=$GITHUB_WORKSPACE/tools/deployment/vps/player-privileges.sql" >> "$GITHUB_ENV"
+          echo "WYD_TEST_PAYMENT_PRIVILEGES=$GITHUB_WORKSPACE/tools/deployment/vps/payment-privileges.sql" >> "$GITHUB_ENV"
 
       - name: Test portal and restore its database
         env:
@@ -157,8 +162,8 @@ jobs:
           }
           python3 -B ../../tools/repository/verify_database_tests.py "$RUNNER_TEMP/portal.jsonl" "$RUNNER_TEMP/server.jsonl"
 
-      - name: Test store with race detector
-        run: go test -race -count=1 ./internal/store
+      - name: Test store and payments with race detector
+        run: go test -race -p 1 -count=1 ./internal/store ./internal/payments
 
       - name: Test economy and critical persistence with race detector
         # The complete test above already runs the default economy seeds.

@@ -74,7 +74,7 @@ type economyIntent struct {
 type economyCount struct {
 	gold    int64
 	items   map[uint16]int64
-	players [economyPlayers]int64 // gold and Donate of each account
+	players [economyPlayers]int64 // gold and net Donate of each account
 	owned   [economyPlayers]map[uint16]int64
 	forms   [economyPlayers]string // evolution of the first character
 }
@@ -93,8 +93,8 @@ func (e *economySimulation) liveCount() economyCount {
 		before := count.gold
 		owned := economyCount{items: map[uint16]int64{}}
 		count.gold += int64(p.Account.CargoGold)
-		if p.Account.Donate != 0 {
-			count.items[economyDonate] += int64(p.Account.Donate)
+		if net := netDonate(p.Account); net != 0 {
+			count.items[economyDonate] += net
 		}
 		for c := range p.Account.Chars {
 			count.gold += int64(p.Account.Chars[c].Gold)
@@ -107,7 +107,7 @@ func (e *economySimulation) liveCount() economyCount {
 		if len(p.Account.Chars) != 0 {
 			count.forms[i] = p.Account.Chars[0].Evolution
 		}
-		count.players[i] = count.gold - before + int64(p.Account.Donate)
+		count.players[i] = count.gold - before + netDonate(p.Account)
 	}
 	if treasury := treasuryOf(e.w.guilds); treasury != 0 {
 		count.items[economyTreasury] = int64(treasury)
@@ -441,7 +441,7 @@ func (e *economySimulation) fenced() economyDelta {
 	live, stored := economyCount{items: map[uint16]int64{}}, economyCount{items: map[uint16]int64{}}
 	add := func(count *economyCount, account *model.Account) {
 		count.gold += int64(account.CargoGold)
-		count.items[economyDonate] += int64(account.Donate)
+		count.items[economyDonate] += netDonate(account)
 		for c := range account.Chars {
 			count.gold += int64(account.Chars[c].Gold)
 		}

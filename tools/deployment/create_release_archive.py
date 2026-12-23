@@ -6,7 +6,7 @@ from pathlib import Path
 import tarfile
 
 
-EXECUTABLES = {"game/wyd-server", "game/wyd-player-api", "game/wyd-log-reader"}
+EXECUTABLES = {"game/wyd-server", "game/wyd-player-api", "game/wyd-payment-api", "game/wyd-log-reader"}
 
 
 def add_tree(archive, path, name):

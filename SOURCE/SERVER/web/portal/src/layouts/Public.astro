@@ -11,11 +11,11 @@ const portugueseBanner = (import.meta.env.PUBLIC_SITE_BANNER_PT ?? '').trim().sl
 const isPortuguese = lang === 'pt-BR';
 const usePortugueseBanner = isPortuguese && !!portugueseBanner;
 const banner = usePortugueseBanner ? portugueseBanner : englishBanner;
-const analyticsPublicPath = !/^\/(?:pt\/)?(?:register|player)(?:\/|$)/.test(Astro.url.pathname);
+const analyticsPublicPath = !/^\/(?:pt\/)?(?:register|player|donate)(?:\/|$)/.test(Astro.url.pathname);
 const analyticsBeacon = analyticsPublicPath
   ? 'https://static.cloudflareinsights.com/beacon.min.js'
   : undefined;
-const links = [['/', 'Home'], ['/news/', 'News'], ['/player/', 'Account'], ['/ranking/', 'Ranking'], ['/guilds/', 'Guilds'], ['/download/', 'Download']];
+const links = [['/', 'Home'], ['/news/', 'News'], ['/player/', 'Account'], ['/donate/', 'Donate'], ['/ranking/', 'Ranking'], ['/guilds/', 'Guilds'], ['/download/', 'Download']];
 const languages = [
   { code: 'en', label: 'English', flag: '/ui/flag-us.png' },
   { code: 'pt-BR', label: 'Português', flag: '/ui/flag-br.png' },

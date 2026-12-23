@@ -128,6 +128,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/player/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the newest 20 Donate orders of the signed-in account */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No-store response. Only the payment process changes an order. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerOrders"];
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        put?: never;
+        /**
+         * Request a Donate order for the signed-in account
+         * @description The answer has no price or checkout address. Read the order list until the state is open. Never repeat an uncertain request without a check of the list.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        package: string;
+                        /** @enum {string} */
+                        locale: "en" | "pt";
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded order in the state requested */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            order: components["schemas"]["PlayerOrder"];
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payment/v1/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Donate packages of the payment process */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No-store response. The amount uses the smallest currency unit. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            test: boolean;
+                            currency: string;
+                            packages: {
+                                id: string;
+                                donate: number;
+                                amount: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/v1/profile": {
         parameters: {
             query?: never;
@@ -3221,8 +3340,32 @@ export interface components {
             creditId: number;
             replayed: boolean;
         };
+        PlayerOrders: {
+            /** @constant */
+            version: 1;
+            orders: components["schemas"]["PlayerOrder"][];
+        };
+        PlayerOrder: {
+            /** Format: uuid */
+            id: string;
+            package: string;
+            /** @enum {string} */
+            state: "requested" | "open" | "paid" | "expired" | "failed" | "review";
+            donate: number;
+            reversedDonate: number;
+            /** @description Smallest currency unit */
+            amount: number;
+            currency: string;
+            /** @description Empty unless the state is open */
+            checkoutUrl: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            paidAt?: string;
+        };
         DonatePending: {
             id: number;
+            /** @description Negative for a refunded or disputed payment */
             amount: number;
             reason: string;
             /** @enum {string} */
@@ -3236,7 +3379,7 @@ export interface components {
             delta: number;
             balanceAfter: number;
             /** @enum {string} */
-            kind: "credit" | "purchase" | "coin_use";
+            kind: "credit" | "purchase" | "coin_use" | "reversal";
             itemId: number;
             itemName?: string;
             character: string;
@@ -3248,6 +3391,8 @@ export interface components {
             version: 1;
             account: string;
             balance: number;
+            /** @description Reversed Donate that the account already used. Later credits pay it first. */
+            debt: number;
             nextPending?: string;
             pending: components["schemas"]["DonatePending"][];
             ledger: components["schemas"]["DonateLedgerEntry"][];

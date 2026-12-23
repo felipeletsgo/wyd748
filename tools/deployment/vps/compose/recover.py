@@ -19,6 +19,7 @@ import zipfile
 FEED = runpy.run_path(str(Path(__file__).resolve().parents[1] / "publish-patch.py"))
 APPS = ("channel1", "channel2", "player")
 RELAYS = ("staff-socket", "player-socket")
+PAYMENTS = ("payment", "payment-socket")
 HOST = "wyd.forjago.com"
 
 
@@ -83,6 +84,16 @@ def fetch(path, socket=None):
     result = command(*args, "-w", "%{http_code}", url)
     require(result[-3:] == b"200", f"HTTP status mismatch for {path}")
     return result[:-3]
+
+
+def payment_profile(text, available):
+    """Report whether the payment profile is on. Turn it off for a release without its executable."""
+    lines = re.findall(rb"(?m)^COMPOSE_PROFILES=([^\r\n]*)", text)
+    require(lines in ([], [b""], [b"payments"]), "unsupported COMPOSE_PROFILES setting")
+    enabled = lines == [b"payments"]
+    if enabled and not available:
+        text = re.sub(rb"(?m)^COMPOSE_PROFILES=payments(\r?\n|\Z)", b"", text)
+    return enabled, text
 
 
 def prices(release, archives):
@@ -203,26 +214,34 @@ class Recovery:
             text = self.env.read_bytes()
             self.next_env, count = re.subn(rb"(?m)^WYD_IMAGE=[^\r\n]+$", b"WYD_IMAGE=" + self.image.encode(), text)
             require(count == 1, "expected one image setting")
+            available = "wyd-payment-api" in self.game
+            self.payments_before, self.next_env = payment_profile(self.next_env, available)
+            self.payments = self.payments_before and available
+            if self.payments_before and not available:
+                print("The release has no payment executable. Recovery turns the payment profile off", flush=True)
             require(self.current.is_symlink(), "expected a current release link")
             require((self.state / "web").is_dir() and not (self.state / "web").is_symlink(),
                     "expected a Compose web directory")
 
-    def check_apps(self):
+    def check_apps(self, payments=False):
+        extra = PAYMENTS if payments else ()
         with phase("active image"):
             require(self.env.read_bytes() == self.next_env, "release environment differs")
-            for service in APPS + RELAYS:
+            for service in APPS + RELAYS + extra:
                 container = self.dc("ps", "-q", service).decode().strip()
                 require(re.fullmatch(r"[a-f0-9]{12,64}", container), f"missing {service}")
                 actual = command("docker", "inspect", "--format", "{{.Image}} {{.State.Running}}", container)
                 require(actual.decode().strip() == self.image_id + " true", f"{service} image or state differs")
         with phase("active binaries and catalogs"):
             paths = ["wyd-server", "wyd-player-api", "data/catalog/itemlist.csv", "data/catalog/Itemname.csv"]
-            for service in APPS:
+            if "wyd-payment-api" in self.game:
+                paths.append("wyd-payment-api")
+            for service in APPS + extra[:1]:
                 output = self.dc("exec", "-T", service, "sha256sum", *paths).decode()
                 require(output.splitlines() == [self.game[x] + "  " + x for x in paths],
                         f"{service} content differs")
         with phase("readiness"):
-            for name in ("staff", "player"):
+            for name in ("staff", "player") + extra[:1]:
                 fetch("readyz", socket=self.state / "proxy" / (name + ".sock"))
             fetch("readyz")
             query = ("SELECT split_part(process,'/',2),count(*) FROM game_processes "
@@ -232,7 +251,7 @@ class Recovery:
             require(rows.splitlines() == [b"ch1|1", b"ch2|1"], "channel heartbeat mismatch")
 
     def verify(self):
-        self.check_apps()
+        self.check_apps(self.payments)
         with phase("current portal"):
             require(self.current.resolve(strict=True) == self.release.resolve(), "wrong release target")
             require(tree(self.current / "web") == self.web, "wrong release web tree")
@@ -254,9 +273,14 @@ class Recovery:
         with phase("Compose configuration"):
             images = command("docker", "compose", "--env-file", str(env), "-f", str(self.compose),
                              "config", "--images").decode().splitlines()
-            require(images.count(self.image) == len(APPS + RELAYS), "application image override")
+            services = APPS + RELAYS + (PAYMENTS if self.payments else ())
+            require(images.count(self.image) == len(services), "application image override")
             roots = re.findall(rb"(?m)^WYD_STATE_ROOT=([^\r\n]+)", env.read_bytes())
             require(roots == [os.fsencode(self.state)], "different state root")
+
+    def start(self, *services):
+        self.dc("up", "-d", "--no-deps", "--pull", "never", "--force-recreate",
+                "--wait", "--wait-timeout", "125", *services)
 
     def apply(self):
         with phase("recovery staging"):
@@ -272,11 +296,12 @@ class Recovery:
             next_env.write_bytes(self.next_env)
         self.validate_compose(next_env)
         with phase("application recovery"):
+            if self.payments_before:
+                self.dc("stop", "-t", "45", *reversed(PAYMENTS))
             self.dc("stop", "-t", "45", *reversed(RELAYS), "player", "channel2", "channel1")
             os.replace(next_env, self.env)
             for group in (("channel1",), ("channel2", "player"), RELAYS):
-                self.dc("up", "-d", "--no-deps", "--pull", "never", "--force-recreate",
-                        "--wait", "--wait-timeout", "125", *group)
+                self.start(*group)
         self.check_apps()
         with phase("Compose web switch"):
             exchange(self.state / "web", candidate)
@@ -284,6 +309,11 @@ class Recovery:
         with phase("current web switch"):
             switch_link(self.current, self.release, work)
             require(self.current.resolve(strict=True) == self.release.resolve(), "switch did not take effect")
+        if self.payments:
+            # Start payments last. Their failure must not stop the recovery of the game.
+            with phase("payment service"):
+                for service in PAYMENTS:
+                    self.start(service)
         self.verify()
 
 
@@ -298,7 +328,7 @@ def main():
     args = parser.parse_args()
     root = Path("/srv/wyd-go")
     apply = vars(args).pop("apply")
-    require(not {"WYD_IMAGE", "WYD_STATE_ROOT", "COMPOSE_PROJECT_NAME"} & os.environ.keys(),
+    require(not {"WYD_IMAGE", "WYD_STATE_ROOT", "COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES"} & os.environ.keys(),
             "unset shell overrides and use the reviewed release.env")
     recovery = Recovery(root, **vars(args))
     with (root / "patch/.publish.lock").open("a") as lock:

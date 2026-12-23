@@ -54,6 +54,7 @@ class RecoveryTest(unittest.TestCase):
         self.id = "sha256:" + "c" * 64
         self.ops = []
         self.fault = ""
+        self.sockets = []
         self.recovery = r.Recovery(root, release, root / "manifest.json", "", "wyd:compatible",
                                    self.id, r.digest(self.archive))
         self.approve()
@@ -101,7 +102,8 @@ class RecoveryTest(unittest.TestCase):
         if args[1] == "inspect":
             return (("wrong" if self.fault == "image" else self.id) + " true").encode()
         if "--images" in args:
-            return b"wyd:compatible\n" * (4 if self.fault == "override" else 5)
+            enabled = b"COMPOSE_PROFILES=payments" in Path(args[args.index("--env-file") + 1]).read_bytes()
+            return b"wyd:compatible\n" * (4 if self.fault == "override" else 7 if enabled else 5)
         if "ps" in args:
             return b"abcdef012345"
         if "sha256sum" in args:
@@ -111,11 +113,15 @@ class RecoveryTest(unittest.TestCase):
                            for key in args[args.index("sha256sum")+1:]).encode()
         if "psql" in args:
             return b"ch1|1\n" if self.fault == "heartbeat" else b"ch1|1\nch2|1\n"
+        if "up" in args and args[-1] == self.fault:
+            raise OSError("start failed")
         if "up" in args or "stop" in args:
             return b""
         raise AssertionError(args)
 
     def fetch(self, path, socket=None):
+        if socket:
+            self.sockets.append(socket.name)
         if path.startswith("patch/"):
             if path == self.fault:
                 return b"wrong"
@@ -137,6 +143,60 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(self.recovery.current.resolve(), self.recovery.release)
         self.assertEqual(r.tree(self.recovery.state / "web"), r.tree(self.site))
         self.assertEqual(sum("up" in op for op in self.ops), 3)
+
+    def enable_payments(self, executable=True):
+        env = self.recovery.env
+        env.write_bytes(b"COMPOSE_PROFILES=payments\n" + env.read_bytes())
+        if executable:
+            save(self.recovery.release / "game/wyd-payment-api", b"payment")
+        self.approve()
+
+    def calls(self, verb):
+        return [op[op.index(verb):] for op in self.ops if verb in op]
+
+    def named(self, verb):
+        return {name for call in self.calls(verb) for name in call} & set(r.PAYMENTS)
+
+    def test_recover_with_payments(self):
+        self.enable_payments()
+        self.recovery.preflight()
+        self.recovery.apply()
+        self.assertIn(b"COMPOSE_PROFILES=payments\n", self.recovery.env.read_bytes())
+        self.assertEqual(self.calls("stop")[0][-2:], ("payment-socket", "payment"))
+        self.assertEqual([call[-1] for call in self.calls("up")][-2:], ["payment", "payment-socket"])
+        self.assertIn("payment.sock", self.sockets)
+        self.assertTrue(any("exec" in op and "payment" in op and "wyd-payment-api" in op for op in self.ops))
+
+    def test_recover_an_old_release_without_the_payment_executable(self):
+        self.enable_payments(executable=False)
+        self.recovery.preflight()
+        self.recovery.apply()
+        self.assertEqual(self.recovery.env.read_bytes(), b"WYD_IMAGE=wyd:compatible\n" + self.settings)
+        self.assertEqual(self.named("stop"), set(r.PAYMENTS))
+        self.assertFalse(self.named("up"))
+        self.assertNotIn("payment.sock", self.sockets)
+
+    def test_payments_stay_off_when_only_the_release_has_them(self):
+        save(self.recovery.release / "game/wyd-payment-api", b"payment")
+        self.approve()
+        self.recovery.preflight()
+        self.recovery.apply()
+        self.assertFalse(self.named("up") | self.named("stop") | self.named("ps"))
+        self.assertNotIn("payment.sock", self.sockets)
+
+    def test_a_payment_failure_does_not_stop_the_game_recovery(self):
+        self.enable_payments()
+        self.recovery.preflight()
+        self.fault = "payment"
+        with self.assertRaisesRegex(r.Incomplete, "payment service"):
+            self.recovery.apply()
+        self.assertEqual(self.recovery.current.resolve(), self.recovery.release)
+        self.assertEqual(r.tree(self.recovery.state / "web"), r.tree(self.site))
+
+    def test_refuse_an_unknown_profile(self):
+        for line in (b"COMPOSE_PROFILES=payments,other", b"COMPOSE_PROFILES=payments\nCOMPOSE_PROFILES=payments"):
+            with self.subTest(line=line), self.assertRaisesRegex(r.Incomplete, "unsupported COMPOSE_PROFILES"):
+                r.payment_profile(b"A=1\n" + line + b"\n", True)
 
     def test_wrong_compose_settings(self):
         self.recovery.preflight()

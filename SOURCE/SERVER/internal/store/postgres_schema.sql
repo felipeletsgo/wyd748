@@ -82,27 +82,73 @@ CREATE TABLE IF NOT EXISTS premium_shop (
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- Donate payments (DOCS/protocol/donate-payments.md). The website requests an
+-- order. The payment process sets its terms, reads the provider and settles it.
+-- An order stays when its account is deleted.
+CREATE TABLE IF NOT EXISTS payment_orders (
+    order_id         uuid PRIMARY KEY,
+    account_key      text NOT NULL CHECK (account_key <> ''),
+    package_id       text NOT NULL CHECK (length(package_id) BETWEEN 1 AND 32),
+    locale           text NOT NULL CHECK (locale IN ('en', 'pt')),
+    state            text NOT NULL DEFAULT 'requested'
+        CHECK (state IN ('requested', 'open', 'paid', 'expired', 'failed', 'review')),
+    live             boolean,
+    currency         text NOT NULL DEFAULT '',
+    amount           bigint NOT NULL DEFAULT 0 CHECK (amount >= 0),
+    donate           integer NOT NULL DEFAULT 0 CHECK (donate >= 0),
+    reversed_amount  bigint NOT NULL DEFAULT 0,
+    reversed_donate  integer NOT NULL DEFAULT 0,
+    session_id       text UNIQUE,
+    payment_intent   text UNIQUE,
+    checkout_url     text NOT NULL DEFAULT '',
+    problem          text NOT NULL DEFAULT '',
+    attempts         integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    checks           bigint NOT NULL DEFAULT 0 CHECK (checks >= 0),
+    next_check_at    timestamptz DEFAULT now(),
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    paid_at          timestamptz,
+    CHECK (reversed_amount BETWEEN 0 AND amount),
+    CHECK (reversed_donate BETWEEN 0 AND donate)
+);
+CREATE INDEX IF NOT EXISTS payment_orders_account_idx ON payment_orders(account_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS payment_orders_due_idx ON payment_orders(next_check_at) WHERE next_check_at IS NOT NULL;
+
+-- Each verified provider event, once. The content stays with the provider.
+CREATE TABLE IF NOT EXISTS payment_events (
+    event_id     text PRIMARY KEY CHECK (length(event_id) BETWEEN 1 AND 255),
+    kind         text NOT NULL,
+    order_id     uuid NOT NULL REFERENCES payment_orders(order_id) ON DELETE CASCADE,
+    received_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS payment_events_order_idx ON payment_events(order_id);
+
 CREATE TABLE IF NOT EXISTS donate_credits (
     id          bigserial PRIMARY KEY,
     account_key text NOT NULL REFERENCES accounts(name_key) ON DELETE CASCADE,
-    amount      integer NOT NULL CHECK (amount > 0),
+    amount      integer NOT NULL,
     reason      text NOT NULL CHECK (reason <> ''),
     source      text NOT NULL CHECK (source IN ('staff', 'web')),
     actor       text NOT NULL DEFAULT '',
     request_id  text UNIQUE,
     created_at  timestamptz NOT NULL DEFAULT now(),
-    applied_at  timestamptz
+    applied_at  timestamptz,
+    -- A refund or dispute removes Donate that this order gave.
+    payment_order uuid REFERENCES payment_orders(order_id),
+    CONSTRAINT donate_credits_amount_check CHECK (amount > 0 OR (amount < 0 AND payment_order IS NOT NULL))
 );
 
 CREATE INDEX IF NOT EXISTS donate_credits_pending_idx
     ON donate_credits(account_key) WHERE applied_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS donate_credits_order_idx
+    ON donate_credits(payment_order) WHERE payment_order IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS donate_ledger (
     id            bigserial PRIMARY KEY,
     account_key   text NOT NULL REFERENCES accounts(name_key) ON DELETE CASCADE,
     delta         bigint NOT NULL CHECK (delta <> 0),
     balance_after bigint NOT NULL CHECK (balance_after >= 0),
-    kind          text NOT NULL CHECK (kind IN ('credit', 'purchase', 'coin_use')),
+    kind          text NOT NULL CHECK (kind IN ('credit', 'purchase', 'coin_use', 'reversal')),
     item_index    integer NOT NULL DEFAULT 0,
     item_uid      text NOT NULL DEFAULT '',
     credit_id     bigint REFERENCES donate_credits(id),

@@ -51,10 +51,17 @@ var postgresNPCDefinitionsSchema string
 //go:embed postgres_account_password.sql
 var postgresAccountPasswordFunction string
 
+//go:embed postgres_payment_order.sql
+var postgresPaymentOrderFunction string
+
 const postgresWriteQueueSize = 2048
-const postgresSchemaVersion = 25
+const postgresSchemaVersion = 26
 const postgresOperationTimeout = 10 * time.Second
 const postgresStartupTimeout = 30 * time.Second
+
+// An authorized upgrade rewrites every account, so its time grows with the
+// players. The operator stopped both channels, and nothing else waits for it.
+const postgresUpgradeTimeout = 30 * time.Minute
 const postgresAutosaveBatchSize = 64
 const postgresCharStateBatchSize = 128
 const postgresAutosaveCollectWindow = 2 * time.Millisecond
@@ -287,8 +294,6 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	if err != nil {
 		return nil, err
 	}
-	startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
-	defer cancelStartup()
 	var fence func() error
 	if instance != "" {
 		fence = func() error {
@@ -298,13 +303,15 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	}
 	var s *PostgresStore
 	if err := runPostgresStoreStartup(
-		func() error { return applyPostgresSchema(startupContext, pool, cfg.UpgradeSchemaFrom) },
+		func() error { return applyPostgresSchema(ctx, pool, cfg.UpgradeSchemaFrom) },
 		fence,
 		func() {
 			s = newPostgresStore(pool, cfg)
 			s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
 			publishPrimaryPool(pool)
 			if instance != "" {
+				startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
+				defer cancelStartup()
 				s.recordLostGroundDrops(startupContext, cfg.FenceChannel)
 			}
 			go s.persistLoop()
@@ -393,7 +400,9 @@ func readTimeout(cfg PostgresConfig) time.Duration {
 }
 
 func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool, upgradeFrom int) error {
-	tx, err := pool.Begin(ctx)
+	begin, cancel := context.WithTimeout(ctx, postgresStartupTimeout)
+	defer cancel()
+	tx, err := pool.Begin(begin)
 	if err != nil {
 		return err
 	}

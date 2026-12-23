@@ -113,7 +113,7 @@ func (w *World) CreditDonate(ctx context.Context, actor string, cmd control.Dona
 		return control.DonateCreditResult{Code: "capability_required"}, nil
 	}
 	credit, duplicate, err := backend.AddDonateCredit(ctx, store.DonateCredit{Account: cmd.Account,
-		Amount: cmd.Amount, Reason: cmd.Reason, Source: store.DonateSourceStaff, Actor: actor, RequestID: cmd.RequestID})
+		Amount: int64(cmd.Amount), Reason: cmd.Reason, Source: store.DonateSourceStaff, Actor: actor, RequestID: cmd.RequestID})
 	switch {
 	case store.IsAccountMissing(err):
 		return control.DonateCreditResult{Code: "unknown_account"}, nil
@@ -141,7 +141,7 @@ func (w *World) DonateAccount(ctx context.Context, account string, after int64) 
 	if err != nil {
 		return control.DonateAccountView{}, err
 	}
-	view := control.DonateAccountView{Version: 1, Account: summary.Account, Balance: summary.Balance,
+	view := control.DonateAccountView{Version: 1, Account: summary.Account, Balance: summary.Balance, Debt: summary.Debt,
 		Pending: make([]control.DonatePendingView, 0, len(summary.Pending)),
 		Ledger:  make([]control.DonateLedgerView, 0, len(summary.Ledger))}
 	if summary.NextPendingID > 0 {

@@ -439,6 +439,7 @@ Five bots that walked often scored 70 to 72. Two scored 49 and 58.
 Five bots that almost stood still scored 28 to 30.
 Simulated clients scored 24 for a held attack, 31 for ten hours of automatic combat and 0 for irregular play.
 No person played in this measurement.
+On 2026-12-23, a run with two real channel processes gave the same scores. The view joined both channels and set `partial` when one stopped.
 
 A low score is not proof of a person, and a high score is not proof of a bot.
 
@@ -997,7 +998,9 @@ Each event accompanies an account write that already exists, so the number of tr
 A paired local benchmark on 2026-12-22 used PostgreSQL 16 and one account with 300 items.
 A save without an economic change adds 0 rows, a gold change 1 row, and a potion with gold 2 rows.
 Each save took about 4 to 5 ms with and without the history. The difference is below the noise of that machine.
-This is not a load test. It does not measure 300 players, WAL or table growth.
+A [paired load with 300 bots](../../.agents/research/launch-audit-2026-12-22.md#cost-of-the-economy-history) ran on 2026-12-23.
+The history added about 31% to the WAL and about 380 bytes for each event. No write was rejected.
+Real play and the VPS are not measured.
 
 **Gate.** Compare commit latency, WAL growth, rows per hour and the critical-write queue in a paired local load run at 300 players.
 If the result exceeds the budget, reduce the row size or group potion events. Do not disable the history without an owner decision.

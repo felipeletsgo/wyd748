@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WYD website and administrative APIs
-  version: 0.14.0
+  version: 0.15.0
 paths:
   /api/player/v1/characters/{slot}/inventory:
     get:
@@ -43,6 +43,69 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PlayerCharacterResponse' }
         default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/orders:
+    get:
+      summary: List the newest 20 Donate orders of the signed-in account
+      security: [{ playerSession: [] }]
+      responses:
+        '200':
+          description: No-store response. Only the payment process changes an order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerOrders' }
+        default: { $ref: '#/components/responses/PlayerError' }
+    post:
+      summary: Request a Donate order for the signed-in account
+      description: The answer has no price or checkout address. Read the order list until the state is open. Never repeat an uncertain request without a check of the list.
+      security: [{ playerSession: [], playerCsrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [package, locale]
+              properties:
+                package: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
+                locale: { type: string, enum: [en, pt] }
+      responses:
+        '201':
+          description: Recorded order in the state requested
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, order]
+                properties:
+                  version: { type: integer, const: 1 }
+                  order: { $ref: '#/components/schemas/PlayerOrder' }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/payment/v1/packages:
+    get:
+      summary: Read the Donate packages of the payment process
+      responses:
+        '200':
+          description: No-store response. The amount uses the smallest currency unit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, test, currency, packages]
+                properties:
+                  version: { type: integer, const: 1 }
+                  test: { type: boolean }
+                  currency: { type: string, pattern: '^[a-z]{3}$' }
+                  packages:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: object
+                      required: [id, donate, amount]
+                      properties:
+                        id: { type: string }
+                        donate: { type: integer }
+                        amount: { type: integer }
   /api/player/v1/profile:
     get:
       summary: Read the signed-in account's saved projection, never another account
@@ -1717,12 +1780,32 @@ components:
         code: { type: string, enum: [ok, unknown_account, request_conflict, invalid_command, capability_required, unavailable] }
         creditId: { type: integer }
         replayed: { type: boolean }
+    PlayerOrders:
+      type: object
+      required: [version, orders]
+      properties:
+        version: { type: integer, const: 1 }
+        orders: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/PlayerOrder' } }
+    PlayerOrder:
+      type: object
+      required: [id, package, state, donate, reversedDonate, amount, currency, checkoutUrl, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        package: { type: string }
+        state: { type: string, enum: [requested, open, paid, expired, failed, review] }
+        donate: { type: integer }
+        reversedDonate: { type: integer }
+        amount: { type: integer, description: Smallest currency unit }
+        currency: { type: string }
+        checkoutUrl: { type: string, description: Empty unless the state is open }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time }
     DonatePending:
       type: object
       required: [id, amount, reason, source, actor, createdAt]
       properties:
         id: { type: integer }
-        amount: { type: integer }
+        amount: { type: integer, description: Negative for a refunded or disputed payment }
         reason: { type: string }
         source: { type: string, enum: [staff, web] }
         actor: { type: string }
@@ -1734,18 +1817,19 @@ components:
         id: { type: integer }
         delta: { type: integer }
         balanceAfter: { type: integer }
-        kind: { type: string, enum: [credit, purchase, coin_use] }
+        kind: { type: string, enum: [credit, purchase, coin_use, reversal] }
         itemId: { type: integer }
         itemName: { type: string }
         character: { type: string }
         createdAt: { type: string, format: date-time }
     DonateAccount:
       type: object
-      required: [version, account, balance, pending, ledger]
+      required: [version, account, balance, debt, pending, ledger]
       properties:
         version: { type: integer, const: 1 }
         account: { type: string }
         balance: { type: integer }
+        debt: { type: integer, description: Reversed Donate that the account already used. Later credits pay it first. }
         nextPending: { type: string, pattern: '^[a-z0-9]{1,12}[.][1-9][0-9]{0,18}$' }
         pending: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/DonatePending' } }
         ledger: { type: array, items: { $ref: '#/components/schemas/DonateLedgerEntry' } }

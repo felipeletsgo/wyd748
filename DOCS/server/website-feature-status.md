@@ -12,6 +12,7 @@ Deployment identities and validation limits are in [current state](../current-st
 | Registration | Same-origin account creation with Turnstile and durable quotas | Five network attempts/hour is not a verified five-account-per-person limit |
 | Player authentication | Secure session cookie, login/logout, profile, session listing and revoke/revoke-all | Session controls do not replace in-game authority |
 | Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | In source, not deployed. It needs schema v25 and the current privilege script for the [password function](#password-change). Recovery is not implemented |
+| Donate purchase | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | In source, off by default and not deployed. No real or sandbox payment was made |
 | Account characters | Private saved character summaries, attributes, equipment appearance, kingdom, CP, Fame, Gold and experience | Owned slot selectors only; saved/cached state, not a live World mirror |
 | Inventory and Cargo | Private read-only snapshots with item presentation | No website item mutation, withdrawal or trading |
 | Progression advice | Saved-state Arch, Celestial and SubCelestial advice | Advisory only; no web ascension or guaranteed live eligibility |
@@ -149,7 +150,7 @@ The session selects the account. The request requires the exact Origin and the C
 The stored account row is the only authority for the hash. A game save must keep
 the stored hash, because the session holds the hash that it loaded at login.
 The website role changes the hash only through `wyd_change_account_password`.
-Schema v25 contains the function, and each server that opens v25 keeps the stored hash.
+Schema v25 added the function. A server that opens v25 or later keeps the stored hash.
 Without the function or its grant, the API answers 503.
 
 **Active game session.** The game stays connected, and autosave, logout and channel

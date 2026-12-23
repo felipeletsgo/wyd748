@@ -38,14 +38,15 @@ install -m 0644 "$inventory/SrvCont.htm" "$root/web/SrvCont.htm"
 
 game=$(openssl rand -hex 32)
 player=$(openssl rand -hex 32)
+payment=$(openssl rand -hex 32)
 admin=$(openssl rand -hex 32)
-printf 'POSTGRES_PASSWORD=%s\nWYD_GAME_PASSWORD=%s\nWYD_PLAYER_PASSWORD=%s\n' "$admin" "$game" "$player" > "$root/private/database.env"
+printf 'POSTGRES_PASSWORD=%s\nWYD_GAME_PASSWORD=%s\nWYD_PLAYER_PASSWORD=%s\nWYD_PAYMENT_PASSWORD=%s\n' "$admin" "$game" "$player" "$payment" > "$root/private/database.env"
 printf 'WYD_DATABASE_URL=postgres://wyd_game:%s@database:5432/wydgo?sslmode=disable\n' "$game" > "$root/private/game.env"
 cp -- "$root/private/game.env" "$root/private/channel1.env"
 printf 'WYD_PLAYER_DATABASE_URL=postgres://wyd_player:%s@database:5432/wydgo?sslmode=disable\n' "$player" > "$root/private/player.env"
 printf 'PGHOST=database\nPGDATABASE=wydgo\nPGUSER=wyd_game\nPGPASSWORD=%s\n' "$game" > "$root/private/grants.env"
 for role in channel1 player; do printf 'WYD_TURNSTILE_SECRET=%s\n' "$turnstile" >> "$root/private/$role.env"; done
-unset game player admin turnstile
+unset game player payment admin turnstile
 python3 "$here/../admin-pin.py" "$root/private/channel1.env" >/dev/null
 python3 "$here/../channel-configs.py" "$here/../server.txt" "$root/config"
 for config in "$root/config/server-ch1.txt" "$root/config/server-ch2.txt"; do
@@ -60,6 +61,7 @@ sed -e "s|/var/lib/wyd-go-public|$root/guilds|g" \
     -e "s|/srv/wyd-go/current/web|$root/web|g" \
     -e "s|127.0.0.1:8082|unix/$root/proxy/staff.sock|g" \
     -e "s|127.0.0.1:8083|unix/$root/proxy/player.sock|g" \
+    -e "s|127.0.0.1:8084|unix/$root/proxy/payment.sock|g" \
     "$here/../wyd-site.caddy" > "$root/config/wyd-site.caddy"
 chmod 0644 "$root/config/wyd-site.caddy"
 printf 'Prepared WYD state in %s\n' "$root"

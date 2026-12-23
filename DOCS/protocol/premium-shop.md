@@ -56,18 +56,19 @@ Pending purchases still block fallback interaction until server completion.
   increases on every staff save. The JSON store reads
   `data/premium_shop.json` instead.
 - `donate_credits` is the inbox of credits written by the staff panel or the
-  web platform: `id`, `account_key`, `amount > 0`, `reason`, `source`
+  [payment service](donate-payments.md): `id`, `account_key`, `amount`, `reason`, `source`
   (`staff` | `web`), `actor`, unique `request_id` (idempotency), `created_at`,
   `applied_at`. The game server applies a credit by saving the account with
   the new balance and setting `applied_at` in one transaction, so a credit is
-  applied exactly once even if the account is online.
+  applied exactly once even if the account is online. Only a row with a
+  payment order can be negative. The [reversal rules](donate-payments.md#reversal-and-debt) own the debt.
 - The staff Donate view reads the balance, pending page and latest 20 ledger rows in one repeatable-read transaction.
   Each page shows up to 50 pending IDs in ascending order. Use `nextPending` as `pendingCursor` for the same account.
   Each request sees a fresh snapshot. Settled credits leave the list. Restart at the first page after switching accounts.
   The game poll tracks its own cursor and upper bound.
 - `donate_ledger` records every balance change in the same transaction:
   `account_key`, `delta`, `balance_after`, `kind` (`credit`, `purchase`,
-  `coin_use`), `item_index`, `item_uid`, `credit_id`, `character`,
+  `coin_use`, `reversal`), `item_index`, `item_uid`, `credit_id`, `character`,
   `created_at`.
 
 ## Packets
@@ -274,7 +275,7 @@ See the [December 21 native focus and scale checks](../bug-register.md#december-
   duplicate slots and non-positive prices.
 - `POST /api/v1/staff/accounts/{name}/donate`: add a credit
   (`amount`, `reason`, optional `requestId`), audited.
-- `GET /api/v1/staff/accounts/{name}/donate`: balance, pending credits and the
+- `GET /api/v1/staff/accounts/{name}/donate`: balance, debt, pending credits and the
   latest ledger entries from one PostgreSQL snapshot.
 
 To add items, use the existing **Premium Shop** editor in the staff panel:

@@ -97,6 +97,58 @@ After the entry, the queue age p99 was at most 25 ms. The slowest tick was betwe
 An equal run before it had three ticks between 100 and 250 ms, but its audit did not run because of a script error.
 The audit of the last run read 451 accounts and 10,618 items and found no difference.
 
+### Payments during the failures
+
+On 2026-12-23, the two-channel drill ran two more times with a simulated payment provider, refunds and disputes.
+Two payment workers ran, and one of them restarted every three seconds.
+
+| Measurement | First run | Second run |
+| --- | --- | --- |
+| Failed answers of the provider | 30% | 3% |
+| Orders paid, then partly or fully reversed | 352, 349 | 2,547, 2,529 |
+| Orders with a wrong Donate total | 0 | 0 |
+| Accounts whose balance differs from their applied credits | 0 | 0 |
+| Final audit | 301 accounts, 11,216 items, no difference | 301 accounts, 11,139 items, no difference |
+
+In the second run, the drill process logged 4,857 credits and reversals. The channels applied 4,846.
+The other 11 belong to the template account, which never enters the game.
+A connected bot received a credit after a median of 7 s, and after 37 s at most, during one minute of normal load.
+The first run led to two changes: new orders come first, and a failed answer delays a new order for a shorter time.
+A database with 74 orders was also dumped and restored on PostgreSQL 16. Both databases were equal.
+
+### Cost of the economy history
+
+On 2026-12-23, the commerce profile ran four times with 300 bots on one channel for 4 minutes.
+The order was with, without, without and with the history. A build overlay removed only the event rows.
+All programs shared 4 logical processors and PostgreSQL 16 on the development PC.
+
+| Measurement | With history | Without history |
+| --- | --- | --- |
+| Committed writes, 0 rejected | 35,691 and 35,561 | 35,821 and 35,798 |
+| Writes up to 5 ms | 81.7% and 78.0% | 84.0% and 83.9% |
+| Writes up to 25 ms | 98.8% and 97.4% | 98.9% and 99.1% |
+| WAL | 126.8 MB and 126.5 MB | 96.7 MB and 96.8 MB |
+| Processor time of the server | 64.9 s and 63.6 s | 62.5 s and 60.5 s |
+| New events | 51,234 and 50,652 | 0 |
+
+One event used about 380 bytes with its indexes. The history increased the WAL by about 31%.
+This rate is about 770,000 events and 290 MB each hour. Bots trade much more than players, so it is an upper value.
+Real play is not measured.
+
+### Reads and upgrades that grow with the accounts
+
+These local measurements on 2026-12-23 used generated accounts and PostgreSQL 16 on the development PC.
+
+| Operation | Size | Time | Limit |
+| --- | --- | --- | --- |
+| Upgrade v22 to v25 | 5,000 accounts, 1.5 million items | 26 s | 30 s before BUG-090, now 30 minutes |
+| Upgrade v22 to v25 | 10,000 accounts, 3 million items | 98 s | 30 minutes |
+| Website ranking | 10,000 accounts, 40,000 characters | 0.8 to 1.0 s | 3 s |
+
+The ranking reads every stored account, at most once in 30 seconds. Its time grows with all registered accounts, not with the players online.
+The page can therefore fail above about 30,000 accounts, or earlier on a slower host. No game function uses it.
+Measure it on the final host. Use a stored ranking before the time approaches the limit.
+
 ## Persistence reproductions
 
 Two deterministic tests used the production containment mode and one certified rejection.
@@ -116,6 +168,18 @@ A third check showed that the final save writes the password hash that was loade
 GO-2026-7037, GO-2026-7038, GO-2026-7039 and GO-2026-7049 list Go 1.27.5 as fixed.
 The first, third and fourth also list 1.26.12. GO-2026-7038 starts in 1.27.
 `npm audit` reported 13 portal findings: one critical, six high and six moderate.
+
+On 2026-12-23, `go.mod` moved to Go 1.27.5. The archive from `go.dev` matched its published SHA-256.
+The npm registry then reported 16 findings: one critical, nine high and six moderate.
+Astro 7.5.3 and compatible lock updates left five: `domutils` and `css-select` (high), and `css-what`, `svgo` and `astro` (moderate).
+They come from `svgo`, which reads only the SVG files of this repository during the build. No compatible correction exists.
+`@astrojs/check` stays at 0.9.10 because 0.9.12 cannot convert the pages in this project.
+
+With Go 1.27.5 and PostgreSQL 16, the server tests of the CI job, vet and both race steps passed on Windows.
+The portal check, its 268 tests and its build passed.
+Two channels then held 450 bots for 5 minutes, 300 with commerce and 150 with combat, inside 4 logical processors and 2 GB.
+They committed 60,052 writes and rejected none. No tick exceeded 25 ms.
+The audit read 451 accounts and 10,356 items and found no difference.
 
 ## External review reconciliation
 

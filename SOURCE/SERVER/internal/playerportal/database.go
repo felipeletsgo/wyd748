@@ -15,7 +15,8 @@ import (
 )
 
 // Database has no schema or gameplay-write privileges. Registration is the only
-// INSERT. ChangePassword is the only write to an existing account.
+// INSERT. ChangePassword is the only write to an existing account. RequestOrder
+// starts a payment order, but cannot set its price or state.
 type Database struct {
 	pool   *pgxpool.Pool
 	reader *store.PostgresStore
@@ -49,7 +50,7 @@ func (d *Database) AccountNameExists(name string) (bool, error) {
 	return d.reader.AccountNameExists(name)
 }
 func registrationPayload(a *model.Account) ([]byte, error) {
-	if a == nil || len(a.Chars) != 0 || a.Donate != 0 || a.CargoGold != 0 || len(a.CelestialCapsules) != 0 {
+	if a == nil || len(a.Chars) != 0 || a.Donate != 0 || a.DonateDebt != 0 || a.CargoGold != 0 || len(a.CelestialCapsules) != 0 {
 		return nil, errors.New("portal: registration requires an empty account")
 	}
 	for _, item := range a.Cargo {

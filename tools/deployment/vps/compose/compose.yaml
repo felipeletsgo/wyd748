@@ -126,6 +126,46 @@ services:
       driver: journald
       options: {tag: wyd-compose-player}
 
+  # The profile "payments" is off by default. enable-payments.sh selects it.
+  payment-grants:
+    profiles: [payments]
+    image: ${WYD_POSTGRES_IMAGE:-postgres:18-bookworm}
+    restart: 'no'
+    env_file: ${WYD_STATE_ROOT}/private/grants.env
+    entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, --single-transaction, -f, /payment-privileges.sql]
+    volumes: [../payment-privileges.sql:/payment-privileges.sql:ro]
+    depends_on:
+      channel1: {condition: service_healthy}
+      channel2: {condition: service_healthy}
+    networks: [database]
+    logging: *local-logs
+
+  payment:
+    <<: *runtime
+    profiles: [payments]
+    entrypoint: [./wyd-payment-api]
+    command: [-addr, '127.0.0.1:8084', -origin, 'https://wyd.forjago.com', -packages, /etc/wyd-go/payment-packages.json]
+    user: '10051:10051'
+    # A missing file stops only this service, not the commands for the channels.
+    env_file: [{path: '${WYD_STATE_ROOT}/private/payment.env', required: false}]
+    volumes:
+      - type: bind
+        source: ${WYD_STATE_ROOT}/config/payment-packages.json
+        target: /etc/wyd-go/payment-packages.json
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      payment-grants: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *game-health
+      test: [CMD, curl, --fail, --silent, --max-time, '2', -H, 'Host: wyd.forjago.com', 'http://127.0.0.1:8084/readyz']
+    mem_limit: 128m
+    cpus: 0.25
+    networks: [database, ingress]
+    logging:
+      driver: journald
+      options: {tag: wyd-compose-payment}
+
   staff-socket:
     <<: *runtime
     user: '10050:10050'
@@ -143,6 +183,17 @@ services:
     depends_on:
       player: {condition: service_healthy, restart: true}
     entrypoint: [bash, /relay.sh, /proxy/player.sock, '8083']
+    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
+    logging: *local-logs
+
+  payment-socket:
+    <<: *runtime
+    profiles: [payments]
+    user: '10050:10050'
+    network_mode: service:payment
+    depends_on:
+      payment: {condition: service_healthy, restart: true}
+    entrypoint: [bash, /relay.sh, /proxy/payment.sock, '8084']
     volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
     logging: *local-logs
 

@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 246.
+Markdown documents: 247.
 
 | Document | Type |
 | --- | --- |
@@ -225,6 +225,7 @@ Markdown documents: 246.
 | [DOCS/launch-plan.md](<launch-plan.md>) | Canonical (launch-execution-plan) |
 | [DOCS/login-dispatch.md](<login-dispatch.md>) | Canonical (client-build-admission) |
 | [DOCS/protocol/data-consistency.md](<protocol/data-consistency.md>) | Canonical (data-consistency) |
+| [DOCS/protocol/donate-payments.md](<protocol/donate-payments.md>) | Canonical (donate-payments) |
 | [DOCS/protocol/drop-list.md](<protocol/drop-list.md>) | Canonical (drop-search) |
 | [DOCS/protocol/hell-gate-store.md](<protocol/hell-gate-store.md>) | Canonical (hell-gate-store) |
 | [DOCS/protocol/instance-question.md](<protocol/instance-question.md>) | Canonical (cube-admission-and-questions) |

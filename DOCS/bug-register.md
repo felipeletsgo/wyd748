@@ -111,6 +111,8 @@ in progress. No publication or restart is authorized by this register.
 | BUG-086 | P2 | Big Cube can pay the last answer again after a rejected closure | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Big Cube closure](#bug-086--big-cube-repeats-the-last-answer) |
 | BUG-087 | P2 | A restart loses a deferred Rune Track award | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Deferred award](#bug-087--restart-loses-a-deferred-rune-track-award) |
 | BUG-088 | P3 | Two busy channels refuse some valid writes | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Write conflicts](#bug-088--write-conflicts-between-channels) |
+| BUG-089 | P3 | A disconnected player still scores in a city war or receives a tower medal | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [City war score](#bug-089--disconnected-player-scores-in-a-city-war) |
+| BUG-090 | P2 | A large database cannot finish its schema upgrade | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Upgrade time limit](#bug-090--schema-upgrade-time-limit) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -242,6 +244,26 @@ No item or gold was involved.
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The tick opens no question after the last paid answer. It repeats only the closure.
 `TestBigCubeRejectedClosureDoesNotRepeatTheAnswer` fails without the correction.
+
+### BUG-090 — Schema upgrade time limit
+
+The authorized upgrade ran inside the normal startup limit of 30 seconds. Its time grows with the number of accounts and items.
+On 2026-12-23, a local v22 database with 10,000 accounts and 3 million items stopped with `context deadline exceeded`.
+The transaction kept v22 and its data, but every new attempt failed in the same way. The server could not open.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). An authorized upgrade has its own limit of 30 minutes. A normal start keeps 30 seconds.
+A [Codex review](../.agents/research/codex-launch-review-2026-12-22.md) of the first correction found two gaps. Both are corrected:
+a forgotten `WYD_DATABASE_UPGRADE_FROM` gave later starts the long limit, and a frozen channel without a heartbeat could stay connected.
+The same database then upgraded to v25 in 98 seconds. `TestSchemaUpgradeHasItsOwnTimeLimit` and `TestSchemaUpgradeFindsConnectedChannel` cover these cases.
+
+### BUG-089 — Disconnected player scores in a city war
+
+The World keeps a disconnected player until its last save commits. A rejected save can take several seconds.
+During that time, the player counted as a fighter, received a summons, scored at the deadline and could receive a tower medal.
+The effect needs a rejected save near the summons or the end of the battle. No NPC redeems the medal.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Only a player with an open connection is a valid fighter or medal winner.
+`TestScheduledCityDisconnectedFighterDoesNotScore` fails without the correction.
 
 ### BUG-088 — Write conflicts between channels
 

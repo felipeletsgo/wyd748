@@ -48,6 +48,7 @@ var watchedCounters = []struct{ metric, alert string }{
 	{"world_critical_quarantined", "persistence_quarantine"},
 	{"postgres_economy_rejected_writes_total", "economy_write_rejected"},
 	{"postgres_async_failures_total", "database_write_failed"},
+	{"world_security_disconnects_total", "rejected_actions"},
 }
 
 type monitorConfig struct {

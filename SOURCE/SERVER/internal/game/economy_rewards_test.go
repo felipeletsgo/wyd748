@@ -103,7 +103,9 @@ func (s *economyStore) SaveDonateAccount(account *model.Account, credits []int64
 	for _, entry := range ledger {
 		before += entry.Delta
 	}
-	if before != int64(account.Donate) || len(ledger) == 0 || ledger[len(ledger)-1].BalanceAfter != account.Donate {
+	// A reversal of an empty balance changes only the debt.
+	if before != int64(account.Donate) || len(ledger) == 0 && len(credits) == 0 ||
+		len(ledger) != 0 && ledger[len(ledger)-1].BalanceAfter != account.Donate {
 		return fmt.Errorf("donate ledger ends at %d and the balance is %d", before, account.Donate)
 	}
 	// PostgreSQL marks the credit in the transaction of the balance, so a
@@ -233,6 +235,10 @@ func (e *economySimulation) quest(i int) {
 	e.click(i, 1530, "quest repeat")
 }
 
+// netDonate is the balance less the debt. A credit, a coin or a reversal changes
+// it by its full amount, also when a debt takes the credit.
+func netDonate(a *model.Account) int64 { return int64(a.Donate) - int64(a.DonateDebt) }
+
 type economyCredit struct {
 	store.DonateCredit
 	used bool
@@ -244,12 +250,16 @@ func (e *economySimulation) donate(i int) {
 	case 0: // the same credit arrives in two polls
 		if len(e.sent) == 0 || e.rng.Intn(3) != 0 {
 			e.credits++
-			e.sent = append(e.sent, &economyCredit{DonateCredit: store.DonateCredit{ID: e.credits, Account: e.names[i], Amount: uint32(1 + e.rng.Intn(500))}})
+			amount := int64(1 + e.rng.Intn(500))
+			if e.rng.Intn(3) == 0 { // a refund or a dispute
+				amount = -int64(1 + e.rng.Intn(1500))
+			}
+			e.sent = append(e.sent, &economyCredit{DonateCredit: store.DonateCredit{ID: e.credits, Account: e.names[i], Amount: amount}})
 		}
 		sent := e.sent[len(e.sent)-1-e.rng.Intn(min(3, len(e.sent)))] // an old credit can arrive after a recovery
 		credit := sent.DonateCredit
 		e.intents = append(e.intents, economyIntent{player: -1, action: "credit", takers: []int{slices.Index(e.names, credit.Account)}, match: func(delta economyDelta) bool {
-			ok := !sent.used && delta.gold == 0 && len(delta.items) == 1 && delta.items[economyDonate] == int64(credit.Amount)
+			ok := !sent.used && delta.gold == 0 && len(delta.items) == 1 && delta.items[economyDonate] == credit.Amount
 			sent.used = sent.used || ok
 			return ok
 		}})

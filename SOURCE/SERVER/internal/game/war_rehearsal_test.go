@@ -63,6 +63,8 @@ type warStore struct {
 	mu    sync.Mutex
 	state *warState
 	fault *warFault
+	audit func(before, after *warState) error // examines each stored write
+	wrong error
 }
 
 func (s *warStore) commit(guilds *model.GuildRegistry, accounts ...*model.Account) error {
@@ -92,6 +94,9 @@ func (s *warStore) commit(guilds *model.GuildRegistry, accounts ...*model.Accoun
 		return s.rejection
 	}
 	if outcome != warUnknownLost {
+		if s.audit != nil && s.wrong == nil {
+			s.wrong = s.audit(s.state, next)
+		}
 		s.state = next
 	}
 	if outcome != warCommit {
@@ -321,6 +326,7 @@ func (h *warRehearsal) tick() {
 	h.t.Helper()
 	h.clock.Advance(time.Second)
 	h.step(h.clock.Now())
+	h.w.resumeCriticalDisconnects(criticalCompletionBatchLimit)
 	h.settle()
 }
 

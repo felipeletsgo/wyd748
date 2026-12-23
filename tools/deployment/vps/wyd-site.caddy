@@ -70,6 +70,22 @@ wyd.forjago.com {
             header_up X-Forwarded-For {vars.wyd_client}
         }
     }
+    # The payment process is optional. Only the package list and the provider webhook are public.
+    @payment path /api/payment /api/payment/*
+    handle @payment {
+        @paymentCall expression `(method('GET') && path('/api/payment/v1/packages')) || (method('POST') && path('/api/payment/v1/stripe'))`
+        handle @paymentCall {
+            request_body {
+                max_size 1MB
+            }
+            reverse_proxy 127.0.0.1:8084 {
+                header_up X-Forwarded-For {vars.wyd_client}
+            }
+        }
+        handle {
+            respond 404
+        }
+    }
     @guildProfile path_regexp guildProfile ^/guilds/[^/]+/?$
     handle @guildProfile {
         rewrite * /guild-profile/index.html

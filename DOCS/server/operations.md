@@ -791,9 +791,9 @@ CREATE DATABASE wydgo OWNER wydgo;
 ```
 
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
-the game server installs schema v25 in an empty schema in one transaction.
+the game server installs schema v26 in an empty schema in one transaction.
 An advisory lock serializes startup of the two standalone channels. The server
-opens an installed v25 schema without changing its data. It changes v22 to v24 only
+opens an installed v26 schema without changing its data. It changes v22 or a later version to v26 only
 through the [authorized upgrade](#upgrade-an-installed-database). Newer versions,
 older versions and unversioned schemas with tables are rejected.
 
@@ -812,6 +812,7 @@ Upgrades start at v22. The game server runs all pending upgrades in one transact
 A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COORDENADA`.
 
 1. Stop both channels and wait 30 seconds. The server refuses the upgrade while a channel heartbeat is recent.
+   It also refuses while an old channel process still holds a database connection. Stop that process first.
 2. Create a backup and verify its restoration. Keep the previous server image with it.
 3. Set `WYD_DATABASE_UPGRADE_FROM` to the installed version in the environment of channel 1. For example, use `22`.
    In the Compose deployment, this file is `private/channel1.env`. Channel 2 starts after channel 1 is healthy.
@@ -823,18 +824,26 @@ A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COOR
 
 5. Remove the variable. It has no effect on an upgraded database.
 6. Apply the current [`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) as the database owner.
-   Compose applies it in the `player-grants` service. The script refuses a schema without the password function.
+   Compose applies it in the `player-grants` service. The script refuses a schema without the password or payment order function.
 
 | Version | Change |
 | --- | --- |
 | 23 | Network of each [account lease](../bug-register.md#bug-085--account-limit-applies-to-each-channel) |
 | 24 | [Economy history](staff-operations.md#implementation-plan-wp8--event-outbox-stage-4-measured) |
 | 25 | [Password function](website-feature-status.md#password-change) |
+| 26 | [Donate payments](../protocol/donate-payments.md) |
 
 An older server refuses a newer schema. To return, restore the backup and start the previous image together.
 Player changes after the upgrade are lost in that case.
 
-A startup must finish its schema work in 30 seconds. Rehearse each upgrade on a restored copy with the real data size.
+A normal startup must finish its schema work in 30 seconds. An authorized upgrade can take 30 minutes.
+It stops without a change if another program holds a necessary table for 30 seconds.
+On the development PC, 5,000 accounts with 1.5 million items took 26 seconds, and 10,000 accounts with 3 million items took 98 seconds.
+Rehearse each upgrade on a restored copy with the real data size.
+
+The log shows `PostgreSQL schema upgrade` at the start. The health check of channel 1 fails after about 105 seconds.
+`start-channels.sh` can then report an error while the upgrade continues. Do not stop or recreate channel 1.
+Wait until it is healthy, then run `start-channels.sh` again.
 
 ### Check guild mark access on existing v22 databases
 
@@ -1217,6 +1226,8 @@ A `skipped` run is normal: the other channel is the runner.
 | `item_two_owners` | Two accounts hold the same identity; `other` names the second account |
 | `donate` | Last balance in `donate_ledger`, Donate in the account |
 | `account_unreadable` | The server cannot decode the stored account |
+| `payment` | The credits of a paid order differ from its Donate after refunds |
+| `payment_review` | The payment provider contradicts an [order](../protocol/donate-payments.md#order-in-review) |
 
 | Growth | Meaning |
 | --- | --- |
@@ -1255,6 +1266,7 @@ A failed or dropped message writes an `ERROR` line and increases `alerts_total`.
 | `persistence_quarantine` | The result of a critical write is unknown | Follow [Recognize containment](#recognize-containment). Do not restart to clear it |
 | `economy_write_rejected` | The history refused a contradictory write. The player kept the previous state | Find the rejected save in the log. Look for one identity at two places |
 | `database_write_failed` | A background save failed | Check the database, its disk and its log. The save repeats, but a restart can lose it |
+| `rejected_actions` | A logged-in client sent many invalid packets, and the server disconnected it | Read the `SECURITY account=` lines. One account can be an old or damaged client. Repeated lines need a review of its history |
 | `database_unavailable` | The database did not answer three checks in three minutes | Check the `database` service, its disk and the connection pool |
 
 A stopped process cannot send an alert. Use an external monitor for the host, each game port, the website and the disk.

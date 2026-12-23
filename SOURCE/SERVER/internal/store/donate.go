@@ -47,14 +47,16 @@ const (
 	DonateKindCredit   = "credit"
 	DonateKindPurchase = "purchase"
 	DonateKindCoinUse  = "coin_use"
+	DonateKindReversal = "reversal"
 )
 
-// DonateCredit is one inbox row written by the staff panel or the web
-// platform and applied once by the game server.
+// DonateCredit is one inbox row written by the staff panel or the payment
+// process and applied once by the game server. Only a payment order has a
+// negative amount: a refund or a dispute reversed it.
 type DonateCredit struct {
 	ID        int64      `json:"id"`
 	Account   string     `json:"account"`
-	Amount    uint32     `json:"amount"`
+	Amount    int64      `json:"amount"`
 	Reason    string     `json:"reason"`
 	Source    string     `json:"source"`
 	Actor     string     `json:"actor"`
@@ -90,6 +92,7 @@ type DonateSummary struct {
 	NextPendingID int64               `json:"nextPendingId,omitempty"`
 	Account       string              `json:"account"`
 	Balance       uint32              `json:"balance"`
+	Debt          uint32              `json:"debt"`
 	Pending       []DonateCredit      `json:"pending"`
 	Ledger        []DonateLedgerEntry `json:"ledger"`
 }
@@ -143,7 +146,7 @@ func ValidateDonateCredit(c DonateCredit) error {
 	if strings.TrimSpace(c.Account) == "" || len(c.Account) > 12 {
 		return errors.New("donate credit: invalid account")
 	}
-	if c.Amount == 0 || c.Amount > model.MaxDonateBalance {
+	if c.Amount <= 0 || c.Amount > int64(model.MaxDonateBalance) {
 		return errors.New("donate credit: invalid amount")
 	}
 	reason := strings.TrimSpace(c.Reason)
@@ -160,6 +163,44 @@ func ValidateDonateCredit(c DonateCredit) error {
 	return nil
 }
 
+// ApplyDonate adds amount to the balance, or reverses a negative amount, and
+// returns the ledger rows. A credit pays the debt first. A reversal takes the
+// available balance, and the rest becomes a debt. entry supplies the kind of a
+// credit and the references of each row. ok is false, without a change, when
+// the balance or the debt would pass its limit.
+func ApplyDonate(account *model.Account, amount int64, entry DonateLedgerEntry) (ledger []DonateLedgerEntry, ok bool) {
+	const limit = int64(model.MaxDonateBalance)
+	balance, debt := int64(account.Donate), int64(account.DonateDebt)
+	if amount == 0 || amount > limit || amount < -limit {
+		return nil, false
+	}
+	entry.Account = account.Name
+	record := func(delta int64, kind string) {
+		if delta != 0 {
+			balance += delta
+			entry.Delta, entry.BalanceAfter, entry.Kind = delta, uint32(balance), kind
+			ledger = append(ledger, entry)
+		}
+	}
+	if amount > 0 {
+		if balance+amount > limit {
+			return nil, false
+		}
+		record(amount, entry.Kind)
+		paid := min(balance, debt)
+		record(-paid, DonateKindReversal)
+		debt -= paid
+	} else {
+		taken := min(balance, -amount)
+		if debt += -amount - taken; debt > limit {
+			return nil, false
+		}
+		record(-taken, DonateKindReversal)
+	}
+	account.Donate, account.DonateDebt = uint32(balance), uint32(debt)
+	return ledger, true
+}
+
 // ValidateDonateLedger checks ledger rows produced by the game server.
 func ValidateDonateLedger(account *model.Account, ledger []DonateLedgerEntry) error {
 	for _, entry := range ledger {
@@ -167,7 +208,7 @@ func ValidateDonateLedger(account *model.Account, ledger []DonateLedgerEntry) er
 			return errors.New("donate ledger: invalid delta or balance")
 		}
 		switch entry.Kind {
-		case DonateKindCredit, DonateKindPurchase, DonateKindCoinUse:
+		case DonateKindCredit, DonateKindPurchase, DonateKindCoinUse, DonateKindReversal:
 		default:
 			return fmt.Errorf("donate ledger: invalid kind %q", entry.Kind)
 		}

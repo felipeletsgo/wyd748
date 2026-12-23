@@ -1,0 +1,35 @@
+---
+import Public from '../layouts/Public.astro';
+import { portalLocale } from "../lib/portal-locale";
+const { t, href } = portalLocale(Astro.url.pathname);
+---
+<Public title={t("Donate")}>
+  <section class="panel" id="donate-panel">
+    <h1 class="title">{t("Donate")}</h1>
+    <p id="donate-test" class="site-banner" hidden>{t("This is a test shop. No real money is charged.")}</p>
+    <p class="center">{t("The Donate arrives when your character is in the game.")}</p>
+    <section id="donate-return" class="character-detail" hidden aria-labelledby="donate-return-title">
+      <h2 id="donate-return-title">{t("Your order")}</h2>
+      <p class="status" id="donate-return-status" role="status" aria-live="polite"></p>
+    </section>
+    <div class="table-wrap" id="donate-shop" hidden><table><thead><tr><th>{t("Donate")}</th><th>{t("Price")}</th><th><span class="sr-only">{t("Buy")}</span></th></tr></thead><tbody id="donate-packages"></tbody></table></div>
+    <p class="links" id="donate-login" hidden><a href={href("/player/")}>{t("Sign in to your account to buy and to see your orders")}</a></p>
+    <section id="donate-confirm" class="character-detail" hidden aria-labelledby="donate-confirm-title">
+      <h2 id="donate-confirm-title" tabindex="-1">{t("Check your order")}</h2>
+      <dl class="catalog-values">
+        <div><dt>{t("Account")}</dt><dd id="donate-confirm-account"></dd></div>
+        <div><dt>{t("Donate")}</dt><dd id="donate-confirm-amount"></dd></div>
+        <div><dt>{t("Price")}</dt><dd id="donate-confirm-price"></dd></div>
+      </dl>
+      <div class="pagination"><button type="button" class="button" id="donate-cancel">{t("Cancel")}</button><button type="button" class="button" id="donate-pay">{t("Go to payment")}</button></div>
+    </section>
+    <p class="status" id="donate-status" role="status" aria-live="polite"></p>
+    <section id="donate-history" class="character-detail" hidden aria-labelledby="donate-history-title">
+      <div class="row"><h2 id="donate-history-title">{t("Your orders")}</h2><button type="button" class="button" id="donate-refresh">{t("Refresh")}</button></div>
+      <div class="table-wrap"><table><thead><tr><th>{t("Date")}</th><th>{t("Donate")}</th><th>{t("Price")}</th><th>{t("State")}</th></tr></thead><tbody id="donate-orders"></tbody></table></div>
+      <p class="status" id="donate-orders-status" role="status" aria-live="polite"></p>
+    </section>
+    <noscript>{t("Enable JavaScript to load the packages.")}</noscript>
+  </section>
+  <script>import { mountDonate } from '../lib/donate-page'; const root = document.getElementById('donate-panel'); if (root) void mountDonate(root);</script>
+</Public>

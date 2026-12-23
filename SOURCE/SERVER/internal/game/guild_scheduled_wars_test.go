@@ -79,6 +79,38 @@ func TestScheduledWarDeathDoesNotChargeCPOrExperience(t *testing.T) {
 	}
 }
 
+// BUG-089: the server keeps a disconnected player until the last save ends.
+// A rejected save can take several seconds, also at the deadline.
+func TestScheduledCityDisconnectedFighterDoesNotScore(t *testing.T) {
+	w, _, a, b, clock := scheduledWarWorld(t, "2026-09-13 20:06")
+	w.guilds.Wars.Cities = model.CityWarState{Day: "2026-09-13", StartsAt: clock.Now().Add(-6 * time.Minute), Phase: "battle"}
+	w.guilds.Wars.Cities.Territories[0] = model.CityTerritory{Owner: 1, Challenger: 2}
+	w.cityWarRunning = true
+	w.cityAdmission = w.cityRound()
+	a.X, a.Y, b.X, b.Y = 205, 220, 228, 220
+	w.cityFighters = map[*Player]cityFighter{a: {city: 0, guild: 1}, b: {city: 0, guild: 2}}
+	b.Session.Close()
+	if allowed, _ := w.guildWarPvP(a, b); allowed {
+		t.Fatal("a disconnected fighter is still in the battle")
+	}
+	w.captureWarCutoffs(clock.Now().Add(25 * time.Minute))
+	if s := w.cityWarScores[0]; s[1] == 0 || s[2] != 0 {
+		t.Fatalf("the scores are %v; only the connected defender counts", s)
+	}
+
+	w.guilds.Wars.Cities.Phase, a.X, a.Y, b.X, b.Y = "preparing", 2100, 2100, 2101, 2100
+	if teams := w.cityCandidates(); len(teams[0]) != 1 || teams[0][0].player != a {
+		t.Fatalf("the summons selected %d players", len(teams[0]))
+	}
+
+	w.guilds.Wars.Tower = model.TowerWarState{Day: "2026-09-14", EndsAt: clock.Now()}
+	a.X, a.Y, b.X, b.Y = towerWarArena.x1, towerWarArena.y1, towerWarArena.x1+1, towerWarArena.y1
+	w.captureWarCutoffs(clock.Now())
+	if winners := w.towerDeadline.participants; len(winners) != 1 || winners[0].claim.CharacterUID != a.Char.UID {
+		t.Fatalf("the tower medal candidates are %+v; only the connected player counts", winners)
+	}
+}
+
 func TestScheduledCitySummonLimitAndErionMortalRule(t *testing.T) {
 	w, _, _, _, clock := scheduledWarWorld(t, "2026-09-13 20:03")
 	w.guilds.Wars.Cities = model.CityWarState{Day: "2026-09-13", StartsAt: clock.Now().Add(-3 * time.Minute), Phase: "preparing"}

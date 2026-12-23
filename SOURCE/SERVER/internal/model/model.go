@@ -719,6 +719,9 @@ type Account struct {
 	// Donate is the account-wide premium balance (DOCS/protocol/premium-shop.md).
 	// It is saved with the account, so a purchase and its item commit together.
 	Donate uint32 `json:"donate,omitempty"`
+	// DonateDebt is reversed Donate that the player already used. Later credits
+	// pay it first, so a balance and a debt never exist together.
+	DonateDebt uint32 `json:"donateDebt,omitempty"`
 	// A leased login binds all copies of this aggregate to its original session.
 	PersistenceLeaseSession int64 `json:"-"`
 	// Economy is the history context of one write. Only a detached copy holds it.
@@ -777,6 +780,9 @@ func (a *Account) Validate() error {
 	}
 	if a.Donate > MaxDonateBalance {
 		return fmt.Errorf("account %q donate balance %d exceeds %d", a.Name, a.Donate, MaxDonateBalance)
+	}
+	if a.DonateDebt > MaxDonateBalance {
+		return fmt.Errorf("account %q donate debt %d exceeds %d", a.Name, a.DonateDebt, MaxDonateBalance)
 	}
 	if len(a.Chars) > 4 {
 		return fmt.Errorf("account %q has %d characters; maximum 4", a.Name, len(a.Chars))

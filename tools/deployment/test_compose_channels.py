@@ -67,7 +67,7 @@ class ComposeChannels(unittest.TestCase):
         for name in ("channel1", "channel2"):
             policy = re.search(r"(?m)^    restart: (?:&channel-restart )?(\S+)$", services[name])[1]
             self.assertIn(policy, ("on-failure", "*channel-restart"), name)
-        for name in ("staff-socket", "player-socket"):
+        for name in ("staff-socket", "player-socket", "payment-socket"):
             self.assertIn("<<: *runtime", services[name])
             self.assertIn("/relay.sh", services[name])
             self.assertNotIn("restart: 'no'", services[name])

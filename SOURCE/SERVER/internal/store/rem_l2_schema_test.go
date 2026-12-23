@@ -32,6 +32,7 @@ func TestRemL2SchemaDerivesCanonicalContract(t *testing.T) {
 		"game_processes", "account_leases",
 		"channel_tickets", "channel_messages",
 		"game_maintenance", "game_maintenance_operations", "game_events",
+		"payment_orders", "payment_events",
 	}
 	if len(contract.Tables) != len(wantTables) {
 		t.Fatalf("derived %d tables, want %d", len(contract.Tables), len(wantTables))
@@ -413,9 +414,9 @@ func TestRemL2SchemaRejectsMissingRelationsAndIncompatibleColumnsOrConstraints(t
 		{
 			name: "weakened_unnamed_check_constraint",
 			mutate: func(s *schemaCatalogSnapshot) {
-				replaceCheckDef(*s, "donate_credits", "amount > 0", "CHECK ((amount >= 0))")
+				replaceCheckDef(*s, "donate_ledger", "balance_after >= 0", "CHECK ((balance_after >= -1))")
 			},
-			wantSubstr: `table "donate_credits": missing check constraint (amount > 0)`,
+			wantSubstr: `table "donate_ledger": missing check constraint (balance_after >= 0)`,
 		},
 	}
 
@@ -614,9 +615,9 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 		if tx.catalogQueries != 5 {
 			t.Fatalf("fresh install ran %d catalog queries, want 5", tx.catalogQueries)
 		}
-		// Lock, canonical DDL, password function and version row.
-		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+2 {
-			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+2)
+		// Lock, canonical DDL, password function, payment order function and version row.
+		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+3 {
+			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+3)
 		}
 	})
 

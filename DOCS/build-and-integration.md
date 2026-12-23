@@ -116,12 +116,13 @@ Pop-Location
 | --- | --- |
 | Store/S2 PostgreSQL tests | `WYD_TEST_POSTGRES_URL` points to a disposable writable database |
 | Player API PostgreSQL tests | `WYD_TEST_PLAYER_OWNER_URL`, `WYD_TEST_PLAYER_DATABASE_URL` and `WYD_TEST_PLAYER_PRIVILEGES` identify an isolated fixture and its role grants |
+| Payment PostgreSQL tests | `WYD_TEST_PAYMENT_OWNER_URL`, `WYD_TEST_PAYMENT_DATABASE_URL` and `WYD_TEST_PAYMENT_PRIVILEGES` identify the isolated `wyd_payment_validation` database. The test deletes its data |
 | `TestStartWebAdminPostgres` in `cmd/server` | Separate `WYD_WEB_TEST_DATABASE_URL`; an initialized compatible database accessible through the read-only pool. This test does not migrate or seed it |
 | `TestProjectAccountsUseCurrentSchema` in `internal/store` | Optional local `SOURCE/SERVER/data/accounts/*.json` fixtures; absent/empty local accounts produce a skip. Do not publish private account snapshots to satisfy it |
 
 CI runs TestPlayerDatabaseIntegration once on wyd_portal_validation with separate owner and player roles.
 It restores that database into wyd_restore_validation and checks TestRestoredGameDatabase for ownership and durable writes.
-The remaining suite includes TestDurableQuotaIntegration and TestStartWebAdminPostgres.
+The remaining suite includes TestDurableQuotaIntegration, TestPaymentOrdersIntegration and TestStartWebAdminPostgres.
 The [JSON verifier](../tools/repository/verify_database_tests.py) requires each named test to pass once in its expected report.
 It also requires successful package completion and one positive restored account count.
 The [restore rehearsal](../tools/deployment/vps/test-database.sh) requires both portal and restore passes from the same binary and a separate numeric account count.

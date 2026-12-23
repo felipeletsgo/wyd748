@@ -1,6 +1,7 @@
 -- Run as the database owner after the game installs its schema.
 -- No game-state UPDATE, DELETE, DDL, or unrelated table privileges are granted.
 -- The password function is the only write to an existing account.
+-- The order function starts a payment order without a price.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO wyd_player;
 GRANT SELECT, INSERT ON public.accounts TO wyd_player;
@@ -10,22 +11,32 @@ GRANT SELECT ON public.player_character_progression TO wyd_player;
 GRANT SELECT ON public.player_public_guilds TO wyd_player;
 GRANT SELECT ON public.player_guild_mark_targets TO wyd_player;
 
--- The function runs with the rights of its owner. Grant it only while that is
+-- Each function runs with the rights of its owner. Grant it only while that is
 -- the owner of accounts, never a superuser that restored or replaced it.
 DO $$
-DECLARE change oid := to_regprocedure('public.wyd_change_account_password(text,text,text)');
+DECLARE
+    signature text;
+    installed oid;
 BEGIN
-    IF change IS NULL THEN
-        RAISE EXCEPTION 'The game schema has no password function. Start the current game server first.';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_class c ON c.oid = 'public.accounts'::regclass
-        WHERE p.oid = change AND p.prosecdef AND p.proowner = c.relowner
-          AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']) THEN
-        RAISE EXCEPTION 'The password function has an unexpected owner or search_path';
-    END IF;
+    FOREACH signature IN ARRAY ARRAY['public.wyd_change_account_password(text,text,text)',
+                                     'public.wyd_request_payment_order(text,text,text)'] LOOP
+        installed := to_regprocedure(signature);
+        IF installed IS NULL THEN
+            RAISE EXCEPTION 'The game schema has no function %. Start the current game server first.', signature;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_class c ON c.oid = 'public.accounts'::regclass
+            WHERE p.oid = installed AND p.prosecdef AND p.proowner = c.relowner
+              AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']) THEN
+            RAISE EXCEPTION 'The function % has an unexpected owner or search_path', signature;
+        END IF;
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', installed::regprocedure);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO wyd_player', installed::regprocedure);
+    END LOOP;
 END $$;
-REVOKE ALL ON FUNCTION public.wyd_change_account_password(text,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.wyd_change_account_password(text,text,text) TO wyd_player;
+
+-- The website shows the orders. Only the payment process changes them.
+GRANT SELECT (order_id, account_key, package_id, state, donate, reversed_donate, amount, currency, checkout_url,
+    created_at, paid_at) ON public.payment_orders TO wyd_player;
 
 CREATE OR REPLACE FUNCTION public.wyd_check_player_registration()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
