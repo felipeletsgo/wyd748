@@ -775,7 +775,7 @@ Two channels therefore admitted up to eight accounts from one address. The owner
 
 ### LP-19 — Economy history size
 
-**Status, 2026-12-24.** Implemented in source with schema v28 and two days of detail. No release has it.
+**Status, 2026-12-24.** The test server has it since release `20261224T215043Z`, with schema v28 and two days of detail.
 The [retention contract](server/staff-operations.md#economy-history-retention) and the [operator procedure](server/operations.md#history-cut) own the present rules.
 The [evidence](../.agents/research/launch-audit-2026-12-22.md#history-cut-in-source) has the results and the limits.
 Two agents reviewed the source, and each confirmed defect has a correction and a test.

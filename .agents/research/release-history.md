@@ -5,6 +5,30 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Server release 10cb1b458 — 2026-12-24
+
+The owner authorized the update of the test server, a clean database and the start of both channels.
+This is a server and portal release. The client and patch `48209` did not change, and the minimum stays at revision 9.
+
+- Release `20261224T215043Z` uses commit `10cb1b4586c9f1f92ab47f96231db4643509fdad` and Go 1.27.5.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51671253390) passed in all five jobs before activation.
+- Release archive SHA-256 is `a37c411b59f1f8d13eee666c79207b4d1dfcaf063960ba010640724e6586a90a`.
+  Manifest SHA-256 is `5d219a342fdd06f965d0b0cd0dc41e9c4b82ba341951f552886dfeb62c87fba6`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48209-a37c411b59f1`, ID `sha256:6fa01361c0f2914dc92415db9f09fa23c8e1bd3aceaf4d7b0b717a9782e691c4`.
+  Both channel processes match `wyd-server` SHA-256 `9ae7bb8e044e38629c7978aa2d7d3b9b85883b9d0781b355016f194317acbb06`.
+  The player API matches `b54815d555d531105592a1f5315aa801a8a9ed2dd407aa6825d996c0e146a33c`.
+- Nobody was connected. Both channels stopped without failures before the removal.
+- Removed: the `wyd_database` volume with two test accounts and one character, the Compose state and the deployment files.
+  A dump of that database stays on the VPS in `/var/backups/wyd-go/before-10cb1b45.dump`. Only root can read it.
+- Kept: the Turnstile key, the staff PIN, the email service, all patches, DNS, Cloudflare, certificates and other projects.
+  The two earlier releases and their images also remain.
+- The new database has zero accounts, 34 tables and schema v28. New database passwords were generated.
+- Public pages, account pages, readiness with the database, the patch hash and both game ports passed. `forjago.com` returned 200.
+- The economy history cut is on with two days of detail. Alerts, payments and the Google Drive backup are off.
+
+Registration, a recovery message, staff sign-in, a real client session and gameplay remain pending on this release.
+
 ### Server release 0d35e5ab6 — 2026-12-24
 
 The owner authorized the update of the test server and the removal of its database.

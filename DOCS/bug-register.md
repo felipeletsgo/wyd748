@@ -123,10 +123,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-098 | P2 | A Celestial enters an open arcane Nightmare room without paying an entry | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Unpaid Nightmare entry](#bug-098--unpaid-nightmare-entry) |
 | BUG-099 | P1 | A monster death or a character logout during another write of the same shared room isolates an account and blocks the room | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Room death during a room write](#bug-099--room-death-during-a-room-write) |
 | BUG-100 | P2 | The website stops account requests after the operator sets the email service | Corrected on 2026-12-24 in source and on the VPS, and `AUTOMATED TESTED`. [Relay after the email setup](#bug-100--relay-after-the-email-setup) |
-| BUG-101 | P2 | A lost save receipt of one player closes a shared room for the other members | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Room after an unknown logout](#bug-101--room-after-an-unknown-logout) |
-| BUG-102 | P2 | A recovery link with an unconfirmed result keeps the open website sessions | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Unconfirmed recovery](#bug-102--unconfirmed-recovery) |
-| BUG-103 | P3 | The email setup can report success when the service refused the settings | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Hidden refusal](#bug-103--hidden-refusal-of-the-email-setup) |
-| BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
+| BUG-101 | P2 | A lost save receipt of one player closes a shared room for the other members | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Room after an unknown logout](#bug-101--room-after-an-unknown-logout) |
+| BUG-102 | P2 | A recovery link with an unconfirmed result keeps the open website sessions | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Unconfirmed recovery](#bug-102--unconfirmed-recovery) |
+| BUG-103 | P3 | The email setup can report success when the service refused the settings | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Hidden refusal](#bug-103--hidden-refusal-of-the-email-setup) |
+| BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -323,7 +323,7 @@ Docker could not start it again, because the earlier container no longer existed
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The script now replaces the relay after the player API, as `enable-payments.sh` already did.
 `test_email_deployment.py` checks the order and a relay that does not start. The simulated Docker of the earlier test could not show this fault.
-The database health check also names its user. Without it, PostgreSQL logged a false `FATAL` line each 5 seconds. The VPS gets that change with the next release.
+The database health check also names its user. Without it, PostgreSQL logged a false `FATAL` line each 5 seconds. The VPS has that change since release `20261224T215043Z`.
 
 ### BUG-099 — Room death during a room write
 

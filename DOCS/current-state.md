@@ -5,20 +5,21 @@ launch decisions. Use the owning documents for procedures and defect status.
 
 ## Active release 7.48.209 beta
 
-Release `20261224T033152Z` became active at 03:33 UTC on 2026-12-24.
-It uses commit `0d35e5ab6`, which passed all five GitHub jobs. Client 7.48.209 did not change.
+Release `20261224T215043Z` became active at 21:55 UTC on 2026-12-24.
+It uses commit `10cb1b458`, which passed all five GitHub jobs. Client 7.48.209 did not change.
 The launcher serves mandatory patch `48209`. Both channels require client
 revision `0x07480009` or later in this release line. The portal advertises
 7.48.209 in English and Brazilian Portuguese.
 
-The owner authorized the removal of the test database without a backup. The new database started
-empty at schema v27. The daily backup timer is disabled at the owner's request.
-The owner set the email service for password recovery at 04:46 UTC. One real registration and one real recovery passed.
-Operator alerts, payments and WAL archiving are off. Each one needs owner credentials or an activation step.
-Release `20261222T025344Z` and its images remain on the VPS. They need a schema v22 database, so a rollback also needs a new empty database.
+The owner authorized the removal of the test database. The new database started
+empty at schema v28. The daily backup timer is disabled at the owner's request.
+The release keeps the email service. One real registration and one real recovery passed on the earlier release of the same day.
+The economy history keeps two days of detail, and its cut is on.
+Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
+Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#server-release-0d35e5ab6--2026-12-24)
+The [release receipt](../.agents/research/release-history.md#server-release-10cb1b458--2026-12-24)
 records the artifacts, the removal scope and the verification.
 
 ## Public portal and launcher routes
@@ -83,8 +84,8 @@ The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
-The active server uses PostgreSQL schema v27. The source uses v28, which adds the [history sums](server/staff-operations.md#economy-history-retention).
-The first activation of v28 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
+The active server and the source use PostgreSQL schema v28, which adds the [history sums](server/staff-operations.md#economy-history-retention).
+An installed v27 database needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
 The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
 [v22 candidate evidence](../.agents/research/release-history.md#postgresql-v22-beta-candidate-for-7482).
