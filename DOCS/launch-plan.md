@@ -186,7 +186,8 @@ Only a process restart releases them. The existing XID recovery still handles an
 
 ### LP-02 — Economy simulation in CI
 
-**Status, 2026-12-22.** The simulation is in source and passes locally. GitHub has not completed a run of it yet.
+**Status, 2026-12-22.** The simulation is in source and passes locally.
+The short simulation passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) on 2026-12-24. The long scheduled run remains.
 The complete Go suite, `go vet` and the race checks of this package passed on the combined source with PostgreSQL 16.
 It found and led to the correction of [BUG-083](bug-register.md#bug-083--waiting-removal-reaches-a-traded-item).
 
@@ -397,14 +398,15 @@ They are not deployed.
 
 ### LP-06 — Toolchain and dependencies
 
-**Status, 2026-12-22.** CI uses PostgreSQL 18, and `security-scan.yml` runs `govulncheck` and the fuzz targets. GitHub has not run either change.
+**Status, 2026-12-22.** CI uses PostgreSQL 18. `security-scan.yml` runs `govulncheck` and the fuzz targets, and its first scheduled run remains.
+All five jobs passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) on 2026-12-24. The next lines record the earlier failure.
 GitHub ran the PostgreSQL 18 job for `c71bffa2a` on 2026-12-23, and its server tests failed.
 A local run with the environment of that job found one failure: `TestPartialSaveTimestampsAcrossPortalAndStaff`.
 The test ignored that the first save always records the starter items. The test is corrected, and the server code did not change.
-The next GitHub run must confirm this cause. A failed test now appears as a public annotation of the job.
+The later passing run confirmed the correction. A failed test now appears as a public annotation of the job.
 
 **Status, 2026-12-23.** Items 1, 3 and 4 are in source. The [dependency results](../.agents/research/launch-audit-2026-12-22.md#dependency-results) have the checks and the remaining npm findings.
-A `govulncheck` run with Go 1.27.5 and a passing GitHub run remain.
+A `govulncheck` run with Go 1.27.5 remains.
 
 **Work.**
 
@@ -577,7 +579,7 @@ An old client reaches the new host through the launcher.
 
 **Status, 2026-12-22.** [Point-in-time recovery](server/public-launch.md#point-in-time-recovery) is in source and off by default.
 A local restore to a selected time passed on PostgreSQL 16. The WAL archive script passed in a PostgreSQL 18 container.
-The complete recovery on PostgreSQL 18, a real bucket and the VPS are not proven.
+The complete recovery passed on Linux with PostgreSQL 18 in the GitHub run of 2026-12-24. A real bucket and the VPS are not proven.
 A second recovery now selects the correct history. See [BUG-096](bug-register.md#bug-096--recovery-timeline).
 The daily dump has a [Compose restore rehearsal](server/public-launch.md#database-restore-rehearsal). It passed in a real PostgreSQL 18 container on 2026-12-23.
 
@@ -711,7 +713,7 @@ Do not start this work during the release freeze.
 
 ### LP-17 — Schema upgrade path
 
-**Status, 2026-12-22.** The upgrade path is in source and passes on PostgreSQL 16. GitHub has not completed a run of it yet.
+**Status, 2026-12-22.** The upgrade path is in source and passes on PostgreSQL 16 and 18.
 The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is the owner of the operation steps.
 
 - `postgres_schema_upgrade.go` runs ordered upgrades in the startup transaction and validates the final catalog.
@@ -723,7 +725,7 @@ The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is t
 Codex reviewed the package on 2026-12-23 and found no defect that changes player data.
 A size test on the same day found and corrected [BUG-090](bug-register.md#bug-090--schema-upgrade-time-limit): large upgrades exceeded the startup limit.
 
-The upgrade tests passed on PostgreSQL 18.7 on 2026-12-23. Pending: a passing GitHub run. D6 erases the beta database, so the opening needs no rehearsal on a copy of it.
+The upgrade tests passed on PostgreSQL 18.7 on 2026-12-23. They also passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208). D6 erases the beta database, so the opening needs no rehearsal on a copy of it.
 Rehearse the first upgrade after the opening on a restored copy of the production database.
 
 **Problem.** `applyPostgresSchemaTx` started only on an empty database or the exact schema version.

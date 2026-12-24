@@ -1079,7 +1079,7 @@ The restored database starts a new timeline. Enable recovery on this host and ta
 **AUTOMATED TESTED.** On 2026-12-22, `test_backup_pitr.py` restored a selected time and the latest state on Windows.
 It used PostgreSQL 16.16, age 1.2.1 and a simulated bucket. A missing segment stopped the recovery.
 On 2026-12-23, `archive-wal.sh` archived segments and applied its disk guard in a real PostgreSQL 18.7 container.
-CI repeats the recovery test on Linux with PostgreSQL 18. That run, a real bucket and the VPS remain unverified.
+CI repeats the recovery test on Linux with PostgreSQL 18. It passed on 2026-12-24. A real bucket and the VPS remain unverified.
 
 ### Database restore rehearsal
 

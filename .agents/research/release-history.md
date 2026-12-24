@@ -5,6 +5,29 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Server release 0d35e5ab6 — 2026-12-24
+
+The owner authorized the update of the test server and the removal of its database.
+This is a server and portal release. The client and patch `48209` did not change, and the minimum stays at revision 9.
+
+- Release `20261224T033152Z` uses commit `0d35e5ab6e9947465c5e7e4009e05719c857093b` and Go 1.27.5.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) passed in all five jobs before activation.
+- Release archive SHA-256 is `996859836b743333569ba20b0ac9f880c847558320f983c93ad580beff684059`.
+  Manifest SHA-256 is `ae288fe3f986d3e91574c3f1f1e6886afe281867039f9a1f8e6bcc6405328a24`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48209-996859836b74`, ID `sha256:59f2370a8dc26a6b30f76b79f3e1676c03077f90e0a4630c187323104ee765b3`.
+  Both channel processes match `wyd-server` SHA-256 `23d81dc060989c3fb3ab229df23811f14edd2b2c4d8074d22859fa001f6fd8a2`.
+  The player API matches `66ff1cfc010984feed2ce0e7447c593632eb70e00864efbec16dba9704e5926a`.
+- Removed: the `wyd_database` volume with four test accounts, the Compose state and the deployment files. No backup was taken.
+- Kept: the Turnstile key, the staff PIN, all patches, DNS, Cloudflare, certificates and other projects.
+  The earlier release and its two images also remain.
+- The new database has zero accounts, 32 tables and schema v27. New database passwords were generated.
+- Public pages, the recovery pages, readiness, channel status, the patch hash and both game ports passed. `forjago.com` returned 200.
+- The payment routes return 502 because the payment profile is off. The player API reports that password recovery is off.
+- `wyd-channels.service` stays enabled for the boot. It was not started, and the host was not rebooted.
+
+Registration, staff sign-in, the staff shutdown, a real client session and gameplay remain pending.
+
 ### Walking monster server update — 2026-12-22
 
 The owner authorized publication and a restart of both channels for [BUG-082](../../DOCS/bug-register.md#bug-082--attacks-on-walking-monsters).

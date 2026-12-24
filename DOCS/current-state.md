@@ -1,25 +1,23 @@
 # Current project state
 
-Reviewed on 2026-12-23 UTC. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-24 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
 ## Active release 7.48.209 beta
 
-Release `20261222T025344Z` became active at 02:57 UTC on 2026-12-22.
+Release `20261224T033152Z` became active at 03:33 UTC on 2026-12-24.
+It uses commit `0d35e5ab6`, which passed all five GitHub jobs. Client 7.48.209 did not change.
 The launcher serves mandatory patch `48209`. Both channels require client
 revision `0x07480009` or later in this release line. The portal advertises
 7.48.209 in English and Brazilian Portuguese.
 
-The owner authorized a clean test server without a backup. The database started
-empty at schema v22. Earlier accounts, WYD backups and releases no longer exist on the VPS.
-No release before 7.48.209 or database copy is available. The daily backup timer is disabled at the owner's request.
+The owner authorized the removal of the test database without a backup. The new database started
+empty at schema v27. The daily backup timer is disabled at the owner's request.
+Password recovery email, operator alerts, payments and WAL archiving are off. Each one needs owner credentials or an activation step.
+Release `20261222T025344Z` and its images remain on the VPS. They need a schema v22 database, so a rollback also needs a new empty database.
 
-Both channels run a later server build since 05:15 UTC with the [BUG-082](bug-register.md#bug-082--attacks-on-walking-monsters) correction.
-It is a server-only working-tree image on uncommitted source. The earlier image remains available for rollback.
-See the [update receipt](../.agents/research/release-history.md#walking-monster-server-update--2026-12-22).
-
-Gameplay acceptance for 7.48.209 on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48209-beta-reset--2026-12-22)
+Gameplay acceptance for this release on the VPS remains pending.
+The [release receipt](../.agents/research/release-history.md#server-release-0d35e5ab6--2026-12-24)
 records the artifacts, the removal scope and the verification.
 
 ## Public portal and launcher routes
@@ -84,7 +82,7 @@ The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
-The active server uses PostgreSQL schema v22. The source uses v27 and is not deployed.
+The active server and the source use PostgreSQL schema v27.
 The first activation of v27 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
 The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
