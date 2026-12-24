@@ -216,7 +216,7 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 		account := accountStateSnapshot(member.Account)
 		ch := &account.Chars[member.CharSlot]
 		ch.X, ch.Y = destinations[i][0], destinations[i][1]
-		if (newRoom || individual) && strings.EqualFold(strings.TrimSpace(cfg.NightmareTier), "arcane") && isCelestial(ch) && ch.NightmareTickets > 0 {
+		if strings.EqualFold(strings.TrimSpace(cfg.NightmareTier), "arcane") && isCelestial(ch) && ch.NightmareTickets > 0 {
 			ch.NightmareTickets--
 		}
 		changes[member] = account

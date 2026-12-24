@@ -81,8 +81,25 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 | `staff.audit.read` | Read the persisted audit history |
 | `staff.economy.read` | Search the item and gold history of any account. No tracked staff file grants it by default |
 | `moderation.activity.read` | Read the [automation evidence](#automation-evidence) of online players. No tracked staff file grants it by default |
+| `moderation.account.password` | Create a [password link](#password-link-for-a-player) for a player account. No tracked staff file grants it |
 | `content.npc.shop` | Edit active NPC JSON definitions per channel; see [NPC definition management](../protocol/npc-definitions.md) |
 | `game.persistence.recovery` | List quarantined critical writes and request an audited exact-outcome check; see [server operations](operations.md#critical-persistence-operation). No staff file grants it by default |
+
+## Password link for a player
+
+`EXTENSAO_COORDENADA`. Use this only for a player who cannot use the [recovery by email](website-feature-status.md#password-recovery).
+
+1. Confirm that the person owns the account. The server cannot check this.
+2. Open "Password link" in the panel. Enter the account, the page language and the administrative PIN.
+3. Send the link only to the player. The panel shows it once.
+
+- The capability gives access to every player account. Grant it to as few people as possible.
+- The link works once and for 30 minutes. It has the rules of a link from an email and does not need the email service.
+- The staff member never sees or selects a password. A staff account cannot be the target.
+- After you add an account to the staff file, ask its owner to change the password. This ends a link from before the change.
+- Each staff member can try five times each minute. The server accepts 20 attempts each minute in total.
+- One transaction stores the link and its `account.password_link` audit row. The row and the log do not contain the link.
+- Endpoint: `POST /api/v1/staff/accounts/{account}/password-link`. It needs schema v27.
 
 ## Sanctions (ban and mute)
 
@@ -321,8 +338,8 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   is persisted in the audit with source, window, line count and whether a
   filter was used, never the content or the search text.
 - `backup.sh` writes `/var/lib/wyd-go-backup/status.json` (time, file name,
-  size, SHA-256) and `test-database.sh` writes `restore.json` after the
-  release restore test. The panel shows both; dumps cannot be downloaded.
+  size, SHA-256) and
+  [`test-backup.sh`](public-launch.md#database-restore-rehearsal) writes `restore.json` after a restore rehearsal. The panel shows both; dumps cannot be downloaded.
   The test server has no receipts while its [backup](public-launch.md#database-backup) is disabled.
 - Without `web_admin_log_reader_socket` (local Windows), the views report
   that the service runs only on the VPS.
@@ -446,8 +463,11 @@ A low score is not proof of a person, and a high score is not proof of a bot.
 **Relations.** They are context and never change a score. Families and internet cafes share one network.
 The query uses `account_leases` for accounts online now on the same network. It shows no address.
 It groups the newest 5000 history events of the account by trade or player shop partner.
-The query cannot relate offline accounts by address, because `account_logins` has no index for that search.
-A dedicated panel database role needs SELECT on `account_leases`, `game_processes` and `game_events`.
+It also lists other accounts, online or offline, with a login from an address that the account used in the last 30 days.
+That search reads the 200 newest logins of the account and the 1000 newest logins of each address. It matches equal addresses only.
+A provider can give one address to several customers, so a match is not proof of one person.
+A local measurement used one million logins and one address shared by 300 accounts. The index reduced the search from 141 ms to 30 ms.
+A dedicated panel database role needs SELECT on `account_leases`, `account_logins`, `game_processes` and `game_events`.
 
 **Use.** Follow [Review automation evidence](operations.md#review-automation-evidence).
 

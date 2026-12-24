@@ -74,15 +74,15 @@ export function setupPlayerActivity(api: API, explain: (error: unknown) => strin
     try {
       const value = await api<Relations>(`/staff/activity/${encodeURIComponent(account.toLowerCase())}/relations`);
       if (own !== relationsGeneration) return;
-      if (value.version !== 1 || !Array.isArray(value.partners)) throw new Error('Invalid relations');
+      if (value.version !== 1 || !Array.isArray(value.partners) || !Array.isArray(value.recentNetwork)) throw new Error('Invalid relations');
       if (value.partners.length) el('activity-relations-rows').replaceChildren(...value.partners.map(partner => {
         const row = document.createElement('tr');
-        row.append(cell(partner.account, partner.sameNetwork ? ['Same network now'] : []), cell(number(partner.exchanges)),
+        row.append(cell(partner.account, partner.sameNetwork ? ['Same network now'] : value.recentNetwork.some(other => other.account === partner.account) ? ['Same address before'] : []), cell(number(partner.exchanges)),
           cell(`${number(partner.itemsIn)} / ${number(partner.itemsOut)}`), cell(`${number(partner.goldIn)} / ${number(partner.goldOut)}`), cell(date(partner.lastAt)));
         return row;
       }));
       else empty('activity-relations-rows', 5, 'No exchange with another account.');
-      text('activity-relations-status', `Same network now: ${value.sameNetwork.join(', ') || 'no other account'}. Families, schools and internet cafes share a network; it does not change the score.${value.truncated ? ' Older events are not counted.' : ''}`);
+      text('activity-relations-status', `Same network now: ${value.sameNetwork.join(', ') || 'no other account'}. Same address in the last 30 days: ${value.recentNetwork.map(other => `${other.account} (${date(other.lastAt)})`).join(', ') || 'no other account'}. Families, schools and internet cafes share a network; it does not change the score.${value.truncated ? ' Older events are not counted.' : ''}`);
     } catch (error) {
       if (own !== relationsGeneration) return;
       empty('activity-relations-rows', 5, 'Relations unavailable.');

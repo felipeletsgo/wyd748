@@ -118,7 +118,7 @@ func (s *economyStore) commitGuilds(guilds *model.GuildRegistry, accounts ...*mo
 		s.rejected++
 		return s.rejection
 	}
-	if lose || s.cfg.unknownCommits && (roll < 0.022 || name == "economy03" && s.attempts[name] == 40) {
+	if lose || s.cfg.unknownCommits && (roll < 0.022 || name == "economy03" && s.attempts[name] == s.cfg.certainLoss()) {
 		s.unknown++
 		xid := economyXID(s.unknown, rng.Intn(2) == 0)
 		if strings.HasSuffix(xid, " committed") {
@@ -330,7 +330,10 @@ type economySimulation struct {
 	rooms          map[*Mob]bool  // room monsters that a player killed
 	runes          *ItemInstance  // the open Uxmal room
 	runeRooms      int
-	runesPaid      int // earlier payments when the open room began
+	exp            economyExpRooms // rooms that pay experience
+	nightmare      economyNightmare
+	holds          map[string]economyRoomHold // rooms with a pending write
+	runesPaid      int                        // earlier payments when the open room began
 	cleared        int
 	switched       int // changes between the two Celestial forms
 	capsules       int // sealed characters at the last check
@@ -508,6 +511,9 @@ func (e *economySimulation) seedAccounts(t *testing.T, catalog map[uint16]model.
 		if e.cfg.evolution {
 			e.prepareEvolution(i, account, item)
 		}
+		if e.cfg.instances {
+			e.prepareNightmare(i, char)
+		}
 		account.Cargo[22], account.Cargo[23] = item(economyEyeWax, 0), item(economyMoneyItem, 5)
 		e.names = append(e.names, name)
 		e.st.accounts[name] = accountPersistenceSnapshot(account)
@@ -628,6 +634,7 @@ func (e *economySimulation) send(i int, action string, pkt []byte) {
 	} else {
 		e.history[e.rng.Intn(len(e.history))] = saved
 	}
+	e.nightmare.otherAction(p, action)
 	e.declare(i, action, pkt)
 	e.w.handle(command{s: p.Session, pkt: slices.Clone(pkt)})
 	e.observe(action)
@@ -706,20 +713,7 @@ func (e *economySimulation) remove(i int) {
 
 // expireDrops removes old drops, as the World tick does.
 func (e *economySimulation) expireDrops() {
-	now := e.clock.Now()
-	expired := economyDelta{items: map[uint16]int64{}}
-	for _, ground := range e.w.groundItems {
-		if room := ground.waterRewardRuntime; room != "" && e.w.criticalInstanceRuntimeReserved(room) {
-			continue // the reward waits for the write of its room
-		}
-		if !ground.Permanent && !ground.criticalReserved() && groundItemExpired(ground, now) {
-			expired.items[ground.Item.Index] -= int64(e.units(ground.Item))
-		}
-	}
-	e.w.tickGroundItems(now)
-	if len(expired.items) != 0 {
-		e.intents = append(e.intents, economyIntent{player: -1, action: "expiry", results: []economyDelta{expired}})
-	}
+	e.w.tickGroundItems(e.clock.Now())
 	e.observe("ground expiry")
 }
 
@@ -1186,6 +1180,14 @@ func (e *economySimulation) run() (err error) {
 // activity rejects a run that passed because nothing happened.
 // economyBaseActions gives the steps for each required change.
 var economyBaseActions = map[string]int{"npc buy": 100, "npc sell": 100, "use": 100, "craft": 400, "delete": 1000}
+
+// certainLoss is the write of one account that always loses its answer.
+func (cfg economyConfig) certainLoss() int {
+	if cfg.instances {
+		return 15 // rooms leave fewer writes for each account
+	}
+	return 40
+}
 
 func (e *economySimulation) activity() error {
 	writes, rejected, unknown := e.st.counters()

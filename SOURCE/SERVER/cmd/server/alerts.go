@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -40,14 +41,18 @@ type alertMessage struct {
 // alerter sends alerts in the background. A nil alerter only drops them.
 type alerter struct {
 	url     string
+	topic   string // not empty for ntfy.sh
 	channel byte
 	client  *http.Client
 	now     func() time.Time
 	retries []time.Duration // wait before each new attempt
 	queue   chan alertMessage
 
-	mu   sync.Mutex
-	sent map[string]time.Time
+	mu     sync.Mutex
+	sent   map[string]time.Time
+	failed map[string]bool // alerts that no attempt delivered
+
+	portuguese bool
 }
 
 // newAlerter returns nil for an empty address, which disables alerts. The
@@ -60,17 +65,27 @@ func newAlerter(address string, channel byte) (*alerter, error) {
 	if err != nil || target.Scheme != "https" || target.Host == "" {
 		return nil, errors.New("the alert webhook must be an https URL")
 	}
-	return &alerter{url: address, channel: channel, now: time.Now, queue: make(chan alertMessage, alertQueueSize),
-		sent: make(map[string]time.Time), retries: []time.Duration{5 * time.Second, 30 * time.Second}, client: &http.Client{Timeout: alertTimeout,
+	if strings.EqualFold(target.Hostname(), ntfyHost) && (target.User != nil || target.RawQuery != "") {
+		return nil, errors.New("an ntfy.sh address must have no user, password or parameters")
+	}
+	topic := ""
+	if root, name, ok := ntfyTopic(target); ok {
+		address, topic = root, name
+	} else if strings.EqualFold(target.Hostname(), ntfyHost) {
+		return nil, errors.New("an ntfy.sh address must have the form https://ntfy.sh/topic")
+	}
+	return &alerter{url: address, topic: topic, channel: channel, now: time.Now, queue: make(chan alertMessage, alertQueueSize),
+		sent: make(map[string]time.Time), failed: make(map[string]bool), retries: []time.Duration{5 * time.Second, 30 * time.Second}, client: &http.Client{Timeout: alertTimeout,
 			// A redirect could send the alert to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // notify queues one alert for the keys that it did not send in the last day.
-// keys identify each finding, and total counts all of them. It never blocks.
-func (a *alerter) notify(kind string, keys []string, total int) {
+// keys identify each finding, and total counts all of them. It never blocks. It
+// reports whether an alert is in the queue.
+func (a *alerter) notify(kind string, keys []string, total int) bool {
 	if a == nil || len(keys) == 0 {
-		return
+		return false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -90,17 +105,27 @@ func (a *alerter) notify(kind string, keys []string, total int) {
 	}
 	if message.New = len(message.keys); message.New == 0 {
 		metricAlerts.Add("suppressed", 1)
-		return
+		return false
 	}
 	message.Text = fmt.Sprintf("WYD-Go channel %d: %s, %d new, %d total. Read the server log and the alert table in operations.md.",
 		a.channel, kind, message.New, total)
 	select {
 	case a.queue <- message:
+		delete(a.failed, kind)
+		return true
 	default:
 		metricAlerts.Add("dropped", 1)
 		log.Printf("ERROR: alert %s dropped: the queue is full", kind)
 		a.forget(message.keys)
+		return false
 	}
+}
+
+// undelivered reports that the last alert of this kind did not arrive.
+func (a *alerter) undelivered(kind string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.failed[kind]
 }
 
 // forget permits the next notify to repeat keys that did not arrive. The
@@ -124,6 +149,9 @@ func (a *alerter) run(ctx context.Context) {
 
 func (a *alerter) deliver(ctx context.Context, message alertMessage) {
 	body, _ := json.Marshal(message)
+	if a.topic != "" {
+		body = ntfyBody(a.topic, message, a.portuguese)
+	}
 	var failure string
 	for attempt := 0; ; attempt++ {
 		if failure = a.post(ctx, body); failure == "" {
@@ -143,6 +171,7 @@ func (a *alerter) deliver(ctx context.Context, message alertMessage) {
 	log.Printf("ERROR: alert %s not delivered: %s", message.Alert, failure)
 	a.mu.Lock()
 	a.forget(message.keys)
+	a.failed[message.Alert] = true
 	a.mu.Unlock()
 }
 

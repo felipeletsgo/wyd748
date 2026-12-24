@@ -16,7 +16,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAA
       <div class="actions"><button type="submit" class="button" disabled>{t("Login")}</button></div>
     </form>
     <p id="login-status" class="status" role="status" aria-live="polite"></p>
-    <p class="links"><a href={href("/register/")}>{t("New Account")}</a></p>
+    <p class="links"><a href={href("/register/")}>{t("New Account")}</a> · <a href={href("/forgot-password/")}>{t("Forgot your password?")}</a></p>
   </section>
   <section class="panel" id="profile-panel" hidden>
     <span class="title" id="profile-username">{t("Account")}</span>

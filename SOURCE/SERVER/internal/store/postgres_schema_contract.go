@@ -209,7 +209,7 @@ func applyPostgresSchemaTx(parent context.Context, tx schemaTx, upgradeFrom int)
 		}
 	}
 	// The catalog contract describes relations only, so the functions are separate.
-	for _, function := range []string{postgresAccountPasswordFunction, postgresPaymentOrderFunction} {
+	for _, function := range []string{postgresAccountPasswordFunction, postgresPaymentOrderFunction, postgresAccountEmailFunctions} {
 		if _, err := tx.Exec(ctx, function); err != nil {
 			return err
 		}

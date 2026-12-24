@@ -791,9 +791,9 @@ CREATE DATABASE wydgo OWNER wydgo;
 ```
 
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
-the game server installs schema v26 in an empty schema in one transaction.
+the game server installs schema v27 in an empty schema in one transaction.
 An advisory lock serializes startup of the two standalone channels. The server
-opens an installed v26 schema without changing its data. It changes v22 or a later version to v26 only
+opens an installed v27 schema without changing its data. It changes v22 or a later version to v27 only
 through the [authorized upgrade](#upgrade-an-installed-database). Newer versions,
 older versions and unversioned schemas with tables are rejected.
 
@@ -824,7 +824,7 @@ A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COOR
 
 5. Remove the variable. It has no effect on an upgraded database.
 6. Apply the current [`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) as the database owner.
-   Compose applies it in the `player-grants` service. The script refuses a schema without the password or payment order function.
+   Compose applies it in the `player-grants` service. The script refuses a schema without the password, payment order or recovery functions.
 
 | Version | Change |
 | --- | --- |
@@ -832,6 +832,7 @@ A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COOR
 | 24 | [Economy history](staff-operations.md#implementation-plan-wp8--event-outbox-stage-4-measured) |
 | 25 | [Password function](website-feature-status.md#password-change) |
 | 26 | [Donate payments](../protocol/donate-payments.md) |
+| 27 | [Password recovery](website-feature-status.md#password-recovery) and the login address index |
 
 An older server refuses a newer schema. To return, restore the backup and start the previous image together.
 Player changes after the upgrade are lost in that case.
@@ -1198,6 +1199,7 @@ A wrong value disables only its part and writes an `ERROR` line. Restart the cha
 | `WYD_ECONOMY_GOLD_PER_HOUR` | `0` | Report an account that creates more gold in one clock hour. `0` reports none |
 | `WYD_ECONOMY_UNEXPLAINED_UNITS` | `1` | Smallest item gain without a valid reason that the audit reports |
 | `WYD_ALERT_WEBHOOK_URL` | Empty | One HTTPS address that receives the alerts. Empty disables alerts, but not the log |
+| `WYD_ALERT_LANGUAGE` | `en` | Language of the ntfy notifications: `en` or `pt` |
 
 The limits are operator settings, not game rules. Read `max_gold_hour` for some days before you set the gold limit.
 Exchanges between players are not new gold. All other positive gold events count.
@@ -1246,9 +1248,22 @@ These states are not differences:
 The audit does not compare item locations. It does not find a change that a player already moved through a valid write.
 An offline edit of an account shows as a difference until the next game write, and then as growth.
 
+### Phone notifications with ntfy
+
+The [ntfy](https://docs.ntfy.sh/) application receives the alerts on a phone. It needs no account.
+
+1. Install the application and subscribe to a new topic with a long random name.
+2. Permit notifications, and permit the highest priority to ring in silent mode.
+3. Set `WYD_ALERT_WEBHOOK_URL=https://ntfy.sh/<topic>` and `WYD_ALERT_LANGUAGE=pt` in both channel environments.
+4. Restart the channels in a planned window. Each channel sends `server_started`.
+
+Everyone who knows the topic can read and send messages. Keep the name out of Git, logs and public messages.
+A notification has a title, a first action, the counts and the alert name. It has no player data.
+`economy_difference`, `persistence_quarantine` and `database_unavailable` use the highest priority.
+
 ### Alert messages
 
-The server sends one JSON object by POST. `text` contains a readable message.
+A destination other than ntfy.sh receives one JSON object by POST. `text` contains a readable message.
 The other fields are `alert`, `channel`, `new`, `total` and `time`.
 No field contains an account, an address or a secret. Read the log for these details.
 Keep the webhook address private, because it can contain a token. The server never logs it.
@@ -1256,6 +1271,9 @@ Keep the webhook address private, because it can contain a token. The server nev
 The server sends an open finding again after 24 hours. A restart or a change of the runner clears this memory.
 It makes three attempts for each message and keeps at most 32 messages.
 A failed or dropped message writes an `ERROR` line and increases `alerts_total`.
+A counter alert that was not delivered repeats each minute until the destination answers.
+A new increase of the same counter sends its next alert in the next hour.
+An audit lists at most 100 rows of each kind and five of each account. `total` counts all of them.
 
 | Alert | Meaning | Response |
 | --- | --- | --- |
@@ -1265,7 +1283,7 @@ A failed or dropped message writes an `ERROR` line and increases `alerts_total`.
 | `economy_audit_failed` | An audit stopped before its end | Read the cause in the log. For a timeout, check the database load and increase the interval |
 | `persistence_quarantine` | The result of a critical write is unknown | Follow [Recognize containment](#recognize-containment). Do not restart to clear it |
 | `economy_write_rejected` | The history refused a contradictory write. The player kept the previous state | Find the rejected save in the log. Look for one identity at two places |
-| `database_write_failed` | A background save failed | Check the database, its disk and its log. The save repeats, but a restart can lose it |
+| `database_write_failed` | A background save failed, or the database refused a critical write | Check the database, its disk and its log. A background save repeats, but a restart can lose it. Read `world_critical_database_refusals_total` |
 | `rejected_actions` | A logged-in client sent many invalid packets, and the server disconnected it | Read the `SECURITY account=` lines. One account can be an old or damaged client. Repeated lines need a review of its history |
 | `database_unavailable` | The database did not answer three checks in three minutes | Check the `database` service, its disk and the connection pool |
 

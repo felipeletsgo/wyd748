@@ -293,7 +293,8 @@ func (h *economyHistory) insert(ctx context.Context, tx pgx.Tx, operation *model
 
 // closeGroundDropsSQL ends the history of dropped objects that no longer exist.
 // Only a drop without a later event of the same identity is open, so a
-// repetition adds nothing. A null UID list selects every open drop.
+// repetition adds nothing. A null UID list selects the open drops of the last
+// seven days before the newest event, so an old history does not delay a start.
 const closeGroundDropsSQL = `
 	INSERT INTO game_events(operation_id,ordinal,channel,reason,kind,account_key,location,item_uid,item_index,effects,
 		expires_unix,delta,balance_after)
@@ -302,6 +303,8 @@ const closeGroundDropsSQL = `
 	FROM game_events dropped
 	WHERE dropped.kind='ground_drop' AND ($2=0 OR dropped.channel=$2)
 		AND ($3::uuid[] IS NULL OR dropped.item_uid=ANY($3::uuid[]))
+		AND ($3::uuid[] IS NOT NULL OR dropped.created_at >=
+			(SELECT newest.created_at FROM game_events newest ORDER BY newest.id DESC LIMIT 1) - interval '7 days')
 		AND NOT EXISTS (SELECT 1 FROM game_events later WHERE later.item_uid=dropped.item_uid AND later.id>dropped.id)
 	ORDER BY dropped.id`
 

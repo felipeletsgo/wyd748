@@ -81,7 +81,7 @@ func ReadStaff(path string) (map[string]Staff, error) {
 				cap != control.ShutdownCapability && cap != control.AuditReadCapability &&
 				cap != control.EconomyReadCapability && cap != control.ActivityReadCapability &&
 				cap != control.AccountIPCapability && cap != control.LogsCapability &&
-				cap != control.PersistenceRecoveryCapability {
+				cap != control.PersistenceRecoveryCapability && cap != control.PasswordLinkCapability {
 				return nil, errors.New("unsupported capability")
 			}
 		}

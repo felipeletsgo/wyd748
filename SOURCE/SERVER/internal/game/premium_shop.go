@@ -244,6 +244,9 @@ func (w *World) queuePremiumPurchase(p *Player, entry store.PremiumCatalogEntry,
 			p.Session.ID, bought.Index, entry.Price, dst, balance)
 		return nil
 	}, nil, func(result criticalPersistenceResult) error {
+		if errors.Is(result.err, store.ErrDonateReversalPending) {
+			w.premiumNextPoll = time.Time{} // take the reversal from the balance now
+		}
 		if errors.Is(result.err, store.ErrPremiumCatalogStale) {
 			if w.premiumCatalog.Version == req.CatalogVersion {
 				w.premiumNextPoll = time.Time{}

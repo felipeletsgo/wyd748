@@ -11,7 +11,7 @@ const portugueseBanner = (import.meta.env.PUBLIC_SITE_BANNER_PT ?? '').trim().sl
 const isPortuguese = lang === 'pt-BR';
 const usePortugueseBanner = isPortuguese && !!portugueseBanner;
 const banner = usePortugueseBanner ? portugueseBanner : englishBanner;
-const analyticsPublicPath = !/^\/(?:pt\/)?(?:register|player|donate)(?:\/|$)/.test(Astro.url.pathname);
+const analyticsPublicPath = !/^\/(?:pt\/)?(?:register|player|donate|forgot-password|new-password)(?:\/|$)/.test(Astro.url.pathname);
 const analyticsBeacon = analyticsPublicPath
   ? 'https://static.cloudflareinsights.com/beacon.min.js'
   : undefined;

@@ -165,7 +165,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -241,6 +244,177 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password of the signed-in account
+         * @description A wrong current password gives 403, a change in another request 409 and an invalid password 422. After an unconfirmed result (503), either password can be valid.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        currentPassword: string;
+                        newPassword: string;
+                        newPasswordConfirmation: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Password changed. The other website sessions of the account ended. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            /** @constant */
+                            status: "changed";
+                            revokedSessions: number;
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password link by email
+         * @description The answer is equal for a known and an unknown address. The link is valid once and for a limited time.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /** @enum {string} */
+                        locale: "en" | "pt";
+                        turnstileToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Request accepted. It does not confirm that the address belongs to an account. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            /** @constant */
+                            status: "accepted";
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/password-reset/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a link
+         * @description A used, expired or unknown link gives 410. All website sessions of the account end.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                        newPassword: string;
+                        newPasswordConfirmation: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Password changed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            status: string;
+                            username: string;
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2859,6 +3033,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/accounts/{account}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a single-use password link for a player account (moderation.account.password) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path: {
+                    account: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        version: 1;
+                        /**
+                         * @description Language of the page that the link opens
+                         * @enum {string}
+                         */
+                        language: "en" | "pt";
+                        adminPin: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The link, shown once. The audit row is in the same transaction and does not contain it */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordLink"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2938,7 +3167,7 @@ export interface components {
             version: 1;
             profile: {
                 username: string;
-                /** @description Saved Cash balance; no payment or credit operation is exposed */
+                /** @description Saved Donate balance. A payment reaches it only through the game server */
                 donate: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -4021,6 +4250,12 @@ export interface components {
             account: string;
             /** @description Other accounts online now from the same network */
             sameNetwork: string[];
+            /** @description Other accounts with a login from an address that this account used in the last 30 days, newest first. No address is returned. */
+            recentNetwork: {
+                account: string;
+                /** Format: date-time */
+                lastAt: string;
+            }[];
             /** @description Older events exist and are not counted */
             truncated: boolean;
             partners: components["schemas"]["ActivityPartner"][];
@@ -4459,6 +4694,15 @@ export interface components {
             actor: string;
             body: string;
             bugRefs: string[];
+        };
+        PasswordLink: {
+            /** @constant */
+            version: 1;
+            account: string;
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         AccountNotes: {
             /** @constant */

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"wydgo/internal/control"
 )
@@ -208,6 +209,12 @@ func (s *PostgresStore) AppendStaffAudit(ctx context.Context, entry control.Audi
 	if s.readOnly {
 		return errors.New("store: PostgreSQL is read-only")
 	}
+	return appendStaffAudit(ctx, s.pool, entry)
+}
+
+func appendStaffAudit(ctx context.Context, writer interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, entry control.AuditEntry) error {
 	if entry.Action == "" || entry.Result == "" {
 		return errors.New("store: invalid audit entry")
 	}
@@ -219,7 +226,7 @@ func (s *PostgresStore) AppendStaffAudit(ctx context.Context, entry control.Audi
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `
+	_, err = writer.Exec(ctx, `
 		INSERT INTO staff_audit(actor, action, result, request_id, client_ip, method, path, details)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		entry.Actor, entry.Action, entry.Result, entry.RequestID, entry.ClientIP, entry.Method, entry.Path, raw)

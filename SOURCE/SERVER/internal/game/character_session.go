@@ -208,7 +208,7 @@ func (w *World) onCharacterLogout(s *net.Session, pkt []byte) {
 		// The account and character state commit before the session leaves
 		// the world; packets arriving meanwhile wait behind the reservation.
 		err := w.queueCriticalLiveMutation("character logout", criticalPreimages(p), finishLogout,
-			criticalLiveMutationOptions{sidecar: true, reject: notifySaveFailure})
+			criticalLiveMutationOptions{sidecar: true, leavesWorld: true, reject: notifySaveFailure})
 		if err != nil {
 			log.Printf("[#%d] character logout admission rejected for %q: %v", s.ID, name, err)
 			notifySaveFailure()

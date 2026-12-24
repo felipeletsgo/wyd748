@@ -43,7 +43,18 @@ func Policy(scope, peer, account string) []Limit {
 	if scope == "registration" {
 		return []Limit{makeLimit("0global", "all", time.Minute, 30), makeLimit("0global", "all", time.Hour, 300), makeLimit("0global", "all", 24*time.Hour, 1000), makeLimit("1network", network, time.Hour, 5), makeLimit("1network", network, 24*time.Hour, 10)}
 	}
+	if scope == "password_reset" {
+		// Each admitted request can send one message to the address in account.
+		// MessagePolicy limits the messages that leave.
+		return []Limit{makeLimit("0global", "all", time.Hour, 100), makeLimit("1network", network, time.Hour, 5), makeLimit("1network", network, 24*time.Hour, 15), makeLimit("2account", strings.ToLower(account), time.Hour, 3), makeLimit("2account", strings.ToLower(account), 24*time.Hour, 6)}
+	}
 	return []Limit{makeLimit("0global", "all", time.Hour, 600), makeLimit("1network", network, time.Hour, 100), makeLimit("2account", strings.ToLower(account), time.Hour, 40)}
+}
+
+// MessagePolicy limits the recovery messages of a day. An email provider also
+// has a daily quota, which other products of the owner can share.
+func MessagePolicy() []Limit {
+	return []Limit{{Key: "password_reset_message:all:24h", Window: 24 * time.Hour, Maximum: 50}}
 }
 
 type Postgres struct{ Pool *pgxpool.Pool }

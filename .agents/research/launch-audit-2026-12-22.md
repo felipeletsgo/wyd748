@@ -181,6 +181,39 @@ Two channels then held 450 bots for 5 minutes, 300 with commerce and 150 with co
 They committed 60,052 writes and rejected none. No tick exceeded 25 ms.
 The audit read 451 accounts and 10,356 items and found no difference.
 
+## PostgreSQL 18 container checks
+
+These runs of 2026-12-23 used the local image `postgres:18-bookworm` (18.7, digest `d61945156bb8`) in Docker Desktop on Windows.
+Go 1.27.5 and the test programs ran on Windows. The VPS was not used.
+
+**Server suite.** The database tests and the remaining server suite passed: 23,271 results and no failure.
+Of the 18 skipped tests, three need their own databases. They passed in separate runs.
+
+**Restore rehearsal.** `backup_recovery.py` captured a database of schema 27 from a container with the production roles.
+`test-backup.sh` restored it in its disposable container. It compared 32 tables and 9 accounts in 4 seconds.
+It refused an archive with one changed byte and removed its container. Git Bash had no `flock`, so a stub replaced that lock.
+
+**WAL archive.** `archive-wal.sh` stored three segments with the correct owner and size. PostgreSQL reported no failure.
+After a file filled the spool, the script dropped the next segment and logged `WAL ARCHIVE GAP`.
+
+**Full disk.** Two channels held 200 trading bots for 6 minutes. The database had a 600 MB volume, the production settings and one processor.
+A file filled the volume two times for about 41 seconds.
+
+| Moment | Result |
+| --- | --- |
+| First fill | `PANIC` while PostgreSQL created a WAL segment. Docker restarted the container seven times without success |
+| Space released | The database accepted connections after 2 seconds, without an operator action |
+| Second fill | PostgreSQL stayed active and refused writes that needed a new page |
+| Writes with an unknown result | Eight, four in each channel. The recovery confirmed each one as committed and released its accounts |
+| Refused writes | 3,467. None stayed pending |
+| Bots | All 200 entered. Eight lost their connection, equal to the number of unknown writes |
+| Slowest tick | Between 10 and 25 ms |
+| Later login | 200 of 200 without a disconnect |
+| Final audit | 201 accounts and 7,036 items, no difference |
+
+This is the first load run with a real unknown COMMIT. It replaces the simulated `disk_full` trigger as evidence for a full disk.
+A full game volume, which holds the logs and the web export, was not tested.
+
 ## External review reconciliation
 
 Two agents reviewed the first version of the launch plan. Each claim was compared with the source.

@@ -86,6 +86,7 @@ var (
 	metricCriticalQuarantinedNow  = expvar.NewInt("world_critical_quarantined_now")
 	metricCriticalOldestMicros    = expvar.NewInt("world_critical_oldest_pending_micros")
 	metricCriticalOutcomes        = expvar.NewMap("world_critical_outcomes_total")
+	metricCriticalRefused         = expvar.NewInt("world_critical_database_refusals_total")
 	metricCriticalAdmission       = expvar.NewMap("world_critical_admission_rejected_total")
 	metricCriticalDurationBuckets = expvar.NewMap("world_critical_duration_buckets")
 	// Views whose optional creations waited for output queue room (scene.go).
@@ -127,6 +128,9 @@ func observeCriticalOutcome(err error, duration time.Duration) {
 	case err == nil:
 	case store.IsWriteRejected(err) && !errors.Is(err, errCriticalPersistenceIndeterminate):
 		label = criticalOutcomeLabels[1]
+		if store.IsDatabaseRefusal(err) {
+			metricCriticalRefused.Add(1)
+		}
 	default:
 		label = criticalOutcomeLabels[2]
 	}

@@ -39,8 +39,30 @@ func TestReadActivityRelations(t *testing.T) {
 	if got, err = st.ReadActivityRelations(ctx, "ecopeer"); err != nil || got.Partners[0].ItemsIn != units || got.Partners[0].GoldIn != 300 {
 		t.Fatalf("%+v %v", got, err)
 	}
+	if got, err = st.ReadActivityRelations(ctx, "gone"); err != nil || len(got.SameNetwork) != 0 {
+		t.Fatalf("a lease of a stopped process joined accounts: %+v %v", got, err)
+	}
 	if got, err = st.ReadActivityRelations(ctx, "unknown"); err != nil || len(got.SameNetwork) != 0 || len(got.Partners) != 0 {
 		t.Fatalf("an unknown network joined accounts: %+v %v", got, err)
+	}
+	// The login history also relates accounts that are offline.
+	if len(got.RecentNetwork) != 0 {
+		t.Fatalf("neighbors without a login: %+v", got.RecentNetwork)
+	}
+	if _, err := st.pool.Exec(ctx, `INSERT INTO account_logins(account_key, client_ip, created_at) VALUES
+		('ecoowner', '192.0.2.1', now()), ('ecoowner', '', now()), ('ecopeer', '', now()),
+		('ecopeer', '192.0.2.1', now() - interval '40 days')`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = st.ReadActivityRelations(ctx, "ecoowner"); err != nil || len(got.RecentNetwork) != 0 {
+		t.Fatalf("an old or unknown address joined accounts: %+v %v", got.RecentNetwork, err)
+	}
+	if _, err := st.pool.Exec(ctx, `INSERT INTO account_logins(account_key, client_ip) VALUES ('ecopeer', '192.0.2.1'), ('ecopeer', '192.0.2.1')`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = st.ReadActivityRelations(ctx, "ecoowner"); err != nil || len(got.RecentNetwork) != 1 ||
+		got.RecentNetwork[0].Account != "ecopeer" || got.RecentNetwork[0].LastAt.IsZero() {
+		t.Fatalf("offline neighbor: %+v %v", got.RecentNetwork, err)
 	}
 	if _, err = st.ReadActivityRelations(ctx, "bad name"); err == nil {
 		t.Fatal("invalid account accepted")

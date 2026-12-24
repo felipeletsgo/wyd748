@@ -275,8 +275,22 @@ func TestEconomyAuditLimitsTheListButNotTheTotal(t *testing.T) {
 	auditor := st.NewEconomyAuditor(EconomyAuditConfig{MaxRows: 2})
 	defer auditor.Close()
 	report, err := auditor.Run(ctx, time.Now())
-	if err != nil || len(report.Differences) != 2 || report.DifferenceTotal != 6 {
-		t.Fatalf("%+v %v", report, err)
+	// Each kind has its own limit.
+	if err != nil || auditKinds(report) != "donate:ecoowner donate:ecopeer gold:ecoowner gold:ecopeer" || report.DifferenceTotal != 6 {
+		t.Fatalf("%q %+v %v", auditKinds(report), report, err)
+	}
+}
+
+func TestEconomyAuditListsEachAccount(t *testing.T) {
+	audit := economyAudit{cfg: EconomyAuditConfig{MaxRows: 100}, report: &EconomyAuditReport{}}
+	for range 500 {
+		audit.differs(EconomyDifference{Kind: EconomyDifferenceTwoOwners, Account: "aaa"})
+	}
+	audit.differs(EconomyDifference{Kind: EconomyDifferenceTwoOwners, Account: "zzz"})
+	audit.differs(EconomyDifference{Kind: EconomyDifferencePayment, Account: "zzz"})
+	if found := audit.report; found.DifferenceTotal != 502 || len(found.Differences) != 7 || found.Differences[5].Account != "zzz" ||
+		found.Differences[6].Kind != EconomyDifferencePayment {
+		t.Fatalf("%+v", found)
 	}
 }
 

@@ -83,7 +83,7 @@ test('authentication pages package action-bound widgets and a strict CSP', () =>
 });
 
 test('login challenges use distinct actions and reject unrecognized actions', async () => {
-  for (const action of ['login', 'staff_login']) {
+  for (const action of ['login', 'staff_login', 'password_reset']) {
     const f = fixture('public-test-key', action); const started = f.challenge.start(); f.script.onload(); await started;
     assert.equal(f.options.action, action);
     f.options.callback('token'); f.challenge.reset(); assert.equal(f.challenge.token, '');

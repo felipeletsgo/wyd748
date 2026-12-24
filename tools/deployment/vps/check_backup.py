@@ -18,9 +18,12 @@ def read_host(alias, identity, command):
     return result.stdout.decode("utf-8").strip()
 
 
+CLOCK_SKEW = timedelta(minutes=2)  # between this monitor and the server
+
+
 def validate_receipt(receipt, hours, now):
     age = now - datetime.fromisoformat(receipt["at"].replace("Z", "+00:00"))
-    if age < timedelta(0) or age > timedelta(hours=hours):
+    if age < -CLOCK_SKEW or age > timedelta(hours=hours):
         raise ValueError("receipt outside the allowed age")
     for field in ("sha256", "manifestSha256"):
         if not re.fullmatch("[0-9a-f]{64}", receipt[field]):
@@ -28,7 +31,7 @@ def validate_receipt(receipt, hours, now):
     if not re.fullmatch(r"wydgo-[0-9]{8}T[0-9]{6}Z\.dump", receipt["archive"]):
         raise ValueError("invalid archive name")
     point = datetime.strptime(receipt["archive"], "wydgo-%Y%m%dT%H%M%SZ.dump").replace(tzinfo=timezone.utc)
-    if not timedelta(0) <= now - point <= timedelta(hours=hours):
+    if not -CLOCK_SKEW <= now - point <= timedelta(hours=hours):
         raise ValueError("recovery point outside the allowed age")
 
 
@@ -77,7 +80,7 @@ def check_wal(args, now):
     base = state["base"]
     for name, receipt, limit in (("WAL archive", state, timedelta(minutes=args.wal_minutes)),
                                  ("base backup", base, timedelta(hours=args.base_hours))):
-        if not timedelta(0) <= now - datetime.fromisoformat(receipt["at"].replace("Z", "+00:00")) <= limit:
+        if not -CLOCK_SKEW <= now - datetime.fromisoformat(receipt["at"].replace("Z", "+00:00")) <= limit:
             raise ValueError(f"{name} outside the allowed age. Read the journal of its service")
     if datetime.fromisoformat(base["retainUntil"].replace("Z", "+00:00")) <= now:
         raise ValueError("base backup retention has expired")

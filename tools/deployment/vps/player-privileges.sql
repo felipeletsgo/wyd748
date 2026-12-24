@@ -1,6 +1,8 @@
 -- Run as the database owner after the game installs its schema.
 -- No game-state UPDATE, DELETE, DDL, or unrelated table privileges are granted.
--- The password function is the only write to an existing account.
+-- The two password functions are the only writes to an existing account. One
+-- needs the current hash, and the other needs a recovery link.
+-- The role cannot read the email addresses or the recovery links.
 -- The order function starts a payment order without a price.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO wyd_player;
@@ -19,7 +21,11 @@ DECLARE
     installed oid;
 BEGIN
     FOREACH signature IN ARRAY ARRAY['public.wyd_change_account_password(text,text,text)',
-                                     'public.wyd_request_payment_order(text,text,text)'] LOOP
+                                     'public.wyd_request_payment_order(text,text,text)',
+                                     'public.wyd_set_registration_email(text,text)',
+                                     'public.wyd_request_password_reset(text,bytea[])',
+                                     'public.wyd_password_reset_account(bytea)',
+                                     'public.wyd_complete_password_reset(bytea,text)'] LOOP
         installed := to_regprocedure(signature);
         IF installed IS NULL THEN
             RAISE EXCEPTION 'The game schema has no function %. Start the current game server first.', signature;

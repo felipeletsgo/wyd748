@@ -12,6 +12,11 @@ SERVER = {
     ("wydgo/internal/authlimit", "TestDurableQuotaIntegration"),
     ("wydgo/internal/payments", "TestPaymentOrdersIntegration"),
     ("wydgo/cmd/server", "TestStartWebAdminPostgres"),
+    ("wydgo/internal/store", "TestEconomyHistoryRecordsOneEventSetPerCommit"),
+    ("wydgo/internal/store", "TestEconomyAuditFindsEachDefect"),
+    ("wydgo/internal/store", "TestPostgresPremiumPurchaseWaitsForConcurrentCatalogEdit"),
+    ("wydgo/internal/store", "TestUpgradePostgresSchemaKeepsPlayers"),
+    ("wydgo/internal/game", "TestEconomyMirrorPostgres"),
 }
 
 

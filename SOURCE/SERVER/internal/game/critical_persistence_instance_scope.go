@@ -49,6 +49,24 @@ func (w *World) criticalInstanceRuntimeReserved(runtimeID string) bool {
 	return q.instanceKeys[name] != 0 || q.failedInstanceKeys[name] != 0
 }
 
+// memberRoomKeys returns the participant key of each room that has this member.
+func (w *World) memberRoomKeys(playerID uint16) []store.InstanceParticipant {
+	var keys []store.InstanceParticipant
+	for id, inst := range w.itemInstances {
+		if playerID != 0 && itemInstanceHasMember(inst, playerID) {
+			keys = append(keys, store.InstanceParticipant{Channel: w.instanceRowChannel(), RuntimeID: id})
+		}
+	}
+	return keys
+}
+
+// criticalMemberRoomReserved reports a pending write of a room of this member.
+func (w *World) criticalMemberRoomReserved(playerID uint16) bool {
+	return slices.ContainsFunc(w.memberRoomKeys(playerID), func(key store.InstanceParticipant) bool {
+		return w.criticalInstanceRuntimeReserved(key.RuntimeID)
+	})
+}
+
 // computeScope diffs the detached before and proposed states of a plan.
 func (plan *criticalInstanceDeparture) computeScope() criticalInstanceScope {
 	scope := criticalInstanceScope{runtimes: make(map[string]bool)}

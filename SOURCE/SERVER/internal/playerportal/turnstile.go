@@ -37,7 +37,7 @@ func NewTurnstile(secret, origin string) (*Turnstile, error) {
 
 // Action binding prevents registration tokens from authorizing a login.
 func NewTurnstileAction(secret, origin, action string) (*Turnstile, error) {
-	if action != "register" && action != "login" && action != "staff_login" {
+	if action != "register" && action != "login" && action != "staff_login" && action != "password_reset" {
 		return nil, errors.New("portal: invalid Turnstile action")
 	}
 	u, err := url.Parse(origin)

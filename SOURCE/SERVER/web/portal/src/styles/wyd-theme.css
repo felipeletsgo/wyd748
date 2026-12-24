@@ -74,6 +74,8 @@ body:not(.admin) :is(th, td) { padding: 10px 8px; border-color: var(--line); whi
 .admin .login-card { padding: 28px; border-top: 2px solid #82734f; }
 .admin .login-card h2 { font-size: 22px; }
 .admin .login-card label, .admin .account-create-form label { color: var(--text); font-size: 12px; }
+.admin :is(select, .account-note-body) { background: #131613; border-color: #50564a; color: var(--text); }
+.admin .staff-ops-panel label { color: var(--muted); }
 .admin label > span, .admin .login-foot { color: var(--muted); font-size: 11px; }
 .admin .login-foot a { color: var(--accent); text-decoration: underline; }
 .admin .form-message { color: var(--accent); font-size: 12px; min-height: 24px; overflow-wrap: anywhere; }

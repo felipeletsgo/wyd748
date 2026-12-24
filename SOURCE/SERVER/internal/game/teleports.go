@@ -29,7 +29,7 @@ func (w *World) teleportPlayerWithHomeCity(p *Player, x, y uint16, preserveHomeC
 }
 
 func (w *World) teleportPlayerResolved(p *Player, x, y uint16, preserveHomeCity bool) bool {
-	oldX, oldY := p.X, p.Y
+	oldX, oldY, oldCharX, oldCharY := p.X, p.Y, p.Char.X, p.Char.Y
 	p.X, p.Y = x, y
 	p.Char.X, p.Char.Y = x, y
 	var err error
@@ -40,7 +40,8 @@ func (w *World) teleportPlayerResolved(p *Player, x, y uint16, preserveHomeCity 
 	}
 	if err != nil {
 		p.X, p.Y = oldX, oldY
-		p.Char.X, p.Char.Y = oldX, oldY
+		// A pending write of this account compares the stored position.
+		p.Char.X, p.Char.Y = oldCharX, oldCharY
 		log.Printf("[#%d] save teleport: %v", p.Session.ID, err)
 		return false
 	}

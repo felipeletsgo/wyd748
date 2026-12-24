@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -213,9 +214,11 @@ func (s *Store) Record(ctx context.Context, event Event) (known bool, err error)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	var order, session string
+	var id pgtype.UUID
+	_ = id.Scan(event.OrderID) // Another product can send any text. It then matches no order.
 	err = tx.QueryRow(ctx, `SELECT order_id::text, COALESCE(session_id,'') FROM payment_orders
-		WHERE live=$3 AND (order_id::text=$1 AND $1<>'' OR payment_intent=$2 AND $2<>'') FOR UPDATE`,
-		event.OrderID, event.PaymentIntent, event.Live).Scan(&order, &session)
+		WHERE live=$3 AND (order_id=$1 OR payment_intent=NULLIF($2,'')) FOR UPDATE`,
+		id, event.PaymentIntent, event.Live).Scan(&order, &session)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

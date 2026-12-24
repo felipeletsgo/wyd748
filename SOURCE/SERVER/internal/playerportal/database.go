@@ -15,7 +15,8 @@ import (
 )
 
 // Database has no schema or gameplay-write privileges. Registration is the only
-// INSERT. ChangePassword is the only write to an existing account. RequestOrder
+// INSERT. ChangePassword and CompletePasswordReset are the only writes to an
+// existing account, and they replace only the password hash. RequestOrder
 // starts a payment order, but cannot set its price or state.
 type Database struct {
 	pool   *pgxpool.Pool
@@ -63,7 +64,10 @@ func registrationPayload(a *model.Account) ([]byte, error) {
 	}
 	return json.Marshal(a)
 }
-func (d *Database) CreateAccount(a *model.Account) error {
+func (d *Database) CreateAccount(a *model.Account) error { return d.CreateAccountWithEmail(a, "") }
+
+// CreateAccountWithEmail stores both in one transaction. An empty address adds none.
+func (d *Database) CreateAccountWithEmail(a *model.Account, email string) error {
 	if a == nil {
 		return errors.New("portal: missing registration account")
 	}
@@ -79,14 +83,31 @@ func (d *Database) CreateAccount(a *model.Account) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	var cargo []byte
-	err = d.pool.QueryRow(ctx, `INSERT INTO accounts(name_key,payload) VALUES($1,$2::jsonb)
+	err = tx.QueryRow(ctx, `INSERT INTO accounts(name_key,payload) VALUES($1,$2::jsonb)
 		RETURNING payload->'cargo'`, strings.ToLower(a.Name), string(payload)).Scan(&cargo)
 	var pgerr *pgconn.PgError
 	if errors.As(err, &pgerr) && pgerr.Code == "23505" {
 		return store.ErrAccountExists
 	}
 	if err != nil {
+		return err
+	}
+	if email != "" {
+		var stored bool
+		if err := tx.QueryRow(ctx, `SELECT public.wyd_set_registration_email($1,$2)`, strings.ToLower(a.Name), email).Scan(&stored); err != nil {
+			return err
+		}
+		if !stored {
+			return errors.New("portal: the email address was not stored")
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	var persistedCargo [model.MaxCargo]model.Item

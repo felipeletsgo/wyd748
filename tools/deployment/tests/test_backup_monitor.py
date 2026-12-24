@@ -82,6 +82,18 @@ class BackupMonitorTests(unittest.TestCase):
             path.write_text(json.dumps(older), encoding="utf-8")
             self.assertIn(older["archive"], monitor.check(args))
 
+    def test_small_clock_difference_is_not_a_failure(self):
+        now = datetime.now(timezone.utc)
+        receipt = dict(sha256="a" * 64, manifestSha256="b" * 64)
+        for ahead, accepted in ((1, True), (100, True), (300, False)):
+            at = (now + timedelta(seconds=ahead)).replace(microsecond=0)
+            receipt.update(at=at.isoformat(), archive=at.strftime("wydgo-%Y%m%dT%H%M%SZ.dump"))
+            if accepted:
+                monitor.validate_receipt(receipt, 3, now)
+            else:
+                with self.assertRaisesRegex(ValueError, "allowed age"):
+                    monitor.validate_receipt(receipt, 3, now)
+
     def test_scheduled_replication_publishes_only_monitor_fields(self):
         name = "wydgo-20260102T030405Z.dump"
         with tempfile.TemporaryDirectory() as folder:

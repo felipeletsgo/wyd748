@@ -82,6 +82,12 @@ type ActivityPartner struct {
 	SameNetwork bool      `json:"sameNetwork"`
 }
 
+// ActivityNeighbor is an account with a login from the same address.
+type ActivityNeighbor struct {
+	Account string    `json:"account"`
+	LastAt  time.Time `json:"lastAt"`
+}
+
 // ActivityRelations is context for staff. It is never part of a score:
 // families, schools and internet cafes share one network.
 type ActivityRelations struct {
@@ -89,6 +95,9 @@ type ActivityRelations struct {
 	AsOf        time.Time `json:"asOf"`
 	Account     string    `json:"account"`
 	SameNetwork []string  `json:"sameNetwork"` // accounts online now, without an address
+	// RecentNetwork has the accounts that logged in from an address that this
+	// account used in the last 30 days, newest first. It shows no address.
+	RecentNetwork []ActivityNeighbor `json:"recentNetwork"`
 	// Truncated reports that the account has more events than one read covers.
 	Truncated bool              `json:"truncated"`
 	Partners  []ActivityPartner `json:"partners"`

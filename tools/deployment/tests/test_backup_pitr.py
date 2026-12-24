@@ -168,6 +168,53 @@ class ShipmentTests(unittest.TestCase):
         file, _ = pitr.select(os.listdir(store), now - timedelta(days=7))
         self.assertTrue(file.startswith(bases[1]))
 
+    def test_retention_keeps_the_timeline_of_a_recovery(self):
+        now = datetime.now(timezone.utc)
+        store = self.args.directory / "77"
+        store.mkdir()
+        # A recovery returned to segment 55 and started timeline 2.
+        bases = [base_name(now - timedelta(days=8), pitr.segment_name(1, 100), pitr.segment_name(1, 100)),
+                 base_name(now - timedelta(days=1), pitr.segment_name(2, 60), pitr.segment_name(2, 61))]
+        names = [*bases, *(pitr.segment_name(1, index) for index in (99, 100)), *(pitr.segment_name(2, index) for index in (60, 61, 62))]
+        for name in names:
+            (store / stored_name(name)).touch()
+        self.base()
+        pitr.expire(self.args)
+        kept = set(pitr.stored(os.listdir(store)).values())
+        self.assertEqual(set(names) - kept, {pitr.segment_name(1, 99)})
+        self.assertEqual(pitr.verify_chain(os.listdir(store), bases[1]), pitr.segment_name(2, 62))
+
+    def test_selection_stays_on_the_timeline_of_the_base(self):
+        day = datetime(2026, 1, 2, 3, tzinfo=timezone.utc)
+        bases = [base_name(day, pitr.segment_name(1, 100), pitr.segment_name(1, 100)),
+                 base_name(day + timedelta(days=1), pitr.segment_name(2, 60), pitr.segment_name(2, 61))]
+        names = [stored_name(name) for name in (
+            *bases, *(pitr.segment_name(1, index) for index in range(99, 104)),
+            *(pitr.segment_name(2, index) for index in range(55, 105)), "00000002.history", "00000003.history")]
+        for target, base, expected in ((day + timedelta(hours=3), 0, [pitr.segment_name(1, index) for index in range(100, 104)]),
+                                       (None, 1, [pitr.segment_name(2, index) for index in range(60, 105)])):
+            file, wal = pitr.select(names, target)
+            self.assertEqual(pitr.stored([file])[file], bases[base])
+            self.assertEqual(sorted(pitr.stored(wal).values()), sorted([*expected, "00000002.history", "00000003.history"]))
+
+    def test_a_base_that_ends_during_a_shipment_waits(self):
+        self.base()
+        for name in (START, END):
+            self.segment(name)
+        later = "000000010000000000000005"
+        move = pitr.move_from_spool
+
+        def concurrent(*arguments):
+            # The segment of the new base arrives after the spool was listed.
+            receipt = json.loads((self.args.status / "pitr-base.json").read_bytes())
+            receipt["archive"] = stored_name(base_name(datetime(2026, 1, 3, 3, 4, 5), later, later))
+            (self.args.status / "pitr-base.json").write_text(json.dumps(receipt), encoding="utf-8")
+            move(*arguments)
+
+        with patch.object(pitr, "move_from_spool", concurrent), contextlib.redirect_stdout(None):
+            pitr.ship(self.args)
+        self.assertEqual(json.loads((self.args.status / "pitr-status.json").read_bytes())["through"], END)
+
     def test_selection_uses_the_last_earlier_base(self):
         day = datetime(2026, 1, 2, 3, tzinfo=timezone.utc)
         bases = [base_name(day + timedelta(days=age), pitr.segment_name(1, index), pitr.segment_name(1, index + 1))
@@ -317,16 +364,21 @@ class RecoveryTests(unittest.TestCase):
             self.wait("SELECT NOT pg_is_in_recovery()")
             self.assertEqual(self.sql("SELECT count(*), sum(gold), max(id) FROM ledger"), f"5001|{5000 * 5001 // 2 + 777}|5001")
             self.sql("INSERT INTO ledger VALUES (6000, 1)")
+            self.assertEqual(self.sql("SHOW recovery_target_timeline"), "current")
         elapsed = time.monotonic() - started
         with self.server(prepared("latest", None), "archive_mode=off"):
             self.wait("SELECT NOT pg_is_in_recovery()")
             self.assertEqual(self.sql("SELECT count(*), min(id), max(id) FROM ledger"), "1002|4001|9999")
         data = prepared("gap", target)
         (data.parent / "restore-wal" / last).unlink()
-        with self.assertRaises(subprocess.CalledProcessError), self.server(data, "archive_mode=off"):
-            pass
-        self.assertIn("recovery ended before configured recovery target was reached",
-                      (data.parent / "server.log").read_text(encoding="utf-8", errors="replace"))
+        # pg_ctl can report a readable standby just before the recovery stops.
+        with contextlib.suppress(subprocess.CalledProcessError), self.server(data, "archive_mode=off"):
+            deadline = time.monotonic() + 60
+            while (data / "postmaster.pid").exists() and time.monotonic() < deadline:
+                time.sleep(0.2)
+        log = (data.parent / "server.log").read_text(encoding="utf-8", errors="replace")
+        self.assertIn("recovery ended before configured recovery target was reached", log)
+        self.assertNotIn("archive recovery complete", log)
         print(f"RECOVERED_TO_TIME PostgreSQL {version} in {elapsed:.1f}s")
 
 

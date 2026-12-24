@@ -8,7 +8,7 @@ port=${2:?Supply the loopback port}
 interval=${RELAY_INTERVAL:-5}
 trap 'exit 0' TERM INT
 
-socat "UNIX-LISTEN:$socket,unlink-early,fork,mode=0660" "TCP4:127.0.0.1:$port" &
+socat "UNIX-LISTEN:$socket,unlink-early,fork,max-children=${RELAY_CONNECTIONS:-200},mode=0660" "TCP4:127.0.0.1:$port" &
 relay=$!
 trap 'kill "$relay" 2>/dev/null' EXIT
 misses=0

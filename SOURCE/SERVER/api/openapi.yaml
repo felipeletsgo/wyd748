@@ -57,7 +57,8 @@ paths:
     post:
       summary: Request a Donate order for the signed-in account
       description: The answer has no price or checkout address. Read the order list until the state is open. Never repeat an uncertain request without a check of the list.
-      security: [{ playerSession: [], playerCsrf: [] }]
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
       requestBody:
         required: true
         content:
@@ -106,6 +107,98 @@ paths:
                         id: { type: string }
                         donate: { type: integer }
                         amount: { type: integer }
+  /api/player/v1/password:
+    post:
+      summary: Change the password of the signed-in account
+      description: A wrong current password gives 403, a change in another request 409 and an invalid password 422. After an unconfirmed result (503), either password can be valid.
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword, newPasswordConfirmation]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 10 }
+                newPasswordConfirmation: { type: string, minLength: 8, maxLength: 10 }
+      responses:
+        '200':
+          description: Password changed. The other website sessions of the account ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status, revokedSessions]
+                properties:
+                  version: { type: integer, const: 1 }
+                  status: { type: string, const: changed }
+                  revokedSessions: { type: integer }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/password-reset:
+    post:
+      summary: Request a password link by email
+      description: The answer is equal for a known and an unknown address. The link is valid once and for a limited time.
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, locale, turnstileToken]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                locale: { type: string, enum: [en, pt] }
+                turnstileToken: { type: string }
+      responses:
+        '202':
+          description: Request accepted. It does not confirm that the address belongs to an account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status]
+                properties:
+                  version: { type: integer, const: 1 }
+                  status: { type: string, const: accepted }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/password-reset/complete:
+    post:
+      summary: Set a new password with a link
+      description: A used, expired or unknown link gives 410. All website sessions of the account end.
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, newPassword, newPasswordConfirmation]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 10 }
+                newPasswordConfirmation: { type: string, minLength: 8, maxLength: 10 }
+      responses:
+        '200':
+          description: Password changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status, username]
+                properties:
+                  version: { type: integer, const: 1 }
+                  status: { type: string }
+                  username: { type: string }
+        default: { $ref: '#/components/responses/PlayerError' }
   /api/player/v1/profile:
     get:
       summary: Read the signed-in account's saved projection, never another account
@@ -1182,6 +1275,32 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccountNote' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/staff/accounts/{account}/password-link:
+    post:
+      summary: Create a single-use password link for a player account (moderation.account.password)
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - { name: account, in: path, required: true, schema: { type: string, pattern: '^[a-zA-Z0-9]{1,12}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, language, adminPin]
+              properties:
+                version: { type: integer, const: 1 }
+                language: { type: string, enum: [en, pt], description: Language of the page that the link opens }
+                adminPin: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '201':
+          description: The link, shown once. The audit row is in the same transaction and does not contain it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasswordLink' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     playerSession:
@@ -1314,7 +1433,7 @@ components:
           required: [username, donate, createdAt, asOf, characters]
           properties:
             username: { type: string }
-            donate: { type: integer, description: Saved Cash balance; no payment or credit operation is exposed }
+            donate: { type: integer, description: Saved Donate balance. A payment reaches it only through the game server }
             createdAt: { type: string, format: date-time }
             asOf: { type: string, format: date-time, description: Persisted accounts.updated_at from the same SQL statement }
             characters:
@@ -2451,12 +2570,22 @@ components:
         sameNetwork: { type: boolean }
     ActivityRelations:
       type: object
-      required: [version, asOf, account, sameNetwork, truncated, partners]
+      required: [version, asOf, account, sameNetwork, recentNetwork, truncated, partners]
       properties:
         version: { type: integer, const: 1 }
         asOf: { type: string, format: date-time }
         account: { type: string }
         sameNetwork: { type: array, maxItems: 50, items: { type: string }, description: Other accounts online now from the same network }
+        recentNetwork:
+          type: array
+          maxItems: 50
+          description: Other accounts with a login from an address that this account used in the last 30 days, newest first. No address is returned.
+          items:
+            type: object
+            required: [account, lastAt]
+            properties:
+              account: { type: string }
+              lastAt: { type: string, format: date-time }
         truncated: { type: boolean, description: Older events exist and are not counted }
         partners: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/ActivityPartner' } }
     MetricsPoint:
@@ -2911,6 +3040,15 @@ components:
         actor: { type: string }
         body: { type: string, maxLength: 2000 }
         bugRefs: { type: array, items: { type: string, pattern: '^BUG-[0-9]{3,6}$' } }
+    PasswordLink:
+      type: object
+      additionalProperties: false
+      required: [version, account, url, expiresAt]
+      properties:
+        version: { type: integer, const: 1 }
+        account: { type: string }
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
     AccountNotes:
       type: object
       required: [version, asOf, account, notes]

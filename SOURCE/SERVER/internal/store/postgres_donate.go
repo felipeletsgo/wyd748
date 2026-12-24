@@ -227,7 +227,8 @@ func readPendingDonateCredits(ctx context.Context, q interface {
 // SaveDonateAccount commits the account, marks the applied credits and writes
 // the ledger in one certified serializable transaction. A credit that is not
 // pending for this account rolls everything back (ErrDonateCreditApplied).
-// A purchase also locks its catalog revision until settlement.
+// A purchase also locks its catalog revision until settlement, and it waits for
+// a pending reversal (ErrDonateReversalPending).
 func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []DonateLedgerEntry, catalogVersion uint32) (err error) {
 	writeStarted := false
 	defer func() {
@@ -268,6 +269,14 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 			}
 			if err != nil {
 				return err
+			}
+			var reversed bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM donate_credits
+				WHERE account_key=$1 AND applied_at IS NULL AND amount<0)`, key).Scan(&reversed); err != nil {
+				return err
+			}
+			if reversed {
+				return ErrDonateReversalPending
 			}
 		}
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {

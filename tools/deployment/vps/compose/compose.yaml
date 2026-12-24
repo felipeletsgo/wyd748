@@ -174,6 +174,9 @@ services:
       channel1: {condition: service_healthy, restart: true}
     entrypoint: [bash, /relay.sh, /proxy/staff.sock, '8082']
     volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 256
     logging: *local-logs
 
   player-socket:
@@ -184,6 +187,9 @@ services:
       player: {condition: service_healthy, restart: true}
     entrypoint: [bash, /relay.sh, /proxy/player.sock, '8083']
     volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 256
     logging: *local-logs
 
   payment-socket:
@@ -195,6 +201,9 @@ services:
       payment: {condition: service_healthy, restart: true}
     entrypoint: [bash, /relay.sh, /proxy/payment.sock, '8084']
     volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 256
     logging: *local-logs
 
 networks:

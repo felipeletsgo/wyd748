@@ -1,6 +1,11 @@
 package store
 
-import "errors"
+import (
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
 
 // rejectedWrite certifies that the adapter did not commit the requested write.
 // Keep construction private: callers must not relabel an ambiguous store error.
@@ -43,6 +48,13 @@ func RejectUnsentWrite(reason string) error {
 func IsUnsentWrite(err error) bool {
 	var unsent *unsentWrite
 	return IsWriteRejected(err) && errors.As(err, &unsent)
+}
+
+// IsDatabaseRefusal reports a rejection by PostgreSQL itself, for example a
+// full disk or a read-only database. A conflict between writes is not one.
+func IsDatabaseRefusal(err error) bool {
+	var refused *pgconn.PgError
+	return IsWriteRejected(err) && errors.As(err, &refused) && !strings.HasPrefix(refused.Code, "40")
 }
 
 // IsWriteRejected distinguishes adapter-certified rejection from an unknown

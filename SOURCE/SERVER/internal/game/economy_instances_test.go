@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,6 +15,8 @@ import (
 
 // The instance profile clears a Water room, completes an Uxmal room and pays
 // Rune Track claims while the same accounts trade, disconnect and lose acknowledgements.
+// Big Cube and Hell Gate rooms pay experience at the same time, and parties
+// enter a shared Nightmare room.
 const (
 	economyScroll     = uint16(3173)
 	economyNextScroll = uint16(3174)
@@ -41,17 +44,25 @@ func (e *economySimulation) addInstances() {
 	e.w.volatiles.Items[economyScroll] = rule
 	room.Spawns = []model.VolatileInstanceSpawn{{NPC: "WTM_DarkElf", Count: 1}}
 	e.rooms = map[*Mob]bool{}
+	e.holds = map[string]economyRoomHold{}
 	uxmal := uxmalTestConfig()
 	uxmal.ExitX, uxmal.ExitY = economyBaseX, economyBaseY
 	uxmal.Uxmal.Runes[0] = []uint16{economyRoomRune}
 	e.w.uxmal = &uxmal
+	e.addExperienceRooms()
+	e.addNightmare()
 }
 
 // tickInstances runs the parts of the World tick that pay and close rooms.
 func (e *economySimulation) tickInstances() {
 	now := e.clock.Now()
+	e.expectRoomPay(now)
 	if !e.w.criticalInstanceWholeReserved() {
 		e.w.tickItemInstances(now)
+		if err := e.w.deliverDeferredHellGateExperience(now); err != nil &&
+			!errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) && e.fault == nil {
+			e.fault = fmt.Errorf("deferred Hell Gate reward: %w", err)
+		}
 	}
 	e.w.deliverRuneTrackRewards(now)
 	e.observe("the instance tick")
@@ -63,12 +74,28 @@ func (e *economySimulation) visit(i, j int) string {
 		e.runeRoom(i, j)
 		return "rune room"
 	}
+	switch e.rng.Intn(8) {
+	case 0:
+		e.openCube(i, j, e.rng.Intn(economyPlayers))
+		return "cube"
+	case 1:
+		e.openHell(i, j, e.rng.Intn(economyPlayers))
+		return "hell gate"
+	case 2, 3:
+		e.enterNightmare(i, j)
+		return "nightmare"
+	case 4:
+		if e.selectCharacter(i) {
+			return "selection"
+		}
+	}
 	if e.rng.Intn(3) == 0 {
 		e.claimRunes(i)
 		return "runes"
 	}
-	for _, inst := range e.w.itemInstances {
-		if inst.LeaderID == p.ID && inst.ExitAt.IsZero() {
+	for _, id := range slices.Sorted(maps.Keys(e.w.itemInstances)) {
+		inst := e.w.itemInstances[id]
+		if inst.LeaderID == p.ID && inst.ExitAt.IsZero() && inst != e.exp.cube && inst != e.exp.hell && inst.RuntimeID != e.nightmare.room {
 			e.clearRoom(i, inst)
 			return "clear room"
 		}
@@ -174,12 +201,13 @@ func (e *economySimulation) claimRunes(i int) {
 	}})
 }
 
-// economyInstanceActions gives the required changes of one session.
-var economyInstanceActions = map[string]int{"room reward": 5, "rune reward": 50, "rune room": 5}
+// economyInstanceActions gives the required changes in 4000 steps.
+var economyInstanceActions = map[string]int{"room reward": 5, "rune reward": 50, "rune room": 5,
+	"cube experience": 10, "hell experience": 10, "nightmare ticket": 5, "nightmare kill": 2, "selection": 5, "nightmare entry": 1}
 
 func (e *economySimulation) instanceActivity() error {
 	for action, least := range economyInstanceActions {
-		if e.settled[action] < least {
+		if e.settled[action] < max(1, least*e.cfg.steps/4000) {
 			return fmt.Errorf("instance %q changed the economy %d time(s), cleared=%d: %v", action, e.settled[action], e.cleared, e.settled)
 		}
 	}

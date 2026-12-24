@@ -857,6 +857,7 @@ type World struct {
 	// replaces per-room tickers and goroutines.
 	itemInstances               map[string]*ItemInstance
 	pendingRuneTrackLeaders     []pendingRuneTrackLeader
+	pendingRoomDeaths           []pendingRoomDeath
 	waterGroundRewards          map[string]waterGroundReward
 	pendingWaterGroundRewards   map[string]struct{}
 	pendingPublicGroundReleases map[uint16]pendingPublicGroundRelease
@@ -2434,6 +2435,7 @@ func (w *World) tick() {
 		metricInstanceTickSkipped.Add(1)
 	}
 	w.drainPendingRuneTrackLeaders()
+	w.drainPendingRoomDeaths()
 	w.deliverRuneTrackRewards(now)
 	w.tickTrades(now)
 	w.tickGhostShopHonor(now)

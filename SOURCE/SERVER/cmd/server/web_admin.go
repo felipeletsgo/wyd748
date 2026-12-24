@@ -157,6 +157,7 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 	// read-only. The stderr audit log remains when it is unavailable.
 	auditStore, _ := registration.(control.AuditStore)
 	accountHistory, _ := registration.(control.AccountHistoryStore)
+	passwordLinks, _ := registration.(control.PasswordLinkStore)
 	accountNotes, _ := registration.(control.AccountNotesStore)
 	worldReads, _ := source.(control.WorldReadSource)
 	activity, _ := source.(control.ActivitySource)
@@ -206,6 +207,7 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 		// Login history and staff actions use the writer store like the audit;
 		// saved storage is read through the panel's read-only pool.
 		AccountHistory: accountHistory,
+		PasswordLinks:  passwordLinks,
 		Storage:        db,
 		ItemName:       itemName,
 		Logs:           logReader,

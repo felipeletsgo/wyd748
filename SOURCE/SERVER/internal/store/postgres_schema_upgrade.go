@@ -115,6 +115,29 @@ ALTER TABLE donate_ledger DROP CONSTRAINT donate_ledger_kind_check;
 ALTER TABLE donate_ledger ADD CONSTRAINT donate_ledger_kind_check
     CHECK (kind IN ('credit', 'purchase', 'coin_use', 'reversal'));
 ` + postgresPaymentOrderFunction,
+	// Version 27 adds password recovery by email and the login address index.
+	26: `
+CREATE INDEX account_logins_address_idx ON account_logins(client_ip, id DESC) WHERE client_ip <> '';
+
+-- Optional address for password recovery. It leaves with its account.
+CREATE TABLE account_emails (
+    account_key  text PRIMARY KEY REFERENCES accounts(name_key) ON DELETE CASCADE,
+    email        text NOT NULL CHECK (length(email) BETWEEN 6 AND 254),
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX account_emails_email_idx ON account_emails(email);
+
+-- Recovery links. token_hash and credential are SHA-256 values: the link itself
+-- and the password hash that it replaces are never stored here.
+CREATE TABLE password_resets (
+    token_hash   bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    account_key  text NOT NULL REFERENCES accounts(name_key) ON DELETE CASCADE,
+    credential   bytea NOT NULL CHECK (octet_length(credential) = 32),
+    expires_at   timestamptz NOT NULL
+);
+CREATE INDEX password_resets_account_idx ON password_resets(account_key);
+CREATE INDEX password_resets_expiry_idx ON password_resets(expires_at);
+` + postgresAccountEmailFunctions,
 }
 
 var errPostgresSchemaInUse = errors.New("store: a game process still uses the database; stop every channel before the schema upgrade")

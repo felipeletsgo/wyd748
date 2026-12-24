@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"wydgo/internal/model"
 )
@@ -26,6 +27,7 @@ type economyTradeSide struct {
 
 type economyHoldingState struct {
 	items  map[string]economyHolding
+	expire map[string]time.Time // the free objects on the ground
 	count  [economyPlayers + 1]map[uint16]int64
 	gold   [economyPlayers]int64
 	trades [economyPlayers]*economyTradeSide
@@ -34,7 +36,7 @@ type economyHoldingState struct {
 }
 
 func (e *economySimulation) holdings() economyHoldingState {
-	state := economyHoldingState{items: map[string]economyHolding{}}
+	state := economyHoldingState{items: map[string]economyHolding{}, expire: map[string]time.Time{}}
 	hold := func(owner int, item *model.Item) {
 		if item.Index != 0 {
 			if item.UID != "" {
@@ -74,9 +76,25 @@ func (e *economySimulation) holdings() economyHoldingState {
 	for _, ground := range e.w.groundItems {
 		if !ground.Permanent && ground.criticalDrop == 0 {
 			hold(economyFloor, &ground.Item)
+			if !ground.criticalReserved() && !ground.Expire.IsZero() {
+				state.expire[ground.Item.UID] = ground.Expire
+			}
 		}
 	}
 	return state
+}
+
+// expired counts the objects that left the ground after their time ended. The
+// World removes them on a tick, or when it releases the drops of a closed room.
+func (e *economySimulation) expired(before, now economyHoldingState) economyDelta {
+	expired := economyDelta{items: map[uint16]int64{}}
+	for uid, end := range before.expire {
+		if _, present := now.items[uid]; !present && !e.clock.Now().Before(end) {
+			item := before.items[uid].item
+			expired.items[item.Index] -= int64(e.units(item))
+		}
+	}
+	return expired
 }
 
 // economyMove is the change of each holder. The entry of the ground has no gold.

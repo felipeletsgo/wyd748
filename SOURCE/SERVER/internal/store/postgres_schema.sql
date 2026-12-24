@@ -166,3 +166,22 @@ CREATE TABLE IF NOT EXISTS web_auth_limits (
  expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS web_auth_limits_expiry_idx ON web_auth_limits(expires_at);
+
+-- Optional address for password recovery. It leaves with its account.
+CREATE TABLE IF NOT EXISTS account_emails (
+    account_key  text PRIMARY KEY REFERENCES accounts(name_key) ON DELETE CASCADE,
+    email        text NOT NULL CHECK (length(email) BETWEEN 6 AND 254),
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS account_emails_email_idx ON account_emails(email);
+
+-- Recovery links. token_hash and credential are SHA-256 values: the link itself
+-- and the password hash that it replaces are never stored here.
+CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash   bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    account_key  text NOT NULL REFERENCES accounts(name_key) ON DELETE CASCADE,
+    credential   bytea NOT NULL CHECK (octet_length(credential) = 32),
+    expires_at   timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS password_resets_account_idx ON password_resets(account_key);
+CREATE INDEX IF NOT EXISTS password_resets_expiry_idx ON password_resets(expires_at);

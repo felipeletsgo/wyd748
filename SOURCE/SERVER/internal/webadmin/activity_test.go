@@ -22,7 +22,7 @@ func (s *testActivity) Activity(_ context.Context, account string) (control.Acti
 
 func (s *testActivity) ReadActivityRelations(_ context.Context, account string) (control.ActivityRelations, error) {
 	s.account = account
-	return control.ActivityRelations{Version: 1, Account: account, SameNetwork: []string{"mule"}}, s.err
+	return control.ActivityRelations{Version: 1, Account: account, SameNetwork: []string{"mule"}, RecentNetwork: []control.ActivityNeighbor{}, Partners: []control.ActivityPartner{}}, s.err
 }
 
 func TestActivityRoutes(t *testing.T) {

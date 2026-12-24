@@ -21,6 +21,7 @@ var economyWriteHelpers = map[string]int{
 	"queueCriticalSlotWrite":          2,
 	"queueCriticalLiveMutation":       0,
 	"commitPlayerMutation":            2,
+	"commitPlayerMutationWith":        2,
 	"commitInstanceMutation":          0,
 	"queueInventorySlotChanges":       1,
 	"queuePlayerTeleport":             4,

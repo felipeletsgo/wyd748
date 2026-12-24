@@ -104,6 +104,10 @@ var ErrDonateCreditApplied = errors.New("store: donate credit already applied")
 // ErrPremiumCatalogStale rejects a save or purchase using an outdated catalog.
 var ErrPremiumCatalogStale = errors.New("store: premium catalog changed")
 
+// ErrDonateReversalPending rejects a purchase before a refund or dispute of the
+// account reaches its balance.
+var ErrDonateReversalPending = errors.New("store: a Donate reversal is pending")
+
 // ErrPremiumCatalogExhausted rejects updates at the maximum wire revision.
 var ErrPremiumCatalogExhausted = errors.New("store: premium catalog version exhausted")
 

@@ -1,10 +1,12 @@
 import importlib.util
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SPEC = importlib.util.spec_from_file_location("check_host", Path(__file__).parent / "vps/check_host.py")
+SCRIPT = Path(__file__).parent / "vps/check_host.py"
+SPEC = importlib.util.spec_from_file_location("check_host", SCRIPT)
 check_host = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check_host)
 
@@ -38,12 +40,14 @@ class CheckHostTest(unittest.TestCase):
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "reads /proc")
-    def test_one_short_round_on_linux(self):
+    def test_one_round_on_linux(self):
+        # A separate process, because the worker processes import the script again.
         with tempfile.TemporaryDirectory() as directory:
-            result = check_host.measure(1, directory, load_seconds=0.4)
-        self.assertGreaterEqual(result["processors"], 1)
-        self.assertGreater(result["memory_gib"], 0)
-        self.assertGreater(result["shared_speed"], 0)
+            result = subprocess.run([sys.executable, "-B", str(SCRIPT), "--minutes", "1", "--directory", directory],
+                                    capture_output=True, text=True, timeout=60)
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        self.assertRegex(result.stdout, r"steal=\d+\.\d%")
+        self.assertIn("RESULT: ", result.stdout)
 
 
 if __name__ == "__main__":

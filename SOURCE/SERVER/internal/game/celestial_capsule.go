@@ -293,6 +293,7 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 			character:             &criticalCharacterState{uid: oldChar.UID},
 			nameClaim:             nameClaim,
 			removeActiveCharacter: true,
+			leavesWorld:           true,
 			reject: func() {
 				if !s.IsClosed() {
 					resend()
@@ -609,8 +610,9 @@ func (w *World) extractSelectedSeal(s *net.Session, pkt []byte, selection sealSe
 			}
 			log.Printf("[#%d] Celestial capsule id=%d extracted as %q slot=%d", s.ID, id, req.name, newSlot)
 		}, criticalLiveMutationOptions{
-			character: &criticalCharacterState{uid: activeUID, state: activeState},
-			nameClaim: &criticalNameClaim{claim: claim},
+			character:   &criticalCharacterState{uid: activeUID, state: activeState},
+			leavesWorld: true,
+			nameClaim:   &criticalNameClaim{claim: claim},
 			rejectErr: func(err error) {
 				if !s.IsClosed() {
 					msgKey := "_WG_Character_Could_Not_Extracted"

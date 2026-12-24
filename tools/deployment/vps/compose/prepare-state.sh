@@ -31,6 +31,8 @@ install -d -m 0755 -o 10049 -g 10049 "$root/guildmarks"
 install -d -m 0700 -o 10048 -g 10048 "$root/channel1" "$root/channel2"
 install -d -m 0750 -o 10050 -g 10050 "$root/proxy"
 install -d -m 0755 -o root -g 10048 "$root/log-reader"
+# Compose mounts the spool also without WAL archiving. PostgreSQL must own it.
+install -d -m 0700 -o 999 -g 999 "$root/wal-spool"
 install -m 0644 -o 10048 -g 10048 /dev/null "$root/guilds/Guilds.txt"
 cp -R -- "$release/web" "$root/web"
 chmod -R u=rwX,go=rX "$root/web"

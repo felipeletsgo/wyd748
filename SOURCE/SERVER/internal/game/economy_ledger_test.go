@@ -165,6 +165,20 @@ func (e *economySimulation) observe(event string) {
 		return
 	}
 	now := e.liveCount()
+	if e.cfg.instances {
+		if e.fault = e.checkReservedRooms(); e.fault != nil {
+			e.fault = fmt.Errorf("%s: %w", event, e.fault)
+			return
+		}
+		if e.fault = e.checkRoomPay(now.owned); e.fault != nil {
+			e.fault = fmt.Errorf("%s: %w", event, e.fault)
+			return
+		}
+		if e.fault = e.checkNightmare(now); e.fault != nil {
+			e.fault = fmt.Errorf("%s: %w", event, e.fault)
+			return
+		}
+	}
 	delta := now.since(e.live)
 	before, jackpot := e.live, e.jackpot
 	e.live, e.jackpot = now, e.w.gambleJackpot
@@ -191,6 +205,10 @@ func (e *economySimulation) observe(event string) {
 	e.jackpot = jackpot // a bet pays the pool that it found
 	defer func() { e.jackpot = poolAfter }()
 	move := holding.since(held)
+	if expired := e.expired(held, holding); len(expired.items) != 0 {
+		// This reason is valid only for the current event.
+		e.intents = append(e.intents, economyIntent{player: -1, action: "expiry", results: []economyDelta{expired}, over: func() bool { return true }})
+	}
 	var wrong error
 	for i, intent := range e.intents {
 		if intent.action == "expiry" && !delta.equal(move.ground()) {
@@ -230,8 +248,22 @@ func (e *economySimulation) observe(event string) {
 		}
 	}
 	if e.fault = wrong; wrong == nil {
-		e.fault = fmt.Errorf("%s changed the economy without a reason: %s", event, delta)
+		e.fault = fmt.Errorf("%s changed the economy without a reason: %s%s", event, delta, movedItems(held, holding))
 	}
+}
+
+// movedItems lists the items that left or entered the world, with their holder.
+func movedItems(before, now economyHoldingState) (text string) {
+	list := func(label string, from, to economyHoldingState) {
+		for uid, holding := range from.items {
+			if _, present := to.items[uid]; !present {
+				text += fmt.Sprintf("; %s %d %v of holder %d", label, holding.item.Index, holding.item.Eff, holding.owner)
+			}
+		}
+	}
+	list("lost", before, now)
+	list("new", now, before)
+	return text
 }
 
 func (e *economySimulation) settleIntent(i int, delta economyDelta) {

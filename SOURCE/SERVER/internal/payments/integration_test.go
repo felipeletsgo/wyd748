@@ -45,6 +45,13 @@ type fakeSession struct {
 	refunds, disputes                                         []fakeEntry
 }
 
+// setFail needs the lock: a stopped check can leave a request in progress.
+func (f *fakeStripe) setFail(fail func(path string) int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = fail
+}
+
 func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -191,7 +198,6 @@ func newPaymentFixture(t *testing.T) *paymentFixture {
 		stripe: &fakeStripe{keys: map[string]*fakeSession{}, sessions: map[string]*fakeSession{}}}
 	server := httptest.NewServer(f.stripe)
 	t.Cleanup(server.Close)
-	server.Config.ErrorLog = nil
 	client := NewStripe("rk_test_fixture", "https://example.test")
 	client.base = server.URL
 	catalog := Catalog{Version: 1, Currency: "brl", Packages: []Package{{ID: "d1000", Donate: fixtureDonate, Amount: fixtureAmount}}}
@@ -422,11 +428,11 @@ func testOrderLife(t *testing.T) {
 	f.due()
 	f.drain()
 	f.exec(`UPDATE payment_orders SET next_check_at=CASE WHEN order_id='` + waiting + `' THEN now() END`)
-	f.stripe.fail = func(string) int { return 500 }
+	f.stripe.setFail(func(string) int { return 500 })
 	if _, err := f.worker.Step(context.Background()); !errors.Is(err, ErrProviderFailed) {
 		t.Fatalf("failed answer: %v", err)
 	}
-	f.stripe.fail = nil
+	f.stripe.setFail(nil)
 	var soon bool
 	if err := f.owner.QueryRow(context.Background(), `SELECT next_check_at BETWEEN now()+interval '5 seconds' AND now()+interval '11 seconds'
 		FROM payment_orders WHERE order_id=$1::uuid`, waiting).Scan(&soon); err != nil || !soon {
@@ -552,13 +558,13 @@ func testOrderRefusals(t *testing.T) {
 	f := newPaymentFixture(t)
 
 	// The provider creates a checkout, but its answer never arrives.
-	f.stripe.fail = func(string) int { return -1 }
+	f.stripe.setFail(func(string) int { return -1 })
 	lost := f.request("buyer3")
 	if _, err := f.worker.Step(context.Background()); !errors.Is(err, ErrProviderUnavailable) {
 		t.Fatalf("lost answer: %v", err)
 	}
 	f.exec(`UPDATE payment_orders SET created_at=now()-interval '20 minutes', next_check_at=now()`)
-	f.stripe.fail = nil
+	f.stripe.setFail(nil)
 	f.drain()
 	unseen := f.session(lost)
 	f.notify(unseen, "checkout.session.expired")
@@ -690,7 +696,7 @@ func testRandomPayments(t *testing.T) {
 	t.Logf("seed %d", seed)
 	rng := rand.New(rand.NewSource(seed))
 	failures := rand.New(rand.NewSource(seed + 1)) // the server uses it with its lock
-	f.stripe.fail = func(string) int {
+	f.stripe.setFail(func(string) int {
 		switch failures.Intn(12) {
 		case 0:
 			return 500
@@ -700,7 +706,7 @@ func testRandomPayments(t *testing.T) {
 			return -1
 		}
 		return 0
-	}
+	})
 	ctx := context.Background()
 	for step := range 1500 {
 		name := f.accounts[rng.Intn(len(f.accounts))]
@@ -757,7 +763,7 @@ func testRandomPayments(t *testing.T) {
 		}
 	}
 	// The provider works again. The schedule alone must repair every order.
-	f.stripe.fail = nil
+	f.stripe.setFail(nil)
 	for range 3 {
 		f.due()
 		f.drain()

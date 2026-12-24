@@ -324,7 +324,21 @@ func TestPostgresPremiumPurchaseWaitsForConcurrentCatalogEdit(t *testing.T) {
 	if err != nil || current.Version != 2 || len(current.Entries) != 1 || current.Entries[0].Price != 20 {
 		t.Fatalf("edited catalog: %+v %v", current, err)
 	}
+	// A refund that the game did not apply yet blocks the purchase.
+	var reversal int64
+	if err := st.pool.QueryRow(ctx, `WITH paid AS (INSERT INTO payment_orders(order_id,account_key,package_id,locale,donate,state)
+			VALUES (gen_random_uuid(),'prbuyer','p','en',50,'paid') RETURNING order_id)
+		INSERT INTO donate_credits(account_key,amount,reason,source,actor,payment_order)
+		SELECT 'prbuyer',-50,'refund','web','stripe',order_id FROM paid RETURNING id`).Scan(&reversal); err != nil {
+		t.Fatal(err)
+	}
 	next.Donate, ledger[0].Delta, ledger[0].BalanceAfter = 80, -20, 80
+	if err := st.SaveDonateAccount(&next, nil, ledger, current.Version); !IsWriteRejected(err) || !errors.Is(err, ErrDonateReversalPending) {
+		t.Fatalf("purchase with a pending reversal: %v", err)
+	}
+	if _, err := st.pool.Exec(ctx, `UPDATE donate_credits SET applied_at=now() WHERE id=$1`, reversal); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.SaveDonateAccount(&next, nil, ledger, current.Version); err != nil {
 		t.Fatal(err)
 	}

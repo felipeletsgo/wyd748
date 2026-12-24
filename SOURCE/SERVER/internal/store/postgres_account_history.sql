@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS account_logins (
 );
 
 CREATE INDEX IF NOT EXISTS account_logins_account_idx ON account_logins(account_key, id DESC);
+CREATE INDEX IF NOT EXISTS account_logins_address_idx ON account_logins(client_ip, id DESC) WHERE client_ip <> '';
 
 -- Staff actions name their target account under one of two detail keys.
 CREATE INDEX IF NOT EXISTS staff_audit_target_idx

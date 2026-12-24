@@ -39,11 +39,19 @@ jobs:
           python3 -B tools/client-assets/check_field_meshes.py --allow-known
           python3 -B .agents/research/matrix-data-audit-tests.py
           python3 -B .agents/research/data-consistency.py --check --tsv .agents/research/client748/inventory/item-data-differences.tsv --markdown DOCS/protocol/data-consistency.md
-          python3 -B -m unittest discover -s tools/deployment -p 'test_*.py'
-          python3 -B -m unittest discover -s tools/deployment/tests -p 'test_*.py'
+          python3 -B -m unittest discover -s tools/deployment -p 'test_*.py' 2>&1 | tee -a "$RUNNER_TEMP/deployment.log"
+          python3 -B -m unittest discover -s tools/deployment/tests -p 'test_*.py' 2>&1 | tee -a "$RUNNER_TEMP/deployment.log"
           while IFS= read -r -d '' script; do
             bash -n "$script"
           done < <(git ls-files -z -- 'tools/deployment/vps/*.sh')
+      - name: Show the failed deployment tests
+        # GitHub shows annotations also without a sign-in.
+        if: failure()
+        shell: bash
+        run: |
+          touch "$RUNNER_TEMP/deployment.log"
+          { grep -E '^(FAIL|ERROR): |^[A-Za-z_.]*(Error|Exception)(:|$)' "$RUNNER_TEMP/deployment.log" || true; } |
+            head -n 10 | cut -c1-400 | sed 's/%/%25/g; s/^/::error title=Deployment test failed::/'
       - name: Check changed whitespace
         shell: bash
         env:
@@ -78,7 +86,7 @@ jobs:
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends age python3
             runuser -u postgres -- env WYD_TEST_PG_BIN=/usr/lib/postgresql/18/bin \
-              python3 -B -m unittest discover -v -s /repo/tools/deployment/tests -p test_backup_pitr.py
+              python3 -B -m unittest discover -v -s /repo/tools/deployment/tests -p "test_backup_p*.py"
           ' 2>&1 | tee "$RUNNER_TEMP/recovery.log"
           grep 'RECOVERED_TO_TIME PostgreSQL 18' "$RUNNER_TEMP/recovery.log"
 
@@ -148,7 +156,10 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         shell: bash
         run: |
-          go test -count=1 -json -run '^TestPlayerDatabaseIntegration$' ./internal/playerportal | tee "$RUNNER_TEMP/portal.jsonl"
+          go test -count=1 -json -run '^TestPlayerDatabaseIntegration$' ./internal/playerportal > "$RUNNER_TEMP/portal.jsonl" || {
+            python3 -B ../../tools/repository/report_go_test_failures.py "$RUNNER_TEMP/portal.jsonl"
+            exit 1
+          }
           docker exec "$PG_CONTAINER" pg_dump -U wyd_game -Fc wyd_portal_validation |
             docker exec -i "$PG_CONTAINER" pg_restore -U wyd_game --exit-on-error -d wyd_restore_validation
 
@@ -163,14 +174,24 @@ jobs:
           python3 -B ../../tools/repository/verify_database_tests.py "$RUNNER_TEMP/portal.jsonl" "$RUNNER_TEMP/server.jsonl"
 
       - name: Test store and payments with race detector
-        run: go test -race -p 1 -count=1 ./internal/store ./internal/payments
+        shell: bash
+        run: |
+          go test -race -p 1 -count=1 -json ./internal/store ./internal/payments > "$RUNNER_TEMP/race-store.jsonl" || {
+            python3 -B ../../tools/repository/report_go_test_failures.py "$RUNNER_TEMP/race-store.jsonl"
+            exit 1
+          }
 
       - name: Test economy and critical persistence with race detector
         # The complete test above already runs the default economy seeds.
         env:
           WYD_ECONOMY_SEEDS: 1
           WYD_ECONOMY_STEPS: 2000
-        run: go test -race -count=1 -run '^(TestEconomy|TestCritical|TestDeferred)' ./internal/game
+        shell: bash
+        run: |
+          go test -race -count=1 -json -run '^(TestEconomy|TestCritical|TestDeferred)' ./internal/game > "$RUNNER_TEMP/race-game.jsonl" || {
+            python3 -B ../../tools/repository/report_go_test_failures.py "$RUNNER_TEMP/race-game.jsonl"
+            exit 1
+          }
 
       - name: Vet server
         run: go vet ./...
@@ -200,6 +221,9 @@ jobs:
         run: npm ci --prefix SOURCE/SERVER/web/portal
       - name: Verify portal artwork export
         run: python3 -B tools/client-assets/test_export_portal_ui.py
+      - name: Check portal types
+        working-directory: SOURCE/SERVER/web/portal
+        run: npm run check
       - name: Build the catalog and static portal
         working-directory: SOURCE/SERVER/web/portal
         run: npm run build

@@ -3,7 +3,29 @@ package store
 import (
 	"errors"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+func TestDatabaseRefusalExcludesConflicts(t *testing.T) {
+	full := &pgconn.PgError{Code: "53100"}
+	for name, test := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"full disk":       {rejectWrite(full), true},
+		"read only":       {rejectWrite(&pgconn.PgError{Code: "25006"}), true},
+		"conflict":        {rejectWrite(&pgconn.PgError{Code: "40001"}), false},
+		"business rule":   {rejectWrite(ErrPremiumCatalogStale), false},
+		"unsent":          {RejectUnsentWrite("queue full"), false},
+		"unknown outcome": {indeterminateWrite(full), false},
+		"success":         {nil, false},
+	} {
+		if got := IsDatabaseRefusal(test.err); got != test.want {
+			t.Errorf("%s: %t, want %t", name, got, test.want)
+		}
+	}
+}
 
 func TestUnsentWriteClassification(t *testing.T) {
 	if IsUnsentWrite(nil) {

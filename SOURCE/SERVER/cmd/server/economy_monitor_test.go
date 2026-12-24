@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -166,7 +167,11 @@ func TestEachAlertReachesTheWebhook(t *testing.T) {
 			t.Fatalf("unexpected or repeated alert %+v", message)
 		}
 		delete(want, message.Alert)
-		if message.Channel != 2 || message.New != 1 || message.Time.IsZero() || !strings.Contains(message.Text, message.Alert) ||
+		fresh := 1
+		if message.Alert == "economy_difference" {
+			fresh = 2 // The report lists one of seven, so the total is also new.
+		}
+		if message.Channel != 2 || message.New != fresh || message.Time.IsZero() || !strings.Contains(message.Text, message.Alert) ||
 			strings.Contains(fmt.Sprintf("%+v", message), "privateplayer") {
 			t.Fatalf("message %+v", message)
 		}
@@ -192,13 +197,14 @@ func TestAlertsDoNotRepeat(t *testing.T) {
 	now := time.Now()
 	alerts.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
 	report := auditReport()
-	report.Growth = nil
+	report.Growth, report.GrowthTotal, report.DifferenceTotal = nil, 0, 1
 	publishEconomyAudit(report, alerts)
 	receive(t, received)
 	report.Differences[0].Actual = 12 // The player continues to play.
 	publishEconomyAudit(report, alerts)
 	noAlert(t, received)
 	report.Differences = append(report.Differences, store.EconomyDifference{Kind: store.EconomyDifferenceDonate, Account: "other"})
+	report.DifferenceTotal = 2
 	publishEconomyAudit(report, alerts)
 	if message := receive(t, received); message.New != 1 {
 		t.Fatalf("second finding %+v", message)
@@ -210,6 +216,39 @@ func TestAlertsDoNotRepeat(t *testing.T) {
 	if message := receive(t, received); message.New != 2 {
 		t.Fatalf("the next day %+v", message)
 	}
+}
+
+func TestCounterAlertSurvivesAnOutageOfTheReceiver(t *testing.T) {
+	logged := captureLog(t)
+	alerts, received := webhook(t, 500, 500, 500)
+	counter := new(expvar.Int)
+	expvar.Publish("test_outage_total", counter)
+	saved := watchedCounters
+	watchedCounters = []struct{ metric, alert string }{{"test_outage_total", "persistence_quarantine"}}
+	var clock sync.Mutex
+	now := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
+	alerts.now = func() time.Time { clock.Lock(); defer clock.Unlock(); return now }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	t.Cleanup(func() { cancel(); <-done; watchedCounters = saved })
+	counter.Add(1)
+	go func() {
+		defer close(done)
+		watchProcess(ctx, alerts, func(context.Context) error { return nil }, time.Millisecond)
+	}()
+	if message := receive(t, received); message.Alert != "persistence_quarantine" || message.Total != 1 || !strings.Contains(logged(), "not delivered") {
+		t.Fatalf("%+v", message)
+	}
+	noAlert(t, received)
+	counter.Add(1) // The hour already has an alert. The next hour reports this increase.
+	noAlert(t, received)
+	clock.Lock()
+	now = now.Add(time.Hour)
+	clock.Unlock()
+	if message := receive(t, received); message.Total != 2 {
+		t.Fatalf("%+v", message)
+	}
+	noAlert(t, received)
 }
 
 func TestAlertDeliveryFailures(t *testing.T) {
@@ -361,5 +400,53 @@ func TestTwoChannelsSendOneEconomyAlert(t *testing.T) {
 	stopped.Wait()
 	if skipped() == before || !strings.Contains(logged(), `kind=gold account="monitored"`) || strings.Contains(logged(), "audit failed") {
 		t.Fatalf("skipped=%s log: %s", skipped(), logged())
+	}
+}
+
+func TestNtfyMessages(t *testing.T) {
+	for _, address := range []string{"https://ntfy.sh", "https://ntfy.sh/", "https://ntfy.sh/a/b", "https://ntfy.sh:444/topic",
+		"https://user:secret@ntfy.sh/topic", "https://ntfy.sh/topic?auth=secret"} {
+		if alerts, err := newAlerter(address, 1); alerts != nil || err == nil {
+			t.Fatalf("%q returned %v %v", address, alerts, err)
+		}
+	}
+	alerts, err := newAlerter("https://ntfy.sh/private-topic/", 2)
+	if err != nil || alerts.url != "https://ntfy.sh/" || alerts.topic != "private-topic" {
+		t.Fatalf("ntfy address: %+v %v", alerts, err)
+	}
+	received := make(chan map[string]any, 1)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		received <- body
+	}))
+	defer server.Close()
+	alerts.url, alerts.client.Transport = server.URL+"/", server.Client().Transport
+	kinds := []string{"server_started", "economy_difference", "economy_growth", "economy_audit_failed", "persistence_quarantine",
+		"economy_write_rejected", "database_write_failed", "database_unavailable", "rejected_actions"}
+	if len(kinds) != len(alertTexts) {
+		t.Fatalf("%d texts for %d alerts", len(alertTexts), len(kinds))
+	}
+	for _, counter := range watchedCounters {
+		if !slices.Contains(kinds, counter.alert) {
+			t.Errorf("%s is not in this test", counter.alert)
+		}
+	}
+	for _, kind := range append(kinds, "future_alert") {
+		seen := map[any]bool{}
+		for _, alerts.portuguese = range []bool{false, true} {
+			alerts.deliver(context.Background(), alertMessage{Alert: kind, Text: "text", Channel: 2, New: 3, Total: 7})
+			body := <-received
+			title, message := fmt.Sprint(body["title"]), fmt.Sprint(body["message"])
+			priority, _ := body["priority"].(float64)
+			if len(body) != 4 || body["topic"] != "private-topic" || !strings.HasPrefix(title, "WYD CH2: ") || len(title) < 12 ||
+				!strings.Contains(message, ": 3.") || !strings.Contains(message, ": 7.") || !strings.HasSuffix(message, kind) || priority < 1 || priority > 5 {
+				t.Fatalf("%s: %v", kind, body)
+			}
+			seen[title+message] = true
+		}
+		if len(seen) != 2 {
+			t.Errorf("%s has one language", kind)
+		}
 	}
 }

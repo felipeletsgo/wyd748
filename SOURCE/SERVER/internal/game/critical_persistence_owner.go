@@ -322,6 +322,7 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 		}
 	}
 	w.drainPendingRuneTrackLeaders()
+	w.drainPendingRoomDeaths()
 	w.resumeCriticalDisconnects(criticalCompletionBatchLimit)
 	// Replay packets that waited behind this reservation before any newer
 	// packet of the same session can run.

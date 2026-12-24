@@ -370,7 +370,7 @@ func (w *World) createArch(s *net.Session, p *Player) bool {
 		p.Account.Chars[slot] = arch
 		p.Char.Equip[eternalStoneSlot] = model.Item{}
 		p.Char.Equip[sefirotSlot] = model.Item{}
-		w.commitPlayerMutation(p, images, "Arch ascension", "Save failed. The ascension was not completed.", false, func() {
+		w.commitPlayerMutationWith(p, images, "Arch ascension", "Save failed. The ascension was not completed.", criticalLiveMutationOptions{leavesWorld: true}, func() {
 			if !s.IsClosed() {
 				s.Send(wire.SendItem(p.ID, placeEquip, eternalStoneSlot, p.Char.Equip[eternalStoneSlot]))
 				s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, p.Char.Equip[sefirotSlot]))

@@ -9,9 +9,10 @@ Deployment identities and validation limits are in [current state](../current-st
 | Feature | Current implementation | Boundary or remaining work |
 | --- | --- | --- |
 | Public navigation/theme | Home, News, Account, Ranking, Guilds, Download; shared modern 7.48-inspired theme | Play and Database are hidden from navigation; their guide/catalogue URLs remain |
-| Registration | Same-origin account creation with Turnstile and durable quotas | Five network attempts/hour is not a verified five-account-per-person limit |
+| Registration | Same-origin account creation with Turnstile, durable quotas and an optional recovery address | Five network attempts/hour is not a verified five-account-per-person limit |
 | Player authentication | Secure session cookie, login/logout, profile, session listing and revoke/revoke-all | Session controls do not replace in-game authority |
-| Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | In source, not deployed. It needs schema v25 and the current privilege script for the [password function](#password-change). Recovery is not implemented |
+| Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | In source, not deployed. It needs schema v25 and the current privilege script for the [password function](#password-change) |
+| Password recovery | Link by email to `/new-password`, requested on `/forgot-password` | In source, not deployed. It needs schema v27 and an [email service](#email-service). No real message was sent |
 | Donate purchase | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | In source, off by default and not deployed. No real or sandbox payment was made |
 | Account characters | Private saved character summaries, attributes, equipment appearance, kingdom, CP, Fame, Gold and experience | Owned slot selectors only; saved/cached state, not a live World mirror |
 | Inventory and Cargo | Private read-only snapshots with item presentation | No website item mutation, withdrawal or trading |
@@ -120,7 +121,7 @@ human; no verified human identity/grouping contract exists.
 
 Player login hourly limits are 600 globally, 100 per network and 40 per account,
 with atomic durable admission. Turnstile validates the configured hostname and
-separate `register`, `login` and `staff_login` actions; unavailable verification
+separate `register`, `login`, `staff_login` and `password_reset` actions; unavailable verification
 fails closed. Exact Host/Origin, CSRF, bounded password work and secure cookies
 remain required. No secret key is reproduced here.
 
@@ -165,10 +166,77 @@ The database check of the current hash prevents lost updates. It does not authen
 Only the API verifies the current password. Protect the role credential as access to all accounts.
 The function still gives no write to items, gold or another account field.
 
+## Password recovery
+
+`EXTENSAO_COORDENADA`. The owner decided on 2026-12-23 that the address is optional and needs no confirmation.
+
+1. The player can enter an address at registration. The API stores it in the same transaction as the account.
+2. `POST /api/player/v1/password-reset` accepts `email`, `locale` and a Turnstile token.
+3. The API answers 202 before it searches for the address. The answer is equal for a known and an unknown address.
+4. One message has a link for each of the ten oldest accounts of the address.
+5. The link opens `/new-password/#token=…`. The browser does not send the part after `#` to a server.
+6. `POST /api/player/v1/password-reset/complete` changes the password and ends all website sessions of the account.
+
+- A link works once and for 30 minutes. A password change ends all other links of the account.
+- The database stores only the SHA-256 value of a link.
+- The website role reads neither the addresses nor the links. Four functions in
+  [`postgres_account_email.sql`](../../SOURCE/SERVER/internal/store/postgres_account_email.sql) are its only access.
+- Only the registration transaction can add an address. Nobody can add one to an existing account through the website role.
+- Limits for messages: 100 each hour in total, 5 each hour and 15 each day for a network, 3 each hour and 6 each day for an address.
+- Only a request with a valid human verification uses a shared limit. Invalid requests cannot block the other players.
+- The API makes three attempts to send a message. A stop waits up to five seconds for messages in progress. The player can ask again for a lost message.
+- The log records outcome, number of accounts and network prefix. It contains no address and no link.
+- The active game session follows the same rules as a [password change](#password-change).
+
+**Accepted limits.** A wrong address at registration cannot be corrected on the website. The person who reads that mailbox
+can change the password of the account. An account without an address needs a [staff link](staff-operations.md#password-link-for-a-player).
+A staff account still needs its PIN after a recovery.
+
+**Privacy.** The only purpose of the address is recovery. The registration page says so.
+The address stays while the account exists. Deletion of the account row deletes the address and its links.
+
+### Email service
+
+Recovery stays off until all values are in the player API environment. Compose reads `private/player.env`.
+The owner enters the credentials. Do not put them in Git, messages or command arguments.
+
+| Variable | Value |
+| --- | --- |
+| `WYD_SMTP_ADDRESS` | Submission host and port of the provider, for example `smtp.example.com:587` |
+| `WYD_SMTP_USERNAME` | User name from the provider |
+| `WYD_SMTP_PASSWORD` | Password or key from the provider |
+| `WYD_SMTP_FROM` | Sender, for example `WYD <no-reply@example.com>` |
+
+The default service is Resend: host `smtp.resend.com:587`, user `resend`, and an API key as the password.
+The mailbox of the sender can stay at another provider, for example iCloud.
+
+1. Add the sender domain at the service, for sending only.
+2. Copy the DNS records that its panel shows into the DNS zone. Use "DNS only" for CNAME records.
+   Keep the MX, SPF and DKIM records of the mailbox provider.
+3. Create an API key that can only send, and only for this domain.
+4. Install a release with schema v27. Then run the script as root. It asks for the key without echo:
+
+   ```sh
+   sudo bash /srv/wyd-go/deployment/compose/enable-email.sh \
+     /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env no-reply@example.com
+   ```
+
+5. Create a test account with your own address, and complete one recovery. Look for the message in the spam folder too.
+
+The script changes only the four values in `private/player.env` and restarts only the player API.
+It restores the previous values if the API does not start or refuses them.
+For another service, add its `host:port` and user name after the sender. Use port 587 with STARTTLS, or port 465 with TLS.
+The API refuses a connection without TLS. Some VPS providers block outgoing port 465, so prefer 587.
+
+At most 50 recovery messages leave in one UTC day. The free plan of the service permits 100 a day for all domains of the owner.
+`daily message quota` in the log shows that the limit stopped a message.
+
+A line `password recovery failed` gives the failed step and the code of the provider.
+
 ## Outstanding product-plan features
 
-- Password recovery. It waits for the owner decision about email in the [launch plan](../launch-plan.md#lp-07--password-change-and-recovery).
-
+- Change of the recovery address by a signed-in player.
+- Staff-assisted recovery for an account without an address.
 - Event calendar/registration/results and dedicated competitive rankings.
 - Web marketplace, payments, cash/shop or website-authorized item transfers.
 - Support-ticket lifecycle and staff assignment.

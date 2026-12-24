@@ -54,7 +54,7 @@ Priority `P0` blocks a public opening. `P1` blocks it unless the owner accepts t
 | [LP-04](#lp-04--economy-history) | Every item and gold change is traceable | P0 | L | Core | LP-02 | In review |
 | [LP-05](#lp-05--reconciliation-and-alerts) | The operator learns about an anomaly before the players | P0 | M | Operations | D4; LP-04 for economy checks | In progress |
 | [LP-06](#lp-06--toolchain-and-dependencies) | Builds use patched tools and the production database version | P0 | S | Operations | None | In progress |
-| [LP-07](#lp-07--password-change-and-recovery) | Players can change and recover passwords | P0 | M | Web | None for change; D1 for recovery | In review |
+| [LP-07](#lp-07--password-change-and-recovery) | Players can change and recover passwords | P0 | M | Web | None for change; email provider (D1) for recovery | In review |
 | [LP-08](#lp-08--automatic-payments) | A verified payment credits Donate exactly once | P0 | L | Web | All other P0 packages except LP-14 and LP-15; D2, D5 | In review |
 | [LP-09](#lp-09--bot-and-abuse-detection) | Staff see evidence of automation | P1 | M | Core | LP-03 | In progress |
 | [LP-10](#lp-10--protected-production-host) | The game ports have attack protection | P0 | M | Operations | D3 | Waiting |
@@ -89,12 +89,12 @@ Two agents may prepare LP-03 and LP-04 together only with separate file lists.
 
 | ID | Decision | Needed by |
 | --- | --- | --- |
-| D1 | Collect email for recovery, or use staff-assisted recovery only. Select the email provider. | LP-07 recovery |
+| D1 | Decided on 2026-12-23: optional email at registration, without confirmation, for a recovery link. The sender uses the owner's domain through Resend, as in another project of the owner. Still required: the DNS records and the key. | LP-07 recovery |
 | D2 | Provider selected on 2026-12-22: Stripe. The owner reports a configured account and API. Still required: written confirmation that Stripe accepts this private server, and a review of legal and tax duties. | LP-08 |
 | D3 | Select the VPS plan and approve its cost and migration. | LP-10 |
-| D4 | Select the alert destination, such as a phone notification service. | LP-05 |
+| D4 | Decided on 2026-12-23: ntfy on the phone of the owner. | LP-05 |
 | D5 | Decide whether purchased items stay tradeable. Trading makes chargeback fraud easier. | LP-08 |
-| D6 | Decide whether the closed-beta database is erased before opening. | LP-15 |
+| D6 | Decided on 2026-12-23: erase the complete closed-beta database at the opening. | LP-15 |
 | D7 | Optional: move LP-08 out of the opening scope. The present decision keeps automatic payment at opening. | LP-14 |
 
 ## Parallel work with several agents
@@ -108,7 +108,7 @@ Use these rules to prevent partial commits and lost edits.
 4. Reserve shared files for one agent at a time:
    `postgres_schema.sql`, `postgres_schema_contract.go`, `handlers.go`, `world.go`, `ci.yml`, `go.mod`,
    `player-privileges.sql`, `wyd-site.caddy`, `compose.yaml`, the locale files and this plan.
-5. Allocate schema versions in merge order. The active server uses 22. The source uses 26. The next change takes 27.
+5. Allocate schema versions in merge order. The active server uses 22. The source uses 27. The next change takes 28.
    Add the upgrade to `postgresSchemaUpgrades` in the same change. A test fails when a version has no upgrade.
 6. Run heavy tests from one agent at a time. Set `GOMEMLIMIT` and use `-p 2` on the development PC.
 7. Use the lane agent for implementation and a different agent for review.
@@ -237,7 +237,7 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
 | `TestEconomyServicesSimulation` | Odin, Ehre, Agatha, Aylin, Tiny, Alchemy, Jackpot and Toto | 490 |
 | `TestEconomyRewardsSimulation` | Kills, party shares, boss and overflow loot, real quests, NPC exchanges, boxes, refinement powders, Donate purchase, credit and coins, city tax, Hell store, firework, paid portal, guild recruitment, staff quiz | 370 |
 | `TestEconomyEvolutionSimulation` | Lindy, Kibita, celestial decision and forms, character seals, Sefirot exchange, `clear` command | 410 |
-| `TestEconomyInstancesSimulation` | Water room entry, monster kill, scroll reward, member exit, Uxmal room payment and Rune Track claims | 186 |
+| `TestEconomyInstancesSimulation` | Water room entry, monster kill, scroll reward, member exit, Uxmal room payment, Rune Track claims, Hell Gate and Big Cube experience | 226 |
 
 - The count includes only runs that passed before the owner check. With that check, each profile passed at least 16 new runs.
   Services and Evolution passed 60 more.
@@ -256,12 +256,33 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
 - Kills enter at `killMobState`, so the tests do not cover damage. A kill with an unknown COMMIT stays contained until a restart.
 - Loot can disappear when the nine cells around the monster hold items. The [ground item contract](server/ground-items.md) defines this refusal.
 - A shop pays one unit for a pack of an item that does not stack. The player loses value, but the server creates none.
-- Hell Gate, Nightmare and Big Cube pay experience, not items or gold. They have focused tests, but no simulation action.
+- Hell Gate and Big Cube pay experience. The instance profile now plays them and checks each reward.
+  On 2026-12-23, 40 new seeds from 157 passed in both modes. The simulation found
+  [BUG-092](bug-register.md#bug-092--isolated-room-member), [BUG-093](bug-register.md#bug-093--refused-room-move)
+  and [BUG-097](bug-register.md#bug-097--expired-room-drop).
+  Three injected defects were detected: a second Hell Gate payment, a lost Hell Gate reward and a double Big Cube payment.
+  After the last corrections, all five profiles passed 16 seeds in both modes.
+- The instance profile also enters a shared arcane Nightmare room, alone and in parties, with disconnects and lost answers.
+  Each admission must consume one ticket and one entry of each Celestial. It confirmed [BUG-098](bug-register.md#bug-098--unpaid-nightmare-entry).
+  Three injected entry defects failed in 22, 22 and 24 of 24 runs.
+  Its monsters pay experience only. The simulation kills them, checks each replacement and permits no loot. It found
+  [BUG-099](bug-register.md#bug-099--room-death-during-a-room-write). The final source passed 40 seeds from 901 in both modes.
+  The simulation now compares each reserved room with its state at the start of the write, and players return to character selection.
+  60 sessions of 4,000 steps from seed 2001 and 60 of 2,000 steps from seed 3001 passed on 2026-12-23.
+  Without the BUG-099 corrections, 11 of 20 runs found the room death and 10 of 20 found the return to selection.
+  No run found the isolated disconnect. Its focused test covers it.
+  A second Codex review of these corrections found no defect.
+  The instance profile does not repeat a run exactly from its seed, because the server visits its rooms in random order.
 - The Uxmal payment has a simulation action. It detected a second payment, a rune for the wrong member and an extra ticket.
 - A code review of the other rewards found no item or gold duplication. It found [BUG-086](bug-register.md#bug-086--big-cube-repeats-the-last-answer)
   and [BUG-087](bug-register.md#bug-087--restart-loses-a-deferred-rune-track-award). Both are corrected in source.
-- The same review found three restart effects. They are not reproduced, and the owner decides whether to change them:
-  a Colosseum entry returns after a crash during the run, every boss appears again, and overflow boss loot can be lost.
+- The same review found three restart effects. A check on 2026-12-23 limited each one. None creates an item without a new kill:
+  - A Colosseum entry returns only if the process ends before the one write that closes the entry after the combat opens.
+    `TestWarRehearsalColosseumEntries` reproduces it. The returned entry opens exactly one later combat.
+  - Ordinary monsters appear again at startup. The longest configured interval is 80 minutes (`FZ_DemonLord`). The next one is 18 minutes.
+    Kefra keeps its state in the database. The launch configuration disables the four scripted bosses.
+  - Loot on the ground is lost, as for every ground item. This includes loot that did not fit in the bag.
+  Recommendation: accept them for the opening. The owner decides.
 - Party kills, kills with a full bag, Ehre purification, Odin refinement from +11 and the Jeffi exchange are covered.
 - The server refuses character transfer and server war letters, so these packets move no value.
 - A new character resells for at most 5212 gold. A player can sell its equipment, delete it and repeat.
@@ -355,10 +376,12 @@ They are not deployed.
 - One process compares history, accounts, item rows and the Donate ledger every six hours. It cannot write.
 - Thirteen injected defects were found. Ten simulated sessions gave no difference during 1,063 audits.
 - An audit of 5,000 accounts and 6.5 million events took 40 seconds on the development PC. The VPS is not measured.
-- Alerts use one HTTPS webhook and stay off until D4. Each alert has an [operator response](server/operations.md#economy-audit-and-alerts).
+- The owner selected ntfy on 2026-12-23 (D4). The server sends readable [phone notifications](server/operations.md#phone-notifications-with-ntfy) in EN or PT.
+- Alerts use one HTTPS webhook and stay off until the owner creates the topic. Each alert has an [operator response](server/operations.md#economy-audit-and-alerts).
   The [freeze procedure](server/operations.md#freeze-one-account) covers one account.
 - A client that sends many invalid actions now causes the alert `rejected_actions`.
-- Remaining: D4 and a test event at the real destination, and the gold limit.
+- An alert now stays due until its delivery. See [BUG-095](bug-register.md#bug-095--lost-operator-alerts).
+- Remaining: a test event at the real destination, and the gold limit.
   An external monitor must cover the host, ports, website and disk.
 
 **Work.**
@@ -403,7 +426,15 @@ A `govulncheck` run with Go 1.27.5 and a passing GitHub run remain.
 
 **Status, 2026-12-22.** The password change is in source with schema version 25 and `AUTOMATED TESTED` on PostgreSQL 16.
 It is not deployed. The Codex review found no way to change items or gold and no lost password.
-Browser acceptance and recovery (D1) remain.
+
+**Status, 2026-12-23.** [Recovery by email](server/website-feature-status.md#password-recovery) is in source with schema version 27.
+It is `AUTOMATED TESTED` on PostgreSQL 16. A local browser completed registration, link, new password and sign-in.
+That check used a local message file and the test key of Turnstile. No message left through a real provider.
+Codex reviewed the recovery on 2026-12-23. Its two P2 findings are corrected.
+The [staff link](server/staff-operations.md#password-link-for-a-player) for accounts without an address is in source, `AUTOMATED TESTED` and reviewed by Codex.
+It is off until the owner grants its capability.
+`enable-email.sh` sets the [email service](server/website-feature-status.md#email-service) and is `AUTOMATED TESTED` with a simulated Docker.
+The DNS records of the sender domain, the key (D1) and a delivery test remain.
 
 - Upgrade the schema, apply `player-privileges.sql`, and then start the player API. Compose keeps this order.
 - A compromised portal process can read every account and change any password. It cannot change items or gold.
@@ -496,7 +527,7 @@ The [payment contract](protocol/donate-payments.md) owns the behavior. The [shop
 - Simulated legitimate play scored 0 to 31. It includes a held attack and ten hours of automatic combat.
 - Timing cannot separate a stationary bot from a person who holds the attack.
   The score also cannot find a macro that controls the official client.
-- Offline accounts are not related by address, because `account_logins` has no index for that search.
+- Since 2026-12-23, the relations also list offline accounts with a login from the same address in the last 30 days.
 - Item 4 was reviewed on 2026-12-23. More file probes would not find a bot, because the client source and the expected values are public.
   A wrong probe would disconnect a legitimate player. Recommendation: keep the present probe and rely on items 1 to 3 and 5.
 - On 2026-12-23, one panel showed ten bots on two real channel processes. Seven that walked often scored 70 to 72, and three scored 30.
@@ -545,7 +576,10 @@ An old client reaches the new host through the launcher.
 ### LP-11 — Backup and restore
 
 **Status, 2026-12-22.** [Point-in-time recovery](server/public-launch.md#point-in-time-recovery) is in source and off by default.
-A local restore to a selected time passed on PostgreSQL 16. PostgreSQL 18, a real bucket and the VPS are not proven.
+A local restore to a selected time passed on PostgreSQL 16. The WAL archive script passed in a PostgreSQL 18 container.
+The complete recovery on PostgreSQL 18, a real bucket and the VPS are not proven.
+A second recovery now selects the correct history. See [BUG-096](bug-register.md#bug-096--recovery-timeline).
+The daily dump has a [Compose restore rehearsal](server/public-launch.md#database-restore-rehearsal). It passed in a real PostgreSQL 18 container on 2026-12-23.
 
 The repository already has a daily `pg_dump`, encryption, an independent copy, rotation and a monitor.
 The timer is disabled, and the independent copy is not provisioned.
@@ -642,7 +676,9 @@ Refused writes, a database stop, a client network loss and a killed channel caus
 The [commerce load](../.agents/research/launch-audit-2026-12-22.md#commerce-load-and-failures) has the values. It led to the correction of [BUG-088](bug-register.md#bug-088--write-conflicts-between-channels).
 A run with 450 bots, 300 with commerce and 150 with combat, also had no difference.
 The same failures with simulated [payments and refunds](../.agents/research/launch-audit-2026-12-22.md#payments-during-the-failures) gave no wrong Donate balance.
-A full disk, the 12-hour run and the release candidate remain.
+A [full database disk](../.agents/research/launch-audit-2026-12-22.md#postgresql-18-container-checks) stopped PostgreSQL 18 under load on 2026-12-23.
+Eight writes had an unknown result, the recovery resolved all of them, and the audit found no difference.
+The 12-hour run and the release candidate remain.
 
 1. Run 300 clients across two channels with movement, combat, trade, shops, crafting and relogin.
 2. Reach 450 clients to measure the margin. Run the normal load for at least 12 hours.
@@ -687,7 +723,8 @@ The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is t
 Codex reviewed the package on 2026-12-23 and found no defect that changes player data.
 A size test on the same day found and corrected [BUG-090](bug-register.md#bug-090--schema-upgrade-time-limit): large upgrades exceeded the startup limit.
 
-Pending: PostgreSQL 18, and a rehearsal on a restored copy of the beta database.
+The upgrade tests passed on PostgreSQL 18.7 on 2026-12-23. Pending: a passing GitHub run. D6 erases the beta database, so the opening needs no rehearsal on a copy of it.
+Rehearse the first upgrade after the opening on a restored copy of the production database.
 
 **Problem.** `applyPostgresSchemaTx` started only on an empty database or the exact schema version.
 A binary with another version refused to start. No upgrade path preserved existing players.
@@ -697,7 +734,7 @@ A binary with another version refused to start. No upgrade path preserved existi
 3. Take a verified backup before an upgrade. Stop on failure without a partial version.
 4. Test in CI: create the previous version, insert fixtures, upgrade, validate the catalog and run the server.
 5. Define rollback. An older binary refuses a newer schema.
-6. If D6 keeps the beta data, support the upgrade from the beta version too.
+6. D6 erases the beta data. Keep the tested upgrade from the beta version for a deployment before the opening.
 
 **Acceptance.** CI upgrades populated accounts, items and ledgers without a content difference. An interrupted upgrade restarts safely.
 

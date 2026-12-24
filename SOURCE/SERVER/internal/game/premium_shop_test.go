@@ -258,6 +258,22 @@ func TestPremiumPurchaseCatalogFenceReturnsReopenResult(t *testing.T) {
 	}
 }
 
+func TestPremiumPurchaseWithPendingReversalRequestsAPoll(t *testing.T) {
+	w, p, shop, backend, queue, release := premiumFixture(t)
+	openPremiumForTest(t, w, p, shop)
+	w.premiumNextPoll = time.Now().Add(time.Minute)
+	backend.failure = errors.Join(criticalCertifiedRejection(t), store.ErrDonateReversalPending)
+	w.handle(command{s: p.Session, pkt: premiumBuy(p, shop.ID, 2, 3, premiumTestPrice)})
+	awaitCriticalWrite(t, backend.entered)
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	expectMessage(t, p, premiumPurchaseError)
+	if p.Account.Donate != 5000 || p.Char.Inv[1].Index != 0 || p.PersistencePoisoned || !w.premiumNextPoll.IsZero() {
+		t.Fatal("the purchase changed state or did not request the reversal")
+	}
+}
+
 func premiumFixture(t *testing.T) (*World, *Player, *Mob, *premiumTestStore, *criticalPersistence, func()) {
 	t.Helper()
 	w, p, _ := saleIngressWorld(t)

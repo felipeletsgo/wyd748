@@ -17,6 +17,11 @@ import (
 // when nothing was committed or admitted; the failure was then reported.
 func (w *World) commitPlayerMutation(p *Player, images []criticalPreimage, operation, failure string,
 	sidecar bool, publish func()) bool {
+	return w.commitPlayerMutationWith(p, images, operation, failure, criticalLiveMutationOptions{sidecar: sidecar}, publish)
+}
+
+func (w *World) commitPlayerMutationWith(p *Player, images []criticalPreimage, operation, failure string,
+	options criticalLiveMutationOptions, publish func()) bool {
 	failed := func() {
 		if p.Session != nil && !p.Session.IsClosed() {
 			p.Session.Send(wire.MessagePanel(w.trFor(p, failure)))
@@ -24,8 +29,8 @@ func (w *World) commitPlayerMutation(p *Player, images []criticalPreimage, opera
 		}
 	}
 	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation(operation, images, publish,
-			criticalLiveMutationOptions{sidecar: sidecar, reject: failed}); err != nil {
+		options.reject = failed
+		if err := w.queueCriticalLiveMutation(operation, images, publish, options); err != nil {
 			log.Printf("[#%d] %s admission rejected: %v", p.ID, operation, err)
 			failed()
 			return false
@@ -33,7 +38,7 @@ func (w *World) commitPlayerMutation(p *Player, images []criticalPreimage, opera
 		return true
 	}
 	var err error
-	if sidecar {
+	if options.sidecar {
 		err = w.saveAccountAndCharStateResult(p)
 	} else {
 		err = w.saveAccount(p.Account)
@@ -100,6 +105,9 @@ type criticalLiveMutationOptions struct {
 	character *criticalCharacterState
 	// instances retires exact-UID Hell Gate claims in the same transaction.
 	instances *hellGateClaimRetirement
+	// leavesWorld reserves the rooms of the first participant. publish removes
+	// that player from them, and another write must not own a room then.
+	leavesWorld bool
 	// nameClaim holds a temporary in-flight character-name claim until the
 	// durable outcome is conclusive, including verified quarantine recovery.
 	nameClaim *criticalNameClaim
@@ -232,6 +240,8 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 	if options.instances != nil {
 		write.instances = options.instances.snapshot(w)
 		write.instanceKeys = options.instances.keys
+	} else if options.leavesWorld {
+		write.instanceKeys = w.memberRoomKeys(participants[0].ID)
 	}
 	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {

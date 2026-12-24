@@ -266,7 +266,12 @@ type runeTrackKill struct {
 }
 
 func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
-	w.applyRuneTrackKill(w.captureRuneTrackKill(killer, m, now), m, now)
+	kill := w.captureRuneTrackKill(killer, m, now)
+	if kill.room != nil && w.criticalInstanceRuntimeReserved(kill.room.RuntimeID) {
+		w.pendingRoomDeaths = append(w.pendingRoomDeaths, pendingRoomDeath{inst: kill.room, mob: m, at: now, rune: kill})
+		return
+	}
+	w.applyRuneTrackKill(kill, m, now)
 }
 
 func (w *World) captureRuneTrackKill(killer *Player, m *Mob, at time.Time) runeTrackKill {

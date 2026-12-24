@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -48,6 +49,7 @@ var watchedCounters = []struct{ metric, alert string }{
 	{"world_critical_quarantined", "persistence_quarantine"},
 	{"postgres_economy_rejected_writes_total", "economy_write_rejected"},
 	{"postgres_async_failures_total", "database_write_failed"},
+	{"world_critical_database_refusals_total", "database_write_failed"},
 	{"world_security_disconnects_total", "rejected_actions"},
 }
 
@@ -86,6 +88,13 @@ func startMonitors(ctx context.Context, st *store.PostgresStore, channel byte, g
 		log.Printf("ERROR: alerts disabled: %s: %v", alertWebhookEnv, err)
 	}
 	if alerts != nil {
+		switch language := strings.ToLower(getenv(alertLanguageEnv)); language {
+		case "", "en":
+		case "pt":
+			alerts.portuguese = true
+		default:
+			log.Printf("ERROR: %s must be en or pt; alerts use English", alertLanguageEnv)
+		}
 		go alerts.run(ctx)
 		// This message also proves that the destination works.
 		alerts.notify("server_started", []string{"start"}, 1)
@@ -206,6 +215,13 @@ func publishEconomyAudit(report *store.EconomyAuditReport, alerts *alerter) {
 	log.Printf("ECONOMY audit accounts=%d items=%d pending_accounts=%d pending_items=%d differences=%d growth=%d max_gold_hour=%d duration=%s",
 		report.Accounts, report.Items, report.PendingAccounts, report.PendingItems, report.DifferenceTotal, report.GrowthTotal,
 		report.MaxGoldHour, report.Duration.Round(time.Millisecond))
+	// The list has a limit. A new total then still sends an alert.
+	if report.DifferenceTotal > len(differences) {
+		differences = append(differences, fmt.Sprintf("total %d", report.DifferenceTotal))
+	}
+	if report.GrowthTotal > len(growth) {
+		growth = append(growth, fmt.Sprintf("total %d", report.GrowthTotal))
+	}
 	alerts.notify("economy_difference", differences, report.DifferenceTotal)
 	alerts.notify("economy_growth", growth, report.GrowthTotal)
 }
@@ -232,9 +248,14 @@ func watchProcess(ctx context.Context, alerts *alerter, ping func(context.Contex
 			if !ok {
 				continue
 			}
-			if total := value.Value(); total > previous[counter.metric] {
+			total := value.Value()
+			if total <= previous[counter.metric] && !alerts.undelivered(counter.alert) {
+				continue
+			}
+			// An increase that found no place, or came after the alert of this
+			// hour, stays due for the next hour.
+			if total > 0 && alerts.notify(counter.alert, []string{hour}, int(total)) {
 				previous[counter.metric] = total
-				alerts.notify(counter.alert, []string{hour}, int(total))
 			}
 		}
 		check, cancel := context.WithTimeout(ctx, 5*time.Second)

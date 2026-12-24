@@ -32,7 +32,7 @@ func (h *Handler) economyHistory(w http.ResponseWriter, r *http.Request) {
 	for name, target := range map[string]*time.Time{"from": &query.From, "to": &query.To} {
 		if v := q.Get(name); v != "" {
 			at, err := time.Parse(time.RFC3339, v)
-			valid = valid && err == nil
+			valid = valid && err == nil && !at.IsZero()
 			*target = at
 		}
 	}
@@ -48,6 +48,7 @@ func (h *Handler) economyHistory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "economy_unavailable")
 		return
 	}
+	h.audit(r, "economy.history", s.Actor, "read", "target_account", query.Account, "item", query.ItemUID)
 	if h.cfg.ItemName != nil {
 		for i := range page.Entries {
 			if id := page.Entries[i].ItemID; id != 0 {

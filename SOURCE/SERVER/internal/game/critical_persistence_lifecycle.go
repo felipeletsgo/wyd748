@@ -310,7 +310,8 @@ type criticalDisconnect struct {
 // character and spatial ownership cannot. Repeated disconnects retain one entry.
 func (w *World) deferCriticalDisconnect(s *net.Session) bool {
 	p := w.players[s]
-	if p == nil || (w.criticalWrites == nil || p.Account == nil || p.PersistencePoisoned) && !w.criticalPlayerReserved(p) {
+	if p == nil || (w.criticalWrites == nil || p.Account == nil || p.PersistencePoisoned) && !w.criticalPlayerReserved(p) &&
+		!w.criticalMemberRoomReserved(p.ID) {
 		return false
 	}
 	s.Close()
@@ -347,8 +348,9 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 		}
 		if player.PersistencePoisoned && !retained.saved {
 			// Isolated RAM is discarded: the database is authoritative and no
-			// final snapshot may overwrite what actually committed.
-			retained.saved = true
+			// final snapshot may overwrite what actually committed. Its write
+			// has a known result here, so the room cleanup may use its identity.
+			retained.saved, retained.committedRecovery = true, true
 		}
 		limit--
 		if retained.saved {

@@ -1379,6 +1379,9 @@ func (w *World) joinSharedTimedItemInstance(s *net.Session, p *Player, item *mod
 	if rule.Consume {
 		consumeOne(item)
 	}
+	// A shared arcane room costs one entry for each Celestial, not only for the
+	// party that opened it.
+	nightmareCharges := chargeNightmareEntries(members, cfg)
 	inst.MemberIDs = append(inst.MemberIDs, func() []uint16 {
 		ids := make([]uint16, 0, len(members))
 		for _, member := range members {
@@ -1402,6 +1405,7 @@ func (w *World) joinSharedTimedItemInstance(s *net.Session, p *Player, item *mod
 	}
 	if err := w.saveAccountsAndInstanceState(accounts...); err != nil {
 		*item = oldItem
+		restoreNightmareEntries(nightmareCharges)
 		inst.MemberIDs = oldMembers
 		w.rebuildPlayerInstanceIndex()
 		inst.ScheduleEnd = oldScheduleEnd
@@ -1896,14 +1900,15 @@ func (w *World) moveInstanceMembersAtomic(plan *roomMove, restoreStage, then, re
 		return false
 	}
 	type oldPosition struct {
-		player *Player
-		x, y   uint16
+		player       *Player
+		x, y         uint16
+		charX, charY uint16 // a step changes only the position of the player
 	}
 	oldPositions := make([]oldPosition, 0, len(members))
 	accounts := make([]*model.Account, 0, len(members))
 	seenAccounts := make(map[*model.Account]struct{}, len(members))
 	for index, member := range members {
-		oldPositions = append(oldPositions, oldPosition{member, member.X, member.Y})
+		oldPositions = append(oldPositions, oldPosition{member, member.X, member.Y, member.Char.X, member.Char.Y})
 		member.X, member.Y = destinations[index][0], destinations[index][1]
 		member.Char.X, member.Char.Y = member.X, member.Y
 		if _, seen := seenAccounts[member.Account]; !seen {
@@ -1917,7 +1922,7 @@ func (w *World) moveInstanceMembersAtomic(plan *roomMove, restoreStage, then, re
 		}
 		for _, old := range oldPositions {
 			old.player.X, old.player.Y = old.x, old.y
-			old.player.Char.X, old.player.Char.Y = old.x, old.y
+			old.player.Char.X, old.player.Char.Y = old.charX, old.charY
 		}
 	}
 	accepted := w.commitInstanceMutation("instance room move", accounts, restore, func() {
@@ -2488,12 +2493,45 @@ func (w *World) completeItemInstance(inst *ItemInstance, now time.Time) {
 	w.tryWaterAutoAdvance(inst, receipt, now)
 }
 
+// pendingRoomDeath is a monster death that waits for a write of its room.
+type pendingRoomDeath struct {
+	inst *ItemInstance
+	mob  *Mob
+	at   time.Time
+	rune runeTrackKill
+}
+
+func (w *World) drainPendingRoomDeaths() {
+	if len(w.pendingRoomDeaths) == 0 {
+		return
+	}
+	deaths := w.pendingRoomDeaths
+	w.pendingRoomDeaths = nil
+	for _, death := range deaths {
+		// A closed room needs no death. A reserved room queues it again.
+		switch {
+		case w.itemInstances[death.inst.RuntimeID] != death.inst:
+		case w.criticalInstanceRuntimeReserved(death.inst.RuntimeID):
+			w.pendingRoomDeaths = append(w.pendingRoomDeaths, death)
+		case death.rune.room != nil:
+			w.applyRuneTrackKill(death.rune, death.mob, death.at)
+		default:
+			w.onItemInstanceMobKilled(death.mob, death.at)
+		}
+	}
+}
+
 func (w *World) onItemInstanceMobKilled(m *Mob, now time.Time) {
 	if m == nil || m.InstanceID == "" {
 		return
 	}
 	inst := w.itemInstances[m.InstanceID]
 	if inst == nil {
+		return
+	}
+	if w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+		// The pending write compares the whole room with its plan.
+		w.pendingRoomDeaths = append(w.pendingRoomDeaths, pendingRoomDeath{inst: inst, mob: m, at: now})
 		return
 	}
 	if w.hellGateProtectorKilled(inst, m) {

@@ -3,11 +3,15 @@ from collections import defaultdict, deque
 import json
 import os
 from pathlib import Path
+import re
 import sys
+
+# The lines that name a cause: a test message, a race, a panic or a time limit.
+CAUSE = re.compile(r"\.go:\d+(:\d+)?: |DATA RACE|^panic|test timed out")
 
 
 def report(path):
-    output = defaultdict(lambda: deque(maxlen=16))
+    output = defaultdict(lambda: deque(maxlen=60))
     failures = []
     with path.open(encoding="utf-8", errors="replace") as stream:
         for line in stream:
@@ -26,9 +30,14 @@ def report(path):
                 failures.append(key)
     if os.environ.get("GITHUB_ACTIONS") == "true":
         # GitHub shows ten annotations for a step, also without a sign-in.
-        tests = [failure for failure in failures if failure[1]] or failures
+        # A parent test only repeats the failure of its subtests.
+        # A package without a failed test did not build or stopped.
+        tests = [(package, test) for package, test in failures
+                 if not any(p == package and t and (not test or t.startswith(test + "/")) for p, t in failures)]
         for package, test in tests[:10]:
-            print(f"::error title=Go test failed::{package} {test or ''}".rstrip())
+            causes = [line.strip()[:300] for line in output[package, test] if CAUSE.search(line)][:8]
+            message = "\n".join([f"{package} {test or ''}".rstrip(), *causes])
+            print("::error title=Go test failed::" + message.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
     for package, test in failures:
         print(f"Failed {package}" + (f" {test}" if test else ""))
         for line in output[package, test]:

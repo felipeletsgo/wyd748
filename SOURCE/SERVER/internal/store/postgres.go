@@ -54,8 +54,11 @@ var postgresAccountPasswordFunction string
 //go:embed postgres_payment_order.sql
 var postgresPaymentOrderFunction string
 
+//go:embed postgres_account_email.sql
+var postgresAccountEmailFunctions string
+
 const postgresWriteQueueSize = 2048
-const postgresSchemaVersion = 26
+const postgresSchemaVersion = 27
 const postgresOperationTimeout = 10 * time.Second
 const postgresStartupTimeout = 30 * time.Second
 

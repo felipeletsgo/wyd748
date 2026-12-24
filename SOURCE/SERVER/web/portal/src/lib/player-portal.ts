@@ -7,6 +7,7 @@ import { SubCelestialAdvisor } from './subcelestial-advisor';
 import { StorageView } from './storage-view';
 import { GuildManager } from './guild-manager';
 import { PasswordChange } from './password-change';
+import { PasswordRecovery, PasswordReset } from './password-recovery';
 import type { components } from './api.generated';
 import { activePortalLocale } from './portal-locale';
 
@@ -214,7 +215,7 @@ function connectForm(id: string, path: string, statusID: string) {
     }
     if (path === '/login' && !loginChallenge?.token) { updateLogin(t("Complete human verification before signing in")); return; }
     const data = new FormData(form); const body: Record<string, string> = {};
-    for (const key of ['username', 'password', 'passwordConfirmation']) { const value = data.get(key); if (typeof value === 'string') body[key] = value; }
+    for (const key of ['username', 'password', 'passwordConfirmation', 'email']) { const value = data.get(key); if (typeof value === 'string') body[key] = value; }
     if (path === '/accounts') { body.turnstileToken = registrationChallenge!.token; registrationSubmitting = true; }
     if (path === '/login') { body.turnstileToken = loginChallenge!.token; loginSubmitting = true; }
     button.disabled = true; status(statusID, path === '/login' ? t("Signing in…") : t("Creating your account…"));
@@ -315,16 +316,28 @@ async function initialize() {
     registrationChallenge = new RegistrationChallenge(challenge, updateRegistration);
     void registrationChallenge.start().catch(error => updateRegistration(message(error)));
   }
-  if (element('login-form') || element('registration-form')) {
+  const recoveryForm = element<HTMLFormElement>('recovery-form'), recoveryStatus = element('recovery-status'), recoveryContainer = element('recovery-challenge');
+  const recoverySubmit = recoveryForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const recovery = recoveryForm && recoveryStatus && recoveryContainer && recoverySubmit
+    ? new PasswordRecovery(recoveryForm, recoverySubmit, recoveryStatus, recoveryContainer, api, () => !!session) : undefined;
+  const resetForm = element<HTMLFormElement>('reset-form'), resetStatus = element('reset-status');
+  const resetSubmit = resetForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const reset = resetForm && resetStatus && resetSubmit
+    ? new PasswordReset(resetForm, resetSubmit, resetStatus, api, () => !!session) : undefined;
+  if (element('login-form') || element('registration-form') || recovery || reset) {
     try {
       session = await api<Session>('/session');
       updateLogin();
       updateRegistration();
+      recovery?.update();
+      reset?.update();
       connectForm('login-form', '/login', 'login-status'); connectForm('registration-form', '/accounts', 'registration-status');
       await profile();
     } catch (error) {
       if (!loginChallengeError) status('login-status', message(error), true);
       if (!registrationChallengeError) status('registration-status', message(error), true);
+      status('recovery-status', message(error), true);
+      status('reset-status', message(error), true);
     }
   }
 }

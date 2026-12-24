@@ -16,6 +16,7 @@ import NPCEditor from '../../components/NPCEditor.astro';
 import AccountCreate from '../../components/AccountCreate.astro';
 import AccountDirectory from '../../components/AccountDirectory.astro';
 import Sanctions from '../../components/Sanctions.astro';
+import PasswordLink from '../../components/PasswordLink.astro';
 import StaffNotices from '../../components/StaffNotices.astro';
 import Maintenance from '../../components/Maintenance.astro';
 import AuditLog from '../../components/AuditLog.astro';
@@ -53,6 +54,7 @@ import ContentIndex from '../../components/ContentIndex.astro';
           <a class="nav-link" href="#account"><span aria-hidden="true">☺</span> Account page</a>
           <a class="nav-link" href="#accounts"><span aria-hidden="true">⊕</span> Create account</a>
           <a class="nav-link" href="#sanctions"><span aria-hidden="true">⊘</span> Sanctions</a>
+          <a class="nav-link" href="#password-link"><span aria-hidden="true">⚿</span> Password link</a>
           <a class="nav-link" href="#notices"><span aria-hidden="true">✉</span> Notices</a>
           <a class="nav-link" href="#maintenance"><span aria-hidden="true">⏻</span> Maintenance</a>
           <a class="nav-link" href="#logs"><span aria-hidden="true">⌸</span> Server logs</a>
@@ -149,6 +151,7 @@ import ContentIndex from '../../components/ContentIndex.astro';
             <PlayerModeration />
             <PlayerTeleport />
             <Sanctions />
+            <PasswordLink />
             <StaffNotices />
             <Maintenance />
             <ServerLogs />

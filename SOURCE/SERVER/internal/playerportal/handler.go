@@ -54,12 +54,15 @@ type Backend interface {
 	Ping(context.Context) error
 }
 type Config struct {
-	Origin                string
-	DevHTTP               bool
-	TrustLoopbackProxy    bool
-	Backend               Backend
-	RegistrationVerifier  RegistrationVerifier
-	LoginVerifier         RegistrationVerifier
+	Origin               string
+	DevHTTP              bool
+	TrustLoopbackProxy   bool
+	Backend              Backend
+	RegistrationVerifier RegistrationVerifier
+	LoginVerifier        RegistrationVerifier
+	RecoveryVerifier     RegistrationVerifier
+	// Mailer sends recovery links. Nil disables password recovery.
+	Mailer                Mailer
 	AuthenticationLimiter authlimit.Limiter
 	ItemNames             map[uint16]string
 	// GuildMarkDir receives leader-uploaded guild marks served by the player API under
@@ -89,6 +92,9 @@ type Handler struct {
 	registrationSlots chan struct{}
 	registrationLimit registrationLimiter
 	passwordChanges   atomic.Uint64
+	recoverySlots     chan struct{}
+	recoveries        sync.WaitGroup
+	recoveryRetries   []time.Duration // wait before each new attempt to send
 	now               func() time.Time
 	rankMu            sync.Mutex
 	rank              []Character
@@ -116,7 +122,7 @@ func New(cfg Config) (*Handler, error) {
 	} else if u.Scheme != "https" {
 		return nil, errors.New("portal: HTTPS origin is required")
 	}
-	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), loginVerifySlots: make(chan struct{}, 8), registrationSlots: make(chan struct{}, 1), now: time.Now}
+	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), loginVerifySlots: make(chan struct{}, 8), registrationSlots: make(chan struct{}, 1), recoverySlots: make(chan struct{}, 16), recoveryRetries: []time.Duration{5 * time.Second, 20 * time.Second}, now: time.Now}
 	if cfg.DevHTTP {
 		h.cookie = "wyd_player_local"
 	}
@@ -128,6 +134,8 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("POST /api/player/v1/sessions/revoke-all", h.revokeAllSessions)
 	h.mux.HandleFunc("POST /api/player/v1/accounts", h.register)
 	h.mux.HandleFunc("POST /api/player/v1/password", h.changePassword)
+	h.mux.HandleFunc("POST /api/player/v1/password-reset", h.requestPasswordReset)
+	h.mux.HandleFunc("POST /api/player/v1/password-reset/complete", h.completePasswordReset)
 	h.mux.HandleFunc("POST /api/player/v1/orders", h.requestOrder)
 	h.mux.HandleFunc("GET /api/player/v1/orders", h.listOrders)
 	h.mux.HandleFunc("GET /api/player/v1/profile", h.profile)
@@ -451,10 +459,20 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	}
 	var c struct {
 		credentials
+		Email          string `json:"email"`
 		TurnstileToken string `json:"turnstileToken"`
 	}
 	if !decodeLimited(w, r, &c, 4096) {
 		return
+	}
+	var registry account.RegistrationStore = h.cfg.Backend
+	if email := normalEmail(c.Email); email != "" {
+		registrar, ok := h.cfg.Backend.(EmailRegistrar)
+		if !validEmail(email) || !ok {
+			failure(w, 422, "Enter a valid email address")
+			return
+		}
+		registry = emailRegistration{Backend: h.cfg.Backend, registrar: registrar, email: email}
 	}
 	if !h.durableLimit(w, r, "registration", c.Username) {
 		return
@@ -495,7 +513,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		failure(w, 422, "New passwords must contain 8 to 10 characters")
 		return
 	}
-	a, err := account.Create(h.cfg.Backend, c.Username, c.Password, c.PasswordConfirmation)
+	a, err := account.Create(registry, c.Username, c.Password, c.PasswordConfirmation)
 	var validation *account.ValidationError
 	switch {
 	case errors.As(err, &validation):

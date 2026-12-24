@@ -50,6 +50,11 @@ def number(segment):
     return int(segment[8:16], 16) * 256 + int(segment[16:], 16)
 
 
+def position(segment):
+    """Order segments by timeline first. A recovery starts a new timeline that repeats numbers."""
+    return int(segment[:8], 16), number(segment)
+
+
 def segment_name(timeline, index):
     return f"{timeline:08X}{index // 256:08X}{index % 256:08X}"
 
@@ -165,6 +170,9 @@ def verify_chain(names, base):
 def ship(args):
     """Store the spool. Publish the status only when recovery is possible."""
     shipped = 0
+    # Read the receipt before the spool. A base that ends during this shipment then waits for the next one.
+    receipt = args.status / "pitr-base.json"
+    base = json.loads(receipt.read_bytes()) if receipt.is_file() else None
     waiting = sorted(args.spool.iterdir())
     for path in waiting:
         if re.fullmatch(SEGMENT, path.name):
@@ -180,10 +188,8 @@ def ship(args):
     require_space(args)
     if live["late"]:
         raise ValueError(f"PostgreSQL cannot archive {live['late']} WAL files. Read the database log")
-    receipt = args.status / "pitr-base.json"
-    if not receipt.is_file():
+    if base is None:
         raise ValueError("No base backup exists. Take a base backup")
-    base = json.loads(receipt.read_bytes())
     name = re.fullmatch(OBJECT, base["archive"])[1]
     if base["systemId"] != live["system"] or int(re.fullmatch(BASE, name)[2][:8], 16) != live["timeline"]:
         raise ValueError("The database cluster or timeline changed. Take a new base backup")
@@ -275,14 +281,18 @@ def expire(args):
     if not outside:
         return
     oldest = outside[-1]
-    first = number(re.fullmatch(BASE, oldest)[2])
+    first = min(position(re.fullmatch(BASE, name)[2]) for name in bases if name >= oldest)
     for file, name in files.items():
-        if name in bases and name < oldest or re.fullmatch(SEGMENT, name) and number(name) < first:
+        if name in bases and name < oldest or re.fullmatch(SEGMENT, name) and position(name) < first:
             (store / file).unlink()
 
 
 def select(names, target):
-    """Choose the last base before the target and the WAL up to the next base. No target means the latest state."""
+    """Choose the last base before the target and the WAL up to the next base. No target means the latest state.
+
+    The recovery stays on the timeline of that base. A later timeline comes from another recovery.
+    PostgreSQL reads every history file, so the new timeline gets an unused number.
+    """
     target = target or utc_now()
     files = stored(names)
     bases = sorted((name, file) for file, name in files.items() if re.fullmatch(BASE, name))
@@ -290,12 +300,14 @@ def select(names, target):
     if not before:
         raise ValueError("No base backup is older than the selected time")
     name, file = before[-1]
-    first = number(re.fullmatch(BASE, name)[2])
+    timeline, first = position(re.fullmatch(BASE, name)[2])
     # PostgreSQL needs a commit after the target to stop. A base that started later supplies the limit.
-    after = [number(re.fullmatch(BASE, entry[0])[3]) for entry in bases if finished(entry[0]) > target + BASE_LIMIT]
-    last = after[0] if after else None
-    wal = sorted(file for file, name in files.items() if re.fullmatch(HISTORY, name)
-                 or re.fullmatch(SEGMENT, name) and first <= number(name) and (last is None or number(name) <= last))
+    ends = [position(re.fullmatch(BASE, entry[0])[3]) for entry in bases if finished(entry[0]) > target + BASE_LIMIT]
+    last = next((index for line, index in ends if line == timeline), None)
+    wal = sorted(file for file, name in files.items()
+                 if re.fullmatch(HISTORY, name)
+                 or re.fullmatch(SEGMENT, name) and int(name[:8], 16) == timeline
+                 and first <= number(name) and (last is None or number(name) <= last))
     return file, wal
 
 
@@ -350,10 +362,11 @@ def prepare(args):
             raise ValueError(f"Two different copies exist for {name}")
         os.replace(plain.name, segments / name)
     with (incoming / "postgresql.auto.conf").open("a", encoding="utf-8", newline="\n") as config:
-        config.write("restore_command = 'cp ../restore-wal/%f \"%p\"'\n")
-        if args.target:
-            config.write(f"recovery_target_time = '{args.target.astimezone(timezone.utc).isoformat(sep=' ')}'\n"
-                         "recovery_target_action = 'promote'\n")
+        # The base can contain the settings of an earlier recovery. Replace each one.
+        until = args.target.astimezone(timezone.utc).isoformat(sep=" ") if args.target else ""
+        config.write("restore_command = 'cp ../restore-wal/%f \"%p\"'\n"
+                     "recovery_target_timeline = 'current'\n"
+                     f"recovery_target_time = '{until}'\nrecovery_target_action = 'promote'\n")
     (incoming / "recovery.signal").touch(mode=0o600)
     incoming.rename(major / "docker")
     print(f"Prepared {major / 'docker'} from {selected} and {len(wal)} WAL files")

@@ -189,6 +189,9 @@ func (w *World) releaseGroundItemToPublic(ground *GroundItem, now time.Time, pla
 		delete(w.pendingPublicGroundReleases, ground.ID)
 		w.expireWaterGroundReward(ground.waterRewardRuntime)
 		w.unregisterGroundItem(ground)
+		if w.forgetGroundDrop(ground.Item.UID) {
+			w.recordGroundExpiry([]string{ground.Item.UID})
+		}
 		return true
 	}
 	x, y, ok := w.findGroundPlacementCell(ground.X, ground.Y, "", ground.Item.Index)

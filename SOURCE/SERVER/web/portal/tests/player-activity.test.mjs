@@ -70,10 +70,13 @@ test('Relations stay context and show the shared network', async () => {
   f.element('activity-rows').children[0].children[5].children[0].handlers.click();
   assert.equal(f.calls[1], '/staff/activity/bot0001/relations');
   f.answers[1].resolve({ version: 1, asOf: '2026-12-22T10:00:00Z', account: 'bot0001', sameNetwork: ['mule'], truncated: false,
-    partners: [{ account: 'mule', exchanges: 3, itemsIn: 0, itemsOut: 12, goldIn: 0, goldOut: 5000, lastAt: '2026-12-22T09:00:00Z', sameNetwork: true }] });
+    recentNetwork: [{ account: 'offline1', lastAt: '2026-12-20T10:00:00Z' }],
+    partners: [{ account: 'mule', exchanges: 3, itemsIn: 0, itemsOut: 12, goldIn: 0, goldOut: 5000, lastAt: '2026-12-22T09:00:00Z', sameNetwork: true },
+      { account: 'offline1', exchanges: 1, itemsIn: 1, itemsOut: 0, goldIn: 0, goldOut: 0, lastAt: '2026-12-20T09:00:00Z', sameNetwork: false }] });
   await flush();
   assert.match(words(f.element('activity-relations-rows')), /mule.*Same network now.*0 \/ 12.*0 \/ 5,000/);
-  assert.match(f.element('activity-relations-status').textContent, /mule.*does not change the score/);
+  assert.match(words(f.element('activity-relations-rows')), /offline1.*Same address before/);
+  assert.match(f.element('activity-relations-status').textContent, /now: mule.*last 30 days: offline1 \(.*does not change the score/);
 });
 
 test('A sign-out discards older answers and an error is shown', async () => {

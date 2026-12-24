@@ -64,6 +64,7 @@ type Config struct {
 	ActivityRelations     control.ActivityRelationsStore
 	Metrics               func() control.RuntimeReading
 	AccountHistory        control.AccountHistoryStore
+	PasswordLinks         control.PasswordLinkStore
 	Storage               StorageReader
 	ItemName              func(uint16) string
 	Logs                  LogReader
@@ -212,6 +213,7 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("GET /api/v1/staff/world/instances", h.worldInstances)
 	h.mux.HandleFunc("GET /api/v1/staff/accounts/{account}/notes", h.accountNotes)
 	h.mux.HandleFunc("POST /api/v1/staff/accounts/{account}/notes", h.accountNotes)
+	h.mux.HandleFunc("POST /api/v1/staff/accounts/{account}/password-link", h.createPasswordLink)
 	if h.cfg.ChannelStatus != nil {
 		h.mux.Handle("GET /api/v1/channel-status", h.cfg.ChannelStatus)
 	}
@@ -876,18 +878,26 @@ func (h *Handler) accountDirectory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) audit(r *http.Request, action, actor, result string, attrs ...any) {
+	entry := h.auditEntry(r, action, actor, result, attrs...)
+	h.logAudit(entry, attrs...)
+	h.persistAudit(entry)
+}
+
+func (h *Handler) auditEntry(r *http.Request, action, actor, result string, attrs ...any) control.AuditEntry {
 	requestID, _ := r.Context().Value(requestIDContextKey{}).(string)
-	clientIP := h.peer(r)
+	return control.AuditEntry{Actor: actor, Action: action, Result: result, RequestID: requestID,
+		ClientIP: h.peer(r), Method: r.Method, Path: r.URL.Path, Details: auditDetails(attrs)}
+}
+
+func (h *Handler) logAudit(entry control.AuditEntry, attrs ...any) {
 	base := []any{
-		"action", action,
-		"actor", actor,
-		"result", result,
-		"request_id", requestID,
-		"client_ip", clientIP,
-		"method", r.Method,
-		"path", r.URL.Path,
+		"action", entry.Action,
+		"actor", entry.Actor,
+		"result", entry.Result,
+		"request_id", entry.RequestID,
+		"client_ip", entry.ClientIP,
+		"method", entry.Method,
+		"path", entry.Path,
 	}
 	h.cfg.Audit.Info("web_admin", append(base, attrs...)...)
-	h.persistAudit(control.AuditEntry{Actor: actor, Action: action, Result: result, RequestID: requestID,
-		ClientIP: clientIP, Method: r.Method, Path: r.URL.Path, Details: auditDetails(attrs)})
 }

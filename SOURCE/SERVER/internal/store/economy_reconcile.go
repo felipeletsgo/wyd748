@@ -205,18 +205,35 @@ type economyAudit struct {
 	report *EconomyAuditReport
 	// rowless maps a payload UID without an item row to its first account.
 	rowless map[[16]byte]string
+	listed  map[[2]string]int
+}
+
+// lists limits the rows of each kind and of each account in it. One account
+// with many findings must not hide the others.
+func (r *economyAudit) lists(kind, account string) bool {
+	const accountRows = 5
+	if r.listed == nil {
+		r.listed = make(map[[2]string]int)
+	}
+	all, own := [2]string{kind}, [2]string{kind, "account " + account}
+	if r.listed[all] >= r.cfg.MaxRows || r.listed[own] >= accountRows {
+		return false
+	}
+	r.listed[all]++
+	r.listed[own]++
+	return true
 }
 
 func (r *economyAudit) differs(difference EconomyDifference) {
 	r.report.DifferenceTotal++
-	if len(r.report.Differences) < r.cfg.MaxRows {
+	if r.lists(difference.Kind, difference.Account) {
 		r.report.Differences = append(r.report.Differences, difference)
 	}
 }
 
 func (r *economyAudit) grows(growth EconomyGrowth) {
 	r.report.GrowthTotal++
-	if len(r.report.Growth) < r.cfg.MaxRows {
+	if r.lists(growth.Kind, growth.Account) {
 		r.report.Growth = append(r.report.Growth, growth)
 	}
 }

@@ -12,6 +12,7 @@ import { setupNPCEditor } from './npc-editor';
 import { setupPlayerModeration } from './player-moderation';
 import { setupPlayerTeleport } from './player-teleport';
 import { setupSanctions } from './sanctions';
+import { setupPasswordLink } from './password-link';
 import { setupStaffNotices } from './staff-notices';
 import { setupMaintenance } from './maintenance';
 import { setupAuditLog } from './audit-log';
@@ -124,6 +125,8 @@ const messages: Record<string, string> = {
   premium_unavailable: 'The premium shop requires the panel integrated with tm.exe and PostgreSQL.',
   npc_unavailable: 'NPC editing requires the panel integrated with tm.exe and PostgreSQL.',
   unknown_account: 'Account not found.',
+  staff_target: 'This account belongs to a staff member. The panel cannot create a link for it.',
+  recovery_unavailable: 'Could not create the password link. Please try again.',
   invalid_account: 'Invalid account name.',
   invalid_id: 'Invalid record identifier. Reload the list.',
   sanctions_unavailable: 'Sanctions require the panel integrated with tm.exe and PostgreSQL.',
@@ -196,6 +199,7 @@ const moderationPanel = setupPlayerModeration(api, explain);
 const teleportPanel = setupPlayerTeleport(api, explain);
 const accountPanel = setupAccountPage(api, explain);
 const sanctionsPanel = setupSanctions(api, explain, account => { selectAccount(account, { scrollTo: 'sanctions' }); });
+const passwordLinkPanel = setupPasswordLink(api, explain);
 const noticesPanel = setupStaffNotices(api, explain);
 const maintenancePanel = setupMaintenance(api, explain);
 const auditPanel = setupAuditLog(api, explain);
@@ -355,7 +359,7 @@ function resetSnapshot(clearLogin = false) {
   for (const panel of [
     globalDropPanel, quizPanel, bossesPanel, pvpDoorPanel, recoveryPanel, oxEventPanel,
     colosseumPanel, premiumPanel, npcEditorPanel, moderationPanel, teleportPanel, sanctionsPanel,
-    noticesPanel, maintenancePanel, auditPanel, economyPanel, activityPanel, runtimePanel, accountPanel, storagePanel,
+    passwordLinkPanel, noticesPanel, maintenancePanel, auditPanel, economyPanel, activityPanel, runtimePanel, accountPanel, storagePanel,
     logsPanel, worldPanel, instancesPanel, contentPanel,
   ]) {
     try { panel.reset(); } catch { /* isolate one panel reset failure */ }

@@ -188,7 +188,7 @@ Without the profile, the stack starts without `payment.env` and the payment rout
 
 Prepare these items before you enable it:
 
-1. Activate a game release with schema 26 and `wyd-payment-api`.
+1. Activate a game release with schema 27 and `wyd-payment-api`.
 2. Install the matching deployment files at `/srv/wyd-go/deployment/`. Compose 2.24 or later is necessary.
 3. Check that UID 10051 is free on the host.
 4. Write `/srv/wyd-go/compose/config/payment-packages.json` with mode 0644.
@@ -264,6 +264,7 @@ Public guild profiles resolve relationships in the validated snapshot without a 
 News numbers use positive safe decimal integers. Dates must round-trip through UTC. Categories use the same plain-text check as titles.
 
 Static Astro routes include `/`, `/register/`, `/player/`, `/ranking/`,
+`/forgot-password/`, `/new-password/`, `/donate/`, `/guilds/`, `/guild-profile/`,
 `/download/`, `/play/` and its guides, `/news/` and its articles,
 `/changelog/`, `/roadmap/`, and `/client-manifest.json`.
 The public and player HTML routes also have Brazilian Portuguese pages under `/pt/`.
@@ -290,7 +291,7 @@ which listens only on `127.0.0.1:8082` (`web_admin_origin`,
 once in root-only `/srv/wyd-go/compose/private/channel1.env`
 (`admin_access_pin_env`); capabilities come from the versioned
 `tools/deployment/vps/staff.json`, installed as `/srv/wyd-go/compose/config/staff.json`
-(at most 9 entries per account). Sessions use a `__Host-` Secure cookie, CSRF
+(at most 32 capabilities per account). Sessions use a `__Host-` Secure cookie, CSRF
 tokens and exact Host/Origin checks; cross-origin POSTs are rejected. Serve
 launcher patches and guild files under `/patch/` over HTTPS. The HTTP listener
 redirects all paths to the official HTTPS host with status 308.
@@ -313,6 +314,10 @@ registration does not require the staff PIN.
 | GET `/api/player/v1/sessions` | Authenticated cookie; own active website sessions, independent display IDs and timestamps |
 | POST `/api/player/v1/sessions/revoke` | Authenticated cookie and CSRF; revoke one owned display ID, 404 for unknown or another account's ID |
 | POST `/api/player/v1/sessions/revoke-all` | Authenticated cookie and CSRF; revoke all current website sessions of this account, including this session |
+| POST `/api/player/v1/password` | Authenticated cookie, CSRF and current password; change the password and end the other website sessions |
+| POST `/api/player/v1/password-reset` | CSRF session and Turnstile token; equal answer for known and unknown addresses |
+| POST `/api/player/v1/password-reset/complete` | CSRF session and single-use link; change the password and end all website sessions |
+| GET, POST `/api/player/v1/orders` | Authenticated cookie, and CSRF for POST; list or request [Donate orders](../protocol/donate-payments.md) of the own account |
 | GET `/api/player/v1/ranking` | Public, at most 100 persisted characters, cached for 30 seconds |
 | GET `/healthz` | Process health |
 | GET `/readyz` | One-second database reachability check |
@@ -320,8 +325,10 @@ registration does not require the staff PIN.
 Registration accepts 4–12 ASCII letters/digits for the account name and 8–10
 printable ASCII password characters without spaces. The legacy wire limits
 are explicit UI constraints, not a claim that short passwords are ideal.
-Use a unique password. There is no email verification, recovery, payment,
-account editing, staff permission, or gameplay mutation in this API.
+Use a unique password. The email address is optional and not verified. It only receives
+[password links](website-feature-status.md#password-recovery). An order request changes no balance:
+the separate [payment process](../protocol/donate-payments.md) settles it.
+This API has no staff permission or gameplay mutation.
 
 Profiles expose username, saved premium balance, account creation and last
 persisted timestamps, and character slot/name/class, internal zero-based level
@@ -1040,7 +1047,7 @@ SELECT max(updated_at) FROM accounts;
 SELECT (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM characters) AS characters,
        (SELECT count(*) FROM item_instances) AS items;
 SELECT sum(value::text::numeric) AS gold
-FROM accounts, jsonb_path_query(payload, 'strict $.**.gold') AS value;
+FROM accounts, jsonb_path_query(payload, 'strict $.** ? (@.type() == "object").keyvalue() ? (@.key == "gold" || @.key == "cargoGold").value') AS value;
 SELECT count(*), sum(delta) FROM donate_ledger;
 SQL
 ```
@@ -1066,18 +1073,39 @@ dc up -d --no-deps --pull never --wait database
 ```
 
 The restored roles keep their old passwords. If `private/` has new passwords, set them before starting the channels.
-Use `\password wyd_game` and `\password wyd_player` in `psql` as `postgres`.
+Use `\password wyd_game`, `\password wyd_player` and `\password wyd_payment` in `psql` as `postgres`.
 The restored database starts a new timeline. Enable recovery on this host and take a base backup before players connect.
 
 **AUTOMATED TESTED.** On 2026-12-22, `test_backup_pitr.py` restored a selected time and the latest state on Windows.
 It used PostgreSQL 16.16, age 1.2.1 and a simulated bucket. A missing segment stopped the recovery.
-CI repeats this test on Linux with PostgreSQL 18. That run, a real bucket and the VPS remain unverified.
+On 2026-12-23, `archive-wal.sh` archived segments and applied its disk guard in a real PostgreSQL 18.7 container.
+CI repeats the recovery test on Linux with PostgreSQL 18. That run, a real bucket and the VPS remain unverified.
 
 ### Database restore rehearsal
 
 Select a recent authorized archive and its same-name `.manifest.json` sidecar.
 Keep the approved backup receipt separate from the archive and manifest.
 Use `status.json` saved at capture, or the `.recovered.json` receipt saved during independent recovery.
+
+Use the Compose procedure for the active deployment. Run it from the deployment folder of the release.
+Use the image digest of the production `database` service.
+
+```sh
+sudo bash compose/test-backup.sh "$postgres_image_digest" "$archive" "$backup_receipt"
+```
+
+[`test-backup.sh`](../../tools/deployment/vps/compose/test-backup.sh) starts a disposable PostgreSQL container without a network.
+It checks both digests, restores the archive and compares each table with the source snapshot.
+Each public table must belong to `wyd_game`. The script removes the container and writes `restore.json`.
+A failure leaves `restore.pending` and keeps the last success. The production database is not opened.
+
+**AUTOMATED TESTED.** On 2026-12-23, `test_backup_pg_restore.py` passed on Windows with PostgreSQL 16 and simulated Docker commands.
+It also refused a changed archive.
+The same day, the script restored a schema 27 archive in a real PostgreSQL 18.7 container on Docker Desktop. The VPS remains unverified.
+
+#### Native layout rehearsal
+
+This procedure applies only to the retired native layout with PostgreSQL on port 5433.
 Use the reviewed release verifier before running the staged script.
 On the isolated Linux staging host, run the rehearsal with the independent full release approval.
 

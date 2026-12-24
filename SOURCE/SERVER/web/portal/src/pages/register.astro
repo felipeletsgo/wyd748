@@ -12,6 +12,8 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAA
       <label for="reg-username">{t("Account")}</label><input id="reg-username" name="username" autocomplete="username" required minlength="4" maxlength="12" pattern="[A-Za-z0-9]{4,12}" spellcheck="false" title={t("4 to 12 letters or digits")} />
       <label for="reg-password">{t("Password")}</label><input id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="10" pattern="[!-~]{8,10}" title={t("8 to 10 characters, no spaces")} />
       <label for="reg-confirm">{t("Confirm")}</label><input id="reg-confirm" name="passwordConfirmation" type="password" autocomplete="new-password" required minlength="8" maxlength="10" />
+      <label for="reg-email">{t("Email (optional)")}</label><input id="reg-email" name="email" type="email" autocomplete="email" maxlength="254" aria-describedby="reg-email-help" />
+      <p class="muted form-help" id="reg-email-help">{t("We use this address only to recover your password. Check it: the website cannot change it later.")}</p>
       <div id="registration-challenge" data-sitekey={turnstileSiteKey}></div>
       <noscript>{t("JavaScript and human verification are required to create an account.")}</noscript>
       <div class="actions"><button class="button" type="submit" disabled>{t("Create")}</button></div>

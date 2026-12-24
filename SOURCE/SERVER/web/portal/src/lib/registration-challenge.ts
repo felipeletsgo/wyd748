@@ -18,7 +18,7 @@ export class RegistrationChallenge {
     const sitekey = this.container.dataset.sitekey;
     if (!sitekey) throw new Error(t("Human verification is not configured."));
     const action = this.container.dataset.action ?? 'register';
-    if (!['register', 'login', 'staff_login'].includes(action)) throw new Error(t("Invalid verification action."));
+    if (!['register', 'login', 'staff_login', 'password_reset'].includes(action)) throw new Error(t("Invalid verification action."));
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       let settled = false;

@@ -60,6 +60,19 @@ func TestPasswordFunctionInUpgradedAndNewDatabases(t *testing.T) {
 		t.Fatalf("definitions differ:\nupgraded %s\nnew      %s", a, b)
 	}
 
+	// Every other function must also be equal in both databases.
+	functions := func(ctx context.Context, pool *pgxpool.Pool) (all []string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT array_agg(replace(pg_get_functiondef(p.oid), quote_ident(current_schema()) || '.', '') || COALESCE(p.proacl::text,'default') ORDER BY p.proname)
+			FROM pg_proc p WHERE p.pronamespace = current_schema()::regnamespace AND p.proname LIKE 'wyd%'`).Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	if a, b := functions(ctx, upgraded), functions(freshCtx, fresh); len(a) != 6 || !reflect.DeepEqual(a, b) {
+		t.Fatalf("functions differ: upgraded %d, new %d", len(a), len(b))
+	}
+
 	row := func() (payload map[string]any, version int64, saved string) {
 		t.Helper()
 		var raw []byte

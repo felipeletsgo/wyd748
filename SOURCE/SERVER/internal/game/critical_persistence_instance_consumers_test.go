@@ -28,6 +28,7 @@ func TestCriticalInstanceConsumersRestoreBeforeAdmission(t *testing.T) {
 				w.itemInstances[inst.RuntimeID] = inst
 				claimCriticalTestPlayers(t, w, leader, member)
 				for _, p := range []*Player{leader, member} {
+					p.X++ // a step does not change the stored position of the character
 					w.indexPlayerCharacter(p)
 					w.updatePlayerSpatial(p)
 				}

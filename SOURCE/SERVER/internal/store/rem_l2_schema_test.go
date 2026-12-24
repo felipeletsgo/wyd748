@@ -32,7 +32,7 @@ func TestRemL2SchemaDerivesCanonicalContract(t *testing.T) {
 		"game_processes", "account_leases",
 		"channel_tickets", "channel_messages",
 		"game_maintenance", "game_maintenance_operations", "game_events",
-		"payment_orders", "payment_events",
+		"payment_orders", "payment_events", "account_emails", "password_resets",
 	}
 	if len(contract.Tables) != len(wantTables) {
 		t.Fatalf("derived %d tables, want %d", len(contract.Tables), len(wantTables))
@@ -615,9 +615,9 @@ func TestRemL2SchemaApplyTxValidatesFreshAndInstalledWithoutRowChanges(t *testin
 		if tx.catalogQueries != 5 {
 			t.Fatalf("fresh install ran %d catalog queries, want 5", tx.catalogQueries)
 		}
-		// Lock, canonical DDL, password function, payment order function and version row.
-		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+3 {
-			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+3)
+		// Lock, canonical DDL, password function, payment order function, email functions and version row.
+		if len(tx.execs) != 1+len(postgresCanonicalSchemaDDLs)+4 {
+			t.Fatalf("fresh install executed %d statements, want %d", len(tx.execs), 1+len(postgresCanonicalSchemaDDLs)+4)
 		}
 	})
 
