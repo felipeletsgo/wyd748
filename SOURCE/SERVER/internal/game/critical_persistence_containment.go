@@ -109,6 +109,16 @@ func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
 		queue.failedAccounts = make(map[string]uint64)
 		queue.failedCharacters = make(map[string]uint64)
 	}
+	if pending.leavesRooms {
+		// The player stays in the rooms until the account outcome is known.
+		// Other members can continue.
+		for _, name := range pending.instanceKeys {
+			if queue.instanceKeys[name] == id {
+				delete(queue.instanceKeys, name)
+			}
+		}
+		pending.instanceKeys = nil
+	}
 	keys := make(map[string]bool, len(pending.keys))
 	for _, key := range pending.keys {
 		keys[key] = true

@@ -40,8 +40,8 @@ export class PasswordChange {
     } catch (error) {
       if (revision !== this.revision || identity !== this.identity()) return;
       // Without an answer from the API, the change can still be complete.
-      const code = (error as { status?: number }).status;
-      const answered = code !== undefined && (code < 500 || code === 503);
+      const { status: code, answered: fromApi } = error as { status?: number; answered?: boolean };
+      const answered = fromApi !== false && code !== undefined && (code < 500 || code === 503);
       this.report(answered ? (error as Error).message
         : t("Password change not confirmed; sign in with the new password, or with the previous one if it fails"), true);
     } finally {

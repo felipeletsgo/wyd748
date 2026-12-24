@@ -80,33 +80,34 @@ type rate struct {
 	Count int
 }
 type Handler struct {
-	cfg               Config
-	host, cookie      string
-	mux               *http.ServeMux
-	mu                sync.Mutex
-	sessions          map[[32]byte]session
-	rates             map[string]rate
-	nextRateSweep     time.Time
-	slots             chan struct{}
-	loginVerifySlots  chan struct{}
-	registrationSlots chan struct{}
-	registrationLimit registrationLimiter
-	passwordChanges   atomic.Uint64
-	recoverySlots     chan struct{}
-	recoveries        sync.WaitGroup
-	recoveryRetries   []time.Duration // wait before each new attempt to send
-	now               func() time.Time
-	rankMu            sync.Mutex
-	rank              []Character
-	rankAt            time.Time
-	rankFailed        bool
-	rankFlight        chan struct{}
-	markMu            sync.RWMutex
-	guildMu           sync.Mutex
-	guildSnapshot     PublicGuildSnapshot
-	guildAt           time.Time
-	guildError        error
-	guildFlight       chan struct{}
+	cfg                 Config
+	host, cookie        string
+	mux                 *http.ServeMux
+	mu                  sync.Mutex
+	sessions            map[[32]byte]session
+	rates               map[string]rate
+	nextRateSweep       time.Time
+	slots               chan struct{}
+	loginVerifySlots    chan struct{}
+	registrationSlots   chan struct{}
+	registrationLimit   registrationLimiter
+	passwordChanges     atomic.Uint64
+	recoverySlots       chan struct{}
+	recoveryVerifySlots chan struct{}
+	recoveries          sync.WaitGroup
+	recoveryRetries     []time.Duration // wait before each new attempt to send
+	now                 func() time.Time
+	rankMu              sync.Mutex
+	rank                []Character
+	rankAt              time.Time
+	rankFailed          bool
+	rankFlight          chan struct{}
+	markMu              sync.RWMutex
+	guildMu             sync.Mutex
+	guildSnapshot       PublicGuildSnapshot
+	guildAt             time.Time
+	guildError          error
+	guildFlight         chan struct{}
 }
 
 func New(cfg Config) (*Handler, error) {
@@ -122,7 +123,7 @@ func New(cfg Config) (*Handler, error) {
 	} else if u.Scheme != "https" {
 		return nil, errors.New("portal: HTTPS origin is required")
 	}
-	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), loginVerifySlots: make(chan struct{}, 8), registrationSlots: make(chan struct{}, 1), recoverySlots: make(chan struct{}, 16), recoveryRetries: []time.Duration{5 * time.Second, 20 * time.Second}, now: time.Now}
+	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), loginVerifySlots: make(chan struct{}, 8), registrationSlots: make(chan struct{}, 1), recoverySlots: make(chan struct{}, 16), recoveryVerifySlots: make(chan struct{}, 8), recoveryRetries: []time.Duration{5 * time.Second, 20 * time.Second}, now: time.Now}
 	if cfg.DevHTTP {
 		h.cookie = "wyd_player_local"
 	}

@@ -30,6 +30,7 @@ type memoryMailer struct {
 	messages []sentMessage
 	failures int
 	attempts int
+	refused  bool
 	hold     chan struct{}
 }
 
@@ -42,6 +43,9 @@ func (m *memoryMailer) Send(_ context.Context, to, subject, body string) error {
 	m.attempts++
 	if m.failures > 0 {
 		m.failures--
+		if m.refused {
+			return fmt.Errorf("email recipient %w with code 550", errEmailRefused)
+		}
 		return errors.New("email connection failed")
 	}
 	m.messages = append(m.messages, sentMessage{to, subject, body})
@@ -389,8 +393,19 @@ func TestRecoveryFailures(t *testing.T) {
 		t.Fatalf("attempts=%d log=%s", mailer.attempts, text)
 	}
 	b.fail = ErrPasswordUnconfirmed
+	h.mu.Lock()
+	h.sessions[[32]byte{9}] = session{Account: "Player1", ID: "old", Expires: h.now().Add(time.Hour), Idle: h.now().Add(time.Hour)}
+	h.mu.Unlock()
+	changes := h.passwordChanges.Load()
 	if w := useReset(t, h, strings.Repeat("ab", 32), "Changed99", "Changed99"); w.Code != 503 || !strings.Contains(w.Body.String(), "not confirmed") {
 		t.Fatal(w.Code, w.Body.String())
+	}
+	// The password can be new. An open session and a concurrent sign-in must end.
+	h.mu.Lock()
+	_, open := h.sessions[[32]byte{9}]
+	h.mu.Unlock()
+	if text := records(); open || h.passwordChanges.Load() == changes || !strings.Contains(text, "account=Player1 outcome=unconfirmed") {
+		t.Fatalf("open=%v log: %s", open, text)
 	}
 	b.broken = errors.New("private-db-secret")
 	if w := useReset(t, h, strings.Repeat("ab", 32), "Changed99", "Changed99"); w.Code != 503 || strings.Contains(w.Body.String(), "private") {
@@ -399,6 +414,34 @@ func TestRecoveryFailures(t *testing.T) {
 	askReset(t, h, "one@example.com", "en")
 	if text := records(); strings.Contains(text, "private-db-secret") || !strings.Contains(text, "reason=database") {
 		t.Fatalf("log: %s", text)
+	}
+}
+
+func TestRecoveryStopsAfterAPermanentRefusal(t *testing.T) {
+	h, _, mailer, records := recoveryHandler(t)
+	mailer.failures, mailer.refused = 99, true
+	if w := askReset(t, h, "one@example.com", "en"); w.Code != 202 {
+		t.Fatal(w.Code)
+	}
+	if text := records(); mailer.attempts != 1 || !strings.Contains(text, "refused with code 550") {
+		t.Fatalf("attempts=%d log=%s", mailer.attempts, text)
+	}
+}
+
+func TestRecoveryLimitsSimultaneousVerifications(t *testing.T) {
+	h, _, mailer, records := recoveryHandler(t)
+	for range cap(h.recoveryVerifySlots) {
+		h.recoveryVerifySlots <- struct{}{}
+	}
+	if w := askReset(t, h, "one@example.com", "en"); w.Code != 503 || !strings.Contains(w.Body.String(), "busy") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	<-h.recoveryVerifySlots
+	if w := askReset(t, h, "one@example.com", "en"); w.Code != 202 {
+		t.Fatal(w.Code)
+	}
+	if records(); mailer.attempts != 1 || len(h.recoveryVerifySlots) != cap(h.recoveryVerifySlots)-1 {
+		t.Fatal("the slot did not return", mailer.attempts)
 	}
 }
 

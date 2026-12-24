@@ -882,7 +882,7 @@ The metrics are `postgres_economy_events_total`, `postgres_economy_unknown_reaso
 | Column | Content |
 | --- | --- |
 | `id`, `created_at` | Order and database time |
-| `operation_id`, `ordinal` | One committed store write and the position of the event in it; unique together |
+| `operation_id`, `ordinal` | One committed store write and the position of the event in it. A cut can leave gaps in the positions |
 | `channel` | Channel that submitted the write; 0 for a tool |
 | `reason`, `detail` | Closed reason and the short label of the operation, for example the recipe or the NPC service |
 | `kind` | What happened to the item or the gold |
@@ -904,7 +904,7 @@ The metrics are `postgres_economy_events_total`, `postgres_economy_unknown_reaso
 | `ground_expiry`, `ground_lost` | A dropped object expired, or its channel process ended; `delta` is 0 |
 | `attributes` | Refinement, effects, deadline, mount level or mount lives changed; `delta` is 0 |
 | `gold` | The total gold of the account changed |
-| `opening` | Balance at the start of the history or at a retention cut |
+| `opening` | Balance at the start of the history |
 
 These rules hold for each account:
 
@@ -912,6 +912,8 @@ These rules hold for each account:
 - The sum of the `gold` events equals the gold of all characters, sealed characters and Cargo.
 - Each `balance_after` equals the previous balance of that instance or account plus `delta`.
 - All split, merge and transfer events of one operation sum to zero.
+
+The first two sums always include the [totals](#economy-history-retention). The last two rules hold only where the cut removed no event.
 
 A new stack is a split only if its source still exists. A replaced identity is a `destroy` and a `create`.
 
@@ -972,7 +974,8 @@ The comparison uses the stored state, so a second application of the same accoun
 A new attempt after a certified rejection has a new operation ID.
 
 **Protection.** `wyd_game` owns the database and applies the schema. `REVOKE` does not stop an owner.
-The first version therefore prevents accidents only: no code path contains an UPDATE or DELETE of this table.
+The first version therefore prevents accidents only. No code path contains an UPDATE of this table.
+Only the history cut contains a DELETE, and it adds the sum of each removed event in the same transaction.
 The off-host backups are the independent copy.
 Stronger protection needs an administrator step outside the game role:
 
@@ -983,11 +986,35 @@ Stronger protection needs an administrator step outside the game role:
 
 The owner of a database can still drop the database. Ownership by another role closes that path too.
 
-**Retention.** The 365-day rule of `staff_audit` does not apply. Delete nothing before the LP-14 measurement.
-Then keep `consumable` quantity events for 90 days and all other events for at least 365 days.
-A cut removes old events and adds one `opening` event with their sum, in one transaction.
-The balance rules then stay valid. A plain delete by date is not allowed.
-Do not partition the table before a measurement needs it.
+<a id="economy-history-retention"></a>
+**Retention.** The owner selected these times on 2026-12-24. Schema v28 adds the two tables that they need.
+An item that no longer exists becomes a daily sum. An item that exists keeps its first record, its owners and its attribute changes.
+[`economy_cut.go`](../../SOURCE/SERVER/internal/store/economy_cut.go) has the exact rules.
+
+| Record | Detail |
+| --- | --- |
+| Gold from `kill`, `shop_sale`, `shop_purchase`, `npc_service` and `consumable` | 2 days |
+| Units that a player consumed | 2 days |
+| Ended item with one owner and only ordinary reasons, which gave no units to another item | 2 days |
+| All other gold, and every other ended item | 30 days |
+| Splits, merges and unit changes of an item that exists | 30 days |
+| Drop and pickup of an item that exists, by one account. They go only after the next drop | 30 days |
+| First record, change of owner, transformation and attribute change of an item that exists | While the item exists. Its end then selects the 2 or the 30 days |
+| `opening` balance of gold | Always, one event for each old account |
+| Donate and payments | Always, in their own tables |
+
+- The ordinary reasons are `kill`, `discard`, `ground`, `consumable`, `shop_sale`, `shop_purchase`, `item_expiry`, `stack` and `registration`.
+  Every other reason, also a new one, uses 30 days.
+- A stack move that created units, two pickups without a drop between them, and an item with two ends also use 30 days.
+- An event that no earlier audit examined stays. The first audit after a stop continues where the last one ended, for at most 30 days.
+- `game_event_totals` has one row for each account, creation time of that account, UTC day, item, reason and kind.
+  After 90 days, the rows of a complete month become one row.
+- `game_event_cut` has one row with the last event that each rule examined. Each event is examined once by each rule.
+- The cut finds an item by its last event, so it also finds an item that ends after its first events were examined.
+- One transaction removes at most 5,000 examined events with their items, adds the sums and moves the position.
+- The cut runs only after an [economy audit](operations.md#history-cut) without a difference. A difference pauses it, and only an operator continues it.
+
+A plain delete by date is not allowed. Do not partition the table before a measurement needs it.
 
 **Account deletion.** The table has no foreign key, so its events remain.
 A later account with the same name starts with `registration` events. No production code deletes accounts now.
@@ -1000,8 +1027,11 @@ The capability `staff.economy.read` protects it. No tracked staff file grants it
 - Endpoint: `GET /api/v1/staff/economy/events`. Panel section: **Item and gold history**.
 - Select an account or an item UID in a result to continue the search from it.
 - A time search first finds the first and last `id` of the range with the time index.
-  On 1,000,000 generated rows, this reduced one search from 268 ms to 32 ms.
-- A dedicated panel database role needs SELECT on `game_events`. Without it, the search reports `economy_unavailable`.
+- `GET /api/v1/staff/economy/totals` pages the sums of one account, newest day first. The panel shows them in their own list.
+  They have no exact time and no item UID.
+- The relation view counts exchanges from the events. Most exchanges older than 30 days are not in it.
+- A dedicated panel database role needs SELECT on `game_events`, `game_event_totals` and `game_event_cut`.
+  Without it, the search reports `economy_unavailable`.
 
 **Estimated volume.** These values are assumptions, not measurements.
 
@@ -1011,6 +1041,9 @@ The capability `staff.economy.read` protects it. No tracked staff file grants it
 | 300 active players | About 48 events/s, or 170,000 rows/h |
 | Storage | About 360 bytes for each row with its indexes, or 60 MB/h |
 | Day at one third of that activity | About 0.5 GB |
+
+A [hunting run on 2026-12-24](../../.agents/research/launch-audit-2026-12-22.md#size-of-the-economy-history) gave a higher value.
+It projects about 2.4 GB each day for 300 players at one third of that activity.
 
 A gold reward occurs in one of 19 kills of a mob at level 50 or above. Other kills without a drop add no event.
 Each event accompanies an account write that already exists, so the number of transactions does not increase.

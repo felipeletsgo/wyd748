@@ -88,8 +88,7 @@ install -m 644 "$stage/config/wyd-game.service" "$stage/config/wyd-player.servic
 install -d -m 755 /var/lib/wyd-go-backup
 install -m 700 "$stage/config/backup.sh" /usr/local/sbin/wyd-backup
 install -D -m 700 "$stage/config/backup_recovery.py" /usr/local/lib/wyd-go/backup_recovery.py
-install -D -m 700 "$stage/config/backup_offsite.py" /usr/local/lib/wyd-go/backup_offsite.py
-install -D -m 700 "$stage/config/backup_rotation.py" /usr/local/lib/wyd-go/backup_rotation.py
+install -D -m 700 "$stage/config/backup_drive.py" /usr/local/lib/wyd-go/backup_drive.py
 source "$stage/config/release-services.sh"
 install_channel_tools
 units=(wyd-game)

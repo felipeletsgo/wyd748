@@ -138,6 +138,35 @@ CREATE TABLE password_resets (
 CREATE INDEX password_resets_account_idx ON password_resets(account_key);
 CREATE INDEX password_resets_expiry_idx ON password_resets(expires_at);
 ` + postgresAccountEmailFunctions,
+	// Version 28 adds the history cut. No query used the unique index, and its
+	// random values caused most of the write-ahead log of an item change.
+	27: `
+ALTER TABLE game_events DROP CONSTRAINT game_events_operation_id_ordinal_key;
+DROP INDEX game_events_time_idx;
+CREATE INDEX game_events_time_idx ON game_events(created_at);
+CREATE TABLE game_event_totals (
+    account_key    text NOT NULL,
+    account_since  timestamptz NOT NULL,
+    day            date NOT NULL,
+    item_index     integer NOT NULL,
+    reason         text NOT NULL,
+    kind           text NOT NULL,
+    events         bigint NOT NULL CHECK (events > 0),
+    delta          bigint NOT NULL,
+    first_at       timestamptz NOT NULL,
+    last_at        timestamptz NOT NULL,
+    PRIMARY KEY (account_key, account_since, day, item_index, reason, kind)
+);
+CREATE TABLE game_event_cut (
+    singleton      boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    short_id       bigint NOT NULL DEFAULT 0,
+    long_id        bigint NOT NULL DEFAULT 0,
+    removed        bigint NOT NULL DEFAULT 0,
+    monthly_before date NOT NULL DEFAULT '1970-01-01',
+    completed_at   timestamptz NOT NULL DEFAULT now(),
+    audited_at     timestamptz,
+    paused_at      timestamptz
+);`,
 }
 
 var errPostgresSchemaInUse = errors.New("store: a game process still uses the database; stop every channel before the schema upgrade")

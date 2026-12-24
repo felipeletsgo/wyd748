@@ -791,9 +791,9 @@ CREATE DATABASE wydgo OWNER wydgo;
 ```
 
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
-the game server installs schema v27 in an empty schema in one transaction.
+the game server installs schema v28 in an empty schema in one transaction.
 An advisory lock serializes startup of the two standalone channels. The server
-opens an installed v27 schema without changing its data. It changes v22 or a later version to v27 only
+opens an installed v28 schema without changing its data. It changes v22 or a later version to v28 only
 through the [authorized upgrade](#upgrade-an-installed-database). Newer versions,
 older versions and unversioned schemas with tables are rejected.
 
@@ -833,6 +833,7 @@ A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COOR
 | 25 | [Password function](website-feature-status.md#password-change) |
 | 26 | [Donate payments](../protocol/donate-payments.md) |
 | 27 | [Password recovery](website-feature-status.md#password-recovery) and the login address index |
+| 28 | [Economy history sums](staff-operations.md#economy-history-retention) and a new time index |
 
 An older server refuses a newer schema. To return, restore the backup and start the previous image together.
 Player changes after the upgrade are lost in that case.
@@ -1179,6 +1180,7 @@ records automated coverage and its limitations.
 
 `MODERNIZACAO_COMPATIVEL`. One server process compares the durable economy records on a schedule.
 It reads one database snapshot. It never changes an account or an item.
+After an audit without a history difference, the same process [shortens the history](#history-cut).
 [LP-05](../launch-plan.md#lp-05--reconciliation-and-alerts) owns this work.
 
 The audit uses its own database connection, which accepts only reads. The pool of the game does not supply it.
@@ -1188,16 +1190,18 @@ The first audit starts five minutes after the server.
 
 A local measurement on 2026-12-22 used PostgreSQL 16, 5,000 accounts and 1.5 million items.
 One audit took 24 seconds with 1.5 million events and 40 seconds with 6.5 million events. Half of that time is waiting.
-The development PC held the data in memory. The VPS is not measured, and the time increases with the history.
+The development PC held the data in memory. The VPS is not measured, and the time increases with the detailed history.
 
 Set these variables in the environment of both channels. In the Compose deployment, use `private/channel1.env` and `private/game.env`.
-A wrong value disables only its part and writes an `ERROR` line. Restart the channel to apply a change.
+A wrong value writes an `ERROR` line and sends `wrong_setting`, and the server uses the default. A wrong history time keeps the complete history. Restart the channel to apply a change.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `WYD_ECONOMY_AUDIT_INTERVAL` | `6h` | Time between audits. The minimum is `10m`; `0` disables the audit |
 | `WYD_ECONOMY_GOLD_PER_HOUR` | `0` | Report an account that creates more gold in one clock hour. `0` reports none |
 | `WYD_ECONOMY_UNEXPLAINED_UNITS` | `1` | Smallest item gain without a valid reason that the audit reports |
+| `WYD_ECONOMY_HISTORY_DAYS` | `2` | Detail of [ordinary records](staff-operations.md#economy-history-retention), from 2 to 30 days. `0` keeps the complete history |
+| `WYD_ECONOMY_HISTORY_MAX_GB` | `10` | Size of the history that sends an alert. `0` sends none |
 | `WYD_ALERT_WEBHOOK_URL` | Empty | One HTTPS address that receives the alerts. Empty disables alerts, but not the log |
 | `WYD_ALERT_LANGUAGE` | `en` | Language of the ntfy notifications: `en` or `pt` |
 
@@ -1214,6 +1218,7 @@ journalctl CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2
 ```
 
 `/debug/vars` shows `economy_audit_runs_total`, `economy_audit_findings_total`, `economy_audit_last` and `alerts_total`.
+For the cut, it shows `economy_cut_runs_total`, `economy_cut_removed_total` and `economy_history_bytes`.
 A `skipped` run is normal: the other channel is the runner.
 
 | Difference | Expected and actual value |
@@ -1248,6 +1253,28 @@ These states are not differences:
 The audit does not compare item locations. It does not find a change that a player already moved through a valid write.
 An offline edit of an account shows as a difference until the next game write, and then as growth.
 
+### History cut
+
+`MODERNIZACAO_COMPATIVEL`. The cut replaces old events by sums after each audit. The [retention rules](staff-operations.md#economy-history-retention) define them.
+It uses a second database connection and small transactions, and it waits as long as it works. It stops after 20 minutes and continues at the next audit.
+A stop of the process or of the database loses nothing, because the sums and the position move together.
+The table file does not become smaller. PostgreSQL uses the free space again for new events.
+
+Each run writes one line, for example `ECONOMY history cut removed=51200 size=3100MB duration=41s`.
+
+A history difference of any type pauses the cut, so the evidence stays. `payment` and `payment_review` do not pause it.
+The pause remains after a restart, and also when the difference disappears. It sends `economy_cut_stopped`.
+
+1. Read the `ECONOMY difference` lines and decide the case. Export the events that you need.
+2. Make sure that a new audit reports no history difference. Else, the next audit pauses the cut again.
+3. Continue the cut as the database owner. The next audit applies it.
+
+   ```sql
+   UPDATE game_event_cut SET paused_at = NULL;
+   ```
+
+`SELECT * FROM game_event_cut` shows the state. No row means that no cut ran.
+
 ### Phone notifications with ntfy
 
 The [ntfy](https://docs.ntfy.sh/) application receives the alerts on a phone. It needs no account.
@@ -1259,7 +1286,7 @@ The [ntfy](https://docs.ntfy.sh/) application receives the alerts on a phone. It
 
 Everyone who knows the topic can read and send messages. Keep the name out of Git, logs and public messages.
 A notification has a title, a first action, the counts and the alert name. It has no player data.
-`economy_difference`, `persistence_quarantine` and `database_unavailable` use the highest priority.
+`economy_difference`, `persistence_quarantine`, `database_unavailable` and `disk_low` use the highest priority.
 
 ### Alert messages
 
@@ -1281,6 +1308,10 @@ An audit lists at most 100 rows of each kind and five of each account. `total` c
 | `economy_difference` | Two durable records contradict each other | Read the `ECONOMY difference` lines. [Freeze](#freeze-one-account) an account with new gold, units or a second owner. Keep the evidence |
 | `economy_growth` | A gain has no valid reason, or it exceeds a limit | Read the `ECONOMY growth` lines and the history of the account. For `double_pickup`, freeze the accounts of both pickups |
 | `economy_audit_failed` | An audit stopped before its end | Read the cause in the log. For a timeout, check the database load and increase the interval |
+| `economy_cut_stopped` | A difference paused the history cut, it cannot use its table, or no cut was complete for 24 hours | Read the `ECONOMY history` lines. A [pause](#history-cut) needs your decision. A failure needs a database check |
+| `economy_history_large` | The history is larger than `WYD_ECONOMY_HISTORY_MAX_GB` | Check that the cut runs. More players can also need a higher limit |
+| `disk_low` | The Docker disk has less than 5 GB of free space, or later less than 2 GB. A database volume on another disk is not included | Free disk space at once. PostgreSQL stops when the disk is full |
+| `wrong_setting` | The server ignored a wrong economy setting. The alert repeats each day | Read the `ERROR` lines of the start and correct the value |
 | `persistence_quarantine` | The result of a critical write is unknown | Follow [Recognize containment](#recognize-containment). Do not restart to clear it |
 | `economy_write_rejected` | The history refused a contradictory write. The player kept the previous state | Find the rejected save in the log. Look for one identity at two places |
 | `database_write_failed` | A background save failed, or the database refused a critical write | Check the database, its disk and its log. A background save repeats, but a restart can lose it. Read `world_critical_database_refusals_total` |

@@ -84,9 +84,9 @@ jobs:
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" postgres:18-trixie bash -ec '
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends age python3
+            apt-get install -y -qq --no-install-recommends age zstd python3
             runuser -u postgres -- env WYD_TEST_PG_BIN=/usr/lib/postgresql/18/bin \
-              python3 -B -m unittest discover -v -s /repo/tools/deployment/tests -p "test_backup_p*.py"
+              python3 -B -m unittest discover -v -s /repo/tools/deployment/tests -p "test_backup_[dp]*.py"
           ' 2>&1 | tee "$RUNNER_TEMP/recovery.log"
           grep 'RECOVERED_TO_TIME PostgreSQL 18' "$RUNNER_TEMP/recovery.log"
 

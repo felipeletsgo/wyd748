@@ -1042,6 +1042,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/EconomyPage' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/staff/economy/totals:
+    get:
+      summary: Page the sums of older events of one account, newest day first (staff.economy.read)
+      description: The history cut replaces old events by these sums. An exact time or item identity is no longer available.
+      security: [{ staffSession: [] }]
+      parameters:
+        - { name: account, in: query, required: true, schema: { type: string, pattern: '^[a-zA-Z0-9]{1,12}$' } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }, description: nextOffset from the previous page }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Page of sums
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EconomyTotalsPage' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/staff/activity:
     get:
       summary: Automation evidence of online players, highest score first (moderation.activity.read)
@@ -2506,6 +2522,32 @@ components:
           maxItems: 100
           items: { $ref: '#/components/schemas/EconomyEvent' }
         nextBefore: { type: integer, minimum: 0, description: Zero when there is no older page }
+    EconomyTotal:
+      type: object
+      required: [day, month, reason, kind, itemId, itemName, events, delta, from, to]
+      properties:
+        day: { type: string, format: date, description: UTC day, or the first day of a month }
+        month: { type: boolean, description: The sum covers a complete month }
+        reason: { type: string }
+        kind: { type: string }
+        itemId: { type: integer, minimum: 0, maximum: 65535, description: Zero for gold }
+        itemName: { type: string }
+        events: { type: integer, minimum: 1 }
+        delta: { type: integer }
+        from: { type: string, format: date-time, description: First event of the sum }
+        to: { type: string, format: date-time, description: Last event of the sum }
+    EconomyTotalsPage:
+      type: object
+      required: [version, asOf, cutPaused, entries, nextOffset]
+      properties:
+        version: { type: integer, const: 1 }
+        asOf: { type: string, format: date-time }
+        cutPaused: { type: boolean, description: A difference stopped the history cut }
+        entries:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/EconomyTotal' }
+        nextOffset: { type: integer, minimum: 0, description: Zero when there is no older page }
     ActivityReason:
       type: object
       required: [code, points, maximum, value, unit, from, full, supporting]

@@ -6,7 +6,7 @@ release_files=(
     /etc/caddy/wyd-site.caddy
     /etc/systemd/system/{wyd-game.service,wyd-game@.service,wyd-player.service,wyd-backup.service,wyd-backup.timer,wyd-log-reader.service,wyd-log-reader.socket}
     /usr/local/sbin/{wyd-channel-configs,wyd-channel-processes,wyd-release-services,wyd-set-turnstile-secret,wyd-backup}
-    /usr/local/lib/wyd-go/{backup_recovery.py,backup_offsite.py,backup_rotation.py}
+    /usr/local/lib/wyd-go/{backup_recovery.py,backup_drive.py}
 )
 reader_units=(wyd-log-reader.socket wyd-log-reader.service)
 release_units=("${units[@]}" wyd-player wyd-backup.timer "${reader_units[@]}")

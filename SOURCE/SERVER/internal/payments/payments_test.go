@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -166,5 +167,21 @@ func TestStripeErrorsAndRedirect(t *testing.T) {
 	}
 	if _, err := client.Payment(context.Background(), "../refunds"); !errors.Is(err, ErrProviderRefused) {
 		t.Errorf("path in a session ID: %v", err)
+	}
+}
+
+// The owner approved these prices on 2026-12-24.
+func TestDeployedPackages(t *testing.T) {
+	raw, err := os.ReadFile("../../../../tools/deployment/vps/payment-packages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := ParseCatalog(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Package{{"d100", 100, 1000}, {"d275", 275, 2500}, {"d600", 600, 5000}}
+	if catalog.Currency != "brl" || !slices.Equal(catalog.Packages, want) {
+		t.Fatalf("packages = %+v", catalog)
 	}
 }

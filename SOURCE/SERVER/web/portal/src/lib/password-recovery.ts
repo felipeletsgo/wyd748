@@ -77,10 +77,10 @@ export class PasswordReset {
       const result = await this.api<{ username: string }>('/password-reset/complete', body);
       this.finish(t("Password changed for account {name}. Sign in with the new password.", { name: result.username }));
     } catch (error) {
-      const code = (error as { status?: number }).status;
+      const { status: code, answered } = error as { status?: number; answered?: boolean };
       if (code === 410) this.finish((error as Error).message, true);
       // Without an answer from the API, the change can still be complete.
-      else report(this.status, code !== undefined && (code < 500 || code === 503) ? (error as Error).message
+      else report(this.status, answered !== false && code !== undefined && (code < 500 || code === 503) ? (error as Error).message
         : t("Password change not confirmed; sign in with the new password, or with the previous one if it fails"), true);
     } finally {
       this.form.reset();

@@ -58,7 +58,7 @@ var postgresPaymentOrderFunction string
 var postgresAccountEmailFunctions string
 
 const postgresWriteQueueSize = 2048
-const postgresSchemaVersion = 27
+const postgresSchemaVersion = 28
 const postgresOperationTimeout = 10 * time.Second
 const postgresStartupTimeout = 30 * time.Second
 

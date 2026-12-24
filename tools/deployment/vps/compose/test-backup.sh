@@ -13,6 +13,7 @@ status=${WYD_BACKUP_STATUS:-/var/lib/wyd-go-backup}
 name=wyd-restore-check
 test -s "$archive"
 test -s "$approved"
+[[ -f "$programs/backup_recovery.py" ]] || { echo "Missing $programs/backup_recovery.py. Set WYD_BACKUP_PROGRAMS" >&2; exit 1; }
 install -d -m 0755 "$status"
 exec 9>"$status/.restore.lock"
 flock -n 9 || { echo 'Another rehearsal is active' >&2; exit 1; }

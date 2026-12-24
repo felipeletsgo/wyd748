@@ -45,8 +45,16 @@ func (e *economySimulation) checkReservedRooms() error {
 	}
 	for id, old := range e.holds {
 		write, held := reserved[id]
-		if !held && q.pending[old.write] != nil {
-			return fmt.Errorf("the reserved room %s was removed", id)
+		if pending := q.pending[old.write]; !held && pending != nil {
+			// A character logout with an unknown outcome releases its rooms, but
+			// it must not change them. The member stays until the outcome is known.
+			if !pending.quarantined || !pending.leavesRooms {
+				return fmt.Errorf("the reserved room %s was removed", id)
+			}
+			if now := e.holdRoom(id, old.write); !reflect.DeepEqual(now, old) {
+				return fmt.Errorf("the released room %s changed: %s", id, old.difference(now))
+			}
+			e.settled["released room"]++
 		}
 		if held && write == old.write {
 			if now := e.holdRoom(id, write); !reflect.DeepEqual(now, old) {

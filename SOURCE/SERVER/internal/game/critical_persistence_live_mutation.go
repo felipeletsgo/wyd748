@@ -241,7 +241,7 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		write.instances = options.instances.snapshot(w)
 		write.instanceKeys = options.instances.keys
 	} else if options.leavesWorld {
-		write.instanceKeys = w.memberRoomKeys(participants[0].ID)
+		write.instanceKeys, write.leavesRooms = w.memberRoomKeys(participants[0].ID), true
 	}
 	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {

@@ -20,7 +20,6 @@ class RestoreApprovalTests(unittest.TestCase):
             "other name": "Backup name or manifest differs",
             "other archive": "Backup archive digest differs",
             "other pair": "Backup name or manifest differs",
-            "other receipt": "Incomplete independent backup identity",
         }
         for case, rejection in cases.items():
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
@@ -37,11 +36,9 @@ class RestoreApprovalTests(unittest.TestCase):
                 receipt = {"archive": archive.name, "sha256": source["archiveSha256"],
                            "manifestSha256": backup.file_digest(manifest)}
                 if case == "replica":
-                    receipt.update(bucket="fixture", key="fixture-key", versionId="fixture-version")
+                    receipt["replicaSha256"] = "a" * 64
                 elif case == "other name":
                     receipt["archive"] = "wydgo-20260102T040506Z.dump"
-                elif case == "other receipt":
-                    receipt.update(bucket="fixture")
                 args.approved_receipt.write_text(json.dumps(receipt), encoding="utf-8")
                 if case in ("other archive", "other pair"):
                     archive.write_bytes(b"another archive")
@@ -57,8 +54,7 @@ class RestoreApprovalTests(unittest.TestCase):
                         for field in ("archive", "sha256", "manifestSha256"):
                             self.assertEqual(evidence[field], receipt[field])
                         self.assertEqual(evidence["verifiedTables"], 1)
-                        expected_replica = backup.replica_identity(receipt) if case == "replica" else None
-                        self.assertEqual(evidence.get("replicaSha256"), expected_replica)
+                        self.assertEqual(evidence.get("replicaSha256"), receipt.get("replicaSha256"))
                         restore.assert_called_once()
                         inspect.assert_called_once_with(args, args.database)
                     else:

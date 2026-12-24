@@ -93,7 +93,7 @@ for its image, configuration and verification.
   The helper still reads the backup service by its systemd unit. Install the
   Compose backup service and the existing timer together. Install the Compose
   `backup.sh` as `/usr/local/sbin/wyd-compose-backup`. Install
-  `backup_recovery.py`, `backup_offsite.py` and `backup_rotation.py` under `/usr/local/lib/wyd-go/`.
+  `backup_recovery.py` and `backup_drive.py` under `/usr/local/lib/wyd-go/`.
   Provision the root-only `/var/backups/wyd-go` directory. Rehearse a dump and restore.
 - Import the generated `config/wyd-site.caddy` from the host Caddyfile. Validate
   the Caddy configuration before loading it. Serve `/patch/` over HTTPS and
@@ -191,7 +191,8 @@ Prepare these items before you enable it:
 1. Activate a game release with schema 27 and `wyd-payment-api`.
 2. Install the matching deployment files at `/srv/wyd-go/deployment/`. Compose 2.24 or later is necessary.
 3. Check that UID 10051 is free on the host.
-4. Write `/srv/wyd-go/compose/config/payment-packages.json` with mode 0644.
+4. Install [`payment-packages.json`](../../tools/deployment/vps/payment-packages.json) at `/srv/wyd-go/compose/config/` with mode 0644.
+   `prepare-state.sh` installs it in a new state.
 5. Generate `config/wyd-site.caddy` again from the reviewed source.
    Map `127.0.0.1:8084` to `unix//srv/wyd-go/compose/proxy/payment.sock`. Validate it before you load it.
 
@@ -268,7 +269,7 @@ Static Astro routes include `/`, `/register/`, `/player/`, `/ranking/`,
 `/download/`, `/play/` and its guides, `/news/` and its articles,
 `/changelog/`, `/roadmap/`, and `/client-manifest.json`.
 The public and player HTML routes also have Brazilian Portuguese pages under `/pt/`.
-Caddy applies the same Turnstile policy to `/register/`, `/player/`, and their Portuguese equivalents.
+Caddy applies the same Turnstile policy to `/register/`, `/player/`, `/forgot-password/`, and their Portuguese equivalents.
 The localized guild profile uses `/pt/guild-profile/?name=<name>`.
 The client maps the legacy `/SrvCont.htm` suffix in `serverlist.bin` to `/api/v1/channel-status` on the same origin.
 Keep the old file for previous clients. Custom endpoints must serve the current contract.
@@ -820,26 +821,38 @@ systemctl status caddy wyd-channels.service wyd-log-reader.socket
 ### Database backup
 
 The test server has no backup since 2026-12-22. The reset removed the archives and their directory.
-Install the current programs before enabling the timer:
+The backups use [Google Drive](#google-drive-copy). This replaced the unused Amazon S3 configuration on 2026-12-24.
+
+| Backup | Interval | Content |
+| --- | --- | --- |
+| Daily dump | One each day | The database at that moment, from `pg_dump` |
+| [Point-in-time recovery](#point-in-time-recovery) | Some minutes | Each change since the last base backup |
+
+Turn on both backups with one script:
+
+1. Complete the [Google Drive preparation](#prepare-google-drive).
+2. Install the host tools: `sudo apt-get install age zstd`.
+3. Get maintenance authority. Stop both channels from the staff panel. The script restarts PostgreSQL one time.
+4. Run the script from the deployment folder of the release:
 
 ```sh
-sudo install -d -m 0700 /var/backups/wyd-go
-sudo install -d -m 0755 /usr/local/lib/wyd-go
-cd /srv/wyd-go/deployment
-sudo install -m 0644 backup_recovery.py backup_offsite.py backup_rotation.py /usr/local/lib/wyd-go/
-sudo install -m 0755 compose/backup.sh /usr/local/sbin/wyd-compose-backup
-sudo install -m 0644 compose/wyd-backup.service wyd-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl start wyd-backup.service && sudo systemctl enable --now wyd-backup.timer
+sudo bash /srv/wyd-go/deployment/compose/enable-backup.sh \
+  /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env
 ```
+
+5. Start the channels with the [start command](#channel-stop-restart-and-boot).
+6. [Restore one copy](#restore-the-daily-dump) on another computer. A backup without a tested restore is not proof.
+
+The script installs the programs, asks for the public recovery key and connects Google Drive.
+It makes the first dump before it changes the database. It then turns on the WAL archive and all timers.
+Run it again after a release to install newer programs. That run does not restart PostgreSQL.
+Each new `release.env` must keep the three `WYD_WAL_` lines. Without them, the archive stops.
 
 When enabled, daily `pg_dump -Fc` backups run under `wyd-backup.timer`.
 Store the dump and its `.manifest.json` sidecar in root-only `/var/backups/wyd-go/`.
 A single PostgreSQL snapshot supplies the dump and the independent content manifest.
 The manifest records the archive SHA-256 and each table's row count and row digest.
 The backup becomes available after `pg_restore --list` succeeds.
-Independent replication uses age encryption and Amazon S3 compliance retention.
-Provision the independent account and verify a restore before marking replication ready.
 Configure [backup retention and monitoring](#backup-retention-and-monitoring) before launch.
 
 Native and Compose captures share the backup lock and publication routine.
@@ -868,48 +881,93 @@ native store/schema and player-role trigger, and checks shared authentication,
 duplicate races, privilege rejection, forged registrations, profiles and
 ranking order. Fixture-skipped local tests are not database proof.
 
-### Independent backup copy
+### Google Drive copy
 
-Use an Amazon S3 bucket in a separate AWS account with S3 Object Lock.
-Install Python 3.11 or later, the AWS CLI v2, and age on the backup host.
-Give the backup role permission to upload and verify version retention.
-Keep deletion, bulk read and restore credentials in the independent account.
+`MODERNIZACAO_COMPATIVEL`. [backup_drive.py](../../tools/deployment/vps/backup_drive.py) encrypts each backup and sends it to the Google Drive of the owner.
+It uses the Drive API directly. The host does not need a Google program.
 
-Set `WYD_BACKUP_BUCKET`, `WYD_BACKUP_BUCKET_OWNER`,
-`WYD_BACKUP_AGE_RECIPIENTS`, and `WYD_BACKUP_RETENTION_DAYS` in
-`/etc/wyd-go/offsite-backup.env`. Use dispatch credentials and region in the service environment.
-Give the host only the public age recipient file. Store the private identity with the recovery operator.
-The post-backup step encrypts the dump and manifest together and checks the version and retention.
-The transfer supports encrypted archives up to 5 GB. Larger payloads need multipart support.
-Read the resulting exact version and SHA-256 from `/var/lib/wyd-go-backup/offsite.json`.
-The scheduled job writes `offsite-status.json` after replication succeeds.
-The monitor receipt includes archive hashes, retention expiry and a digest of the independent version.
+- The permission is `drive.file`. The server sees only the files that it created, not the other files of the owner.
+- The server has only the public recovery key. It cannot open its own copies.
+- An upload is complete only after Google reports the same SHA-256 digest and size.
+- An interrupted upload continues from the last received part. A failed dump is sent again the next day.
+- The folder `wyd-backup` has the subfolders `dumps` and `wal`. The owner can move this folder, but must not delete it.
 
-On an isolated recovery host, use the recovery identity and read-only version access.
-Run `backup_offsite.py --bucket <bucket> --owner <account> recover <key> <version> <identity> <new-folder>`.
-The helper verifies the version, encryption and both files before the database rehearsal.
-Record the recovery point and elapsed time. Keep the independent copy private.
+**Limit.** Google Drive has no deletion lock. An intruder with control of the server can delete these copies.
+The [weekly copy on another computer](#weekly-copy-on-another-computer) covers this case and the loss of the Google account.
+
+#### Prepare Google Drive
+
+The owner does these steps in the account that has the storage. Keep the client secret out of the chat and the repository.
+
+1. In the Google Cloud console, create one project for the backup. Enable the Google Drive API.
+2. In Google Auth Platform, set the application name and the contact address. Select the external audience.
+3. On the branding page, add the authorized domain, the home page and the privacy policy of the owner.
+   Google requires these links for each external application in production.
+4. Publish the application. In the testing state, Google cancels the permission after seven days.
+5. Create one client of the type "TVs and Limited Input devices". Keep its ID and secret in a password manager.
+   Google shows the full secret only once. If it is lost, add a new secret to the same client.
+6. On the computer of the owner, make the recovery key with `age-keygen -o wyd-recovery-key.txt`.
+7. Store that file in two safe places outside the server. Without it, no copy can be opened.
+
+`enable-backup.sh` asks for the public key, the client ID and the secret. It then shows an address and a code.
+Open the address in a browser, enter the code and approve the access to the Drive files.
+The permission stays in `/etc/wyd-go/drive-backup.json`, mode `0600`. To replace it, run this command:
+
+```sh
+sudo python3 -B /usr/local/lib/wyd-go/backup_drive.py connect
+```
+
+A new permission needs the same client. Another client cannot see the earlier copies.
+Only one server can use this folder. Turn off the backups of the old host before you turn them on in a new one.
+
+#### Weekly copy on another computer
+
+Use a computer that the server cannot reach. It needs Python 3.11 or later and its own permission.
+Copy `backup_drive.py` and `backup_recovery.py` to one folder. Then run:
+
+```powershell
+python -B backup_drive.py --credential $HOME\wyd-drive.json connect
+python -B backup_drive.py --credential $HOME\wyd-drive.json pull D:\wyd-backup
+```
+
+`pull` saves the newest encrypted dump, compares its digest and keeps the last eight copies. It replaces a damaged copy.
+It fails when the newest dump is older than two days. Schedule it each week and read its result.
+
+Keep the credential in the private folder of the Windows user, as in these commands. Another user can read a shared folder.
+
+#### Restore the daily dump
+
+`pull` needs only Python. `unpack` also needs the programs `age` and `zstd`, so use a Linux host for it.
+
+```sh
+python3 -B backup_drive.py --credential <file> pull <folder>
+python3 -B backup_drive.py unpack <encrypted dump> <recovery key file> <new folder>
+```
+
+Select an earlier dump with `pull --archive <name>`. The new folder has the dump, its manifest and a `.recovered.json` receipt.
+Use the three files in the [database restore rehearsal](#database-restore-rehearsal). Record the recovery point and the elapsed time.
 
 ### Backup retention and monitoring
 
-Schedule an independent recovery rehearsal after replication. Use the downloaded archive and both sidecars.
-Run local rotation only from the rehearsal success hook. Transfer the new receipt over an authenticated channel.
-Keep the bucket and owner variables from the backup environment. Set the age and minimum from the recovery policy.
-Run `python3 -B /usr/local/lib/wyd-go/backup_rotation.py --restore <receipt> --minimum <points> --days <age>`.
-Review the plan. Add `--apply` to the scheduled command to remove eligible local copies.
-Protect an archive with a sibling `.keep` file in place of the `.dump` suffix.
-Rotation preserves protected files, copies without replication evidence, and the minimum of independently retained versions.
-An interrupted removal leaves a `.dump.pruning` file. A later `--apply` resumes after the retention checks pass.
-Dry runs show interrupted removals. A `.keep` marker also protects an interrupted removal.
-The backup account requires permission to read version retention. The independent account owns remote lifecycle policy.
+| Setting in `/etc/wyd-go/backup.env` | Default | Function |
+| --- | ---: | --- |
+| `WYD_BACKUP_DAYS` | 9 | Days that Google Drive keeps |
+| `WYD_BACKUP_LOCAL_DAYS` | 2 | Days that the server keeps |
 
-On the separate recovery host, register this service check with the operator's monitoring system.
+- Google Drive always keeps the seven newest dumps, and the server keeps the two newest ones.
+- Old files go to the trash of Google Drive for 30 more days. The trash uses the same storage.
+- The server removes a local dump only when Google Drive lists its copy.
+- A sibling `.keep` file, in place of the `.dump` suffix, protects a local dump.
+- A dump does not start when free disk space is less than the WAL reserve plus twice the largest local dump.
+- A daily run sends lost copies again while the server still has them.
+- Files of a replaced database cluster go to the trash when its last file is older than the window.
+
+On another host, register this service check with the operator's monitoring system.
 Use `python3 -B check_backup.py --host <ssh-alias> --identity <file> --restore /var/lib/wyd-go-backup/restore.json --backup-hours <limit> --restore-hours <limit>`.
-Use a restricted SSH account with read access to the timer, service status, `status.json` and `offsite-status.json`.
+Use a restricted SSH account with read access to the timer, service status, `status.json` and `drive.json`.
 Route exit code 2 to the on-call operator. Route the next exit code 0 as recovery.
-The check requires active retention for a replica that matches the latest capture.
 With [point-in-time recovery](#verify-and-monitor-recovery), add its two options.
-If the restore used that capture, the independent version digest must also match.
+The check requires a copy in Google Drive that matches the latest capture, and a restore of such a copy.
 A `restore.pending` marker indicates an incomplete or failed rehearsal.
 Run the check after the backup and rehearsal windows.
 
@@ -926,16 +984,15 @@ It is off by default. The host does not run it yet.
 | `wyd-base-backup.timer` | Each day, runs `pg_basebackup` and compares each file with the PostgreSQL manifest |
 | [backup_pitr.py](../../tools/deployment/vps/backup_pitr.py) | Program for both timers and for the recovery host |
 
-It uses the age recipients, bucket, owner and compliance retention of the [independent copy](#independent-backup-copy).
-It refuses to run without that configuration. Encrypted local copies stay in `/var/backups/wyd-go/pitr/`.
+It uses the key, permission and retention of the [Google Drive copy](#google-drive-copy).
+It refuses to run without that permission. Encrypted local copies stay in `/var/backups/wyd-go/pitr/`.
 
 With `WYD_WAL_ARCHIVE_TIMEOUT=300`, the usual maximum loss is about seven minutes.
 It is the archive timeout, one timer minute and the upload time. An upload failure increases it.
 
-**Retention.** `WYD_PITR_DAYS` sets the local window. The default is 7 days.
-Each base backup removes local files that no time in that window needs.
-`WYD_BACKUP_RETENTION_DAYS` protects the independent objects. Set it to at least the window plus two days.
-The independent account owns the removal of expired objects below `wydgo/pitr/`.
+**Retention.** The [two windows](#backup-retention-and-monitoring) also apply here.
+Before each new base backup, the service removes files that no time in the window needs, first from the server and then from Google Drive.
+A failure of this step does not stop the new base backup. The service reports it at the end.
 
 **Disk guard.** `WYD_WAL_RESERVE_MB` is the free space that archiving must leave. The default is 3072 MB.
 Above the reserve, PostgreSQL keeps each segment until the copy succeeds.
@@ -944,22 +1001,9 @@ The database log then shows `WAL ARCHIVE GAP`. Recovery cannot cross a gap. Only
 
 #### Enable recovery
 
-1. Complete the [database backup](#database-backup) and the [independent copy](#independent-backup-copy).
-2. Give the backup role `s3:PutObject`, `s3:PutObjectRetention` and `s3:GetObjectRetention` for `wydgo/pitr/*`.
-3. Check with `df -h` that free space is clearly larger than the reserve plus two database sizes.
-4. Install the programs. `archive-wal.sh` must be beside the Compose file.
-
-```sh
-cd /srv/wyd-go/deployment
-sudo install -d -m 0700 -o 999 -g 999 /srv/wyd-go/compose/wal-spool
-sudo install -m 0644 backup_recovery.py backup_offsite.py backup_pitr.py /usr/local/lib/wyd-go/
-sudo install -m 0755 compose/pitr.sh /usr/local/sbin/wyd-compose-pitr
-sudo install -m 0644 compose/wyd-wal.service compose/wyd-wal.timer \
-  compose/wyd-base-backup.service compose/wyd-base-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-```
-
-5. Add these lines to `/srv/wyd-go/compose/release.env`:
+[enable-backup.sh](../../tools/deployment/vps/compose/enable-backup.sh) does all these steps. See [database backup](#database-backup).
+Before you run it, check with `df -h` that free space is clearly larger than the reserve plus two database sizes.
+It writes these lines to `/srv/wyd-go/compose/release.env`:
 
 ```text
 WYD_WAL_ARCHIVE=on
@@ -967,25 +1011,14 @@ WYD_WAL_ARCHIVE_TIMEOUT=300
 WYD_WAL_RESERVE_MB=3072
 ```
 
-6. Get maintenance authority. Stop both channels from the staff panel. The next command restarts PostgreSQL.
-
-```sh
-dc() { sudo docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml "$@"; }
-dc up -d --no-deps --pull never --wait database
-sudo systemctl start wyd-base-backup.service && sudo systemctl enable --now wyd-wal.timer wyd-base-backup.timer
-```
-
-7. Start the channels with the [start command](#channel-stop-restart-and-boot).
-
-This Compose file changes the database service. The first `up` after its installation recreates that container,
-also when archiving stays off. Do it during maintenance.
-
 To disable recovery, set `WYD_WAL_ARCHIVE=off` and `WYD_WAL_ARCHIVE_TIMEOUT=0`. Repeat the `up` command.
-Then disable both timers and remove the monitor options. Do not stop only the timers: the spool would grow to the reserve.
+Then disable `wyd-wal.timer` and `wyd-base-backup.timer`, and remove the monitor options.
+Do not stop only the timers: the spool would grow to the reserve.
 
 #### Verify and monitor recovery
 
 ```sh
+dc() { sudo docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml "$@"; }
 cat /var/lib/wyd-go-backup/pitr-status.json
 sudo journalctl -u wyd-wal.service -u wyd-base-backup.service --since '-1 hour'
 dc exec -T --user postgres database psql -X -d wydgo -c 'SELECT * FROM pg_stat_archiver'
@@ -993,13 +1026,15 @@ dc exec -T --user postgres database psql -X -d wydgo -c 'SELECT * FROM pg_stat_a
 
 The status time advances only when all these conditions are true:
 
-- The spool is in independent storage and the segments since the last base have no gap.
-- PostgreSQL has no segment that waited more than five minutes.
+- The spool is in Google Drive and the segments since the last base have no gap.
+- PostgreSQL has no segment that waited more than five minutes, and the disk guard dropped none.
 - Free disk space is above the reserve.
 - The base belongs to the present cluster and timeline.
 
 Add `--wal-minutes 15 --base-hours 30` to the [monitor command](#backup-retention-and-monitoring).
-A late status, late base or expired retention then gives exit code 2. The service journal shows the cause.
+A late status, a late base or a failed base service then gives exit code 2. The service journal shows the cause.
+The status does not prove that Google Drive still has each earlier file. The daily base service compares the list and repairs it.
+A file that only Google Drive had cannot be repaired. A rehearsal finds this loss.
 
 | Journal message | Action |
 | --- | --- |
@@ -1007,11 +1042,14 @@ A late status, late base or expired retention then gives exit code 2. The servic
 | `WAL segment ... is missing` | Find the cause. Then start `wyd-base-backup.service`. |
 | `cluster or timeline changed` | Start `wyd-base-backup.service`. |
 | `Free disk space is ...` | Release disk space immediately. Then take a new base backup. |
+| `Google cancelled the permission` | Run `backup_drive.py connect` again. |
+| `storageQuotaExceeded` | Empty the trash of Google Drive or reduce `WYD_BACKUP_DAYS`. |
+| `is in the trash of Google Drive` | Restore the folder `wyd-backup`. |
 
 #### Restore a selected time on another host
 
-Use a host without the production network address. Install Docker, Python 3.12 or later, the AWS CLI v2 and age.
-Use the recovery identity and an AWS role with `s3:ListBucketVersions` and `s3:GetObjectVersion`.
+Use a host without the production network address. Install Docker, Python 3.12 or later, age and zstd.
+Copy the recovery key file and the three `backup_` programs to it. Connect Google Drive with the same client.
 Reserve the database size plus 16 MB for each WAL segment. One day can have 288 segments or more.
 Use the PostgreSQL image digest of production. Select a time before the damage, with its UTC offset.
 Use `latest` instead of a time after the loss of a host.
@@ -1023,7 +1061,8 @@ target=2026-01-31T18:30:00Z
 image=<production PostgreSQL image digest>
 work=/srv/wyd-restore
 install -d -m 0700 "$work"
-python3 -B backup_pitr.py fetch --bucket <bucket> --owner <account> --target "$target" "$work/store"
+python3 -B backup_drive.py connect
+python3 -B backup_pitr.py fetch --target "$target" "$work/store"
 python3 -B backup_pitr.py prepare --target "$target" "$work/store" <identity> "$work/volume"
 chown -R 999:999 "$work/volume"
 docker run --rm --user 999:999 --network none -v "$work/volume:/var/lib/postgresql" "$image" \
@@ -1032,10 +1071,11 @@ docker run -d --name wyd-restore --network none -v "$work/volume:/var/lib/postgr
 docker logs -f wyd-restore
 ```
 
-Run `fetch` again after an interruption. It keeps verified files. If the bucket has more than one cluster, it lists them.
+Run `fetch` again after an interruption. It keeps verified files. If Google Drive has more than one cluster, it lists them.
 Select the cluster with `--system`. The status file of the lost host has this value as `systemId`.
 Recovery is complete when the log shows `archive recovery complete`. `recovery stopping before commit` shows the exact point.
 `recovery ended before configured recovery target was reached` means that no commit after the target exists, or that WAL has a gap.
+Each base backup writes one commit. A time after the last base backup can still have no later commit when nobody plays.
 Remove `$work/volume`, select an earlier time and run `prepare` again.
 
 Compare the result with the expected state before any use:
@@ -1062,6 +1102,7 @@ Keep the old host stopped. Two hosts must never accept writes. Then continue as 
 docker exec -i --user postgres wyd-restore psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
 ALTER SYSTEM RESET restore_command;
 ALTER SYSTEM RESET recovery_target_time;
+ALTER SYSTEM RESET recovery_target_timeline;
 ALTER SYSTEM RESET recovery_target_action;
 SQL
 docker stop -t 60 wyd-restore
@@ -1072,20 +1113,24 @@ docker run --rm --network none -v wyd_database:/target -v "$work/volume/18:/sour
 dc up -d --no-deps --pull never --wait database
 ```
 
+After the database starts, remove the container `wyd-restore` and the folder `$work`. They contain decrypted player data.
+
 The restored roles keep their old passwords. If `private/` has new passwords, set them before starting the channels.
 Use `\password wyd_game`, `\password wyd_player` and `\password wyd_payment` in `psql` as `postgres`.
 The restored database starts a new timeline. Enable recovery on this host and take a base backup before players connect.
 
 **AUTOMATED TESTED.** On 2026-12-22, `test_backup_pitr.py` restored a selected time and the latest state on Windows.
-It used PostgreSQL 16.16, age 1.2.1 and a simulated bucket. A missing segment stopped the recovery.
+It used PostgreSQL 16.16 and age 1.2.1. A missing segment stopped the recovery.
+On 2026-12-24 it also restored a time without a later player write. It then passed with zstd and a local Google Drive double.
 On 2026-12-23, `archive-wal.sh` archived segments and applied its disk guard in a real PostgreSQL 18.7 container.
-CI repeats the recovery test on Linux with PostgreSQL 18. It passed on 2026-12-24. A real bucket and the VPS remain unverified.
+CI repeats the recovery test on Linux with PostgreSQL 18. It passed on 2026-12-24 with the earlier storage double.
+The Google Drive version on PostgreSQL 18, a real Google account and the VPS remain unverified.
 
 ### Database restore rehearsal
 
 Select a recent authorized archive and its same-name `.manifest.json` sidecar.
 Keep the approved backup receipt separate from the archive and manifest.
-Use `status.json` saved at capture, or the `.recovered.json` receipt saved during independent recovery.
+Use `status.json` saved at capture, or the `.recovered.json` receipt of the [restored copy](#restore-the-daily-dump).
 
 Use the Compose procedure for the active deployment. Run it from the deployment folder of the release.
 Use the image digest of the production `database` service.

@@ -6,8 +6,8 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/wyd-compose-backup /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env
-EnvironmentFile=-/etc/wyd-go/offsite-backup.env
-ExecStartPost=/usr/bin/python3 -B /usr/local/lib/wyd-go/backup_offsite.py scheduled
+EnvironmentFile=-/etc/wyd-go/backup.env
+ExecStartPost=/usr/bin/python3 -B /usr/local/lib/wyd-go/backup_drive.py scheduled
 UMask=0077
 Nice=10
 IOSchedulingClass=idle

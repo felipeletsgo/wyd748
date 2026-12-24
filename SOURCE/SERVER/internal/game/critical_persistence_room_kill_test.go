@@ -232,3 +232,85 @@ func TestRuneTrackDeathWithoutPlayerWaitsForRoomWrite(t *testing.T) {
 		t.Fatal("the room still tracks the dead monster")
 	}
 }
+
+// The logout writes only the account. A lost receipt must not close the room
+// for its other members, and the exact transaction decides the account.
+func TestUnknownLogoutKeepsSharedRoomOpen(t *testing.T) {
+	for _, status := range []string{"committed", "aborted"} {
+		t.Run(status, func(t *testing.T) {
+			w, leader, member, _, _ := instanceTestWorld()
+			cfg := *instanceTestRule().Instance
+			inst := &ItemInstance{Config: cfg, RuntimeID: cfg.ID, LeaderID: leader.ID, MemberIDs: []uint16{leader.ID, member.ID}}
+			w.itemInstances[inst.RuntimeID] = inst
+			w.rebuildPlayerInstanceIndex()
+			q, backend := roomWriteFixture(t, w, leader, member)
+			w.onCharacterLogout(member.Session, make([]byte, 12))
+			awaitReadyCriticalResults(t, q, 1)
+			result := <-q.results
+			if !w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+				t.Fatal("the logout does not reserve its room")
+			}
+			result.err = &store.UnresolvedCommitError{XID: "4242", Cause: errors.New("missing commit receipt")}
+			w.applyCriticalCompletion(result)
+			if w.criticalInstanceRuntimeReserved(inst.RuntimeID) || !w.criticalAccountReserved(member.Account.Name) || leader.PersistencePoisoned {
+				t.Fatalf("room reserved=%v account reserved=%v leader isolated=%v", w.criticalInstanceRuntimeReserved(inst.RuntimeID),
+					w.criticalAccountReserved(member.Account.Name), leader.PersistencePoisoned)
+			}
+			if w.criticalQuarantineXID[result.id] != "4242" {
+				t.Fatal("the transaction is not checkable")
+			}
+			// Another write of the room continues while the account waits.
+			queueRoomRow(t, w, inst)
+			backend.rooms <- struct{}{}
+			awaitReadyCriticalResults(t, q, 1)
+			w.processCriticalCompletions(1)
+			w.onDisconnect(member.Session)
+			w.onQuarantineStatus([]quarantineStatus{{id: result.id, status: status}})
+			backend.rooms <- struct{}{}
+			for range 4 {
+				if len(q.pending) == 0 {
+					break
+				}
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+			}
+			if w.criticalAccountReserved(member.Account.Name) || len(w.criticalQuarantine) != 0 || slices.Contains(inst.MemberIDs, member.ID) {
+				t.Fatalf("account reserved=%v quarantine=%d members=%v", w.criticalAccountReserved(member.Account.Name),
+					len(w.criticalQuarantine), inst.MemberIDs)
+			}
+		})
+	}
+}
+
+// A player kill reserves its Rune Track room from admission to publication.
+// Therefore no other room write can be active when the kill changes the room.
+func TestRuneTrackPlayerKillReservesRoom(t *testing.T) {
+	w, leader, member, _, clock := runeTrackTestWorld(t)
+	inst := enterRuneTrack(t, w, leader, clock, 0)
+	clock.Advance(31 * time.Second)
+	w.tickItemInstances(clock.Now())
+	q, _ := roomWriteFixture(t, w, leader, member)
+	var victim *Mob
+	for id := range inst.RuneTrack.Generators {
+		if m := w.mobsByID[id]; m != nil && !m.Dead {
+			victim = m
+			break
+		}
+	}
+	victim.HP = 0
+	w.killMobState(leader, victim, 100, 100)
+	if !victim.pendingDefeat || !w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+		t.Fatalf("pending=%v: the kill does not own its room", victim.pendingDefeat)
+	}
+	w.onCharacterLogout(member.Session, make([]byte, 12))
+	w.markInstanceRuntimeDirty(inst.RuntimeID)
+	w.flushInstanceStateIfDirty()
+	if len(q.pending) != 1 {
+		t.Fatalf("%d writes own the room of the kill", len(q.pending))
+	}
+	awaitReadyCriticalResults(t, q, 1)
+	w.processCriticalCompletions(1)
+	if _, stale := inst.RuneTrack.Generators[victim.ID]; stale || len(w.criticalQuarantine) != 0 {
+		t.Fatalf("tracked=%v quarantine=%d", stale, len(w.criticalQuarantine))
+	}
+}

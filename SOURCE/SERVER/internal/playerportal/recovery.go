@@ -134,7 +134,7 @@ func (h *Handler) requestPasswordReset(w http.ResponseWriter, r *http.Request) {
 	}
 	// The durable quota has the global limit. Only verified requests use it, so
 	// failed verifications cannot block the other players.
-	if !h.verifyHuman(w, r, h.cfg.RecoveryVerifier, body.TurnstileToken) || !h.durableLimit(w, r, "password_reset", email) {
+	if !h.verifyRecovery(w, r, body.TurnstileToken) || !h.durableLimit(w, r, "password_reset", email) {
 		return
 	}
 	select {
@@ -149,6 +149,18 @@ func (h *Handler) requestPasswordReset(w http.ResponseWriter, r *http.Request) {
 		h.sendPasswordReset(context.WithoutCancel(r.Context()), recovery, email, body.Locale == "pt", network)
 	})
 	reply(w, 202, map[string]any{"version": 1, "status": "accepted"})
+}
+
+// verifyRecovery limits the simultaneous requests to the verification service.
+func (h *Handler) verifyRecovery(w http.ResponseWriter, r *http.Request, token string) bool {
+	select {
+	case h.recoveryVerifySlots <- struct{}{}:
+		defer func() { <-h.recoveryVerifySlots }()
+		return h.verifyHuman(w, r, h.cfg.RecoveryVerifier, token)
+	default:
+		failure(w, 503, "Service busy; please try again")
+		return false
+	}
 }
 
 // WaitRecoveries waits for the messages in progress. Call it after the server
@@ -197,7 +209,8 @@ func (h *Handler) sendPasswordReset(ctx context.Context, recovery PasswordRecove
 			slog.Info("password recovery", "outcome", "sent", "accounts", len(accounts), "network", network)
 			return
 		}
-		if attempt == len(h.recoveryRetries) {
+		// A 5xx answer is final. Another attempt gives the same answer.
+		if errors.Is(err, errEmailRefused) || attempt == len(h.recoveryRetries) {
 			break
 		}
 		time.Sleep(h.recoveryRetries[attempt])
@@ -285,18 +298,21 @@ func (h *Handler) completePasswordReset(w http.ResponseWriter, r *http.Request) 
 	}
 	newHash, err := account.HashPassword(body.New)
 	<-h.slots
+	changed := ""
 	if err == nil {
-		name, err = recovery.CompletePasswordReset(r.Context(), hash, newHash)
+		changed, err = recovery.CompletePasswordReset(r.Context(), hash, newHash)
 	}
 	switch {
 	case errors.Is(err, ErrPasswordUnconfirmed):
-		outcome("", "unconfirmed")
+		// The write can still be durable. Do not leave a session open.
+		h.revokeOtherSessions(name, [32]byte{})
+		outcome(name, "unconfirmed")
 		failure(w, 503, "Password change not confirmed; sign in with the new password, or with the previous one if it fails")
 	case err != nil:
 		slog.Error("player password reset failed", "reason", err.Error())
 		failure(w, 503, unavailable)
-	case name == "":
-		outcome("", "unusable link")
+	case changed == "":
+		outcome(name, "unusable link")
 		failure(w, 410, unusable)
 	default:
 		h.revokeOtherSessions(name, [32]byte{})

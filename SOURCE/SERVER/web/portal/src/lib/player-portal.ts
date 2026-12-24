@@ -16,10 +16,13 @@ type Session = { version: number; authenticated: boolean; username: string; csrf
 type Character = components['schemas']['PlayerProfileResponse']['profile']['characters'][number];
 export class ApiError extends Error {
   readonly status: number | undefined;
-  constructor(message: string, status?: number) {
+  // False when a proxy answered without the API.
+  readonly answered: boolean;
+  constructor(message: string, status?: number, answered = true) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.answered = answered;
   }
 }
 const base = '/api/player/v1';
@@ -92,7 +95,7 @@ async function api<T>(path: string, body?: Record<string, string>): Promise<T> {
     status('login-status', t("Your website session ended. Reload this page to sign in."), true);
     updateLogin();
   }
-  if (!data) throw new ApiError(t("Service unavailable. Please try again later."), response.status);
+  if (!data) throw new ApiError(t("Service unavailable. Please try again later."), response.status, false);
   if (!response.ok) throw new ApiError(typeof data.error === 'string' ? t(data.error) : t("Service unavailable"), response.status);
   if (data.version !== 1) throw new ApiError(t("Unsupported API version"), response.status);
   return data as T;

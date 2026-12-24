@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -104,7 +105,8 @@ func TestMonitorConfig(t *testing.T) {
 		return loadMonitorConfig(func(name string) string { return values[name] })
 	}
 	cfg, err := load(nil)
-	if err != nil || cfg.interval != 6*time.Hour || cfg.audit.GoldPerHour != 0 || cfg.audit.MinUnexplainedUnits != 1 || cfg.audit.MaxRows != 100 {
+	if err != nil || cfg.interval != 6*time.Hour || cfg.audit.GoldPerHour != 0 || cfg.audit.MinUnexplainedUnits != 1 || cfg.audit.MaxRows != 100 ||
+		cfg.cut != (store.EconomyCutConfig{Short: 48 * time.Hour, Long: 30 * 24 * time.Hour, Monthly: 90 * 24 * time.Hour}) || cfg.maximum != 10<<30 {
 		t.Fatalf("defaults %+v %v", cfg, err)
 	}
 	cfg, err = load(map[string]string{auditIntervalEnv: "1h", auditGoldPerHourEnv: "5000", auditMinimumUnitsEnv: "3"})
@@ -114,9 +116,22 @@ func TestMonitorConfig(t *testing.T) {
 	if cfg, err = load(map[string]string{auditIntervalEnv: "0"}); err != nil || cfg.interval != 0 {
 		t.Fatalf("disabled %+v %v", cfg, err)
 	}
-	for name, value := range map[string]string{auditIntervalEnv: "1m", auditGoldPerHourEnv: "-1", auditMinimumUnitsEnv: "many"} {
-		if _, err := load(map[string]string{name: value}); err == nil || !strings.Contains(err.Error(), name) {
-			t.Fatalf("%s=%s returned %v", name, value, err)
+	if cfg, err = load(map[string]string{historyDaysEnv: "7", historyMaximumEnv: "3"}); err != nil || cfg.cut.Short != 7*24*time.Hour || cfg.maximum != 3<<30 {
+		t.Fatalf("history %+v %v", cfg, err)
+	}
+	if cfg, err = load(map[string]string{historyDaysEnv: "0", historyMaximumEnv: "0"}); err != nil || !cfg.cut.Off || cfg.maximum != 0 {
+		t.Fatalf("complete history %+v %v", cfg, err)
+	}
+	for _, wrong := range [][2]string{{auditIntervalEnv, "1m"}, {auditGoldPerHourEnv, "-1"}, {auditMinimumUnitsEnv, "many"},
+		{historyDaysEnv, "1"}, {historyDaysEnv, "-2"}, {historyDaysEnv, "31"}, {historyDaysEnv, "2d"}, {historyMaximumEnv, "-1"}, {historyMaximumEnv, "9999999999"}} {
+		cfg, err := load(map[string]string{wrong[0]: wrong[1]})
+		if err == nil || !strings.Contains(err.Error(), wrong[0]) {
+			t.Fatalf("%s=%s returned %v", wrong[0], wrong[1], err)
+		}
+		// The audit continues with the default. Only the cut stops, and only for its own value.
+		if cfg.interval != 6*time.Hour || cfg.audit.GoldPerHour != 0 || cfg.audit.MinUnexplainedUnits != 1 || cfg.maximum != 10<<30 ||
+			cfg.cut.Off != (wrong[0] == historyDaysEnv) {
+			t.Fatalf("%s=%s returned %+v", wrong[0], wrong[1], cfg)
 		}
 	}
 }
@@ -148,14 +163,16 @@ func TestEachAlertReachesTheWebhook(t *testing.T) {
 		case <-ctx.Done():
 		}
 		return nil, &pgconn.PgError{Code: "57014", Message: "canceling statement"}
-	}, alerts, 0, time.Hour)
+	}, nil, alerts, 0, 0, time.Hour)
 	<-runs
 	for _, counter := range watchedCounters {
-		metric, ok := expvar.Get(counter.metric).(*expvar.Int)
-		if !ok {
-			t.Fatalf("the counter %s does not exist", counter.metric)
+		for _, name := range counter.metrics {
+			metric, ok := expvar.Get(name).(*expvar.Int)
+			if !ok {
+				t.Fatalf("the counter %s does not exist", name)
+			}
+			metric.Add(1)
 		}
-		metric.Add(1)
 	}
 	go watchProcess(ctx, alerts, func(context.Context) error { return errors.New("down") }, time.Millisecond)
 
@@ -223,8 +240,10 @@ func TestCounterAlertSurvivesAnOutageOfTheReceiver(t *testing.T) {
 	alerts, received := webhook(t, 500, 500, 500)
 	counter := new(expvar.Int)
 	expvar.Publish("test_outage_total", counter)
+	second := new(expvar.Int)
+	expvar.Publish("test_refusal_total", second)
 	saved := watchedCounters
-	watchedCounters = []struct{ metric, alert string }{{"test_outage_total", "persistence_quarantine"}}
+	watchedCounters = []watchedCounter{{"persistence_quarantine", []string{"test_outage_total", "test_refusal_total"}}}
 	var clock sync.Mutex
 	now := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
 	alerts.now = func() time.Time { clock.Lock(); defer clock.Unlock(); return now }
@@ -248,6 +267,18 @@ func TestCounterAlertSurvivesAnOutageOfTheReceiver(t *testing.T) {
 	if message := receive(t, received); message.Total != 2 {
 		t.Fatalf("%+v", message)
 	}
+	noAlert(t, received)
+	// One alert reports both counters of the same kind. The next hour stays quiet.
+	clock.Lock()
+	now = now.Add(time.Hour)
+	second.Add(1)
+	clock.Unlock()
+	if message := receive(t, received); message.Total != 3 {
+		t.Fatalf("%+v", message)
+	}
+	clock.Lock()
+	now = now.Add(time.Hour)
+	clock.Unlock()
 	noAlert(t, received)
 }
 
@@ -305,6 +336,7 @@ func TestEconomyAuditLoop(t *testing.T) {
 	defer cancel()
 	until := time.Now().Add(time.Hour)
 	var windows []time.Time
+	cuts := 0
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -315,6 +347,7 @@ func TestEconomyAuditLoop(t *testing.T) {
 			}
 			switch len(windows) {
 			case 1:
+				time.Sleep(20 * time.Millisecond) // one step of the coarse Windows clock
 				return nil, store.ErrEconomyAuditBusy
 			case 2:
 				panic("defect")
@@ -323,10 +356,17 @@ func TestEconomyAuditLoop(t *testing.T) {
 			}
 			cancel()
 			return nil, ctx.Err()
-		}, nil, 0, time.Millisecond)
+		}, func(context.Context, *store.EconomyAuditReport) (store.EconomyCutReport, error) {
+			cuts++
+			return store.EconomyCutReport{}, nil
+		}, nil, 0, 0, time.Millisecond)
 	}()
 	<-done
-	if len(windows) != 4 || !windows[0].Equal(windows[2]) || !windows[3].Equal(until.Add(-auditOverlap)) {
+	if cuts != 1 { // only after the complete audit
+		t.Fatalf("%d cuts", cuts)
+	}
+	// The other process audited until now, so its last audit gives the next start.
+	if len(windows) != 4 || !windows[1].After(windows[0]) || !windows[1].Equal(windows[2]) || !windows[3].Equal(until.Add(-auditOverlap)) {
 		t.Fatalf("windows %v", windows)
 	}
 	if !strings.Contains(logged(), "ECONOMY audit panic: defect") {
@@ -335,6 +375,83 @@ func TestEconomyAuditLoop(t *testing.T) {
 	secret := &pgconn.ConnectError{Config: &pgconn.Config{Host: "203.0.113.9", User: "owner"}}
 	if text := auditFailure(fmt.Errorf("open: %w", secret)); text != "database connection" {
 		t.Fatalf("failure text %q", text)
+	}
+}
+
+func TestEconomyCutFollowsTheAudit(t *testing.T) {
+	logged := captureLog(t)
+	audit := &store.EconomyAuditReport{Until: time.Now()}
+	for _, test := range []struct {
+		name       string
+		report     store.EconomyCutReport
+		err        error
+		log, alert string
+	}{
+		{"completed", store.EconomyCutReport{Removed: 5, Bytes: 3 << 20, Behind: 48 * time.Hour}, nil, "ECONOMY history cut removed=5 size=3MB", ""},
+		{"paused", store.EconomyCutReport{Paused: true}, nil, "ECONOMY history cut paused after a difference", "economy_cut_stopped"},
+		{"failed once", store.EconomyCutReport{Behind: 23 * time.Hour}, &pgconn.PgError{Code: "57014", Message: "canceling statement"},
+			"ECONOMY history cut stopped after 0 events: PostgreSQL 57014", ""},
+		{"no complete cut for a day", store.EconomyCutReport{Removed: 9, Behind: 24 * time.Hour}, context.DeadlineExceeded,
+			"ECONOMY history cut stopped after 9 events: timeout", "economy_cut_stopped"},
+		{"last cut in the future", store.EconomyCutReport{Behind: -time.Hour}, context.DeadlineExceeded,
+			"ECONOMY history cut stopped after 0 events: timeout", "economy_cut_stopped"},
+		{"no connection", store.EconomyCutReport{}, &pgconn.ConnectError{Config: &pgconn.Config{}},
+			"ECONOMY history cut stopped after 0 events: database connection", "economy_cut_stopped"},
+		{"large", store.EconomyCutReport{Bytes: 5 << 20}, nil, "ECONOMY history uses 5 MB, more than the expected 4 MB", "economy_history_large"},
+		{"large after a failure", store.EconomyCutReport{Bytes: 6 << 20, Behind: time.Hour}, context.DeadlineExceeded, "ECONOMY history uses 6 MB", "economy_history_large"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			alerts, received := webhook(t)
+			cutOnce(context.Background(), func(ctx context.Context, given *store.EconomyAuditReport) (store.EconomyCutReport, error) {
+				if _, limited := ctx.Deadline(); !limited || given != audit {
+					t.Errorf("limited=%t audit=%+v", limited, given)
+				}
+				return test.report, test.err
+			}, audit, alerts, 4<<20)
+			if !strings.Contains(logged(), test.log) {
+				t.Fatalf("log: %s", logged())
+			}
+			if test.alert != "" {
+				if message := receive(t, received); message.Alert != test.alert {
+					t.Fatalf("%+v", message)
+				}
+			}
+			noAlert(t, received)
+		})
+	}
+	alerts, received := webhook(t)
+	cutOnce(context.Background(), func(context.Context, *store.EconomyAuditReport) (store.EconomyCutReport, error) { panic("defect") }, audit, alerts, 0)
+	if message := receive(t, received); message.Alert != "economy_cut_stopped" || !strings.Contains(logged(), "ECONOMY history cut panic: defect") {
+		t.Fatalf("%+v log: %s", message, logged())
+	}
+}
+
+func TestDiskAlert(t *testing.T) {
+	logged := captureLog(t)
+	alerts, received := webhook(t)
+	var space atomic.Int64
+	var known atomic.Bool
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	free := func() (int64, bool) { return space.Load(), known.Load() }
+	go watchDisk(ctx, alerts, free, time.Millisecond)
+	go watchDisk(ctx, nil, free, time.Millisecond) // the log does not need a destination
+	noAlert(t, received)                           // unknown
+	space.Store(diskReserve)
+	known.Store(true)
+	noAlert(t, received)
+	space.Store(diskReserve - 1)
+	if message := receive(t, received); message.Alert != "disk_low" {
+		t.Fatalf("%+v", message)
+	}
+	noAlert(t, received)
+	space.Store(diskCritical - 1)
+	if message := receive(t, received); message.Alert != "disk_low" {
+		t.Fatalf("%+v", message)
+	}
+	noAlert(t, received)
+	if text := logged(); strings.Count(text, "free disk space is low: 5119 MB") != 2 || strings.Count(text, "free disk space is critical: 2047 MB") != 2 {
+		t.Fatalf("log: %s", text)
 	}
 }
 
@@ -389,11 +506,22 @@ func TestTwoChannelsSendOneEconomyAlert(t *testing.T) {
 		auditor := st.NewEconomyAuditor(store.EconomyAuditConfig{MaxRows: 10})
 		stopped.Go(func() {
 			defer auditor.Close()
-			runEconomyAudits(loops, auditor.Run, alerts, 0, 10*time.Millisecond)
+			runEconomyAudits(loops, auditor.Run, func(ctx context.Context, audit *store.EconomyAuditReport) (store.EconomyCutReport, error) {
+				report, err := auditor.Cut(ctx, store.EconomyCutConfig{}, audit)
+				if ctx.Err() == nil && (err != nil || !report.Paused || report.Removed != 0) { // the test can end during a cut
+					t.Errorf("cut after a difference: %+v %v", report, err)
+				}
+				return report, err
+			}, alerts, 0, 0, 10*time.Millisecond)
 		})
 	}
-	if message := receive(t, received); message.Alert != "economy_difference" || message.New != 1 || message.Total != 1 {
-		t.Fatalf("alert %+v", message)
+	got := map[string]int{}
+	for range 2 {
+		message := receive(t, received)
+		got[message.Alert] += message.New + message.Total
+	}
+	if got["economy_difference"] != 2 || got["economy_cut_stopped"] != 2 {
+		t.Fatalf("alerts %v", got)
 	}
 	noAlert(t, received)
 	stop()
@@ -423,7 +551,8 @@ func TestNtfyMessages(t *testing.T) {
 	defer server.Close()
 	alerts.url, alerts.client.Transport = server.URL+"/", server.Client().Transport
 	kinds := []string{"server_started", "economy_difference", "economy_growth", "economy_audit_failed", "persistence_quarantine",
-		"economy_write_rejected", "database_write_failed", "database_unavailable", "rejected_actions"}
+		"economy_write_rejected", "database_write_failed", "database_unavailable", "rejected_actions",
+		"economy_cut_stopped", "economy_history_large", "disk_low", "wrong_setting"}
 	if len(kinds) != len(alertTexts) {
 		t.Fatalf("%d texts for %d alerts", len(alertTexts), len(kinds))
 	}

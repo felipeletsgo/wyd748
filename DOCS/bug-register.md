@@ -1,6 +1,6 @@
 # Gameplay bug register
 
-Reviewed on 2026-12-23. This register owns the current status of each `BUG` ID.
+Reviewed on 2026-12-24. This register owns the current status of each `BUG` ID.
 Use [current state](current-state.md) for release identity and launch gates.
 
 ## Queue
@@ -102,26 +102,31 @@ in progress. No publication or restart is authorized by this register.
 | BUG-077 | P3 | The Griphon Master panel clips PT names and headers | Included in 7.48.209. `CLIENT-TESTED` in EN and PT. [Visual follow-up](#visual-follow-up--2026-12-22) |
 | BUG-078 | P2 | The camera shows geometry and sky at the Hunter Troll landing | Included in 7.48.209 at `(2529, 1881)`. `CLIENT-TESTED`. [Visual follow-up](#visual-follow-up--2026-12-22) |
 | BUG-079 | P3 | The PT guild invitation label overlaps the Ally button at 800×600 | Included in 7.48.209. `CLIENT-TESTED` at 800×600. [Visual follow-up](#visual-follow-up--2026-12-22) |
-| BUG-080 | P1 | A rejected final save locks the account until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
-| BUG-081 | P1 | A rejected instance save keeps the room reserved until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
+| BUG-080 | P1 | A rejected final save locks the account until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
+| BUG-081 | P1 | A rejected instance save keeps the room reserved until a restart | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Rejected saves](#bug-080-and-bug-081--rejected-saves-without-recovery) |
 | BUG-082 | P2 | Attacks and skills on walking monsters show no hit | Active on both channels since 2026-12-22. In-game acceptance pending. [Walking targets](#bug-082--attacks-on-walking-monsters) |
-| BUG-083 | P2 | A waiting item packet can act on an item received in a trade | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Waiting removals](#bug-083--waiting-removal-reaches-a-traded-item) |
-| BUG-084 | P1 | The Jackpot machine returns more gold than the bets | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. The owner must confirm the return. [Jackpot return](#bug-084--jackpot-returns-more-than-the-bets) |
-| BUG-085 | P2 | The limit of four accounts per address applies to each channel | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Account limit](#bug-085--account-limit-applies-to-each-channel) |
-| BUG-086 | P2 | Big Cube can pay the last answer again after a rejected closure | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Big Cube closure](#bug-086--big-cube-repeats-the-last-answer) |
-| BUG-087 | P2 | A restart loses a deferred Rune Track award | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; not deployed. [Deferred award](#bug-087--restart-loses-a-deferred-rune-track-award) |
-| BUG-088 | P3 | Two busy channels refuse some valid writes | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Write conflicts](#bug-088--write-conflicts-between-channels) |
-| BUG-089 | P3 | A disconnected player still scores in a city war or receives a tower medal | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [City war score](#bug-089--disconnected-player-scores-in-a-city-war) |
-| BUG-090 | P2 | A large database cannot finish its schema upgrade | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Upgrade time limit](#bug-090--schema-upgrade-time-limit) |
-| BUG-091 | P2 | The staff panel shows light text on a light background in 11 selection lists and the case note, for example the duration of a ban | Corrected in source on 2026-12-23 in `wyd-theme.css`. A local browser measured a contrast of 4.5 or more. Not deployed |
-| BUG-092 | P1 | An isolated player inside an instance room cannot sign in again, and the room stays reserved until a restart | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Isolated room member](#bug-092--isolated-room-member) |
-| BUG-093 | P2 | A refused room move disconnects a member that walked and has a pending save | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Refused room move](#bug-093--refused-room-move) |
-| BUG-094 | P1 | A player can spend Donate while its refund waits for the game server | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Pending Donate reversal](#bug-094--pending-donate-reversal) |
-| BUG-095 | P2 | An operator alert can be lost, and one account can hide the audit findings of the others | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Lost operator alerts](#bug-095--lost-operator-alerts) |
-| BUG-096 | P1 | After a database recovery, the next recovery can select files of the abandoned history | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Recovery timeline](#bug-096--recovery-timeline) |
-| BUG-097 | P3 | The economy history has no expiry record for an old player drop in a closed room | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Expired room drop](#bug-097--expired-room-drop) |
-| BUG-098 | P2 | A Celestial enters an open arcane Nightmare room without paying an entry | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Unpaid Nightmare entry](#bug-098--unpaid-nightmare-entry) |
-| BUG-099 | P1 | A monster death or a character logout during another write of the same shared room isolates an account and blocks the room | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; not deployed. [Room death during a room write](#bug-099--room-death-during-a-room-write) |
+| BUG-083 | P2 | A waiting item packet can act on an item received in a trade | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Waiting removals](#bug-083--waiting-removal-reaches-a-traded-item) |
+| BUG-084 | P1 | The Jackpot machine returns more gold than the bets | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. The owner must confirm the return. [Jackpot return](#bug-084--jackpot-returns-more-than-the-bets) |
+| BUG-085 | P2 | The limit of four accounts per address applies to each channel | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Account limit](#bug-085--account-limit-applies-to-each-channel) |
+| BUG-086 | P2 | Big Cube can pay the last answer again after a rejected closure | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Big Cube closure](#bug-086--big-cube-repeats-the-last-answer) |
+| BUG-087 | P2 | A restart loses a deferred Rune Track award | Corrected in source on 2026-12-22 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Deferred award](#bug-087--restart-loses-a-deferred-rune-track-award) |
+| BUG-088 | P3 | Two busy channels refuse some valid writes | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Write conflicts](#bug-088--write-conflicts-between-channels) |
+| BUG-089 | P3 | A disconnected player still scores in a city war or receives a tower medal | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [City war score](#bug-089--disconnected-player-scores-in-a-city-war) |
+| BUG-090 | P2 | A large database cannot finish its schema upgrade | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Upgrade time limit](#bug-090--schema-upgrade-time-limit) |
+| BUG-091 | P2 | The staff panel shows light text on a light background in 11 selection lists and the case note, for example the duration of a ban | Corrected in source on 2026-12-23 in `wyd-theme.css`. A local browser measured a contrast of 4.5 or more. On the test server since 2026-12-24 |
+| BUG-092 | P1 | An isolated player inside an instance room cannot sign in again, and the room stays reserved until a restart | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Isolated room member](#bug-092--isolated-room-member) |
+| BUG-093 | P2 | A refused room move disconnects a member that walked and has a pending save | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Refused room move](#bug-093--refused-room-move) |
+| BUG-094 | P1 | A player can spend Donate while its refund waits for the game server | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Pending Donate reversal](#bug-094--pending-donate-reversal) |
+| BUG-095 | P2 | An operator alert can be lost, and one account can hide the audit findings of the others | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Lost operator alerts](#bug-095--lost-operator-alerts) |
+| BUG-096 | P1 | After a database recovery, the next recovery can select files of the abandoned history | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Recovery timeline](#bug-096--recovery-timeline) |
+| BUG-097 | P3 | The economy history has no expiry record for an old player drop in a closed room | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Expired room drop](#bug-097--expired-room-drop) |
+| BUG-098 | P2 | A Celestial enters an open arcane Nightmare room without paying an entry | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Unpaid Nightmare entry](#bug-098--unpaid-nightmare-entry) |
+| BUG-099 | P1 | A monster death or a character logout during another write of the same shared room isolates an account and blocks the room | Corrected in source on 2026-12-23 and `AUTOMATED TESTED`; on the test server since 2026-12-24. [Room death during a room write](#bug-099--room-death-during-a-room-write) |
+| BUG-100 | P2 | The website stops account requests after the operator sets the email service | Corrected on 2026-12-24 in source and on the VPS, and `AUTOMATED TESTED`. [Relay after the email setup](#bug-100--relay-after-the-email-setup) |
+| BUG-101 | P2 | A lost save receipt of one player closes a shared room for the other members | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Room after an unknown logout](#bug-101--room-after-an-unknown-logout) |
+| BUG-102 | P2 | A recovery link with an unconfirmed result keeps the open website sessions | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Unconfirmed recovery](#bug-102--unconfirmed-recovery) |
+| BUG-103 | P3 | The email setup can report success when the service refused the settings | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Hidden refusal](#bug-103--hidden-refusal-of-the-email-setup) |
+| BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; not on the VPS yet. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -275,6 +280,51 @@ The experience rooms of the instance simulation found this defect on 2026-12-23.
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The cleanup accepts the discarded session after its write has a known result.
 `TestIsolatedInstanceMemberDisconnects` covers a store with one row for each room and a store with one snapshot. Both cases fail without the correction.
 
+### BUG-101 — Room after an unknown logout
+
+A return to character selection writes only the account, but it reserves the shared room.
+When the COMMIT receipt was lost, the server closed the room for all members until a restart. It also did not check the transaction again.
+An external audit reported this on 2026-12-24, and a new test reproduced it. No item or gold was lost.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The failure releases the room. The player stays a member until PostgreSQL gives the transaction status.
+Then the disconnect removes the player. `TestUnknownLogoutKeepsSharedRoomOpen` covers a committed and an aborted transaction.
+The instance simulation still expected the reservation, so rare sessions failed. It now permits this release and requires an unchanged room.
+
+### BUG-102 — Unconfirmed recovery
+
+When the database did not confirm a new password, the API kept the open website sessions of the account. The change can still be stored.
+A change by a signed-in player already ended them.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Both paths now end the sessions and record the account name.
+The website also shows "not confirmed" when a proxy answers 503 without the API. Permanent email refusals have no second attempt.
+The recovery form permits eight simultaneous Turnstile checks, as the sign-in form does.
+
+### BUG-103 — Hidden refusal of the email setup
+
+`enable-email.sh` searched the log through a pipe that stopped at the first match. The writer then failed, and the script ignored the refusal.
+The setup of 2026-12-24 was correct: the owner received the message.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The script reads the complete log first. An unreadable log also restores the previous settings.
+
+### BUG-104 — Recovery without a later commit
+
+PostgreSQL stops at a selected time only when it finds a later commit. Channels that stop for some hours write none.
+Point-in-time recovery was never enabled on the VPS.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Each base backup first writes one empty commit. A real PostgreSQL 16 recovered to an idle time.
+The same test failed without that commit. The latest state no longer depends on the clock of the recovery host.
+Two base backups cannot run together.
+
+### BUG-100 — Relay after the email setup
+
+On 2026-12-24 the owner set the email key on the VPS. Then registration answered `Service unavailable`.
+`enable-email.sh` replaced the player container. Its relay shares the network namespace of that container, so the relay stopped.
+Docker could not start it again, because the earlier container no longer existed. The game was not affected.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The script now replaces the relay after the player API, as `enable-payments.sh` already did.
+`test_email_deployment.py` checks the order and a relay that does not start. The simulated Docker of the earlier test could not show this fault.
+The database health check also names its user. Without it, PostgreSQL logged a false `FATAL` line each 5 seconds. The VPS gets that change with the next release.
+
 ### BUG-099 — Room death during a room write
 
 A kill in a shared room does not reserve the room. Another player can enter or leave while the kill commits.
@@ -290,7 +340,7 @@ An independent review then found three more changes with the same effect. The ne
 **Correction** (`MODERNIZACAO_COMPATIVEL`). A death waits until the write of its room ends. The original time of the death stays valid.
 A return to character selection now reserves the rooms of the player. The isolated disconnect waits for the room.
 If another write owns the room, the return is refused with the existing message, and the player can repeat it.
-If the result of that save is unknown, the room stays closed until a restart, as for a kill in a private room.
+An unknown result of that save closed the room until a restart. [BUG-101](#bug-101--room-after-an-unknown-logout) corrects this.
 `critical_persistence_room_kill_test.go` covers the four sequences. Each test fails without its correction.
 On 2026-12-23 the complete game package passed on PostgreSQL 16, and the focused race run reported no data race.
 
@@ -318,8 +368,9 @@ A recovered database starts a new timeline. The recovery program compared only W
 The next recovery could therefore select a base or segments of the abandoned history, and the retention could delete the wrong base.
 Point-in-time recovery was never enabled on the VPS. An audit reported this defect on 2026-12-23.
 
-**Correction** (`MODERNIZACAO_COMPATIVEL`). The program follows the timeline history files. It keeps all of them.
-The prepared volume always replaces the previous recovery target. `test_backup_pitr.py` covers a second recovery.
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The program orders files by timeline first and stays on the timeline of the selected base. It keeps all history files.
+The prepared volume always replaces the previous recovery target. `test_backup_pitr.py` checks the selection and retention with two timelines.
+No test completed a second real recovery.
 
 ### BUG-095 — Lost operator alerts
 
@@ -14076,8 +14127,7 @@ The storage double rejected missing compliance retention and altered ciphertext.
 The backup used age encryption and a simulated version store. Recovery used a separate database cluster.
 It verified five tables, restored two fixture accounts, and confirmed their game role ownership.
 A game role write survived a clean restart. The receipt records the recovery point and elapsed time.
-An independent bucket, retained production version and authorized rehearsal remain pending.
-See [independent backup copy](server/public-launch.md#independent-backup-copy).
+This version store was never activated. [Google Drive](server/public-launch.md#google-drive-copy) replaced it on 2026-12-24.
 
 ## Economy operations with unchanged state
 

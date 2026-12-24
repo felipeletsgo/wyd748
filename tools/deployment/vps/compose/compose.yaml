@@ -32,7 +32,7 @@ services:
       - -carchive_command=sh /archive-wal.sh "%p" "%f"
     healthcheck:
       # Use TCP. The temporary server used by the image initializer listens only on Unix sockets.
-      test: [CMD, pg_isready, -h, 127.0.0.1, -d, wydgo]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, wydgo]
       interval: 5s
       timeout: 3s
       retries: 15

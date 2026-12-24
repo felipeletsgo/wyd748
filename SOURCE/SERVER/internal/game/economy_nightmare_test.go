@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"testing"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
@@ -109,7 +110,21 @@ func (e *economySimulation) enterNightmare(i, j int) {
 		q.Party = p.Party
 		asked = append(asked, j)
 	}
-	// An earlier write of the player, such as a sale of the ticket, refuses it.
+	e.askNightmare(asked)
+	b := e.packet(wire.OpUseItem, e.players[i], 36)
+	b[12], b[16] = placeInv, byte(slots[0])
+	e.twice(i, "nightmare", b)
+	e.leaveParty(asked[len(asked)-1]) // the server refuses it while the entry commits
+	if e.rng.Intn(6) == 0 {
+		e.disconnect(asked[e.rng.Intn(len(asked))]) // a member leaves while the entry commits
+	}
+}
+
+// askNightmare records a ticket of the first player for all these players.
+func (e *economySimulation) askNightmare(asked []int) {
+	x, i := &e.nightmare, asked[0]
+	// The ticket waits for an earlier write of the player. That write can be a
+	// sale of the ticket, so the entry is possible but not sure.
 	waiting := e.w.criticalPlayerReserved(e.players[i])
 	for _, k := range asked {
 		uid := e.players[k].Char.UID
@@ -117,19 +132,12 @@ func (e *economySimulation) enterNightmare(i, j int) {
 		if !state.asked || !e.w.criticalPlayerReserved(e.players[k]) {
 			state = economyNightmareState{player: state.player, member: state.member, entries: state.entries}
 		} // else an earlier ticket of this player can still have a result
-		state.asked, state.leader = true, state.leader || k == i && !waiting
+		state.asked, state.leader = true, state.leader || k == i
 		state.sure = k == i && !waiting
 		for _, member := range asked {
 			state.group = append(state.group, e.players[member].Char.UID)
 		}
 		x.known[uid] = state
-	}
-	b := e.packet(wire.OpUseItem, e.players[i], 36)
-	b[12], b[16] = placeInv, byte(slots[0])
-	e.twice(i, "nightmare", b)
-	e.leaveParty(asked[len(asked)-1]) // the server refuses it while the entry commits
-	if e.rng.Intn(6) == 0 {
-		e.disconnect(asked[e.rng.Intn(len(asked))]) // a member leaves while the entry commits
 	}
 }
 
@@ -308,4 +316,53 @@ func (e *economySimulation) checkNightmare(now economyCount) error {
 	e.settled["nightmare kill"] = x.killed
 	e.settled["nightmare ticket"] = x.free + x.entered
 	return nil
+}
+
+// The player leaves while the ticket commits. The next sign-in shows the paid
+// entry, also when the ticket waited for an earlier write of the player.
+func TestEconomyNightmareTicketOfClosedSession(t *testing.T) {
+	quietEconomyLog(t)
+	const i = 4 // a Celestial
+	for _, waiting := range []bool{false, true} {
+		e := newEconomySimulation(t, economyConfig{seed: 1, steps: 1, instances: true})
+		if err := e.run(); err != nil {
+			t.Fatal(err)
+		}
+		e.need(i, model.Item{Index: economyNightmareSolo})
+		if err := e.settle(); err != nil {
+			t.Fatal(err)
+		}
+		slots, ready := e.need(i, model.Item{Index: economyNightmareSolo})
+		if !ready {
+			t.Fatal("the player has no ticket")
+		}
+		if waiting {
+			deposit := e.packet(wire.OpDeposit, e.players[i], 16)
+			deposit[12] = 100
+			e.send(i, "cargo gold", deposit)
+		}
+		if e.w.criticalPlayerReserved(e.players[i]) != waiting {
+			t.Fatalf("waiting=%t: wrong reservation", waiting)
+		}
+		entries, tickets := e.players[i].Char.NightmareTickets, e.liveCount().owned[i][economyNightmareSolo]
+		e.askNightmare([]int{i})
+		use := e.packet(wire.OpUseItem, e.players[i], 36)
+		use[12], use[16] = placeInv, byte(slots[0])
+		e.send(i, "nightmare", use)
+		if waiting {
+			if err := e.deliver(1); err != nil { // the deposit ends and the ticket starts
+				t.Fatal(err)
+			}
+		}
+		e.disconnect(i)
+		if err := e.settle(); err != nil {
+			t.Fatal(err)
+		}
+		e.enter(i)
+		e.observe("relogin")
+		paid, used := entries-e.players[i].Char.NightmareTickets, tickets-e.live.owned[i][economyNightmareSolo]
+		if e.fault != nil || paid != 1 || used != 1 {
+			t.Fatalf("waiting=%t: paid %d entries and used %d tickets: %v", waiting, paid, used, e.fault)
+		}
+	}
 }

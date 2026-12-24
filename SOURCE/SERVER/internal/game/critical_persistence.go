@@ -67,7 +67,10 @@ type criticalWrite struct {
 	// instanceKeys reserves specific runtimes (W8). With a snapshot these
 	// are also the rows to write. A snapshot with nil keys is aggregate-wide.
 	instanceKeys []store.InstanceParticipant
-	guilds       *model.GuildRegistry
+	// leavesRooms marks an account write whose publication removes the player
+	// from the rooms of instanceKeys. The write stores no room.
+	leavesRooms bool
+	guilds      *model.GuildRegistry
 	// guildKeys declares the guild participants this write changes (W8);
 	// GuildID 0 is the registry. Nil reserves and writes the whole registry.
 	guildKeys []store.GuildParticipant
@@ -190,9 +193,11 @@ type criticalPersistencePending struct {
 	// instanceKeys holds the reserved participant keys of a keyed write;
 	// a whole-aggregate instance write leaves it empty.
 	instanceKeys []string
-	guilds       bool
-	guildKeys    []string
-	quarantined  bool
+	// leavesRooms: a failure releases instanceKeys and leaves the rooms intact.
+	leavesRooms bool
+	guilds      bool
+	guildKeys   []string
+	quarantined bool
 	// submittedAt is real time for diagnostics, never a gameplay deadline.
 	submittedAt time.Time
 	// background marks a detached autosave snapshot (W7). It holds no gameplay
@@ -510,7 +515,8 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	pending := &criticalPersistencePending{
 		keys:        keys,
 		uids:        characterKeys,
-		instances:   len(write.instanceKeys) > 0 || write.instances != nil && write.instanceKeys == nil,
+		instances:   !write.leavesRooms && len(write.instanceKeys) > 0 || write.instances != nil && write.instanceKeys == nil,
+		leavesRooms: write.leavesRooms,
 		guilds:      write.guilds != nil && (write.guildKeys == nil || len(guildFenceKeys) > 0),
 		submittedAt: job.submittedAt,
 		background:  background,

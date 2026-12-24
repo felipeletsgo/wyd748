@@ -46,44 +46,43 @@ def check(args):
     validate_receipt(latest, args.backup_hours, now)
     if latest["bytes"] < 1:
         raise ValueError("empty database backup")
-    replica = json.loads(read_host(args.host, args.identity, "cat /var/lib/wyd-go-backup/offsite-status.json"))
+    replica = json.loads(read_host(args.host, args.identity, "cat /var/lib/wyd-go-backup/drive.json"))
     validate_receipt(replica, args.backup_hours, now)
     if any(replica[key] != latest[key] for key in ("archive", "sha256", "manifestSha256")):
-        raise ValueError("independent replica does not match the latest backup")
+        raise ValueError("the copy in Google Drive does not match the latest backup")
     if not re.fullmatch("[0-9a-f]{64}", replica["replicaSha256"]):
-        raise ValueError("invalid independent version identity")
-    if datetime.fromisoformat(replica["retainUntil"].replace("Z", "+00:00")) <= now:
-        raise ValueError("independent replica retention has expired")
+        raise ValueError("invalid identity of the copy in Google Drive")
     if args.restore.with_suffix(".pending").exists():
         raise ValueError("latest recovery rehearsal has not completed successfully")
     restore = json.loads(args.restore.read_bytes())
     validate_receipt(restore, args.restore_hours, now)
     if (restore["verifiedTables"] < 1 or restore["restoredAccounts"] < 0 or restore["seconds"] < 0
             or not re.fullmatch("[0-9a-f]{64}", restore.get("replicaSha256", ""))):
-        raise ValueError("missing independent restore evidence")
+        raise ValueError("the last restore did not use the copy in Google Drive")
     if restore["archive"] > latest["archive"]:
         raise ValueError("backup host receipt predates the recovery point")
     if restore["archive"] == latest["archive"]:
         if any(restore[key] != latest[key] for key in ("sha256", "manifestSha256")):
             raise ValueError("restored archive or manifest differs from backup")
         if restore["replicaSha256"] != replica["replicaSha256"]:
-            raise ValueError("restore used a different independent version")
-    result = f"backup {latest['archive']}, independent restore {restore['archive']}"
+            raise ValueError("restore used a different copy")
+    result = f"backup {latest['archive']}, restore {restore['archive']}"
     if args.wal_minutes:
         result += check_wal(args, now)
     return result
 
 
 def check_wal(args, now):
-    """The host updates this receipt only when each WAL file since the base is in independent storage."""
+    """The host updates this receipt only when it stored each WAL file since the base in Google Drive."""
+    # The base service also sends lost copies again and removes old ones.
+    if read_host(args.host, args.identity, "systemctl show --property=Result --value wyd-base-backup.service") != "success":
+        raise ValueError("the base backup service failed. Read its journal")
     state = json.loads(read_host(args.host, args.identity, "cat /var/lib/wyd-go-backup/pitr-status.json"))
     base = state["base"]
     for name, receipt, limit in (("WAL archive", state, timedelta(minutes=args.wal_minutes)),
                                  ("base backup", base, timedelta(hours=args.base_hours))):
         if not -CLOCK_SKEW <= now - datetime.fromisoformat(receipt["at"].replace("Z", "+00:00")) <= limit:
             raise ValueError(f"{name} outside the allowed age. Read the journal of its service")
-    if datetime.fromisoformat(base["retainUntil"].replace("Z", "+00:00")) <= now:
-        raise ValueError("base backup retention has expired")
     return f", WAL through {state['through']}"
 
 

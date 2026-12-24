@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "currency": "brl",
+  "packages": [
+    {"id": "d100", "donate": 100, "amount": 1000},
+    {"id": "d275", "donate": 275, "amount": 2500},
+    {"id": "d600", "donate": 600, "amount": 5000}
+  ]
+}

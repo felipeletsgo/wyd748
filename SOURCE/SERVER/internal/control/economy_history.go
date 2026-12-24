@@ -70,6 +70,39 @@ type EconomyPage struct {
 	NextBefore int64          `json:"nextBefore"`
 }
 
+// EconomyTotal is the sum of the events that the history cut removed, for one
+// day or month, item, reason and kind.
+type EconomyTotal struct {
+	Day      string    `json:"day"`   // first day of the month if Month is true
+	Month    bool      `json:"month"` // an old row holds a complete month
+	Reason   string    `json:"reason"`
+	Kind     string    `json:"kind"`
+	ItemID   uint16    `json:"itemId"`
+	ItemName string    `json:"itemName"`
+	Events   int64     `json:"events"`
+	Delta    int64     `json:"delta"`
+	From     time.Time `json:"from"` // first and last removed event
+	To       time.Time `json:"to"`
+}
+
+type EconomyTotalsQuery struct {
+	Account       string
+	Offset, Limit int
+}
+
+func (q EconomyTotalsQuery) Valid() bool {
+	return ValidAccountKey(q.Account) && q.Limit >= 1 && q.Limit <= 100 && q.Offset >= 0 && q.Offset <= 100_000
+}
+
+type EconomyTotalsPage struct {
+	Version    int            `json:"version"`
+	AsOf       time.Time      `json:"asOf"`
+	CutPaused  bool           `json:"cutPaused"` // a difference stopped the cut
+	Entries    []EconomyTotal `json:"entries"`
+	NextOffset int            `json:"nextOffset"`
+}
+
 type EconomyHistoryStore interface {
 	ListEconomyEvents(context.Context, EconomyQuery) (EconomyPage, error)
+	ListEconomyTotals(context.Context, EconomyTotalsQuery) (EconomyTotalsPage, error)
 }

@@ -66,6 +66,7 @@ Priority `P0` blocks a public opening. `P1` blocks it unless the owner accepts t
 | [LP-16](#lp-16--remove-the-legacy-write-path) | Each economic action has one implementation | P2 | L | Core | LP-15 | Waiting |
 | [LP-17](#lp-17--schema-upgrade-path) | A schema change preserves live player data | P0 | M | Core | LP-02 | In review |
 | [LP-18](#lp-18--account-limit-across-channels) | The four-account limit covers both channels | P1 | S | Core | LP-02 | In review |
+| [LP-19](#lp-19--economy-history-size) | The history stays small and the audit stays exact | P0 | M | Core | LP-17 | In source |
 
 Update the status in this table when a package changes state.
 Use only `Ready`, `Waiting`, `In progress`, `In review`, `Accepted` or `Blocked`.
@@ -89,13 +90,14 @@ Two agents may prepare LP-03 and LP-04 together only with separate file lists.
 
 | ID | Decision | Needed by |
 | --- | --- | --- |
-| D1 | Decided on 2026-12-23: optional email at registration, without confirmation, for a recovery link. The sender uses the owner's domain through Resend, as in another project of the owner. Still required: the DNS records and the key. | LP-07 recovery |
-| D2 | Provider selected on 2026-12-22: Stripe. The owner reports a configured account and API. Still required: written confirmation that Stripe accepts this private server, and a review of legal and tax duties. | LP-08 |
+| D1 | Decided on 2026-12-23: optional email at registration, without confirmation, for a recovery link. The sender uses the owner's domain through Resend, as in another project of the owner. Completed on 2026-12-24. | LP-07 recovery |
+| D2 | Provider selected on 2026-12-22: Stripe. The account has cards and Pix enabled. The owner approved [three packages](protocol/donate-payments.md#configuration) on 2026-12-24. Still required: written confirmation that Stripe accepts this private server, and a review of legal and tax duties. | LP-08 |
 | D3 | Select the VPS plan and approve its cost and migration. | LP-10 |
 | D4 | Decided on 2026-12-23: ntfy on the phone of the owner. | LP-05 |
 | D5 | Decide whether purchased items stay tradeable. Trading makes chargeback fraud easier. | LP-08 |
 | D6 | Decided on 2026-12-23: erase the complete closed-beta database at the opening. | LP-15 |
 | D7 | Optional: move LP-08 out of the opening scope. The present decision keeps automatic payment at opening. | LP-14 |
+| D8 | Decided on 2026-12-24: the [history](#lp-19--economy-history-size) keeps ordinary records for two days, and exchanges for 30 days. | LP-19 |
 
 ## Parallel work with several agents
 
@@ -108,7 +110,7 @@ Use these rules to prevent partial commits and lost edits.
 4. Reserve shared files for one agent at a time:
    `postgres_schema.sql`, `postgres_schema_contract.go`, `handlers.go`, `world.go`, `ci.yml`, `go.mod`,
    `player-privileges.sql`, `wyd-site.caddy`, `compose.yaml`, the locale files and this plan.
-5. Allocate schema versions in merge order. The active server uses 22. The source uses 27. The next change takes 28.
+5. Allocate schema versions in merge order. The active server and the source use 27. The next change takes 28.
    Add the upgrade to `postgresSchemaUpgrades` in the same change. A test fails when a version has no upgrade.
 6. Run heavy tests from one agent at a time. Set `GOMEMLIMIT` and use `-p 2` on the development PC.
 7. Use the lane agent for implementation and a different agent for review.
@@ -151,7 +153,7 @@ Report defects with file, line, reproduction and player impact.
 
 ### LP-01 — Rejected save recovery
 
-**Status, 2026-12-22.** The correction is in source and `AUTOMATED TESTED`. It is not deployed.
+**Status, 2026-12-22.** The correction is `AUTOMATED TESTED` and on the test server since 2026-12-24.
 The [bug register](bug-register.md#bug-080-and-bug-081--rejected-saves-without-recovery) records the evidence.
 Codex completed the independent review on 2026-12-22. The two confirmed findings are corrected.
 
@@ -321,7 +323,7 @@ Also complete these checks:
 ### LP-04 — Economy history
 
 **Status, 2026-12-22.** The history is in source with schema version 24 and `AUTOMATED TESTED` on PostgreSQL 16.
-It is not deployed. A second agent reviewed it, and Codex found one missing pickup event. That event is corrected.
+It is on the test server since 2026-12-24. A second agent reviewed it, and Codex found one missing pickup event. That event is corrected.
 
 - `TestEconomyMirrorPostgres` compared the history with every simulated account in ten sessions. All sums were equal.
 - Each write stores its events in the same transaction. If the history refuses a write, the save is rejected and retried.
@@ -372,7 +374,7 @@ This history has a different purpose. Keep the transaction ID as the outcome rec
 ### LP-05 — Reconciliation and alerts
 
 **Status, 2026-12-22.** The economy audit and the alert sender are in source and `AUTOMATED TESTED` on PostgreSQL 16.
-They are not deployed.
+They are on the test server since 2026-12-24.
 
 - One process compares history, accounts, item rows and the Donate ledger every six hours. It cannot write.
 - Thirteen injected defects were found. Ten simulated sessions gave no difference during 1,063 audits.
@@ -427,7 +429,7 @@ A `govulncheck` run with Go 1.27.5 remains.
 ### LP-07 — Password change and recovery
 
 **Status, 2026-12-22.** The password change is in source with schema version 25 and `AUTOMATED TESTED` on PostgreSQL 16.
-It is not deployed. The Codex review found no way to change items or gold and no lost password.
+It is on the test server since 2026-12-24. The Codex review found no way to change items or gold and no lost password.
 
 **Status, 2026-12-23.** [Recovery by email](server/website-feature-status.md#password-recovery) is in source with schema version 27.
 It is `AUTOMATED TESTED` on PostgreSQL 16. A local browser completed registration, link, new password and sign-in.
@@ -436,7 +438,8 @@ Codex reviewed the recovery on 2026-12-23. Its two P2 findings are corrected.
 The [staff link](server/staff-operations.md#password-link-for-a-player) for accounts without an address is in source, `AUTOMATED TESTED` and reviewed by Codex.
 It is off until the owner grants its capability.
 `enable-email.sh` sets the [email service](server/website-feature-status.md#email-service) and is `AUTOMATED TESTED` with a simulated Docker.
-The DNS records of the sender domain, the key (D1) and a delivery test remain.
+On 2026-12-24 the owner registered an account on the VPS, received the message and set a new password.
+The API log shows `outcome=sent` and `outcome=changed`. Recovery by email is accepted. An in-game sign-in with the new password remains.
 
 - Upgrade the schema, apply `player-privileges.sql`, and then start the player API. Compose keeps this order.
 - A compromised portal process can read every account and change any password. It cannot change items or gold.
@@ -579,23 +582,30 @@ An old client reaches the new host through the launcher.
 
 **Status, 2026-12-22.** [Point-in-time recovery](server/public-launch.md#point-in-time-recovery) is in source and off by default.
 A local restore to a selected time passed on PostgreSQL 16. The WAL archive script passed in a PostgreSQL 18 container.
-The complete recovery passed on Linux with PostgreSQL 18 in the GitHub run of 2026-12-24. A real bucket and the VPS are not proven.
+The complete recovery passed on Linux with PostgreSQL 18 in the GitHub run of 2026-12-24.
+
+**Decision, 2026-12-24.** The owner selected [Google Drive](server/public-launch.md#google-drive-copy) and removed Amazon S3.
+The source has the encrypted upload, retention, recovery and one activation script. The local tests use a Drive double.
+The Google application is in production since 2026-12-24, and the owner approved the access.
+One synthetic copy passed upload, download and recovery with the real account on that date.
+PostgreSQL 18 with this version and the VPS are not proven.
 A second recovery now selects the correct history. See [BUG-096](bug-register.md#bug-096--recovery-timeline).
 The daily dump has a [Compose restore rehearsal](server/public-launch.md#database-restore-rehearsal). It passed in a real PostgreSQL 18 container on 2026-12-23.
 
-The repository already has a daily `pg_dump`, encryption, an independent copy, rotation and a monitor.
-The timer is disabled, and the independent copy is not provisioned.
-A logical dump cannot replay WAL. Point-in-time recovery needs a physical base backup.
+A logical dump cannot replay WAL. Point-in-time recovery needs a physical base backup, so both stay active.
 
-1. Create the backup directory and enable the timer according to the [backup procedure](server/public-launch.md#database-backup).
-2. Provision and test the [independent copy](server/public-launch.md#independent-backup-copy).
-3. Record the accepted data loss and recovery time.
-4. If one day of loss is not acceptable, add physical base backups and encrypted WAL archiving.
-   Keep the logical dump as a separate recovery path.
-5. Set a retention period. Alert on a late backup, archive failure and disk growth from unarchived WAL.
+1. The owner [prepares Google Drive](server/public-launch.md#prepare-google-drive) and the recovery key.
+2. Done on 2026-12-24: send and open one synthetic copy with the real account.
+3. Turn on the backups on the host with the [activation script](server/public-launch.md#database-backup).
+4. Record the accepted data loss and recovery time. The design value is about seven minutes.
+5. Alert on a late backup, archive failure and disk growth from unarchived WAL. The game server does not check them yet.
+   Schedule the [weekly copy on another computer](server/public-launch.md#weekly-copy-on-another-computer).
 6. Restore to an isolated database on a schedule. Compare accounts, items, gold and ledgers.
-
-Recommend step 4 for this launch. A one-day rollback would erase trades and paid purchases.
+7. Make the archive smaller before its activation. The [review record](../.agents/research/launch-audit-2026-12-22.md#review-of-the-history-plan) has the values.
+   - Schema v28 of [LP-19](#lp-19--economy-history-size) removes the unique index of the history. Release it first.
+   - Done on 2026-12-24: `backup_pitr.py` compresses with zstd. The WAL of the game server with 80 bots became 48% smaller than with gzip.
+   - Measure `checkpoint_timeout=15min` on the host. It made the archive 14% smaller, but a start after a crash takes longer.
+   - Do not enable `wal_compression` for this purpose. The compressed archive did not become smaller.
 
 **Acceptance.** An operator restores a selected point in time on another host by following only the document.
 
@@ -742,7 +752,7 @@ A binary with another version refused to start. No upgrade path preserved existi
 
 ### LP-18 — Account limit across channels
 
-**Status, 2026-12-22.** Corrected in source as [BUG-085](bug-register.md#bug-085--account-limit-applies-to-each-channel). Not deployed.
+**Status, 2026-12-22.** Corrected in source as [BUG-085](bug-register.md#bug-085--account-limit-applies-to-each-channel). On the test server since 2026-12-24.
 Codex reviewed the package on 2026-12-23. It confirmed the limit, the transfer and the release after a stopped process.
 The address appears in the private server log, like in the other login lines. The database holds only a keyed hash.
 Both channels must use the same database password, because it is the key of that hash. The Compose files do this.
@@ -760,6 +770,114 @@ Two channels therefore admitted up to eight accounts from one address. The owner
 4. Release the place with the lease after a crash or timeout.
 
 **Acceptance.** Concurrent logins on both channels admit exactly four accounts. Channel transfer still works at the limit.
+
+### LP-19 — Economy history size
+
+**Status, 2026-12-24.** Implemented in source with schema v28 and two days of detail. No release has it.
+The [retention contract](server/staff-operations.md#economy-history-retention) and the [operator procedure](server/operations.md#history-cut) own the present rules.
+The [evidence](../.agents/research/launch-audit-2026-12-22.md#history-cut-in-source) has the results and the limits.
+Two agents reviewed the source, and each confirmed defect has a correction and a test.
+Two external reviews were checked against the code and a disposable database. The [review record](../.agents/research/launch-audit-2026-12-22.md#review-of-the-history-plan) has each claim and its result.
+
+**Problem.** A hunting player writes about 50 history rows each minute.
+A projection for 300 players at one third of that activity gives about 2.4 GB each day. Real play is not measured.
+The audit reads the complete history of 50 accounts in one statement, with a 30-second limit.
+On the development PC, that limit arrives after about five weeks. A slower host reaches it earlier.
+The cut therefore protects the audit as well as the disk.
+
+**Evidence.** The [size study](../.agents/research/launch-audit-2026-12-22.md#size-of-the-economy-history) has the method, the values and the limits.
+
+**Rule.** An item that no longer exists becomes a daily total. An item that exists keeps its first record, its owners and its changes.
+
+| Record | Detail | Afterwards |
+| --- | --- | --- |
+| Every record | Short time | See the next rows |
+| Ended item with one owner and only ordinary reasons, which gave no units to another item | Short time | Daily total |
+| Gold from mobs, NPC trade, NPC services and consumables | Short time | Daily total |
+| Units that a player consumed: `quantity`, `consumable`, negative `delta` | Short time | Daily total |
+| All other gold, and every other ended item | 30 days | Daily total |
+| Unit changes of an item that still exists, with its splits and merges | 30 days | Daily total |
+| Drop and pickup of an item that still exists, by the same account | 30 days | Daily total |
+| First record, change of owner, transformation and attribute change of an item that still exists | While the item exists | 30-day rule after its end |
+| Daily total | 90 days | Monthly total |
+| Donate and payments | Always | Separate tables; not part of this package |
+
+The short time is one operator setting, with two days as its default and minimum.
+Seven days need about 14 GB at 300 players, and two days about 4 GB. Both values are projections.
+
+Ordinary reasons are `kill`, `discard`, `ground`, `consumable`, `shop_sale`, `shop_purchase`, `item_expiry`, `stack` and `registration`.
+Every other reason uses the 30-day rule. A new reason is thus safe by default.
+An item with `merge_out` or `split_out` also uses the 30-day rule. The other stack then keeps the origin of these units for 30 days.
+
+**Stage 1 — Indexes.** Do this in the same schema version as Stage 2. It gives the largest reduction of the continuous backup.
+
+1. Remove the unique index on `operation_id` and `ordinal`. No query uses it, and it prevents no duplicate.
+   The INSERT creates a new random `operation_id`, so a repeated change always has another ID. A test stored the same change twice with this index.
+   The real protections are the comparison with the stored state, the single COMMIT and the audit.
+   With 4 million events, one saved kill wrote 12.0 KB of WAL with this index and 4.7 KB without it.
+2. Replace the BRIN index on `created_at` with a B-tree index. New rows use the space of removed rows, so BRIN loses its order.
+   After nine days with cuts, a search of one hour read 86% of the table with BRIN and 2% with a B-tree.
+3. Do not shorten the text columns before a new measurement needs it.
+
+**Stage 2 — Totals.**
+
+1. Add `game_event_totals` with schema version 28.
+   The key is account, account creation time, UTC day, item index, reason and kind. The values are events, delta, first and last time.
+2. Keep the account creation time in the key. Without it, a new account with an old name receives the old balance.
+   Use a fixed old time for events of a removed account.
+3. Add one position for each rule: the last `id` that the cut examined, and the number of removed events.
+4. Let the audit add the totals to the detailed events of the same account creation time.
+   Do not add them to the growth checks, which read only events after the previous audit.
+5. Test the upgrade from version 27 with LP-17. Give the panel role SELECT on the new table.
+6. Update the staff contract in the same change:
+   - it now forbids a `DELETE` in this table;
+   - it defines `opening` as the result of a cut, which the totals replace;
+   - `balance_after` then follows the previous event only where no event was cut;
+   - an operation can lose some of its events, so `ordinal` can have gaps.
+
+**Stage 3 — Cut.**
+
+1. Examine events in `id` order, at most 5,000 in one transaction. Read each event once for each rule.
+2. Select an item by its last event. When that event ends the item and `item_instances` has no such UID, remove its complete chain.
+   The cut does not miss an item that ends later, because its end is a new event with a higher `id`.
+   A partial chain can cause a false `ground_lost` event at the next start.
+3. Delete the events, add their totals and move the position in one transaction. The sums then stay equal by construction.
+4. Run the cut in the process that holds the audit lock, after an audit without a difference. Use a second connection, because the audit connection is read-only.
+   Any difference stops the cut, so the evidence stays. An operator continues it.
+5. Never pass the start of the previous audit. The game only adds events, so a cut of old events needs no lock against it.
+6. Alert when the cut stops for one day, when the free disk space is low, or when the table grows above its expected size.
+7. Let autovacuum reuse the space. The file does not become smaller, but it stops growing.
+
+**Stage 4 — Staff panel.** Show the totals of an account in a separate list in **Item and gold history**, in English and Portuguese. Do not mix them with the pages of events.
+State the limit of the detail: the exact time of an ordinary ended item is not available after the short time.
+The relation view counts trades from detailed events. Most trades older than 30 days are then not in it.
+
+**Acceptance.**
+
+- The audit gives the same result before and after the cut, for a clean database and for each injected defect.
+- The simulation of LP-02 and LP-03 runs with the cut after each audit, and all sums stay equal.
+- Tests cover a merged and a split stack with a living descendant, an item that ends after it was examined, and an operation that loses only some events.
+- Tests cover a removed account with a new account of the same name, and units that a box adds to an existing stack.
+- A stop of PostgreSQL or of the process during the cut loses no unit and counts none twice.
+- A restore from a backup made after a cut passes the audit.
+- A paired load with 300 bots shows no change of the p99 queue age beyond the noise.
+- After seven simulated days, the largest table size does not grow.
+- An independent agent reviews the deletion rule. Release it before the opening.
+
+**Not adopted.** The [review record](../.agents/research/launch-audit-2026-12-22.md#review-of-the-history-plan) has the values.
+
+- A receipt with a hash for each operation. In hunting, one operation usually has one event, so the receipts would replace the rows that the cut removes.
+- The complete family of each split or merge. Exchanges between players can join many stacks into one family without a limit.
+- Hourly gold totals at the write. They remove the evidence of the most recent days and save less than 5% of the WAL.
+- Short numeric codes, an empty operation ID and daily partitions. Consider them only when a measurement after Stage 1 needs them.
+  A copy of 1.5 million events with short codes and without the operation ID used 102 bytes for each event in place of 177.
+  The indexes add about 100 bytes to both. The complete saving is thus about 27%, or 1 GB of the projected 4 GB.
+  The change touches the writer, the audit, the search and the panel.
+
+**Not part of this package.** The continuous backup contains every database write. [LP-11](#lp-11--backup-and-restore) has the steps that make it smaller.
+About half of the saved kills in the gremlin test changed only experience.
+A separate proposal can group these saves for a few seconds. A crash could then lose some seconds of experience, but no item or gold.
+It needs its own owner decision and a review of the persistence contract.
 
 ## Opening gate
 

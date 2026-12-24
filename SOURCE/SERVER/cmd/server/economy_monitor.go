@@ -17,13 +17,16 @@ import (
 
 // The monitor runs the economy audit and watches the counters of this process
 // (DOCS/server/operations.md, "Economy audit and alerts"). It runs outside the
-// World and never changes an account or an item.
+// World and never changes an account or an item. After a clean audit it shortens
+// the item and gold history.
 
 const (
 	alertWebhookEnv      = "WYD_ALERT_WEBHOOK_URL"
 	auditIntervalEnv     = "WYD_ECONOMY_AUDIT_INTERVAL"
 	auditGoldPerHourEnv  = "WYD_ECONOMY_GOLD_PER_HOUR"
 	auditMinimumUnitsEnv = "WYD_ECONOMY_UNEXPLAINED_UNITS"
+	historyDaysEnv       = "WYD_ECONOMY_HISTORY_DAYS"
+	historyMaximumEnv    = "WYD_ECONOMY_HISTORY_MAX_GB"
 
 	auditDefaultInterval = 6 * time.Hour
 	auditMinimumInterval = 10 * time.Minute
@@ -34,54 +37,97 @@ const (
 	// auditOverlap covers a transaction that started before the last snapshot.
 	auditOverlap = 5 * time.Minute
 
+	historyDefaultDays      = 2
+	historyMinimumDays      = 2 // the staff must have time to read a finding
+	historyDefaultMaximumGB = 10
+	cutTimeout              = 20 * time.Minute
+	cutStoppedAfter         = 24 * time.Hour
+
 	watchInterval = time.Minute
 	pingFailures  = 3
+	// The archive drops its files below 3 GB (WYD_WAL_RESERVE_MB), so this
+	// warning comes first.
+	diskReserve  = 5 << 30
+	diskCritical = 2 << 30
 )
 
 var (
 	metricEconomyAuditRuns     = expvar.NewMap("economy_audit_runs_total")
 	metricEconomyAuditFindings = expvar.NewMap("economy_audit_findings_total")
 	metricEconomyAuditLast     = expvar.NewMap("economy_audit_last")
+	metricEconomyCutRuns       = expvar.NewMap("economy_cut_runs_total")
+	metricEconomyCutRemoved    = expvar.NewInt("economy_cut_removed_total")
+	metricEconomyHistoryBytes  = expvar.NewInt("economy_history_bytes")
 )
 
-// watchedCounters maps a counter of this process to its alert.
-var watchedCounters = []struct{ metric, alert string }{
-	{"world_critical_quarantined", "persistence_quarantine"},
-	{"postgres_economy_rejected_writes_total", "economy_write_rejected"},
-	{"postgres_async_failures_total", "database_write_failed"},
-	{"world_critical_database_refusals_total", "database_write_failed"},
-	{"world_security_disconnects_total", "rejected_actions"},
+type watchedCounter struct {
+	alert   string
+	metrics []string
+}
+
+// watchedCounters maps each alert to its counters of this process.
+var watchedCounters = []watchedCounter{
+	{"persistence_quarantine", []string{"world_critical_quarantined"}},
+	{"economy_write_rejected", []string{"postgres_economy_rejected_writes_total"}},
+	{"database_write_failed", []string{"postgres_async_failures_total", "world_critical_database_refusals_total"}},
+	{"rejected_actions", []string{"world_security_disconnects_total"}},
 }
 
 type monitorConfig struct {
 	interval time.Duration // zero disables the audit
 	audit    store.EconomyAuditConfig
+	cut      store.EconomyCutConfig
+	maximum  int64 // expected size of the history in bytes, or zero
 }
 
-func loadMonitorConfig(getenv func(string) string) (monitorConfig, error) {
-	cfg := monitorConfig{interval: auditDefaultInterval,
-		audit: store.EconomyAuditConfig{MinUnexplainedUnits: 1, MaxRows: auditMaxRows}}
+// loadMonitorConfig keeps the default of a wrong value, so a mistake does not
+// stop the audit. A wrong time for the history keeps every event.
+func loadMonitorConfig(getenv func(string) string) (cfg monitorConfig, wrong error) {
+	refuse := func(format string, args ...any) { wrong = errors.Join(wrong, fmt.Errorf(format, args...)) }
+	cfg = monitorConfig{interval: auditDefaultInterval,
+		audit:   store.EconomyAuditConfig{MinUnexplainedUnits: 1, MaxRows: auditMaxRows},
+		cut:     store.EconomyCutConfig{Short: historyDefaultDays * 24 * time.Hour, Long: store.EconomyCutLong, Monthly: store.EconomyCutMonthly},
+		maximum: historyDefaultMaximumGB << 30}
 	if value := getenv(auditIntervalEnv); value != "" {
 		interval, err := time.ParseDuration(value)
 		if err != nil || interval != 0 && interval < auditMinimumInterval {
-			return cfg, fmt.Errorf("%s must be 0 or a duration of at least %s", auditIntervalEnv, auditMinimumInterval)
+			refuse("%s must be 0 or a duration of at least %s", auditIntervalEnv, auditMinimumInterval)
+		} else {
+			cfg.interval = interval
 		}
-		cfg.interval = interval
 	}
 	for name, limit := range map[string]*int64{auditGoldPerHourEnv: &cfg.audit.GoldPerHour, auditMinimumUnitsEnv: &cfg.audit.MinUnexplainedUnits} {
 		if value := getenv(name); value != "" {
 			number, err := strconv.ParseInt(value, 10, 64)
 			if err != nil || number < 0 {
-				return cfg, fmt.Errorf("%s must be a whole number, zero or larger", name)
+				refuse("%s must be a whole number, zero or larger", name)
+			} else {
+				*limit = number
 			}
-			*limit = number
 		}
 	}
-	return cfg, nil
+	if value := getenv(historyDaysEnv); value != "" {
+		days, err := strconv.Atoi(value)
+		longest := int(store.EconomyCutLong / (24 * time.Hour))
+		if err != nil || days != 0 && (days < historyMinimumDays || days > longest) {
+			refuse("%s must be 0 or a number of days from %d to %d", historyDaysEnv, historyMinimumDays, longest)
+			days = 0
+		}
+		cfg.cut.Short, cfg.cut.Off = time.Duration(days)*24*time.Hour, days == 0
+	}
+	if value := getenv(historyMaximumEnv); value != "" {
+		size, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || size < 0 || size > 1<<20 {
+			refuse("%s must be a whole number of gigabytes, zero or larger", historyMaximumEnv)
+		} else {
+			cfg.maximum = size << 30
+		}
+	}
+	return cfg, wrong
 }
 
-// startMonitors reads the environment and starts the background work. A wrong
-// value disables only its own part, and the log reports it.
+// startMonitors reads the environment and starts the background work. The log
+// and an alert report a wrong value.
 func startMonitors(ctx context.Context, st *store.PostgresStore, channel byte, getenv func(string) string) {
 	alerts, err := newAlerter(getenv(alertWebhookEnv), channel)
 	if err != nil {
@@ -100,26 +146,40 @@ func startMonitors(ctx context.Context, st *store.PostgresStore, channel byte, g
 		alerts.notify("server_started", []string{"start"}, 1)
 	}
 	go watchProcess(ctx, alerts, st.Ping, watchInterval)
-	cfg, err := loadMonitorConfig(getenv)
-	if err != nil {
-		log.Printf("ERROR: economy audit disabled: %v", err)
-		return
+	go watchDisk(ctx, alerts, freeDiskSpace, watchInterval)
+	cfg, wrong := loadMonitorConfig(getenv)
+	if wrong != nil {
+		log.Printf("ERROR: wrong economy setting: %v", wrong)
+		alerts.notify("wrong_setting", []string{"economy"}, 1)
 	}
 	if cfg.interval == 0 {
 		log.Print("economy audit disabled")
 		return
 	}
 	auditor := st.NewEconomyAuditor(cfg.audit)
-	log.Printf("economy audit: every %s, gold limit %d/hour, alerts=%t", cfg.interval, cfg.audit.GoldPerHour, alerts != nil)
+	cut := func(ctx context.Context, audit *store.EconomyAuditReport) (store.EconomyCutReport, error) {
+		return auditor.Cut(ctx, cfg.cut, audit)
+	}
+	log.Printf("economy audit: every %s, gold limit %d/hour, history cut=%t after %s, alerts=%t",
+		cfg.interval, cfg.audit.GoldPerHour, !cfg.cut.Off, cfg.cut.Short, alerts != nil)
 	go func() {
 		defer auditor.Close()
-		runEconomyAudits(ctx, auditor.Run, alerts, auditFirstDelay, cfg.interval)
+		runEconomyAudits(ctx, func(ctx context.Context, since time.Time) (*store.EconomyAuditReport, error) {
+			if wrong != nil { // Repeat it each day, also when the first message did not arrive.
+				alerts.notify("wrong_setting", []string{"economy"}, 1)
+			}
+			return auditor.Run(ctx, since)
+		}, cut, alerts, cfg.maximum, auditFirstDelay, cfg.interval)
 	}()
 }
 
-type economyAuditRun func(context.Context, time.Time) (*store.EconomyAuditReport, error)
+type (
+	economyAuditRun func(context.Context, time.Time) (*store.EconomyAuditReport, error)
+	economyCutRun   func(context.Context, *store.EconomyAuditReport) (store.EconomyCutReport, error)
+)
 
-func runEconomyAudits(ctx context.Context, run economyAuditRun, alerts *alerter, delay, interval time.Duration) {
+// runEconomyAudits audits at each interval and then cuts the history.
+func runEconomyAudits(ctx context.Context, run economyAuditRun, cut economyCutRun, alerts *alerter, maximum int64, delay, interval time.Duration) {
 	since := time.Now().Add(-auditFirstWindow)
 	for {
 		select {
@@ -135,6 +195,9 @@ func runEconomyAudits(ctx context.Context, run economyAuditRun, alerts *alerter,
 		case errors.Is(err, store.ErrEconomyAuditBusy):
 			// The other channel audits the shared database.
 			metricEconomyAuditRuns.Add("skipped", 1)
+			// This process can own the audit after weeks. It then continues where the
+			// other one ended, and not at its own start.
+			since = time.Now().Add(-auditFirstWindow)
 		case err != nil:
 			metricEconomyAuditRuns.Add("failed", 1)
 			log.Printf("ERROR: ECONOMY audit failed: %s", auditFailure(err))
@@ -143,7 +206,51 @@ func runEconomyAudits(ctx context.Context, run economyAuditRun, alerts *alerter,
 			metricEconomyAuditRuns.Add("completed", 1)
 			since = report.Until.Add(-auditOverlap)
 			publishEconomyAudit(report, alerts)
+			cutOnce(ctx, cut, report, alerts, maximum)
 		}
+	}
+}
+
+// cutOnce shortens the history after an audit. A failure here leaves the
+// history longer and never stops the game.
+func cutOnce(ctx context.Context, cut economyCutRun, audit *store.EconomyAuditReport, alerts *alerter, maximum int64) {
+	defer func() {
+		if cause := recover(); cause != nil {
+			metricEconomyCutRuns.Add("failed", 1)
+			log.Printf("ERROR: ECONOMY history cut panic: %v", cause)
+			alerts.notify("economy_cut_stopped", []string{"failed"}, 1)
+		}
+	}()
+	limited, cancel := context.WithTimeout(ctx, cutTimeout)
+	defer cancel()
+	report, err := cut(limited, audit)
+	if ctx.Err() != nil {
+		return
+	}
+	metricEconomyCutRemoved.Add(report.Removed)
+	if report.Bytes != 0 { // The size is known also when the cut fails later.
+		metricEconomyHistoryBytes.Set(report.Bytes)
+	}
+	if maximum != 0 && report.Bytes > maximum {
+		log.Printf("WARNING: ECONOMY history uses %d MB, more than the expected %d MB", report.Bytes>>20, maximum>>20)
+		alerts.notify("economy_history_large", []string{"size"}, 1)
+	}
+	switch {
+	case err != nil:
+		metricEconomyCutRuns.Add("failed", 1)
+		log.Printf("ERROR: ECONOMY history cut stopped after %d events: %s", report.Removed, auditFailure(err))
+		// Zero means that the database did not give the time of the last cut. A
+		// clock that moved back makes the time negative, thus also unknown.
+		if report.Behind <= 0 || report.Behind >= cutStoppedAfter {
+			alerts.notify("economy_cut_stopped", []string{"failed"}, 1)
+		}
+	case report.Paused:
+		metricEconomyCutRuns.Add("paused", 1)
+		log.Print("WARNING: ECONOMY history cut paused after a difference. Read operations.md before you continue it")
+		alerts.notify("economy_cut_stopped", []string{"paused"}, 1)
+	default:
+		metricEconomyCutRuns.Add("completed", 1)
+		log.Printf("ECONOMY history cut removed=%d size=%dMB duration=%s", report.Removed, report.Bytes>>20, report.Duration.Round(time.Millisecond))
 	}
 }
 
@@ -226,6 +333,34 @@ func publishEconomyAudit(report *store.EconomyAuditReport, alerts *alerter) {
 	alerts.notify("economy_growth", growth, report.GrowthTotal)
 }
 
+// watchDisk reports a disk that becomes full. free returns false if it cannot
+// know the value. The log shows it again each day.
+func watchDisk(ctx context.Context, alerts *alerter, free func() (int64, bool), interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	reported := make(map[string]time.Time)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		space, known := free()
+		if !known || space >= diskReserve {
+			continue
+		}
+		level := "low"
+		if space < diskCritical {
+			level = "critical"
+		}
+		if at, seen := reported[level]; !seen || time.Since(at) >= alertRepeat {
+			reported[level] = time.Now()
+			log.Printf("ERROR: free disk space is %s: %d MB", level, space>>20)
+		}
+		alerts.notify("disk_low", []string{level}, 1)
+	}
+}
+
 // watchProcess sends an alert when a watched counter increases, at most one
 // each hour, and when the database does not answer several checks in sequence.
 func watchProcess(ctx context.Context, alerts *alerter, ping func(context.Context) error, interval time.Duration) {
@@ -244,18 +379,19 @@ func watchProcess(ctx context.Context, alerts *alerter, ping func(context.Contex
 		}
 		hour := alerts.now().UTC().Format("2006010215")
 		for _, counter := range watchedCounters {
-			value, ok := expvar.Get(counter.metric).(*expvar.Int)
-			if !ok {
-				continue
+			total := int64(0)
+			for _, metric := range counter.metrics {
+				if value, ok := expvar.Get(metric).(*expvar.Int); ok {
+					total += value.Value()
+				}
 			}
-			total := value.Value()
-			if total <= previous[counter.metric] && !alerts.undelivered(counter.alert) {
+			if total <= previous[counter.alert] && !alerts.undelivered(counter.alert) {
 				continue
 			}
 			// An increase that found no place, or came after the alert of this
 			// hour, stays due for the next hour.
 			if total > 0 && alerts.notify(counter.alert, []string{hour}, int(total)) {
-				previous[counter.metric] = total
+				previous[counter.alert] = total
 			}
 		}
 		check, cancel := context.WithTimeout(ctx, 5*time.Second)

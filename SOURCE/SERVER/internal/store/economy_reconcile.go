@@ -16,7 +16,8 @@ import (
 
 // Economy audit (DOCS/server/operations.md, "Economy audit and alerts"). It
 // compares the history, the accounts, the item rows and the Donate ledger in
-// one snapshot. It never writes: its connection accepts only reads.
+// one snapshot. It never writes: its connection accepts only reads. The history
+// cut (economy_cut.go) follows a clean audit on a second connection.
 
 // economyAuditLock permits one audit process for each database.
 const economyAuditLock int64 = 0x5759444155444954
@@ -82,16 +83,20 @@ type EconomyAuditConfig struct {
 
 type EconomyAuditReport struct {
 	// Until is the database time of the snapshot. The next audit starts here.
-	Until           time.Time
+	// Since is the start of the growth report.
+	Since, Until    time.Time
 	Duration        time.Duration
 	Accounts, Items int
 	// Pending counts accounts of the website that no game write recorded yet.
 	// PendingItems counts items that receive their record with the next write.
 	PendingAccounts, PendingItems int
 	DifferenceTotal, GrowthTotal  int
-	Differences                   []EconomyDifference
-	Growth                        []EconomyGrowth
-	MaxGoldHour                   int64
+	// HistoryDifferences omits the payment kinds. They compare only the payment
+	// tables, so the item and gold history is no evidence for them.
+	HistoryDifferences int
+	Differences        []EconomyDifference
+	Growth             []EconomyGrowth
+	MaxGoldHour        int64
 }
 
 // EconomyAuditor owns one connection outside the game pool. The connection
@@ -100,6 +105,7 @@ type EconomyAuditor struct {
 	store *PostgresStore
 	cfg   EconomyAuditConfig
 	conn  *pgx.Conn
+	pause bool // a history difference that game_event_cut does not have yet
 }
 
 func (s *PostgresStore) NewEconomyAuditor(cfg EconomyAuditConfig) *EconomyAuditor {
@@ -116,22 +122,25 @@ func (a *EconomyAuditor) Close() {
 	}
 }
 
+// connect opens a connection with the limits of the background work. The
+// application name stays, so the instance fence also ends this backend.
+func (a *EconomyAuditor) connect(ctx context.Context, parameters map[string]string) (*pgx.Conn, error) {
+	config := a.store.pool.Config().ConnConfig.Copy()
+	config.RuntimeParams["statement_timeout"] = fmt.Sprint(economyAuditStatementTimeout.Milliseconds())
+	config.RuntimeParams["lock_timeout"] = "1000"
+	config.RuntimeParams["idle_in_transaction_session_timeout"] = "60000"
+	config.RuntimeParams["max_parallel_workers_per_gather"] = "0"
+	for name, value := range parameters {
+		config.RuntimeParams[name] = value
+	}
+	return pgx.ConnectConfig(ctx, config)
+}
+
 func (a *EconomyAuditor) acquire(ctx context.Context) error {
 	if a.conn != nil && !a.conn.IsClosed() {
 		return nil
 	}
-	// The application name stays, so the instance fence also ends this backend.
-	config := a.store.pool.Config().ConnConfig.Copy()
-	for name, value := range map[string]string{
-		"default_transaction_read_only":       "on",
-		"statement_timeout":                   fmt.Sprint(economyAuditStatementTimeout.Milliseconds()),
-		"lock_timeout":                        "1000",
-		"idle_in_transaction_session_timeout": "60000",
-		"max_parallel_workers_per_gather":     "0",
-	} {
-		config.RuntimeParams[name] = value
-	}
-	conn, err := pgx.ConnectConfig(ctx, config)
+	conn, err := a.connect(ctx, map[string]string{"default_transaction_read_only": "on"})
 	if err != nil {
 		return err
 	}
@@ -155,6 +164,18 @@ func (a *EconomyAuditor) Run(ctx context.Context, since time.Time) (report *Econ
 			a.Close()
 		}
 	}()
+	if a.pause { // Another process can own the audit now, and it must also see the pause.
+		// A batch of that process can hold the row for the time of one statement.
+		conn, err := a.connect(ctx, map[string]string{"lock_timeout": fmt.Sprint(economyCutTimeout.Milliseconds())})
+		if err != nil {
+			return nil, err
+		}
+		err = a.savePause(ctx, conn)
+		_ = conn.Close(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err := a.acquire(ctx); err != nil {
 		return nil, err
 	}
@@ -170,9 +191,15 @@ func (a *EconomyAuditor) Run(ctx context.Context, since time.Time) (report *Econ
 		_ = tx.Rollback(ctx)
 	}()
 	run := economyAudit{tx: tx, cfg: a.cfg, report: &EconomyAuditReport{}, rowless: make(map[[16]byte]string)}
-	if err := tx.QueryRow(ctx, `SELECT now()`).Scan(&run.report.Until); err != nil {
+	// The first audit after a long stop continues where the last one ended, less
+	// the time of a transaction that was open then. The cut keeps the events that
+	// a growth finding needs for the same time. Without an earlier audit, since stays.
+	if err := tx.QueryRow(ctx, `SELECT now(), least($1::timestamptz, greatest(now() - $2::interval,
+			COALESCE((SELECT audited_at - interval '5 minutes' FROM game_event_cut), $1::timestamptz)))`,
+		since, EconomyCutLong).Scan(&run.report.Until, &since); err != nil {
 		return nil, err
 	}
+	run.report.Since = since
 	for after, more := "", true; more; {
 		batch := time.Now()
 		if after, more, err = run.accounts(ctx, after); err != nil {
@@ -226,6 +253,9 @@ func (r *economyAudit) lists(kind, account string) bool {
 
 func (r *economyAudit) differs(difference EconomyDifference) {
 	r.report.DifferenceTotal++
+	if difference.Kind != EconomyDifferencePayment && difference.Kind != EconomyDifferenceReview {
+		r.report.HistoryDifferences++
+	}
 	if r.lists(difference.Kind, difference.Account) {
 		r.report.Differences = append(r.report.Differences, difference)
 	}
@@ -278,10 +308,16 @@ func (r *economyAudit) accounts(ctx context.Context, after string) (last string,
 	var index int32
 	var amount int64
 	var recorded bool
-	// Older events with this name belong to a deleted account.
-	if err := r.each(ctx, `SELECT e.account_key, e.item_index, sum(e.delta)::bigint, bool_or(e.reason <> 'opening')
-		FROM accounts a JOIN game_events e ON e.account_key=a.name_key AND e.created_at >= a.created_at
-		WHERE a.name_key=ANY($1) GROUP BY 1, 2`, []any{keys}, []any{&key, &index, &amount, &recorded}, func() error {
+	// Older events with this name belong to a deleted account. The cut keeps the
+	// sums of the events that it removed, each with the account of its time.
+	if err := r.each(ctx, `SELECT account_key, item_index, sum(delta)::bigint, bool_or(recorded) FROM (
+			SELECT e.account_key, e.item_index, e.delta, e.reason <> 'opening' AS recorded
+			FROM accounts a JOIN game_events e ON e.account_key=a.name_key AND e.created_at >= a.created_at
+			WHERE a.name_key=ANY($1)
+			UNION ALL SELECT t.account_key, t.item_index, t.delta, t.reason <> 'opening'
+			FROM accounts a JOIN game_event_totals t ON t.account_key=a.name_key AND t.account_since = a.created_at
+			WHERE a.name_key=ANY($1)) history
+		GROUP BY 1, 2`, []any{keys}, []any{&key, &index, &amount, &recorded}, func() error {
 		account := byKey[key]
 		account.history[uint16(index)] = amount
 		account.recorded = account.recorded || recorded

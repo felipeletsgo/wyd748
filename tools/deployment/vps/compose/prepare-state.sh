@@ -57,6 +57,7 @@ for config in "$root/config/server-ch1.txt" "$root/config/server-ch2.txt"; do
 done
 chmod 0644 "$root/config/server-ch1.txt" "$root/config/server-ch2.txt"
 install -m 0640 -g 10048 "$here/../staff.json" "$root/config/staff.json"
+install -m 0644 "$here/../payment-packages.json" "$root/config/payment-packages.json"
 
 sed -e "s|/var/lib/wyd-go-public|$root/guilds|g" \
     -e "s|/var/lib/wyd-go-guildmark|$root/guildmarks|g" \

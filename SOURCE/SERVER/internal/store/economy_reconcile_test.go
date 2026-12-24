@@ -89,33 +89,39 @@ func auditedStore(t *testing.T) (*PostgresStore, context.Context, *model.Account
 	return st, ctx, owner, peer
 }
 
+const (
+	economyDefectSlot  = `payload=jsonb_set(payload,'{chars,0,inv,%d}',(%s)) WHERE name_key='%s'`
+	economyDefectStack = `SELECT payload#>'{chars,0,inv,7}' FROM accounts WHERE name_key='ecoowner'`
+)
+
+// economyDefects are the contradictions that the audit must find.
+var economyDefects = []struct{ name, inject, want string }{
+	{"valid", `SELECT 1`, ""},
+	{"gold", `UPDATE accounts SET payload=jsonb_set(payload,'{cargoGold}','900') WHERE name_key='ecoowner'`, "gold:ecoowner"},
+	{"lost gold event", `DELETE FROM game_events WHERE kind='gold' AND account_key='ecopeer' AND reason='trade'`, "gold:ecopeer"},
+	{"copied item", `UPDATE accounts SET ` + fmt.Sprintf(economyDefectSlot, 9, economyDefectStack, "ecopeer"), "item_two_owners:ecopeer item_units:ecopeer"},
+	{"copied inside one account", `UPDATE accounts SET ` + fmt.Sprintf(economyDefectSlot, 9, economyDefectStack, "ecoowner"),
+		"item_repeated:ecoowner item_units:ecoowner"},
+	{"copied from a website account", `UPDATE accounts SET ` + fmt.Sprintf(economyDefectSlot, 9,
+		`SELECT payload#>'{cargo,0}' FROM accounts WHERE name_key='webplayer'`, "ecopeer"),
+		"item_two_owners:webplayer item_units:ecopeer item_unrecorded:ecopeer"},
+	{"created item", `UPDATE accounts SET ` + fmt.Sprintf(economyDefectSlot, 9,
+		`SELECT jsonb_set(payload#>'{chars,0,inv,7}','{uid}','"00000000000040008000000000000001"') FROM accounts WHERE name_key='ecoowner'`, "ecopeer"),
+		"item_units:ecopeer item_unrecorded:ecopeer"},
+	{"missing item", `UPDATE accounts SET payload=payload#-'{chars,0,inv,7,uid}'#-'{chars,0,inv,7,index}'#-'{chars,0,inv,7,eff}' WHERE name_key='ecoowner'`,
+		"item_missing:ecoowner item_units:ecoowner"},
+	{"missing item row", `DELETE FROM item_instances WHERE account_key='ecoowner'`, "item_unrecorded:ecoowner"},
+	{"larger stack", `UPDATE accounts SET payload=jsonb_set(payload,'{chars,0,inv,7,eff,1}','99') WHERE name_key='ecoowner'`,
+		"item_changed:ecoowner item_units:ecoowner"},
+	{"no identity", `UPDATE accounts SET payload=payload#-'{chars,0,inv,7,uid}' WHERE name_key='ecoowner'`,
+		"item_identity:ecoowner item_missing:ecoowner"},
+	{"donate", `UPDATE accounts SET payload=jsonb_set(payload,'{donate}','41') WHERE name_key='ecoowner'`, "donate:ecoowner"},
+	{"donate without a ledger", `UPDATE accounts SET payload=jsonb_set(payload,'{donate}','1') WHERE name_key='ecopeer'`, "donate:ecopeer"},
+	{"unreadable", `UPDATE accounts SET payload='{"name":7}' WHERE name_key='ecopeer'`, "account_unreadable:ecopeer"},
+}
+
 func TestEconomyAuditFindsEachDefect(t *testing.T) {
-	const inventory = `payload=jsonb_set(payload,'{chars,0,inv,%d}',(%s)) WHERE name_key='%s'`
-	ownerStack := `SELECT payload#>'{chars,0,inv,7}' FROM accounts WHERE name_key='ecoowner'`
-	for _, test := range []struct{ name, inject, want string }{
-		{"valid", `SELECT 1`, ""},
-		{"gold", `UPDATE accounts SET payload=jsonb_set(payload,'{cargoGold}','900') WHERE name_key='ecoowner'`, "gold:ecoowner"},
-		{"lost gold event", `DELETE FROM game_events WHERE kind='gold' AND account_key='ecopeer' AND reason='trade'`, "gold:ecopeer"},
-		{"copied item", `UPDATE accounts SET ` + fmt.Sprintf(inventory, 9, ownerStack, "ecopeer"), "item_two_owners:ecopeer item_units:ecopeer"},
-		{"copied inside one account", `UPDATE accounts SET ` + fmt.Sprintf(inventory, 9, ownerStack, "ecoowner"),
-			"item_repeated:ecoowner item_units:ecoowner"},
-		{"copied from a website account", `UPDATE accounts SET ` + fmt.Sprintf(inventory, 9,
-			`SELECT payload#>'{cargo,0}' FROM accounts WHERE name_key='webplayer'`, "ecopeer"),
-			"item_two_owners:webplayer item_units:ecopeer item_unrecorded:ecopeer"},
-		{"created item", `UPDATE accounts SET ` + fmt.Sprintf(inventory, 9,
-			`SELECT jsonb_set(payload#>'{chars,0,inv,7}','{uid}','"00000000000040008000000000000001"') FROM accounts WHERE name_key='ecoowner'`, "ecopeer"),
-			"item_units:ecopeer item_unrecorded:ecopeer"},
-		{"missing item", `UPDATE accounts SET payload=payload#-'{chars,0,inv,7,uid}'#-'{chars,0,inv,7,index}'#-'{chars,0,inv,7,eff}' WHERE name_key='ecoowner'`,
-			"item_missing:ecoowner item_units:ecoowner"},
-		{"missing item row", `DELETE FROM item_instances WHERE account_key='ecoowner'`, "item_unrecorded:ecoowner"},
-		{"larger stack", `UPDATE accounts SET payload=jsonb_set(payload,'{chars,0,inv,7,eff,1}','99') WHERE name_key='ecoowner'`,
-			"item_changed:ecoowner item_units:ecoowner"},
-		{"no identity", `UPDATE accounts SET payload=payload#-'{chars,0,inv,7,uid}' WHERE name_key='ecoowner'`,
-			"item_identity:ecoowner item_missing:ecoowner"},
-		{"donate", `UPDATE accounts SET payload=jsonb_set(payload,'{donate}','41') WHERE name_key='ecoowner'`, "donate:ecoowner"},
-		{"donate without a ledger", `UPDATE accounts SET payload=jsonb_set(payload,'{donate}','1') WHERE name_key='ecopeer'`, "donate:ecopeer"},
-		{"unreadable", `UPDATE accounts SET payload='{"name":7}' WHERE name_key='ecopeer'`, "account_unreadable:ecopeer"},
-	} {
+	for _, test := range economyDefects {
 		t.Run(test.name, func(t *testing.T) {
 			st, ctx, _, _ := auditedStore(t)
 			tag, err := st.pool.Exec(ctx, test.inject)

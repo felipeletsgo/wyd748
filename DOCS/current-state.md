@@ -13,7 +13,8 @@ revision `0x07480009` or later in this release line. The portal advertises
 
 The owner authorized the removal of the test database without a backup. The new database started
 empty at schema v27. The daily backup timer is disabled at the owner's request.
-Password recovery email, operator alerts, payments and WAL archiving are off. Each one needs owner credentials or an activation step.
+The owner set the email service for password recovery at 04:46 UTC. One real registration and one real recovery passed.
+Operator alerts, payments and WAL archiving are off. Each one needs owner credentials or an activation step.
 Release `20261222T025344Z` and its images remain on the VPS. They need a schema v22 database, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
@@ -82,8 +83,8 @@ The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
-The active server and the source use PostgreSQL schema v27.
-The first activation of v27 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
+The active server uses PostgreSQL schema v27. The source uses v28, which adds the [history sums](server/staff-operations.md#economy-history-retention).
+The first activation of v28 needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
 The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
 [v22 candidate evidence](../.agents/research/release-history.md#postgresql-v22-beta-candidate-for-7482).
@@ -138,7 +139,7 @@ The [launch execution plan](launch-plan.md) owns the order and acceptance of the
 
 | Acceptance | Evidence still required |
 | --- | --- |
-| Backup recovery | The owner disabled backups on the test server on 2026-12-22. Before launch, enable `wyd-backup.timer`, rehearse a restore, and verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
+| Backup recovery | The owner disabled backups on the test server on 2026-12-22. The source now sends encrypted copies to Google Drive in place of Amazon S3. One synthetic copy passed with the real account on 2026-12-24. No server sends copies yet. Before launch, [turn on the backups](server/public-launch.md#database-backup), restore one copy on another computer, and verify the alert delivery. |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
 | QA content | Patches 48207 to 48209 supply launch-filtered catalogs. The 7.48.209 database started without accounts from the launch-filtered server data. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |

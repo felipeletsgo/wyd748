@@ -6,7 +6,7 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/wyd-compose-pitr /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env base
-EnvironmentFile=/etc/wyd-go/offsite-backup.env
+EnvironmentFile=-/etc/wyd-go/backup.env
 TimeoutStartSec=2h
 UMask=0077
 Nice=10

@@ -233,7 +233,7 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 	}
 	if selection {
 		publish = nil
-		write.instanceKeys = w.memberRoomKeys(p.ID) // afterAck removes the player from them
+		write.instanceKeys, write.leavesRooms = w.memberRoomKeys(p.ID), true // afterAck removes the player from them
 		hooks.afterAck = func() {
 			if !p.Session.IsClosed() {
 				p.Session.Send(wire.MessagePanel(w.trFor(p, message)))

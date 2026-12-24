@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set the email service of the password recovery. Run it again to replace the key.
-# Only the player API restarts. This script never shows the key.
+# Only the player API and its relay restart. This script never shows the key.
 { set +x; } 2>/dev/null
 set -euo pipefail
 umask 077
@@ -50,8 +50,19 @@ for file in "$staged" "$previous"; do
 done
 mv -f -- "$staged" "$player"
 
-restart() { dc up -d --no-deps --pull never --force-recreate --wait --wait-timeout 60 player; }
-if ! restart || dc logs --no-log-prefix player 2>&1 | grep -q 'password recovery is off'; then
+# The relay shares the network namespace of the player container. A new player container needs a new relay.
+restart() {
+    local service
+    for service in player player-socket; do
+        dc up -d --no-deps --pull never --force-recreate --wait --wait-timeout 60 "$service" || return 1
+    done
+}
+# Read the complete log first. A pipe to grep -q can stop the writer and hide a refusal.
+accepted() {
+    local log
+    log=$(dc logs --no-log-prefix player 2>&1) && [[ "$log" != *'password recovery is off'* ]]
+}
+if ! restart || ! accepted; then
     mv -f -- "$previous" "$player"
     restart || fail 'the player API did not start. Read journalctl CONTAINER_TAG=wyd-compose-player'
     fail 'the settings were refused. The previous settings are active again'

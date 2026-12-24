@@ -2356,6 +2356,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/economy/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page the sums of older events of one account, newest day first (staff.economy.read)
+         * @description The history cut replaces old events by these sums. An exact time or item identity is no longer available.
+         */
+        get: {
+            parameters: {
+                query: {
+                    account: string;
+                    /** @description nextOffset from the previous page */
+                    offset?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page of sums */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EconomyTotalsPage"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/activity": {
         parameters: {
             query?: never;
@@ -4170,6 +4215,43 @@ export interface components {
             entries: components["schemas"]["EconomyEvent"][];
             /** @description Zero when there is no older page */
             nextBefore: number;
+        };
+        EconomyTotal: {
+            /**
+             * Format: date
+             * @description UTC day
+             */
+            day: string;
+            /** @description The sum covers a complete month */
+            month: boolean;
+            reason: string;
+            kind: string;
+            /** @description Zero for gold */
+            itemId: number;
+            itemName: string;
+            events: number;
+            delta: number;
+            /**
+             * Format: date-time
+             * @description First event of the sum
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Last event of the sum
+             */
+            to: string;
+        };
+        EconomyTotalsPage: {
+            /** @constant */
+            version: 1;
+            /** Format: date-time */
+            asOf: string;
+            /** @description A difference stopped the history cut */
+            cutPaused: boolean;
+            entries: components["schemas"]["EconomyTotal"][];
+            /** @description Zero when there is no older page */
+            nextOffset: number;
         };
         ActivityReason: {
             /** @enum {string} */

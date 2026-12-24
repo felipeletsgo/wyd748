@@ -80,7 +80,7 @@ class RestoreRehearsalTests(unittest.TestCase):
 
     def rehearse(self, **env):
         self.sql("DROP DATABASE IF EXISTS wyd_restore_validation", "postgres")
-        shutil.rmtree(self.root / "docker-calls", ignore_errors=True)
+        (self.root / "docker-calls").unlink(missing_ok=True)
         return subprocess.run([BASH, "-c", STUBS, "rehearsal", self.archive.as_posix(), self.receipt.as_posix()],
                               cwd=self.root, env=self.env | env, capture_output=True, text=True, timeout=180)
 
@@ -108,11 +108,16 @@ class RestoreRehearsalTests(unittest.TestCase):
         self.assertEqual((self.root / "docker-calls").read_text(encoding="utf-8").splitlines()[-1], removal)
         self.archive.write_bytes(saved)
 
-        calls = (self.root / "docker-calls").read_bytes()
         result = self.rehearse(EXISTS="yes")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("already exists", result.stderr)
-        self.assertEqual((self.root / "docker-calls").read_bytes(), calls)
+        self.assertFalse((self.root / "docker-calls").exists())
+
+        (self.root / "rehearsal/restore.pending").unlink()
+        result = self.rehearse(WYD_BACKUP_PROGRAMS=self.root.as_posix())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Set WYD_BACKUP_PROGRAMS", result.stderr)
+        self.assertFalse(pending.exists())
 
 
 if __name__ == "__main__":

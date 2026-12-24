@@ -33,6 +33,7 @@ func TestRemL2SchemaDerivesCanonicalContract(t *testing.T) {
 		"channel_tickets", "channel_messages",
 		"game_maintenance", "game_maintenance_operations", "game_events",
 		"payment_orders", "payment_events", "account_emails", "password_resets",
+		"game_event_totals", "game_event_cut",
 	}
 	if len(contract.Tables) != len(wantTables) {
 		t.Fatalf("derived %d tables, want %d", len(contract.Tables), len(wantTables))

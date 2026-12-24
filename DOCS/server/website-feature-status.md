@@ -11,9 +11,9 @@ Deployment identities and validation limits are in [current state](../current-st
 | Public navigation/theme | Home, News, Account, Ranking, Guilds, Download; shared modern 7.48-inspired theme | Play and Database are hidden from navigation; their guide/catalogue URLs remain |
 | Registration | Same-origin account creation with Turnstile, durable quotas and an optional recovery address | Five network attempts/hour is not a verified five-account-per-person limit |
 | Player authentication | Secure session cookie, login/logout, profile, session listing and revoke/revoke-all | Session controls do not replace in-game authority |
-| Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | In source, not deployed. It needs schema v25 and the current privilege script for the [password function](#password-change) |
-| Password recovery | Link by email to `/new-password`, requested on `/forgot-password` | In source, not deployed. It needs schema v27 and an [email service](#email-service). No real message was sent |
-| Donate purchase | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | In source, off by default and not deployed. No real or sandbox payment was made |
+| Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | On the test server since 2026-12-24. It needs schema v25 and the current privilege script for the [password function](#password-change) |
+| Password recovery | Link by email to `/new-password`, requested on `/forgot-password` | On the test server since 2026-12-24, with the [email service](#email-service). It needs schema v27. The owner completed a real recovery on 2026-12-24 |
+| Donate purchase | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | On the test server since 2026-12-24, but off. No real or sandbox payment was made |
 | Account characters | Private saved character summaries, attributes, equipment appearance, kingdom, CP, Fame, Gold and experience | Owned slot selectors only; saved/cached state, not a live World mirror |
 | Inventory and Cargo | Private read-only snapshots with item presentation | No website item mutation, withdrawal or trading |
 | Progression advice | Saved-state Arch, Celestial and SubCelestial advice | Advisory only; no web ascension or guaranteed live eligibility |
@@ -223,7 +223,7 @@ The mailbox of the sender can stay at another provider, for example iCloud.
 
 5. Create a test account with your own address, and complete one recovery. Look for the message in the spam folder too.
 
-The script changes only the four values in `private/player.env` and restarts only the player API.
+The script changes only the four values in `private/player.env` and restarts only the player API and its relay.
 It restores the previous values if the API does not start or refuses them.
 For another service, add its `host:port` and user name after the sender. Use port 587 with STARTTLS, or port 465 with TLS.
 The API refuses a connection without TLS. Some VPS providers block outgoing port 465, so prefer 587.
@@ -236,9 +236,8 @@ A line `password recovery failed` gives the failed step and the code of the prov
 ## Outstanding product-plan features
 
 - Change of the recovery address by a signed-in player.
-- Staff-assisted recovery for an account without an address.
 - Event calendar/registration/results and dedicated competitive rankings.
-- Web marketplace, payments, cash/shop or website-authorized item transfers.
+- Web marketplace, item shop or website-authorized item transfers.
 - Support-ticket lifecycle and staff assignment.
 - Editable news/CMS publication and moderation workflow.
 - War history, membership/leadership web actions.

@@ -30,7 +30,7 @@ function fixture(lang = 'en') {
   return { controller, form, button, status, calls, fill, respond: value => { responder = value; },
     identity: value => { identity = value; }, get changed() { return changed; } };
 }
-const refuse = (message, status) => async () => { throw Object.assign(new Error(message), { status }); };
+const refuse = (message, status, answered) => async () => { throw Object.assign(new Error(message), { status, answered }); };
 
 test('a confirmed change clears the form and refreshes the session list', async () => {
   const f = fixture(); f.fill('Current1', 'Changed99'); f.form.submit();
@@ -42,13 +42,14 @@ test('a confirmed change clears the form and refreshes the session list', async 
 });
 test('refusals show the API message and a lost answer does not claim a result', async () => {
   const f = fixture();
-  for (const [status, message, expected] of [
+  for (const [status, message, expected, answered] of [
     [403, 'Current password is incorrect', /^Current password is incorrect$/],
     [503, 'Password change unavailable; your password did not change', /did not change/],
     [502, 'Service unavailable. Please try again later.', /not confirmed/],
+    [503, 'Service unavailable. Please try again later.', /not confirmed/, false],
     [undefined, 'The operation timed out', /not confirmed/],
   ]) {
-    f.fill('Current1', 'Changed99'); f.respond(refuse(message, status)); f.form.submit(); await flush();
+    f.fill('Current1', 'Changed99'); f.respond(refuse(message, status, answered)); f.form.submit(); await flush();
     assert.match(f.status.textContent, expected); assert.equal(f.status.dataset.error, 'true');
     assert.deepEqual(f.form.values, {}); assert.equal(f.button.disabled, false);
   }

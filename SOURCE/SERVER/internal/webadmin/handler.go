@@ -195,6 +195,7 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("POST /api/v1/staff/server/shutdown", h.shutdown)
 	h.mux.HandleFunc("GET /api/v1/staff/audit", h.auditLog)
 	h.mux.HandleFunc("GET /api/v1/staff/economy/events", h.economyHistory)
+	h.mux.HandleFunc("GET /api/v1/staff/economy/totals", h.economyTotals)
 	h.mux.HandleFunc("GET /api/v1/staff/activity", h.activity)
 	h.mux.HandleFunc("GET /api/v1/staff/activity/{account}/relations", h.activityRelations)
 	h.mux.HandleFunc("GET /api/v1/staff/metrics", h.metricsHistory)

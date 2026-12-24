@@ -159,8 +159,7 @@ fi
 install -m 644 config/wyd-game.service config/wyd-player.service config/wyd-backup.service config/wyd-backup.timer /etc/systemd/system/
 install -m 700 config/backup.sh /usr/local/sbin/wyd-backup
 install -D -m 700 "config/backup_recovery.py" /usr/local/lib/wyd-go/backup_recovery.py
-install -D -m 700 "config/backup_offsite.py" /usr/local/lib/wyd-go/backup_offsite.py
-install -D -m 700 "config/backup_rotation.py" /usr/local/lib/wyd-go/backup_rotation.py
+install -D -m 700 "config/backup_drive.py" /usr/local/lib/wyd-go/backup_drive.py
 install -m 644 config/wyd-site.caddy /etc/caddy/wyd-site.caddy
 # Install both reader units under the same recovery manifest.
 if ! id wyd-log-reader >/dev/null 2>&1; then

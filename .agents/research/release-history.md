@@ -26,7 +26,10 @@ This is a server and portal release. The client and patch `48209` did not change
 - The payment routes return 502 because the payment profile is off. The player API reports that password recovery is off.
 - `wyd-channels.service` stays enabled for the boot. It was not started, and the host was not rebooted.
 
-Registration, staff sign-in, the staff shutdown, a real client session and gameplay remain pending.
+The owner then set the email service. The setup stopped the website relay until it was replaced at 04:48 UTC. See
+[BUG-100](../../DOCS/bug-register.md#bug-100--relay-after-the-email-setup). Registration with Turnstile, a delivered message and a password recovery passed at 04:55 UTC.
+
+Staff sign-in, the staff shutdown, a real client session and gameplay remain pending.
 
 ### Walking monster server update — 2026-12-22
 

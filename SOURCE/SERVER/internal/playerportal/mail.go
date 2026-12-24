@@ -48,6 +48,9 @@ func NewSMTPMailer(address, username, password, from string) (*SMTPMailer, error
 		implicitTLS: port == "465", tls: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}, nil
 }
 
+// errEmailRefused marks a permanent answer of the provider.
+var errEmailRefused = errors.New("refused")
+
 func (m *SMTPMailer) Send(ctx context.Context, to, subject, body string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -58,6 +61,9 @@ func (m *SMTPMailer) Send(ctx context.Context, to, subject, body string) error {
 	// The answer of a provider can repeat the address. Keep only its code.
 	var refused *textproto.Error
 	if errors.As(err, &refused) {
+		if refused.Code >= 500 {
+			return fmt.Errorf("email %s %w with code %d", step, errEmailRefused, refused.Code)
+		}
 		return fmt.Errorf("email %s refused with code %d", step, refused.Code)
 	}
 	return fmt.Errorf("email %s failed", step)

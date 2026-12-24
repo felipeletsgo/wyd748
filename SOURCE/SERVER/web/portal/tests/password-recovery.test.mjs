@@ -34,7 +34,7 @@ function fixture(kind, { lang = 'en', hash = `#token=${secret}`, ready = true } 
   return { controller, form, button, status, calls, addresses, get challenge() { return challenge; },
     respond: value => { responder = value; }, ready: () => { isReady = true; controller.update(); } };
 }
-const refuse = (message, status) => async () => { throw Object.assign(new Error(message), { status }); };
+const refuse = (message, status, answered) => async () => { throw Object.assign(new Error(message), { status, answered }); };
 
 test('the request needs a session and a verification token, and uses the token once', async () => {
   const f = fixture('ask', { lang: 'pt-BR', ready: false }); f.form.values = { email: 'one@example.com' };
@@ -70,13 +70,14 @@ test('a missing or spent link closes the form; a lost answer does not claim a re
     const f = fixture('use', { hash });
     assert.equal(f.form.hidden, true, hash); assert.equal(f.status.dataset.error, 'true'); assert.equal(f.button.disabled, true);
   }
-  for (const [code, message, expected, hidden] of [
+  for (const [code, message, expected, hidden, answered] of [
     [410, 'This link expired or was already used; request a new one', /expired/, true],
     [429, 'Please wait before trying again', /Please wait/, false],
     [503, 'Password change unavailable; your password did not change', /did not change/, false],
+    [503, 'Service unavailable. Please try again later.', /not confirmed/, false, false],
     [502, 'Service unavailable', /not confirmed/, false], [undefined, 'timeout', /not confirmed/, false],
   ]) {
-    const f = fixture('use'); f.respond(refuse(message, code));
+    const f = fixture('use'); f.respond(refuse(message, code, answered));
     f.form.values = { newPassword: 'Changed99', newPasswordConfirmation: 'Changed99' }; f.form.submit(); await flush();
     assert.match(f.status.textContent, expected); assert.equal(f.form.hidden, hidden); assert.equal(f.status.dataset.error, 'true');
     assert.deepEqual(f.form.values, {});

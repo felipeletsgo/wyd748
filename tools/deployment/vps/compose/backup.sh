@@ -8,6 +8,8 @@ directory=/var/backups/wyd-go
 test -d "$directory"
 exec 9>"$directory/.backup.lock"
 flock -n 9
+WYD_WAL_RESERVE_MB=$(sed -n 's/^WYD_WAL_RESERVE_MB=//p' "$environment")
+export WYD_WAL_RESERVE_MB
 install -d -m 0755 /var/lib/wyd-go-backup
 prefix=()
 for argument in docker compose --env-file "$environment" -f "$stack" exec -T --user postgres database; do

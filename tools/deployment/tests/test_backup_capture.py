@@ -72,6 +72,18 @@ class CaptureTests(unittest.TestCase):
                             self.assertFalse(manifest.exists())
                     self.assertFalse(list(root.glob(".wydgo-*")))
 
+    def test_capture_keeps_the_disk_reserve(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            args = SimpleNamespace(directory=root, database="fixture", status_directory=root)
+            (root / "wydgo-20260101T030405Z.dump").write_bytes(b"0" * 1024)
+            started = AssertionError("the capture started")
+            for free, expected in ((3072 << 20, ValueError), ((3072 << 20) + 2048, AssertionError)):
+                with (patch.dict("os.environ", {"WYD_WAL_RESERVE_MB": ""}),
+                      patch.object(backup.shutil, "disk_usage", return_value=SimpleNamespace(free=free)),
+                      patch.object(backup, "psql", side_effect=started), self.assertRaises(expected)):
+                    backup.capture(args)
+
     def test_terminated_capture_cleans_unpublished_files(self):
         previous = signal.signal(signal.SIGTERM, signal.SIG_IGN)
         self.addCleanup(signal.signal, signal.SIGTERM, previous)

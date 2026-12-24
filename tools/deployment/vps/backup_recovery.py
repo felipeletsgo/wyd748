@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -131,6 +132,11 @@ def capture(args):
     metadata = backup.with_suffix(".manifest.json")
     if backup.exists() or metadata.exists():
         raise ValueError("Backup name already exists")
+    # A full disk stops the game. This dump and its encrypted copy must not use the reserve.
+    size = max((path.stat().st_size for path in args.directory.glob("*.dump")), default=0)
+    needed = (int(os.environ.get("WYD_WAL_RESERVE_MB") or 3072) << 20) + 2 * size
+    if shutil.disk_usage(args.directory).free < needed:
+        raise ValueError(f"Free disk space is too low for a backup. It needs {needed >> 20} MB")
     with tempfile.TemporaryDirectory(prefix=".wydgo-", dir=args.directory) as work:
         dump = Path(work) / name
         with subprocess.Popen(psql(args, args.database), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as exporter:
@@ -177,13 +183,6 @@ def capture(args):
     print(f"Verified PostgreSQL backup saved: {name}")
 
 
-def replica_identity(receipt):
-    fields = [receipt.get(key) for key in ("bucket", "key", "versionId")]
-    if not all(isinstance(value, str) and value for value in fields):
-        raise ValueError("Incomplete independent backup identity")
-    return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
 def restore(args):
     if args.database != "wyd_restore_validation":
         raise ValueError("Restore requires the disposable wyd_restore_validation database")
@@ -195,9 +194,6 @@ def restore(args):
     manifest = json.loads(metadata)
     if manifest["version"] != 1 or manifest["archive"] != args.archive.name:
         raise ValueError("Backup manifest does not bind this archive name")
-    replica_digest = None
-    if approved.keys() & {"bucket", "key", "versionId"}:
-        replica_digest = replica_identity(approved)
     with args.archive.open("rb") as payload:
         digest = hashlib.file_digest(payload, "sha256").hexdigest()
         if digest != approved["sha256"]:
@@ -219,8 +215,8 @@ def restore(args):
         "archive": args.archive.name, "sha256": digest,
         "manifestSha256": manifest_digest, "verifiedTables": len(restored),
     }
-    if replica_digest is not None:
-        evidence["replicaSha256"] = replica_digest
+    if "replicaSha256" in approved:
+        evidence["replicaSha256"] = approved["replicaSha256"]
     write_json(args.evidence, evidence, 0o600)
 
 

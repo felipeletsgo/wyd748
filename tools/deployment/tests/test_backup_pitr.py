@@ -6,8 +6,8 @@ It creates a disposable cluster on 127.0.0.1 and WYD_TEST_PG_PORT, 55611 by defa
 
 import contextlib
 from datetime import datetime, timedelta, timezone
-import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -22,9 +22,9 @@ import unittest
 from unittest.mock import patch
 
 VPS = Path(__file__).resolve().parents[1] / "vps"
-sys.path.insert(0, str(VPS))
-import backup_offsite as offsite
+sys.path[:0] = [str(VPS), str(Path(__file__).resolve().parent)]
 import backup_pitr as pitr
+from drive_fixture import GoogleDrive
 
 SH = str(Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/sh.exe") if os.name == "nt" else "sh"
 PG_BIN = os.environ.get("WYD_TEST_PG_BIN")
@@ -42,36 +42,14 @@ sys.exit(result.returncode)
 START, END = "000000010000000000000003", "000000010000000000000004"
 
 
-class Bucket:
-    """Keep versions like an S3 bucket with Object Lock."""
-
-    def __init__(self):
-        self.objects, self.available = {}, True
-
-    def __call__(self, args, operation, *arguments):
-        options = dict(zip(arguments[::2], arguments[1::2]))
-        key = options.get("--key")
-        if not self.available:
-            raise subprocess.CalledProcessError(255, "aws")
-        if operation == "put-object":
-            self.objects[key] = Path(options["--body"]).read_bytes()
-            return {"VersionId": "v1", "ChecksumSHA256": options["--checksum-sha256"]}
-        if operation == "get-object-retention":
-            return {"Retention": {"Mode": "COMPLIANCE", "RetainUntilDate": "2999-01-01T00:00:00Z"}}
-        if operation == "get-object":
-            Path(arguments[-1]).write_bytes(self.objects[key])
-            return {}
-        return {"Versions": [{"Key": key, "VersionId": "v1"} for key in self.objects]}
-
-
 @contextlib.contextmanager
-def compressed(destination, _recipients):
-    with gzip.open(destination, "xb") as payload:
+def plain(destination, _recipients):
+    with destination.open("xb") as payload:
         yield payload
 
 
 def stored_name(name):
-    return f"{name}.{hashlib.sha256(name.encode()).hexdigest()}.gz.age"
+    return f"{name}.{hashlib.sha256(name.encode()).hexdigest()}.zst.age"
 
 
 def base_name(at, start=START, end=END):
@@ -83,15 +61,18 @@ class ShipmentTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.bucket = Bucket()
-        self.live = dict(system="77", timeline=1, mode="on", timeout=300, late=0)
+        self.google = GoogleDrive()
+        serve = self.google.serve()
+        serve.__enter__()
+        self.addCleanup(serve.__exit__, None, None, None)
+        self.live = dict(system="77", timeline=1, mode="on", timeout=300, late=0, archived=None)
         self.args = SimpleNamespace(
             spool=self.root / "spool", directory=self.root / "pitr", status=self.root / "status", reserve=1, days=7,
-            offsite=SimpleNamespace(bucket="fixture", owner="123456789012", recipients="fixture", retention_days=2))
+            local_days=2, drive=self.google.client(), recipients=None)
         for path in (self.args.spool, self.args.directory, self.args.status):
             path.mkdir()
-        for target, name, value in ((pitr, "SEGMENT_BYTES", 8192), (pitr, "encryption", compressed),
-                                    (pitr, "cluster", lambda args: self.live), (offsite, "s3", self.bucket)):
+        for target, name, value in ((pitr, "SEGMENT_BYTES", 8192), (pitr, "encryption", plain),
+                                    (pitr, "cluster", lambda args: self.live)):
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -101,20 +82,22 @@ class ShipmentTests(unittest.TestCase):
         (self.args.spool / name).write_bytes(header.ljust(8192, b"\0"))
 
     def base(self, **changes):
-        receipt = dict(at="2026-01-02T03:04:05Z", systemId="77", retainUntil="2999-01-01T00:00:00+00:00",
+        receipt = dict(at="2026-01-02T03:04:05Z", systemId="77",
                        archive=stored_name(base_name(datetime(2026, 1, 2, 3, 4, 5))), **changes)
         (self.args.status / "pitr-base.json").write_text(json.dumps(receipt), encoding="utf-8")
+
+    def remote(self):
+        return set(pitr.stored(name.partition(".")[2] for name in self.google.content()).values())
 
     def test_status_advances_only_for_a_complete_independent_chain(self):
         status = self.args.status / "pitr-status.json"
         self.base()
         self.segment(START)
-        self.bucket.available = False
-        with self.assertRaises(subprocess.CalledProcessError):
+        self.google.faults = [("POST", "/upload", (403, "storageQuotaExceeded"))]
+        with self.assertRaisesRegex(ValueError, "storageQuotaExceeded"):
             pitr.ship(self.args)
         self.assertTrue((self.args.spool / START).exists())
         self.assertFalse(list(self.args.directory.rglob("*.age")))
-        self.bucket.available = True
         with self.assertRaisesRegex(ValueError, f"{END} is missing"):
             pitr.ship(self.args)
         self.assertFalse(status.exists())
@@ -125,8 +108,7 @@ class ShipmentTests(unittest.TestCase):
             pitr.ship(self.args)
         self.assertEqual(json.loads(status.read_bytes())["through"], END)
         self.assertEqual([path.name for path in self.args.spool.iterdir()], ["00000001000000000000000A.tmp"])
-        self.assertEqual(len(self.bucket.objects), 2)
-        self.assertTrue(all(key.startswith("wydgo/pitr/77/") for key in self.bucket.objects))
+        self.assertEqual([name[:27] for name in sorted(self.google.content())], [f"77.{START}", f"77.{END}"])
 
         prior = status.read_bytes()
         self.segment("000000010000000000000006")
@@ -136,6 +118,23 @@ class ShipmentTests(unittest.TestCase):
                                 (dict(system="78"), "cluster or timeline changed")):
             with patch.dict(self.live, change), self.assertRaisesRegex(ValueError, message):
                 pitr.ship(self.args)
+        # The archive command dropped the newest segment. A segment in the spool only waits.
+        dropped = "000000010000000000000007"
+        with patch.dict(self.live, archived=dropped):
+            (self.args.directory / "77" / next(iter(
+                file for file, name in pitr.stored(os.listdir(self.args.directory / "77")).items() if name.endswith("6")))).unlink()
+            with self.assertRaisesRegex(ValueError, f"{dropped} is missing"):
+                pitr.ship(self.args)
+            self.assertEqual(status.read_bytes(), prior)
+
+            def archive(args):
+                self.segment(dropped)
+                return self.live
+
+            with patch.object(pitr, "cluster", archive):
+                pitr.ship(self.args)
+            (self.args.spool / dropped).unlink()
+        prior = status.read_bytes()
         self.args.reserve = 1 << 40
         with self.assertRaisesRegex(ValueError, "Free disk space"):
             pitr.ship(self.args)
@@ -160,13 +159,28 @@ class ShipmentTests(unittest.TestCase):
                  for age, index in ((9, 10), (8, 20), (6, 30), (0, 40))]
         names = [*bases, *(pitr.segment_name(1, index) for index in (9, 10, 19, 20, 30, 41)), "00000002.history"]
         for name in names:
-            (store / stored_name(name)).touch()
+            (store / stored_name(name)).write_bytes(name.encode())
         self.base()
-        pitr.expire(self.args)
-        kept = set(pitr.stored(os.listdir(store)).values())
-        self.assertEqual(set(names) - kept, {bases[0], *(pitr.segment_name(1, index) for index in (9, 10, 19))})
-        file, _ = pitr.select(os.listdir(store), now - timedelta(days=7))
+        recent = store / stored_name(pitr.segment_name(1, 42))
+        recent.write_bytes(b"The upload is minutes old")
+        for path in store.iterdir():
+            os.utime(path, (time.time() - (10 if path == recent else 7200),) * 2)
+        # Google Drive can hold two files with one name. Both must go.
+        twice = stored_name(pitr.segment_name(1, 9))
+        for _ in range(2):
+            self.args.drive.upload(store / twice, f"77.{twice}", pitr.digest_of(twice), "wal")
+        # The first run uploads each other old file again, because Google Drive has none.
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            pitr.expire(self.args)
+            pitr.expire(self.args)
+        self.assertEqual(output.getvalue().count("files again"), 1)
+        self.assertIn(f"Uploaded {len(names) - 1} files again", output.getvalue())
+        self.assertEqual(set(names) - self.remote(), {bases[0], *(pitr.segment_name(1, index) for index in (9, 10, 19))})
+        file, _ = pitr.select([entry[0] for entry in pitr.clusters(self.args.drive)["77"]], now - timedelta(days=7))
         self.assertTrue(file.startswith(bases[1]))
+        # This host keeps a shorter window.
+        kept = set(pitr.stored(os.listdir(store)).values())
+        self.assertEqual(kept, {*bases[2:], *(pitr.segment_name(1, index) for index in (30, 41, 42)), "00000002.history"})
 
     def test_retention_keeps_the_timeline_of_a_recovery(self):
         now = datetime.now(timezone.utc)
@@ -177,12 +191,70 @@ class ShipmentTests(unittest.TestCase):
                  base_name(now - timedelta(days=1), pitr.segment_name(2, 60), pitr.segment_name(2, 61))]
         names = [*bases, *(pitr.segment_name(1, index) for index in (99, 100)), *(pitr.segment_name(2, index) for index in (60, 61, 62))]
         for name in names:
-            (store / stored_name(name)).touch()
+            (store / stored_name(name)).write_bytes(name.encode())
         self.base()
-        pitr.expire(self.args)
-        kept = set(pitr.stored(os.listdir(store)).values())
-        self.assertEqual(set(names) - kept, {pitr.segment_name(1, 99)})
+        for path in store.iterdir():
+            os.utime(path, (time.time() - 7200,) * 2)
+        with contextlib.redirect_stdout(None):
+            pitr.expire(self.args)
+            pitr.expire(self.args)
+        self.assertEqual(set(names) - self.remote(), {pitr.segment_name(1, 99)})
         self.assertEqual(pitr.verify_chain(os.listdir(store), bases[1]), pitr.segment_name(2, 62))
+
+    def test_retention_of_a_replaced_cluster(self):
+        now = datetime.now(timezone.utc)
+        folder = self.args.drive.settings["folders"]["wal"]
+        # Cluster 55 stopped long ago. Cluster 66 still wrote WAL inside the window, after its last base.
+        for system, age in (("55", 8), ("66", 6)):
+            for name in (base_name(now - timedelta(days=9.5)), base_name(now - timedelta(days=8.5)), START, END, "00000002.history"):
+                self.google.add(f"{system}.{stored_name(name)}", [folder], content=name.encode(),
+                                createdTime=f"{now - timedelta(days=age):%Y-%m-%dT%H:%M:%S.123Z}")
+        for system, age in (("88", 3), ("99", 1)):  # The same rule applies to this host.
+            (self.args.directory / system).mkdir()
+            path = self.args.directory / system / stored_name(base_name(now - timedelta(days=4)))
+            path.write_bytes(base_name(now - timedelta(days=4)).encode())
+            os.utime(path, (time.time() - age * 86400,) * 2)
+        self.google.add("notes.txt", [folder], content=b"owner")
+        store = self.args.directory / "77"
+        store.mkdir()
+        (store / stored_name(base_name(now))).write_bytes(base_name(now).encode())
+        os.utime(store / stored_name(base_name(now)), (time.time() - 7200,) * 2)
+        self.base()
+        with contextlib.redirect_stdout(None):
+            pitr.expire(self.args)
+        remaining = [name.partition(".")[0] for name in self.google.content()]
+        self.assertEqual(sorted(remaining), ["66"] * 4 + ["77", "notes"])
+        self.assertEqual([len(list((self.args.directory / system).iterdir())) for system in ("88", "99")], [0, 1])
+
+    def test_an_interrupted_cleaning_does_not_upload_old_files(self):
+        now = datetime.now(timezone.utc)
+        store = self.args.directory / "77"
+        store.mkdir()
+        self.args.local_days = self.args.days
+        for name in (base_name(now - timedelta(days=9)), base_name(now - timedelta(days=8)), base_name(now)):
+            (store / stored_name(name)).write_bytes(name.encode())
+            os.utime(store / stored_name(name), (time.time() - 7200,) * 2)
+            self.args.drive.upload(store / stored_name(name), f"77.{stored_name(name)}", pitr.digest_of(stored_name(name)), "wal")
+        self.base()
+        with patch.object(self.args.drive, "trash", side_effect=ValueError("interrupted")), self.assertRaises(ValueError):
+            pitr.expire(self.args)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            pitr.expire(self.args)
+        self.assertEqual(output.getvalue(), "")
+        self.assertEqual(len(self.remote()), 2)
+
+    def test_the_daily_run_cleans_first_and_always_takes_a_base(self):
+        steps = []
+        run = {name: (lambda name: lambda *args: steps.append(name))(name) for name in ("expire", "base", "ship")}
+        with patch.multiple(pitr, exclusive=lambda *args, **options: contextlib.nullcontext(), **run):
+            pitr.daily(self.args)
+            self.assertEqual(steps, ["base", "ship"])  # The first run has nothing to clean.
+            self.base()
+            pitr.daily(self.args)
+            self.assertEqual(steps[2:], ["expire", "base", "ship"])
+            with patch.object(pitr, "expire", side_effect=ValueError("no reply")), self.assertRaisesRegex(ValueError, "no reply"):
+                pitr.daily(self.args)
+            self.assertEqual(steps[5:], ["base", "ship"])
 
     def test_selection_stays_on_the_timeline_of_the_base(self):
         day = datetime(2026, 1, 2, 3, tzinfo=timezone.utc)
@@ -232,6 +304,17 @@ class ShipmentTests(unittest.TestCase):
         # The next base can start before a target that is near its completion.
         self.assertEqual(chosen(day + timedelta(hours=23)), (bases[0], 10, 31))
         self.assertEqual(chosen(None), (bases[2], 30, 39))
+        # The clock of the other host is behind. The latest state still uses the newest base.
+        with patch.object(pitr, "utc_now", return_value=day):
+            self.assertEqual(chosen(None), (bases[2], 30, 39))
+
+    @unittest.skipIf(os.name == "nt", "fcntl is not available")
+    def test_only_one_base_backup_runs(self):
+        with pitr.exclusive(self.root, ".base.lock", wait=False):
+            with self.assertRaisesRegex(ValueError, "Another base backup"), pitr.exclusive(self.root, ".base.lock", wait=False):
+                self.fail("two base backups are active")
+            with pitr.exclusive(self.root):
+                pass
 
     def test_recovery_time_requires_an_offset(self):
         self.assertIsNone(pitr.selected_time("latest"))
@@ -305,20 +388,19 @@ class RecoveryTests(unittest.TestCase):
                                  WYD_WAL_RESERVE_MB="1")
         environment.start()
         self.addCleanup(environment.stop)
-        bucket = Bucket()
-        for module in (offsite, pitr):
-            patcher = patch.object(module, "s3", bucket)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        google = GoogleDrive()
+        serve = google.serve()
+        serve.__enter__()
+        self.addCleanup(serve.__exit__, None, None, None)
         identity = root / "test-identity.txt"
         subprocess.run(["age-keygen", "-o", str(identity)], check=True, stderr=subprocess.DEVNULL)
         recipients = root / "test-recipients.txt"
         recipients.write_text(subprocess.run(["age-keygen", "-y", str(identity)], check=True, text=True,
                                              stdout=subprocess.PIPE).stdout, encoding="ascii")
         args = SimpleNamespace(
-            bin_dir=PG_BIN, port=PG_PORT, user="postgres", command_prefix=[sys.executable, "-c", BINARY] if os.name == "nt" else [], reserve=1, days=7,
+            bin_dir=PG_BIN, port=PG_PORT, user="postgres", command_prefix=[sys.executable, "-c", BINARY] if os.name == "nt" else [], reserve=1, days=7, local_days=2,
             spool=root / "spool", directory=root / "pitr", status=root / "status",
-            offsite=SimpleNamespace(bucket="fixture", owner="123456789012", recipients=recipients, retention_days=2))
+            drive=google.client(), recipients=recipients)
         for path in (args.spool, args.directory, args.status):
             path.mkdir()
 
@@ -343,16 +425,21 @@ class RecoveryTests(unittest.TestCase):
             self.sql("DELETE FROM ledger WHERE id <= 4000; INSERT INTO ledger VALUES (9999, 0)")
             last = self.sql("SELECT pg_walfile_name(pg_switch_wal())")
             self.wait(f"SELECT coalesce(last_archived_wal >= '{last}', false) FROM pg_stat_archiver")
+            # Nobody plays after this time. Only the next base backup writes a commit.
+            idle = pitr.selected_time(self.sql("SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"))
+            time.sleep(1)
+            pitr.base(args)
             pitr.ship(args)
+            pitr.expire(args)
             self.assertGreaterEqual(json.loads((args.status / "pitr-status.json").read_bytes())["through"], last)
-        # The other host has only the bucket and the private identity.
+        # The other host has only Google Drive and the private identity.
         shutil.rmtree(args.directory)
         shutil.rmtree(source)
         store = root / "store"
 
         def prepared(name, when):
             restore = SimpleNamespace(store=store, identity=identity, output=root / name, target=when,
-                                      system=None, bucket="fixture", owner="123456789012")
+                                      system=None, drive=args.drive)
             pitr.fetch(restore)
             pitr.prepare(restore)
             (data,) = restore.output.glob("*/docker")
@@ -367,6 +454,9 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(self.sql("SHOW recovery_target_timeline"), "current")
         elapsed = time.monotonic() - started
         with self.server(prepared("latest", None), "archive_mode=off"):
+            self.wait("SELECT NOT pg_is_in_recovery()")
+            self.assertEqual(self.sql("SELECT count(*), min(id), max(id) FROM ledger"), "1002|4001|9999")
+        with self.server(prepared("idle", idle), "archive_mode=off"):
             self.wait("SELECT NOT pg_is_in_recovery()")
             self.assertEqual(self.sql("SELECT count(*), min(id), max(id) FROM ledger"), "1002|4001|9999")
         data = prepared("gap", target)

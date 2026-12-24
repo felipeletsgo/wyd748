@@ -1,6 +1,8 @@
 import type { components } from '../lib/api.generated';
 type Page = components['schemas']['EconomyPage'];
 type Entry = components['schemas']['EconomyEvent'];
+type TotalsPage = components['schemas']['EconomyTotalsPage'];
+type Total = components['schemas']['EconomyTotal'];
 type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 const day = 24 * 60 * 60 * 1000;
@@ -30,6 +32,78 @@ export function economyChange(entry: Entry) {
   return `${sign}${entry.delta.toLocaleString('en-US')} → ${entry.balanceAfter.toLocaleString('en-US')}`;
 }
 
+const totalsText = {
+  en: {
+    title: 'Sums of older events', day: 'DAY (UTC)', item: 'ITEM', kind: 'EVENT', reason: 'REASON', events: 'EVENTS', change: 'CHANGE',
+    newest: 'Newest sums', older: 'Older sums', gold: 'Gold', month: 'complete month', loading: 'Reading the sums…', none: 'This account has no sums.',
+    hint: 'Search an account to read its sums. The server replaces old events by sums, without the exact time or the item UID.',
+    paused: 'The history cut is stopped, because an audit found a difference.',
+    unavailable: 'The sums are not available.', page: (count: number) => `${count} sum${count === 1 ? '' : 's'}`,
+  },
+  pt: {
+    title: 'Somas dos eventos antigos', day: 'DIA (UTC)', item: 'ITEM', kind: 'EVENTO', reason: 'MOTIVO', events: 'EVENTOS', change: 'MUDANÇA',
+    newest: 'Somas mais novas', older: 'Somas mais antigas', gold: 'Gold', month: 'mês completo', loading: 'Lendo as somas…', none: 'Esta conta não tem somas.',
+    hint: 'Pesquise uma conta para ver as somas. O servidor troca eventos antigos por somas, sem o horário exato nem o UID do item.',
+    paused: 'A limpeza do histórico está parada, porque uma conferência achou uma diferença.',
+    unavailable: 'As somas não estão disponíveis.', page: (count: number) => `${count} soma${count === 1 ? '' : 's'}`,
+  },
+};
+
+// The sums have their own list, search and pages. They never mix with events.
+function setupEconomyTotals(api: API, explain: (error: unknown) => string) {
+  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(`economy-totals-${id}`) as T;
+  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
+  const copy = totalsText[portuguese ? 'pt' : 'en'], locale = portuguese ? 'pt-BR' : 'en-US';
+  for (const id of ['title', 'day', 'item', 'kind', 'reason', 'events', 'change'] as const) el(id).textContent = copy[id];
+  for (const id of ['newest', 'older'] as const) el(id).ariaLabel = copy[id];
+  let generation = 0, busy = false, account = '', offset = 0, next = 0;
+
+  function show(status: string, page = '') {
+    el('status').textContent = status; el('page').textContent = page;
+    el<HTMLButtonElement>('newest').disabled = busy || offset === 0;
+    el<HTMLButtonElement>('older').disabled = busy || next === 0;
+  }
+
+  function render(total: Total) {
+    const row = document.createElement('tr');
+    const day = total.month ? `${total.day.slice(0, 7)} (${copy.month})` : total.day;
+    const item = total.itemId ? `${total.itemName || `Item ${total.itemId}`} #${total.itemId}` : copy.gold;
+    const change = `${total.delta > 0 ? '+' : ''}${total.delta.toLocaleString(locale)}`;
+    for (const value of [day, item, total.kind.replaceAll('_', ' '), total.reason.replaceAll('_', ' '), total.events.toLocaleString(locale), change]) {
+      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+    }
+    return row;
+  }
+
+  async function load(from: number) {
+    const own = ++generation;
+    busy = true; show(copy.loading);
+    try {
+      const value = await api<TotalsPage>(`/staff/economy/totals?${new URLSearchParams({ account, limit: '50', offset: String(from) })}`);
+      if (own !== generation) return;
+      if (value.version !== 1 || !Array.isArray(value.entries) || value.entries.length > 100) throw new Error('Invalid economy sums');
+      busy = false; offset = from; next = value.nextOffset;
+      el('rows').replaceChildren(...value.entries.map(render));
+      show([value.entries.length ? '' : copy.none, value.cutPaused ? copy.paused : ''].filter(Boolean).join(' '), copy.page(value.entries.length));
+    } catch (error) {
+      if (own !== generation) return;
+      busy = false; offset = next = 0;
+      el('rows').replaceChildren();
+      show(`${copy.unavailable} ${explain(error)}`);
+    }
+  }
+
+  function search(name: string) {
+    account = name; generation++; busy = false; offset = next = 0;
+    el('rows').replaceChildren();
+    if (account) void load(0); else show(copy.hint);
+  }
+  el('older').addEventListener('click', () => { if (!busy && next) void load(next); });
+  el('newest').addEventListener('click', () => { if (!busy && offset) void load(0); });
+  search('');
+  return search;
+}
+
 export function setupEconomyHistory(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
@@ -40,6 +114,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
   let busy = false;
   let query: URLSearchParams | undefined;
   let next = 0, before = 0;
+  const searchTotals = setupEconomyTotals(api, explain);
 
   function controls() {
     el<HTMLButtonElement>('economy-newest').disabled = busy || !query || before === 0;
@@ -115,6 +190,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
     query = built; before = next = 0;
     empty('Loading events…');
     void load(0);
+    searchTotals(built.get('account') ?? '');
   }
 
   el<HTMLFormElement>('economy-form').addEventListener('submit', event => { event.preventDefault(); search(); });
@@ -126,6 +202,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
       for (const id of ['economy-item', 'economy-account', 'economy-from', 'economy-to']) el<HTMLInputElement>(id).value = '';
       text('economy-status', hint); text('economy-page', footer);
       empty('No query has been made.'); controls();
+      searchTotals('');
     },
   };
 }

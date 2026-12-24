@@ -156,6 +156,9 @@ func (a *alerter) deliver(ctx context.Context, message alertMessage) {
 	for attempt := 0; ; attempt++ {
 		if failure = a.post(ctx, body); failure == "" {
 			metricAlerts.Add("sent", 1)
+			a.mu.Lock()
+			delete(a.failed, message.Alert) // This total includes the events of a lost alert.
+			a.mu.Unlock()
 			return
 		}
 		if attempt == len(a.retries) {

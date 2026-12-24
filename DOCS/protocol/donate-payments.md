@@ -3,7 +3,7 @@
 Classification: `EXTENSAO_COORDENADA` v1 (2026-12-23). This document owns orders, provider events, reversals and debts.
 The [premium shop](premium-shop.md#state) owns the balance and its use.
 
-**Status.** In source and off by default. Not deployed. No real or sandbox payment was made.
+**Status.** On the test server since 2026-12-24, but off. No real or sandbox payment was made.
 
 ## Parts
 
@@ -141,6 +141,14 @@ Replace it with the [enable script](../server/public-launch.md#payment-service),
 One provider webhook delivers to one address, so its events do not reach this service. This service then works without a webhook.
 Each checkout has the metadata `application=wyd`. The other project must ignore every checkout without its own mark. This service refuses a checkout without the mark `wyd`.
 Both projects also share the rate limit, and a suspension of the account stops both.
+
+**Packages.** The owner approved these prices on 2026-12-24. [`payment-packages.json`](../../tools/deployment/vps/payment-packages.json) owns the values.
+
+| Package | Price | Donate | Bonus |
+| --- | ---: | ---: | ---: |
+| `d100` | R$ 10 | 100 | 0% |
+| `d275` | R$ 25 | 275 | 10% |
+| `d600` | R$ 50 | 600 | 20% |
 
 The checkout accepts cards and Pix. Enable both methods in the provider dashboard. Pix requires the currency `brl`.
 
