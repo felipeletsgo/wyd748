@@ -488,15 +488,10 @@ func (e *economySimulation) checkSouls() error {
 var economyEvolutionActions = map[string]int{"sefirot": 20, "stone": 5, "lindy": 1, "purify": 1, "soul": 1, "extract": 1, "clear": 1}
 
 func (e *economySimulation) evolutionActivity() error {
-	for action, least := range economyEvolutionActions {
-		if e.settled[action] < least {
-			return fmt.Errorf("evolution %q changed the economy %d time(s) in %d steps: %v", action, e.settled[action], e.cfg.steps, e.settled)
-		}
-	}
 	if e.sealed < 1 || e.released < 2 || e.switched < 1 {
 		return fmt.Errorf("sealed=%d released=%d switched=%d character(s): %v", e.sealed, e.released, e.switched, e.settled)
 	}
-	return nil
+	return e.enough()
 }
 
 func economyStart(evolution bool) time.Time {

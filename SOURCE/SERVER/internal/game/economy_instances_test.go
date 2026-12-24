@@ -115,7 +115,6 @@ func (e *economySimulation) clearRoom(i int, inst *ItemInstance) {
 		if m := e.w.mobsByID[id]; m != nil {
 			if !e.rooms[m] {
 				e.rooms[m] = true
-				e.cleared++
 				e.intents = append(e.intents, economyIntent{player: -1, action: "room reward", kept: true, match: func(delta economyDelta) bool {
 					return delta.equal(economyDelta{items: map[uint16]int64{economyNextScroll: 1}})
 				}})
@@ -204,15 +203,6 @@ func (e *economySimulation) claimRunes(i int) {
 // economyInstanceActions gives the required changes in 4000 steps.
 var economyInstanceActions = map[string]int{"room reward": 5, "rune reward": 50, "rune room": 5,
 	"cube experience": 10, "hell experience": 10, "nightmare ticket": 5, "nightmare kill": 2, "selection": 5, "nightmare entry": 1}
-
-func (e *economySimulation) instanceActivity() error {
-	for action, least := range economyInstanceActions {
-		if e.settled[action] < max(1, least*e.cfg.steps/4000) {
-			return fmt.Errorf("instance %q changed the economy %d time(s), cleared=%d: %v", action, e.settled[action], e.cleared, e.settled)
-		}
-	}
-	return nil
-}
 
 // roomsContained reports an instance write without a known outcome. The rooms
 // that it holds, and the disconnects of their members, wait for a restart.

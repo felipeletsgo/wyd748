@@ -334,9 +334,8 @@ type economySimulation struct {
 	nightmare      economyNightmare
 	holds          map[string]economyRoomHold // rooms with a pending write
 	runesPaid      int                        // earlier payments when the open room began
-	cleared        int
-	switched       int // changes between the two Celestial forms
-	capsules       int // sealed characters at the last check
+	switched       int                        // changes between the two Celestial forms
+	capsules       int                        // sealed characters at the last check
 
 	stackable map[uint16]bool
 
@@ -1191,14 +1190,11 @@ func (cfg economyConfig) certainLoss() int {
 
 func (e *economySimulation) activity() error {
 	writes, rejected, unknown := e.st.counters()
-	if e.cfg.services && !e.cfg.unknownCommits {
-		return e.serviceActivity()
+	if (e.cfg.services || e.cfg.instances) && !e.cfg.unknownCommits {
+		return e.enough()
 	}
 	if e.cfg.rewards && !e.cfg.unknownCommits {
 		return e.rewardActivity()
-	}
-	if e.cfg.instances && !e.cfg.unknownCommits {
-		return e.instanceActivity()
 	}
 	if e.cfg.evolution && !e.cfg.unknownCommits {
 		return e.evolutionActivity()
@@ -1230,9 +1226,16 @@ func (e *economySimulation) activity() error {
 	if e.moved < max(1, e.cfg.steps/200) {
 		return fmt.Errorf("the owner check explained only %d transfer(s) in %d steps", e.moved, e.cfg.steps)
 	}
-	for action, divisor := range economyBaseActions {
-		if e.settled[action] < max(1, e.cfg.steps/divisor) {
-			return fmt.Errorf("action %q changed the economy %d time(s) in %d steps: %s", action, e.settled[action], e.cfg.steps, e.summary())
+	return e.enough()
+}
+
+// enough checks the changes of one session. A random session can have far fewer
+// changes than the usual one, so a quarter is sufficient here. economyTally
+// requires the full number as the mean of all sessions.
+func (e *economySimulation) enough() error {
+	for action := range e.cfg.actions() {
+		if e.settled[action] < e.cfg.required(action)/4 {
+			return fmt.Errorf("action %q changed the economy %d time(s) in %d steps: %v", action, e.settled[action], e.cfg.steps, e.settled)
 		}
 	}
 	return nil
@@ -1275,24 +1278,32 @@ func TestEconomySimulation(t *testing.T) {
 // unknown commits can lose its accounts early, and a rare action can miss one
 // session, but each action must still succeed in one session of each mode.
 type economyTally struct {
-	mu      sync.Mutex
-	settled map[string]int
+	mu       sync.Mutex
+	sessions int
+	settled  map[string]int
 }
 
 func (c *economyTally) add(settled map[string]int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.sessions++
 	for action, count := range settled {
 		c.settled[action] += count
 	}
 }
 
-func (c *economyTally) check(t *testing.T, actions map[string]int) {
-	for action := range actions {
-		if c.settled[action] == 0 && !t.Failed() {
-			t.Errorf("no session of one mode completed %q: %v", action, c.settled)
+func (c *economyTally) check(cfg economyConfig) error {
+	for action := range cfg.actions() {
+		least := 1
+		if !cfg.unknownCommits {
+			least = max(1, cfg.required(action)*c.sessions)
+		}
+		if c.settled[action] < least {
+			return fmt.Errorf("%d session(s) with unknown=%t completed %q %d time(s) instead of %d: %v",
+				c.sessions, cfg.unknownCommits, action, c.settled[action], least, c.settled)
 		}
 	}
+	return nil
 }
 
 func (cfg economyConfig) actions() map[string]int {
@@ -1309,6 +1320,21 @@ func (cfg economyConfig) actions() map[string]int {
 	return economyBaseActions
 }
 
+// required gives the usual changes of one session. The tables hold a number for
+// each session, a number for 4000 steps or the steps for each change.
+func (cfg economyConfig) required(action string) int {
+	value := cfg.actions()[action]
+	switch {
+	case cfg.rewards && slices.Contains(economyRareRewards, action):
+		return 0
+	case cfg.evolution:
+		return value
+	case cfg.instances:
+		return max(1, value*cfg.steps/4000)
+	}
+	return max(1, cfg.steps/value)
+}
+
 func runEconomySeeds(t *testing.T, cfg economyConfig, fallback int64) {
 	t.Helper()
 	quietEconomyLog(t)
@@ -1318,8 +1344,12 @@ func runEconomySeeds(t *testing.T, cfg economyConfig, fallback int64) {
 	tallies := [2]*economyTally{{settled: map[string]int{}}, {settled: map[string]int{}}}
 	if seeds >= 3 {
 		t.Cleanup(func() {
-			for _, tally := range tallies {
-				tally.check(t, cfg.actions())
+			cfg.steps = int(steps)
+			for mode, tally := range tallies {
+				cfg.unknownCommits = mode == 1
+				if err := tally.check(cfg); err != nil && !t.Failed() {
+					t.Error(err)
+				}
 			}
 		})
 	}
@@ -1347,27 +1377,39 @@ func runEconomySeeds(t *testing.T, cfg economyConfig, fallback int64) {
 	}
 }
 
+// economyToken finds the secret random values of the quiz and of the stone and
+// soul offers. They change neither the order nor the result of the actions.
+var economyToken = regexp.MustCompile(`((?:117f|527f|770e)[0-9a-f]{16})[0-9a-f]+`)
+
 // A reported seed is useful only if it repeats the same run.
 func TestEconomySimulationIsRepeatable(t *testing.T) {
 	quietEconomyLog(t)
-	for _, unknown := range []bool{false, true} {
-		var runs [2][]string
-		for run := range runs {
-			e := newEconomySimulation(t, economyConfig{seed: 7, steps: 1500, unknownCommits: unknown})
-			e.trace = func(state string) { runs[run] = append(runs[run], state) }
-			if err := e.run(); err != nil {
-				t.Fatal(err)
-			}
-			runs[run] = append(runs[run], e.summary())
-		}
-		if len(runs[0]) != len(runs[1]) {
-			t.Fatalf("unknown=%t: one seed made %d and %d steps", unknown, len(runs[0]), len(runs[1]))
-		}
-		for step := range runs[0] {
-			if runs[0][step] != runs[1][step] {
-				t.Fatalf("unknown=%t: one seed produced two runs:\n%s\n%s\n%s", unknown,
-					strings.Join(runs[0][max(0, step-3):step], "\n"), runs[0][step], runs[1][step])
-			}
+	for name, cfg := range map[string]economyConfig{"base": {}, "services": {services: true}, "rewards": {rewards: true},
+		"evolution": {evolution: true}, "instances": {instances: true}} {
+		for _, unknown := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/unknown=%t", name, unknown), func(t *testing.T) {
+				t.Parallel()
+				cfg := cfg
+				cfg.seed, cfg.steps, cfg.unknownCommits = 1278, 1500, unknown
+				var runs [2][]string
+				for run := range runs {
+					e := newEconomySimulation(t, cfg)
+					e.trace = func(state string) { runs[run] = append(runs[run], economyToken.ReplaceAllString(state, "$1")) }
+					if err := e.run(); err != nil {
+						t.Fatal(err)
+					}
+					runs[run] = append(runs[run], e.summary())
+				}
+				if len(runs[0]) != len(runs[1]) {
+					t.Fatalf("one seed made %d and %d steps", len(runs[0]), len(runs[1]))
+				}
+				for step := range runs[0] {
+					if runs[0][step] != runs[1][step] {
+						t.Fatalf("one seed produced two runs:\n%s\n%s\n%s",
+							strings.Join(runs[0][max(0, step-3):step], "\n"), runs[0][step], runs[1][step])
+					}
+				}
+			})
 		}
 	}
 }

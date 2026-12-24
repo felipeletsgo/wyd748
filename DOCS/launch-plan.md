@@ -189,7 +189,8 @@ Only a process restart releases them. The existing XID recovery still handles an
 ### LP-02 — Economy simulation in CI
 
 **Status, 2026-12-22.** The simulation is in source and passes locally.
-The short simulation passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) on 2026-12-24. The long scheduled run remains.
+The short simulation passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) on 2026-12-24.
+The first long scheduled run found no loss or duplicate, but three profiles failed. See the [results](../.agents/research/launch-audit-2026-12-22.md#first-scheduled-simulation).
 The complete Go suite, `go vet` and the race checks of this package passed on the combined source with PostgreSQL 16.
 It found and led to the correction of [BUG-083](bug-register.md#bug-083--waiting-removal-reaches-a-traded-item).
 
@@ -275,7 +276,7 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
   Without the BUG-099 corrections, 11 of 20 runs found the room death and 10 of 20 found the return to selection.
   No run found the isolated disconnect. Its focused test covers it.
   A second Codex review of these corrections found no defect.
-  The instance profile does not repeat a run exactly from its seed, because the server visits its rooms in random order.
+  The server now visits its rooms in a fixed order. `TestEconomySimulationIsRepeatable` proves that each profile repeats its seed.
 - The Uxmal payment has a simulation action. It detected a second payment, a rune for the wrong member and an extra ticket.
 - A code review of the other rewards found no item or gold duplication. It found [BUG-086](bug-register.md#bug-086--big-cube-repeats-the-last-answer)
   and [BUG-087](bug-register.md#bug-087--restart-loses-a-deferred-rune-track-award). Both are corrected in source.
@@ -400,7 +401,8 @@ They are on the test server since 2026-12-24.
 
 ### LP-06 — Toolchain and dependencies
 
-**Status, 2026-12-22.** CI uses PostgreSQL 18. `security-scan.yml` runs `govulncheck` and the fuzz targets, and its first scheduled run remains.
+**Status, 2026-12-22.** CI uses PostgreSQL 18. `security-scan.yml` runs `govulncheck` and the fuzz targets.
+Its first [scheduled run](https://github.com/felipeletsgo/wyd748/actions/runs/51579862763) passed on 2026-12-24 with Go 1.27.5.
 All five jobs passed in the [GitHub run of `0d35e5ab6`](https://github.com/felipeletsgo/wyd748/actions/runs/51495866208) on 2026-12-24. The next lines record the earlier failure.
 GitHub ran the PostgreSQL 18 job for `c71bffa2a` on 2026-12-23, and its server tests failed.
 A local run with the environment of that job found one failure: `TestPartialSaveTimestampsAcrossPortalAndStaff`.
@@ -408,12 +410,11 @@ The test ignored that the first save always records the starter items. The test 
 The later passing run confirmed the correction. A failed test now appears as a public annotation of the job.
 
 **Status, 2026-12-23.** Items 1, 3 and 4 are in source. The [dependency results](../.agents/research/launch-audit-2026-12-22.md#dependency-results) have the checks and the remaining npm findings.
-A `govulncheck` run with Go 1.27.5 remains.
 
 **Work.**
 
 1. Raise `go.mod` from 1.26.11 to 1.27.5. The 7.48.209 release was built with Go 1.27.4, so 1.26 would be a downgrade.
-   The four reviewed advisories list 1.27.5 as fixed. Run `govulncheck` to confirm the other two.
+   The four reviewed advisories list 1.27.5 as fixed. The scheduled `govulncheck` run found no reachable finding.
 2. Run the full suite, vet, race and load checks before accepting the update.
    CI follows `go.mod`, so CI moves from 1.26 to 1.27 in the same change.
 3. Make `Build-VpsRelease.ps1` require the exact version in `go.mod`.
@@ -588,7 +589,8 @@ The complete recovery passed on Linux with PostgreSQL 18 in the GitHub run of 20
 The source has the encrypted upload, retention, recovery and one activation script. The local tests use a Drive double.
 The Google application is in production since 2026-12-24, and the owner approved the access.
 One synthetic copy passed upload, download and recovery with the real account on that date.
-PostgreSQL 18 with this version and the VPS are not proven.
+The recovery of this version passed with PostgreSQL 18 in the [GitHub run of `b2c662be2`](https://github.com/felipeletsgo/wyd748/actions/runs/51666440960).
+The VPS is not proven.
 A second recovery now selects the correct history. See [BUG-096](bug-register.md#bug-096--recovery-timeline).
 The daily dump has a [Compose restore rehearsal](server/public-launch.md#database-restore-rehearsal). It passed in a real PostgreSQL 18 container on 2026-12-23.
 

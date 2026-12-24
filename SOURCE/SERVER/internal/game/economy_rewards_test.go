@@ -430,7 +430,7 @@ func (e *economySimulation) cappedGain(i int, got, want int64) bool {
 var economyRewardActions = map[string]int{"hunt": 80, "hunt party": 800, "hunt full": 1000, "quest": 200, "credit": 400, "use": 200, "premium buy": 400, "hell store": 400, "firework": 400, "portal": 400, "quiz": 400,
 	"boss": 2000, "boss party": 4000, "boss overflow": 4000, "box": 200, "quest box": 4000, "refine": 400, "citizenship": 2000,
 	"quest travel": 1000, "training supplies": 4000, "training weapon": 4000, "training set": 4000, "training seat": 4000,
-	"weapon exchange": 1000, "horse normal": 2000, "horse mystic": 2000, "horse arcane": 2000, "grewpain": 2000, "treasure map": 2000, "mystic land": 4000}
+	"weapon exchange": 1000, "horse normal": 2000, "horse mystic": 2000, "horse arcane": 2000, "grewpain": 2000, "treasure map": 2000, "mystic land": 4000, "quest once": 2000}
 
 // economyRareRewards happen a few times in a session, and some only once for
 // each player. economyTally requires each of them over all sessions together.
@@ -438,24 +438,13 @@ var economyRareRewards = []string{"boss party", "boss overflow", "citizenship", 
 	"training supplies", "training weapon", "training set", "training seat"}
 
 func (e *economySimulation) rewardActivity() error {
-	for action, divisor := range economyRewardActions {
-		if slices.Contains(economyRareRewards, action) {
-			continue
-		}
-		if e.settled[action] < max(1, e.cfg.steps/divisor) {
-			return fmt.Errorf("reward %q changed the economy %d time(s) in %d steps: %v", action, e.settled[action], e.cfg.steps, e.settled)
-		}
-	}
 	if e.grounded["boss overflow"] == 0 || e.grounded["hunt full"] == 0 {
 		return fmt.Errorf("no loot of a full inventory fell on the ground: %v", e.grounded)
 	}
 	if e.settled["guild invite"] < 2 {
 		return fmt.Errorf("the guild recruited %d player(s)", e.settled["guild invite"])
 	}
-	if e.settled["quest once"] < 2 {
-		return fmt.Errorf("the single quest finished %d time(s)", e.settled["quest once"])
-	}
-	return nil
+	return e.enough()
 }
 
 func TestEconomyRewardsSimulation(t *testing.T) {

@@ -424,15 +424,6 @@ func (e *economySimulation) fairBet(stake int64, delta economyDelta) bool {
 var economyServiceActions = map[string]int{"bet": 40, "odin": 200, "ehre": 200, "agatha": 4000, "aylin": 4000,
 	"tiny": 4000, "alchemy": 1000, "ticket": 4000, "odin refine": 4000, "jeffi": 200}
 
-func (e *economySimulation) serviceActivity() error {
-	for action, divisor := range economyServiceActions {
-		if e.settled[action] < max(1, e.cfg.steps/divisor) {
-			return fmt.Errorf("service %q changed the economy %d time(s) in %d steps: %v", action, e.settled[action], e.cfg.steps, e.settled)
-		}
-	}
-	return nil
-}
-
 func TestEconomyServicesSimulation(t *testing.T) {
 	runEconomySeeds(t, economyConfig{services: true}, 3)
 }

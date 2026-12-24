@@ -441,7 +441,8 @@ The [procedure](../../DOCS/server/public-launch.md#google-drive-copy) owns the p
 | Retention of dumps, base backups, timelines and a replaced cluster | Passed |
 | Activation script with replaced system commands | Passed for the order, a second run and each refusal |
 | Real Google account, one synthetic dump of 40 MiB from Windows | Passed on 2026-12-24 in 21 s. It covered an interrupted upload, a continued download, decryption, comparison and removal. |
-| Real Google account with WAL and base backups, PostgreSQL 18 with this version, VPS | Not done |
+| Recovery with PostgreSQL 18 on Linux and the double | Passed in the GitHub run of `b2c662be2` on 2026-12-24 |
+| Real Google account with WAL and base backups, VPS | Not done |
 
 One agent reviewed this change. Each claim was compared with the source.
 
@@ -525,6 +526,22 @@ A second agent then ran the complete game package on the corrected working tree.
 | The message quota leaves recovery links without a message | True, without effect. The server discards the secrets, so nobody can use these links. The next request deletes expired rows. |
 | A shutdown can lose a queued alert | True and accepted. The log keeps the event, and the first audit after a start repeats its findings. A lost counter alert does not repeat. |
 | CI has a limit of four minutes | Refuted. The server job has 30 minutes, and `go test` permits ten minutes for each package. |
+
+## First scheduled simulation
+
+The [run of 2026-12-24](https://github.com/felipeletsgo/wyd748/actions/runs/51585098167) used commit `6422d7945` and seeds 1000 to 1299 in both modes.
+It made 3,000 sessions. The base and Services profiles passed. Fourteen sessions of the other profiles failed:
+
+| Profile | Failure | Cause |
+| --- | --- | --- |
+| Evolution, 1 session; Rewards, 11; Instances, 1 | Fewer rare changes than the minimum of each session | Test. The seeds are random, and up to 4% of the checked sessions of a profile fell below the number. |
+| Instances, seed 1278 | A Nightmare entry changed without an admission | Test. The player paid one entry and used one ticket, but the ticket had waited for an earlier write. |
+
+- Commit `b2c662be2` already had the correction of the second rule. The new test gives the same message with the old rule.
+- Seed 1278 did not repeat locally. The server visited its rooms in the random order of a Go map, so players left them in another order.
+  The room tick now uses a fixed order. Without it, the repetition test failed in 5 of 5 runs.
+- One session must now reach a quarter of the usual changes. The mean of all sessions must reach the full number.
+- With these changes, 20 seeds in both modes passed for each profile on 2026-12-24. They include seeds 1125, 1131, 1278 and 1294.
 
 ## Evidence limits
 

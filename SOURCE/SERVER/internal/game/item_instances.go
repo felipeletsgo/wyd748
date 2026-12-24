@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -2837,8 +2839,10 @@ func (w *World) tickItemInstances(now time.Time) {
 	if w.criticalInstanceWholeReserved() {
 		return
 	}
-	for id, inst := range w.itemInstances {
-		if w.criticalInstanceRuntimeReserved(id) {
+	// A fixed order lets the economy simulation repeat a seed.
+	for _, id := range slices.Sorted(maps.Keys(w.itemInstances)) {
+		inst := w.itemInstances[id]
+		if inst == nil || w.criticalInstanceRuntimeReserved(id) {
 			continue
 		}
 		if waterExitPhase(inst) {
