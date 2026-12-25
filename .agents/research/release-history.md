@@ -5,6 +5,13 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48211 — 2026-12-25
+
+The owner authorized the commit, the push, the patch and the update of the test server without a database removal.
+Client revision 11 and patch `48211` raise the [gold limit](../../DOCS/client/inventory-stack-and-cp-contract.md#gold-limit) and show prices by stack amount.
+The server spends one unit from a stack for each use and each crafting material.
+The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
 ### Patch 48210 — 2026-12-25
 
 The owner authorized the commit, the push, the patch and the update of the test server without a database removal.

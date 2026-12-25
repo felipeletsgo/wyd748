@@ -2,8 +2,8 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.210',
-  feedVersion: 48210,
+  clientVersion: '7.48.211',
+  feedVersion: 48211,
   publishedAt: '2026-12-25' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48210.zip' },
+  patch: { url: '/patch/patch-48211.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,19 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-25', category: 'Client and server', title: 'Client 7.48.211 — Stacks, NPC prices and gold limit', entries: [
+    'More items stack, such as runes, treasure boxes, lottery tickets, Return Scrolls and Warp Scrolls.',
+    'Crafting NPCs and item use spend one unit from a stack. The rest stays in the inventory.',
+    'NPC purchase and sale prices follow the number of units in the stack. Scrolls and potions have no resale value.',
+    'Characters and Cargo now hold up to 4,000,000,000 gold.',
+    'Silver bars cost their full gold value for every class.',
+  ], titlePT: 'Cliente 7.48.211 — pilhas, preços de NPC e limite de gold', entriesPT: [
+    'Mais itens empilham, como runas, baús do tesouro, cupons da sorte, Pergaminhos Retorno e Pergaminhos do Teleporte.',
+    'Os NPCs de criação e o uso de itens gastam uma unidade da pilha. O resto fica no inventário.',
+    'Os preços de compra e venda nos NPCs seguem a quantidade da pilha. Pergaminhos e poções não têm valor de revenda.',
+    'Personagens e Cargo agora guardam até 4.000.000.000 de gold.',
+    'As barras de prata custam o valor cheio em gold para todas as classes.',
+  ] },
   { date: '2026-12-25', category: 'Client and server', title: 'Client 7.48.210 — Aligned texts and Gold Fairy grouping', entries: [
     'Buttons, titles and lists now show centered texts in server selection, character creation, character selection and the game windows.',
     'With the Gold Fairy equipped, essences, basic potions and other stackable drops group in the inventory.',
