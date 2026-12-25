@@ -1,26 +1,27 @@
 # Current project state
 
-Reviewed on 2026-12-24 UTC. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-25 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
 ## Active release 7.48.209 beta
 
-Release `20261224T215043Z` became active at 21:55 UTC on 2026-12-24.
-It uses commit `10cb1b458`, which passed all five GitHub jobs. Client 7.48.209 did not change.
+Release `20261225T044815Z` became active at 05:03 UTC on 2026-12-25.
+It uses commit `20ad519ed`, which passed all five GitHub jobs. Client 7.48.209 did not change.
 The launcher serves mandatory patch `48209`. Both channels require client
 revision `0x07480009` or later in this release line. The portal advertises
 7.48.209 in English and Brazilian Portuguese.
 
-The owner authorized the removal of the test database. The new database started
-empty at schema v28. The daily backup timer is disabled at the owner's request.
-The release keeps the email service. One real registration and one real recovery passed on the earlier release of the same day.
+This update kept the test database, at schema v28. It has one account and no character. The daily backup timer is disabled at the owner's request.
+The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
 The economy history keeps two days of detail, and its cut is on.
+The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
+Release `20261224T215043Z` also uses schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#server-release-10cb1b458--2026-12-24)
-records the artifacts, the removal scope and the verification.
+The [release receipt](../.agents/research/release-history.md#server-release-20ad519ed--2026-12-25)
+records the artifacts and the verification.
 
 ## Public portal and launcher routes
 

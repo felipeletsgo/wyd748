@@ -5,6 +5,28 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Server release 20ad519ed — 2026-12-25
+
+The owner authorized the commit, the push and the update of the test server without a database removal.
+This is a server and portal release. The client and patch `48209` did not change, and the minimum stays at revision 9.
+
+- Release `20261225T044815Z` uses commit `20ad519ed647183ab5f1813b7f2a043457de997b` and Go 1.27.5.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51725865734) passed in all five jobs before activation.
+- Codex completed five review rounds and ran out of credits before a final approval. Its confirmed findings are corrected.
+  Gemini then reviewed the complete change in two rounds. Its confirmed findings are corrected, and the second round passed.
+- Release archive SHA-256 is `b4e9009c9ce782a784bf3deb52ee155aed5d553d55f652cbc71640d5d29c1c97`.
+  Manifest SHA-256 is `7b77326862e18cb429e028fce9548cbbf18b5b7208fa08355b39f076861b8166`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48209-b4e9009c9ce7`, ID `sha256:e4baa877323dfcdad6918d2841f3b10eaaa14425b3f3d73405ab47e879630fbd`.
+  Both channel processes match SHA-256 `e1d82b918e4d29bd0e6b5cc03a7fb47693aa94715b54834f4c8bde9f6c85f9d9`.
+  The player API matches `1ae07cb270e0280ca4e670039570bd1e04d9f2f4f0e3527fd0a0cd1a61da54b6`.
+- Nobody was connected. The first start of the update script stopped before any change, because a database command read the script input.
+- The database kept one account, zero characters, one email and schema v28. A dump is in `/var/backups/wyd-go/before-20ad519e.dump`.
+- The registration rule of `player-privileges.sql` is active. `payment-privileges.sql` is on the server, but only the payment activation applies it.
+- Public pages, the donation page in both languages, readiness, the patch hash and both game ports passed. `forjago.com` returned 200.
+
+Payments stay off. A real Pix, a refund, a real client session and gameplay remain pending on this release.
+
 ### Server release 10cb1b458 — 2026-12-24
 
 The owner authorized the update of the test server, a clean database and the start of both channels.
