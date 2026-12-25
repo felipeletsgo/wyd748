@@ -16,13 +16,16 @@ Do not invoke gameplay, asset, research, or release skills for organization-only
 - Correct the owning rule or document. Link historical records to the current owner when needed.
 - For status claims, compare the owning source or receipt. Keep this review read-only for product code.
 
-## Invariants
+## Rule maintenance
 
-- Keep active source roots in `SOURCE/CLIENT/` and `SOURCE/SERVER/`.
-- Keep documentation in DOCS/, skills in .agents/skills/, evidence in .agents/research/, and handoffs in .agents/handoffs/.
-- Keep native server REA under references/decompilacao server/dlls/rea-analysis/.
-- Keep references/ local-only and separate static evidence, proven behavior, and client 7.48 compatibility.
-- Keep generated outputs in approved ignored paths; never add source-tree rule files or generated executables.
+AGENTS.md owns the layout, output, and evidence rules. Do not repeat them in a skill.
+
+- Before a new rule, name the recurring defect or incident that justifies it.
+- Prefer a test, a validator check, or a permission rule when one can enforce the requirement.
+- Put a rule for all tasks in AGENTS.md, a procedure in its skill, and a contract in a reference.
+- Replace or merge an existing rule before you add one. Keep AGENTS.md below its validated size limit.
+- Remove a rule when its cause is gone or a check enforces it completely.
+- Check changed technical claims against the current source.
 
 ## Skill maintenance
 

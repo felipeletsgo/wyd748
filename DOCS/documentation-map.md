@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 247.
+Markdown documents: 248.
 
 | Document | Type |
 | --- | --- |
@@ -172,6 +172,7 @@ Markdown documents: 247.
 | [.agents/skills/wyd-client748-catalog/references/catalog-strategy.md](<../.agents/skills/wyd-client748-catalog/references/catalog-strategy.md>) | Operational reference |
 | [.agents/skills/wyd-client748-catalog/SKILL.md](<../.agents/skills/wyd-client748-catalog/SKILL.md>) | Active skill |
 | [.agents/skills/wyd-client748-research/references/evidence-record.md](<../.agents/skills/wyd-client748-research/references/evidence-record.md>) | Operational reference |
+| [.agents/skills/wyd-client748-research/references/ghidra-exports.md](<../.agents/skills/wyd-client748-research/references/ghidra-exports.md>) | Operational reference |
 | [.agents/skills/wyd-client748-research/references/research-method.md](<../.agents/skills/wyd-client748-research/references/research-method.md>) | Operational reference |
 | [.agents/skills/wyd-client748-research/references/subsystem-map.md](<../.agents/skills/wyd-client748-research/references/subsystem-map.md>) | Operational reference |
 | [.agents/skills/wyd-client748-research/SKILL.md](<../.agents/skills/wyd-client748-research/SKILL.md>) | Active skill |

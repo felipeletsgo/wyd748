@@ -63,6 +63,24 @@ Check this discipline especially for crafting, purchases/sales, trades,
 premium credits, tickets, instances, rewards, ground drops, ascension,
 counters, guilds, inventory, and equipment.
 
+### Failure sequences
+
+Use this list to design and review each durable mutation. Test the applicable rows.
+Mark a row not applicable with a reason. The cited defects show why each row exists.
+
+| Sequence | Required result | Example |
+| --- | --- | --- |
+| The write is rejected or its queue is full | Every reservation is released or retried. | BUG-080, BUG-081 |
+| The COMMIT result is unknown | Reconciliation settles the account and the room. Other members stay unaffected. | BUG-092, BUG-101 |
+| A participant disconnects or returns to selection during the write | Cleanup accepts the settled session. The participant gets no score or reward. | BUG-089, BUG-099 |
+| Another action changes the same room, slot, or position during the write | The action waits, or the server refuses it without a partial change. | BUG-083, BUG-093, BUG-099 |
+| The process stops before a deferred result is delivered | The result is durable and is paid exactly once after restart. | BUG-087 |
+| The same intention or credit arrives again | It pays or charges once. | BUG-086 |
+| Two channels act at the same time | Shared limits apply across channels. A certified conflict is retried within the time limit. | BUG-085, BUG-088 |
+
+The [bug register](../../../../DOCS/bug-register.md#queue) owns the details of each defect.
+The [recovery contract](../../../../DOCS/server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria) owns retry and quarantine rules.
+
 ## Identities
 
 ```text
@@ -162,7 +180,7 @@ timed expiry (such as timed mounts or affects).
 
 ```text
 Inventory: 64 structural slots; 63 visible slots
-Cargo:     128 structural slots; 120 visible slots
+Cargo:     128 structural slots; 126 visible slots (126 and 127 stay reserved)
 ```
 
 Do not confuse a structural index with a visible client cell.
@@ -197,14 +215,6 @@ values from their files.
 Handlers decode, validate the basic envelope, and route. Do not put extensive
 feature logic in `world.go` or `handlers.go`; create a feature-specific file
 when the rules grow.
-
-## Language
-
-Engineering identifiers and prose use English, including logs, comments,
-diagnostics, documentation, tests, and scripts. Player-facing text sent to the
-client uses the selected EN/PT locale on both sides, with English fallback.
-Keep protocol bytes, resource IDs, persisted values, and established identifiers
-unchanged. Translate legacy engineering prose only in changed sections.
 
 ## WYD 7.48 protocol
 

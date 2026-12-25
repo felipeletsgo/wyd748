@@ -11,7 +11,7 @@ not all callers/callees after every edit.
 For parity, use the historical `references/client748/WYD.exe` and Ghidra,
 then resources actually loaded by 7.48 and comparable original screenshots.
 Candidate runtime logs explain the implementation, not native intent.
-TMProject 7.59 is secondary implementation evidence.
+TMProject is secondary implementation evidence.
 
 `SOURCE/CLIENT/client748/screenshot/Capture0084.jpg` is a historical HUD/inventory
 anchor. `SOURCE/CLIENT/client748/client-debug.log` is volatile: link it to the exact

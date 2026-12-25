@@ -41,9 +41,11 @@ Use the [template](../../../handoffs/TEMPLATE.md) when unfinished work needs
 continuity. Update the scope's existing record instead of creating one per
 patch:
 
-- objective and boundaries;
+- objective, boundaries, and acceptance criteria;
 - observed `HEAD` and active files, distinguishing others' changes;
 - confirmed decision/evidence and its canonical path;
+- rejected hypotheses with the evidence against them;
+- external actions whose result is unknown, with the identifier to query;
 - last validation: command, result, and relevant inputs/environment;
 - gaps and pending acceptance criteria;
 - next executable step and blocking condition, if any.

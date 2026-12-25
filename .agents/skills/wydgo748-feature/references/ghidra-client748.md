@@ -10,7 +10,7 @@ records; investigate only missing or invalidated evidence.
 | --- | --- |
 | `references/client748/WYDoriginal.exe` | Immutable historical stock client |
 | `references/client748/WYD.exe` | Historical Ghidra reference |
-| Build output identified by `SOURCE/CLIENT/Build-Client.ps1` | Recompiled native DX11 candidate; `-NoDeploy` is default |
+| Build output identified by `SOURCE/CLIENT/Build-Client.ps1` | Recompiled native DX11 candidate; the script installs it unless `-NoDeploy` is set |
 | `SOURCE/CLIENT/client748/WYD.exe` | Normal installed runtime; verify actual launched path/hash |
 
 The 2026-08-23 historical snapshot recorded:

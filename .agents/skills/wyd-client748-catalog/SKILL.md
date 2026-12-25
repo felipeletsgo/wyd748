@@ -26,7 +26,7 @@ With a valid seed or evidence record, continue with wyd-client748-research.
 5. Select one smallest root and hand it to research for call graph and observable flow.
 6. Update the existing catalog or evidence record; do not create duplicate reports.
 
-Read references/catalog-strategy.md only for schema, ranking, coverage, or source-inventory decisions.
+Read [catalog-strategy.md](references/catalog-strategy.md) only for schema, ranking, coverage, or source-inventory decisions.
 Use UNMAPPED, LOCATED, TRACED, CONTRACT, IMPLEMENTED, or CLIENT_TESTED.
 LOCATED means found, not understood; CLIENT_TESTED requires built-client execution.
 Run the relevant catalog script or source_inventory.py --check once after the batch, not after every query.

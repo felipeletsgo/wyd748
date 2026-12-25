@@ -27,9 +27,10 @@ Skip it for internal server, asset-preserving, documentation, or rules-only chan
 4. Trace entry, callers, state, mutation, errors, wire/ABI/resources, ownership, teardown, and validation.
 5. Adapt only the cleared boundary, then record the decision and focused checks.
 
-Read research-method.md only when opening a new front.
-Read evidence-record.md when writing or updating a record.
-Read subsystem-map.md only when no root or flow is defined.
+Read [research-method.md](references/research-method.md) only when opening a new front.
+Read [ghidra-exports.md](references/ghidra-exports.md) only when running or interpreting an export.
+Read [evidence-record.md](references/evidence-record.md) when writing or updating a record.
+Read [subsystem-map.md](references/subsystem-map.md) only when no root or flow is defined.
 Use wyd-client748-catalog only when the seed or census is missing.
 
 ## Evidence and exit

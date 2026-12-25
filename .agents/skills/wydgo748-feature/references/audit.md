@@ -56,8 +56,8 @@ For every input, check applicable identity, state, distance, channel ownership,
 repetition and relogin where applicable.
 
 For critical persistence, follow reservation, preimage, derived state, and save.
-Check acknowledgement, certified rejection, and quarantine on an indeterminate
-outcome. Verify that durable changes publish to owners and observers after
+Check each applicable [failure sequence](repository-contracts.md#failure-sequences).
+Verify that durable changes publish to owners and observers after
 acknowledgement. Look for early returns that bypass cleanup.
 
 ## 5. Look for bypasses
@@ -86,7 +86,11 @@ Open tests and confirm that they traverse the relevant production path. A test
 can pass while mocking the defective boundary. Evaluate success, rejection,
 repetition/idempotency, persistence failure/rollback, disconnect/relogin,
 owner/observer publication, malformed data and limits, byte-exact ABI layout,
-and real interaction for visual/input defects as applicable. In a read-only
+and real interaction for visual/input defects as applicable.
+
+Confirm that each relevant test can fail. Remove its protection or inject the
+defect in a Go overlay under ignored `build/<task>/`. Check that a simulation
+made writes and that a named test reaches its product function. In a read-only
 audit, record missing tests without implementing changes unasked.
 
 Distinguish validation levels:
@@ -118,6 +122,28 @@ Do not remove stubs without authorization. Clean `vet` or dead-code output
 does not detect duplicate transactions; inspect copied grants, saves, and
 rollbacks. Verify intentionally unused symbols against the current tree;
 do not maintain an unverified exemption list of historical function names.
+
+## Independent review of a change
+
+The reviewer must not be the author of the change and must not edit files.
+
+Give the reviewer:
+
+- the required behavior and acceptance criteria, separate from the author's hypotheses;
+- the exact change: `HEAD` and the scoped diff or commit;
+- the checks that ran, their results, and the known limits.
+
+Ask the reviewer to:
+
+1. Give one verdict for each criterion, with evidence.
+2. Try to break the applicable [failure sequences](repository-contracts.md#failure-sequences).
+3. Search for the same cause in parallel paths.
+4. Confirm that each new test fails without its protection.
+5. Report each defect with file, line, reproduction, and player impact.
+
+The author then checks every finding against the code before a correction.
+Record confirmed, rejected, and unreproduced findings with a reason.
+A verdict covers only the reviewed change. Review material changes again.
 
 ## Audit output
 

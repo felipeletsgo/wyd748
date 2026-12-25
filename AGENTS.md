@@ -29,7 +29,7 @@ Do not turn a one-off failure into a permanent procedure.
 
 - Write identifiers and engineering prose in English.
 - Use ASD-STE100 vocabulary, active voice, and imperative instructions.
-- Keep instructions under 20 words and descriptions under 25 words when practical.
+- Keep plans and reports concise. Keep instructions under 20 words and descriptions under 25 words when practical.
 - Support English (`EN`) and Brazilian Portuguese (`PT`) in changed product content.
 - Use locale resources and English fallback; never derive channel or citizenship from language.
 - Translate only changed sections of legacy engineering prose.
@@ -70,8 +70,7 @@ Do not turn a one-off failure into a permanent procedure.
 - Keep client 7.48 and server 7.59 evidence separate.
 - Document account, guild, and persistence coordination as shared only where the contract defines it.
 - Stage durable economy, guild, and instance mutations through critical persistence. Confirm success after acknowledgement. Quarantine indeterminate errors.
-- Use paired measurements before adding persistent hot-path caches or indexes. Cover applicable mutation, expiry, rollback, and relogin paths.
-- Distinguish static facts, runtime observations, automated tests, and client acceptance.
+- Use paired measurements before adding persistent hot-path caches or indexes.
 - Distinguish source, built, installed, published, active, and gameplay evidence.
 - Do not invent missing recipes, probabilities, timers, rewards, or descriptive text.
 
@@ -79,14 +78,14 @@ Do not turn a one-off failure into a permanent procedure.
 
 - Before nontrivial work, check the branch, `HEAD`, `git status --short`, and the scoped diff once.
 - Define packets, state, validation, failures, lifecycle, and ownership before cross-project UI or effects.
+- Reproduce a defect before the correction. Check parallel paths for the same cause.
 - Implement only changes required to resolve the problem. Preserve unrelated dirty files.
 - After two attempts without new evidence, change the method or report the blocker.
 - Preserve bounded failure diagnostics with exit status and causal error.
-- Keep plans, progress updates, logs, and reports concise.
+- Separate an environment failure from a test failure. Neither is a pass.
 - Keep diagnosis and review read-only for product code. Correct verified documentation drift.
 - Preserve dated evidence; mark superseded status and link the current record.
 - A correction does not authorize publication, restart, commit, push, or security changes.
-- Use `wyd-release` for deployment, SSH, publication, and authorized restart diagnosis.
 - Never guess credentials, disable host verification, or change firewalls to bypass refusal.
 - Install each verified client build in `SOURCE/CLIENT/client748/` for local testing.
 - Require authorization to launch the game or replace another installation.
@@ -113,7 +112,7 @@ Do not turn a one-off failure into a permanent procedure.
   tree.
 - Put Go executables in root `build/` or system temporary storage with absolute paths.
 - Never use `SOURCE/SERVER/build/`, `SOURCE/SERVER/bin/`, or arbitrary `bin/` and `obj/` output.
-- Build clients through `SOURCE/CLIENT/Build-Client.ps1` or the solution. Keep compiler output under `build/temporary/`.
+- Build clients through `SOURCE/CLIENT/Build-Client.ps1` or the solution.
 - Keep scratch files in agent temporary storage; keep product crash evidence in ignored `SOURCE/CLIENT/client748/dumps/`.
 - Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1`.
 - Do not commit generated executables or duplicate documentation.
@@ -127,6 +126,9 @@ Prefer automated regression tests. Use manual QA only for requirements that auto
 Run focused tests and mandatory checks for affected components.
 Expand validation only for shared impact or a concrete unresolved risk.
 Repeat checks only after relevant changes, failures, or missing evidence.
+Confirm that each check executed cases and reached the changed path.
+On the development PC, run one heavy process at a time.
+Limit it to 4 logical processors and 2 GB unless the owner allows more.
 
 | Change | Minimum checks |
 | --- | --- |
@@ -135,15 +137,16 @@ Repeat checks only after relevant changes, failures, or missing evidence.
 | Internal server | Changed flow, package, and consumers; full Go suite and vet for shared integration |
 | C++ source | Focused tests, WARP render/scene gates when rendering changes, and incremental affected-target build |
 | Wire, ABI, or coordinated feature | Both contracts, rejection/failure tests, sizes, affected builds, integrated flow |
-| Persistence, economy, or concurrency | Rejection, indeterminate quarantine, rollback, repetition, concurrency, PostgreSQL, and race checks |
+| Persistence, economy, or concurrency | [Failure sequences](.agents/skills/wydgo748-feature/references/repository-contracts.md#failure-sequences), rollback, PostgreSQL, race checks, and independent review |
 | Assets | Identity, format, IDs, loader, fallback, and client flow |
 
 Use PowerShell 7 for client builds. Use `-NoDeploy` for CI or explicitly requested build-only checks.
 WARP render gates prove `AUTOMATED TESTED`, not physical-GPU `CLIENT-TESTED`.
 Use clean rebuilds only for dependency or configuration needs.
-Record skipped checks and missing prerequisites as pending.
+Record skipped checks as pending.
 For replicated state, cover owners, observers, creation, updates, removal, scene changes, and relogin.
 Report `STATICALLY VERIFIED`, `AUTOMATED TESTED`, and `CLIENT-TESTED` separately.
+Report the outcome as complete, partial, or blocked. Name each unmet criterion.
 Report changed and removed files, checks, and pending requirements.
 Stop when the acceptance criteria are satisfied.
 

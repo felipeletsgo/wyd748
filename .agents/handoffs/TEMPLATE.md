@@ -1,50 +1,55 @@
-# Handoff: <escopo curto>
+# Handoff: <short scope>
 
-Atualizado em: AAAA-MM-DD
-Estado geral: `IMPLEMENTED | STATICALLY VERIFIED | AUTOMATED TESTED | CLIENT-TESTED | BLOCKED`
-HEAD observado: `<commit>`
+Updated: YYYY-MM-DD
+Outcome: `complete | partial | blocked`
+Evidence level: `IMPLEMENTED | STATICALLY VERIFIED | AUTOMATED TESTED | CLIENT-TESTED`
+Observed HEAD: `<commit>`
 
-## Objetivo e limites
+## Objective and boundaries
 
-Descrever o resultado esperado e o que não faz parte deste escopo.
+State the required result and what this scope excludes.
 
-## Fontes e artefatos
-
-```text
-artefato | papel | hash/versão verificada
-```
-
-## Evidência confirmada
-
-- Fato — origem (arquivo/função/teste), data.
-
-## Estado atual
+## Acceptance criteria
 
 ```text
-item | estado de validação | evidência
+criterion | met, unmet or unverified | evidence
 ```
 
-## Worktree e arquivos ativos
-
-- Arquivo — mudança deste escopo ou mudança alheia preservada.
-- Se a próxima sessão encontrar `HEAD`/worktree diferentes, a árvore atual
-  prevalece; atualizar estas premissas em vez de reconstruir o estado descrito.
-
-## Última validação
+## Sources and artifacts
 
 ```text
-comando:
-resultado:
-inputs/ambiente cobertos:
-repetir somente se:
+artifact | role | verified hash or version
 ```
 
-## Pendências e riscos
+## Confirmed evidence
 
-- Item ainda não confirmado ou critério de aceite pendente.
+- Fact: source file, function or test, and date.
 
-## Próximo passo executável
+## Rejected hypotheses
 
-Indicar a primeira ação concreta da próxima sessão.
-Se houver bloqueio, indicar a evidência/acesso que falta e quais partes
-independentes ainda podem avançar; não repetir uma busca já esgotada.
+- Hypothesis: evidence against it.
+
+## Working tree and active files
+
+- File: change of this scope, or preserved change of another owner.
+- If `HEAD` or the tree differs in the next session, the current tree prevails.
+  Update these assumptions. Do not reconstruct the recorded state.
+
+## Last validation
+
+```text
+command:
+result:
+covered inputs and environment:
+repeat only if:
+```
+
+## External actions
+
+List actions with an unknown result and the identifier to query before a retry.
+Write `None` when no such action exists.
+
+## Next executable step
+
+State the first concrete action of the next session.
+For a blocker, name the missing evidence or access and the parts that can continue.

@@ -6,12 +6,8 @@ rules live only in the root [AGENTS.md](../../../../AGENTS.md).
 
 ## Architecture and ownership
 
-- Core gameplay packages: `model` (pure state), `wire` (bytes and framing),
-  `net` (transport), `store` (PostgreSQL persistence and test JSON adapter),
-  `data` (loaders and catalog validation), and `game` (actor-owned gameplay).
-- Operational and web packages: `control`, `webadmin`, `playerportal`,
-  `staffcontent`, `account`/`accountapi`, `authlimit`, `networkpolicy`, `lang`,
-  `npccontent`, `webcatalog`, `nativebridge`, and `web/portal/` (Astro UI).
+- See [package responsibilities](repository-contracts.md#package-responsibilities)
+  for the boundary of each package. `web/portal/` holds the Astro UI.
 - Each `World` owns one channel's gameplay state. A standalone process runs
   one world loop. An in-process cluster runs all worlds on one shared actor.
   Sessions deliver commands and send packets through bounded queues.
