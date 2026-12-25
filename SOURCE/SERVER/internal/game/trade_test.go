@@ -206,7 +206,7 @@ func TestBuildTradeInventoryRejectsFullDestinationAndChangedOffer(t *testing.T) 
 	}
 }
 
-func TestTradeGoldCapsAtTwoBillion(t *testing.T) {
+func TestTradeGoldStopsAtTheLimit(t *testing.T) {
 	if got, ok := tradeGold(1000, 300, 500); !ok || got != 1200 {
 		t.Fatalf("final gold=%d ok=%v", got, ok)
 	}

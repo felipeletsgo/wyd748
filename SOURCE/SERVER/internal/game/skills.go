@@ -141,7 +141,7 @@ func (w *World) onLearnSkillAtMaster(s *net.Session, p *Player, itemIndex int, r
 			reject("Insufficient gold to learn the ultimate skill.")
 			return
 		}
-		ch.Gold -= cost
+		ch.Gold = goldAfterCost(ch.Gold, cost)
 	}
 	ch.LearnedSkill |= bit
 	w.recalcPlayer(ch)
@@ -699,7 +699,7 @@ func (w *World) castCoinArmor(caster, target *Player, skill model.SkillDef, mast
 	if !spendPlayerMP(caster.Char, uint32(mana)) {
 		return
 	}
-	caster.Char.Gold -= cost
+	caster.Char.Gold = goldAfterCost(caster.Char.Gold, cost)
 	affected := w.applySupportSkillToTargets(caster, []*Player{target}, skill, mastery)
 	if len(affected) == 0 {
 		w.restoreCriticalPreimages(images)

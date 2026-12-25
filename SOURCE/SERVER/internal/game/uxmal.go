@@ -449,7 +449,7 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 			rollback()
 			return false
 		}
-		leader.Char.Gold = uint32(min(uint64(2_000_000_000), uint64(leader.Char.Gold)+uint64(gold)))
+		leader.Char.Gold = goldAfterCredit(leader.Char.Gold, goldReward(leader.Char.Gold, gold))
 	}
 	// Ground rewards are part of the same authoritative transition as the
 	// inventory rewards.  Materialize them before the account commit, but do

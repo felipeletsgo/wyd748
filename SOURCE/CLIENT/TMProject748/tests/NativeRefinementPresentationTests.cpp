@@ -82,6 +82,44 @@ int RunNativeRefinementPresentationTests(int& checks)
     for (int slot = 3; slot < 7; ++slot)
         odin[slot].sIndex = 413;
     check(odin_composition::AcceptsSealRecipe(odin), "Odin cape recipe remains accepted");
+    using odin_composition::AcceptsMixQuantities;
+    using odin_composition::MixQuantityMode;
+    const auto setAmount = [](STRUCT_ITEM& item, int pair, unsigned char amount) {
+        item.stEffect[pair].cEffect = 61;
+        item.stEffect[pair].cValue = amount;
+    };
+    for (int slot = 0; slot < 7; ++slot)
+        for (int amount : {1, 2, 127, 128, 255}) {
+            auto stack = odin[slot];
+            setAmount(odin[slot], slot % 3, static_cast<unsigned char>(amount));
+            check(AcceptsMixQuantities(odin, MixQuantityMode::Odin),
+                "Odin accepts one unit or a stack in each material slot");
+            setAmount(odin[slot], slot % 3, 0);
+            check(!AcceptsMixQuantities(odin, MixQuantityMode::Odin), "Odin refuses a zero quantity");
+            odin[slot] = stack;
+        }
+    setAmount(odin[0], 0, 2);
+    setAmount(odin[0], 1, 2);
+    check(!AcceptsMixQuantities(odin, MixQuantityMode::Odin), "Odin refuses two quantities on one item");
+    STRUCT_ITEM ehre[8]{};
+    ehre[0].sIndex = 5110;
+    ehre[1].sIndex = 5133;
+    ehre[2].sIndex = 413;
+    setAmount(ehre[0], 0, 100);
+    setAmount(ehre[1], 0, 255);
+    for (int amount : {1, 9, 10, 255}) {
+        setAmount(ehre[2], 0, static_cast<unsigned char>(amount));
+        check(AcceptsMixQuantities(ehre, MixQuantityMode::Ehre) == (amount >= 10),
+            "Ehre accepts rune stacks and needs ten powders");
+    }
+    ehre[0].sIndex = ehre[1].sIndex = 697;
+    for (short target : {short(3338), short(633)}) {
+        ehre[2] = {};
+        ehre[2].sIndex = target;
+        check(AcceptsMixQuantities(ehre, MixQuantityMode::Ehre), "Ehre accepts sapphire stacks");
+        setAmount(ehre[2], 1, 2);
+        check(!AcceptsMixQuantities(ehre, MixQuantityMode::Ehre), "Ehre refuses a stack of targets");
+    }
     const auto first = Item(1000, 2, 30, 3);
     using native_inventory_glow::Background;
     using native_inventory_glow::PulsedColor;

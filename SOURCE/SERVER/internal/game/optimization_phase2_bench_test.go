@@ -279,7 +279,8 @@ func TestOptimizationMobDropSequence(t *testing.T) {
 				t.Fatalf("fixture missed inventory or gold fallback: gold=%d inv=%v drops=%v", p.Char.Gold, p.Char.Inv[0], drops)
 			}
 			hash := sha256.New()
-			fmt.Fprintf(hash, "%d/%v/%v", p.Char.Gold, p.Char.Inv[0].Eff, rng.calls)
+			// The hashes were recorded with a gold limit of two billion.
+			fmt.Fprintf(hash, "%d/%v/%v", p.Char.Gold-(maxCharacterGold-2_000_000_000), p.Char.Inv[0].Eff, rng.calls)
 			for _, drop := range drops {
 				// Item UIDs repeat neither across kills nor across program runs.
 				fmt.Fprintf(hash, "/%d/%x/%d/%d/%d/%s/%s/%d", drop.item.Index, drop.item.Eff,

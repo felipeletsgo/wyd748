@@ -59,7 +59,7 @@ func TestGoldFairyGroupsSinglePowdersWithoutAmountEffect(t *testing.T) {
 // equipped Gold Fairy. Mob drops carry no quantity effect.
 func TestGoldFairyGroupsUnmarkedMobDrops(t *testing.T) {
 	catalog, volatiles := fairyDustCatalog(t)
-	for _, index := range []uint16{400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 415, 419, 420, 697, 787, 2390, 2408, 2441, 3140,
+	for _, index := range []uint16{400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 415, 419, 420, 697, 699, 787, 2390, 2408, 2441, 3140,
 		4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025} {
 		for _, fairy := range []uint16{0, goldFairyIndex} {
 			w := fairyTestWorld()

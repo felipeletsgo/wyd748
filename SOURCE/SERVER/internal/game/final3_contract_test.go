@@ -162,7 +162,7 @@ func TestFinal3MerchantPolicyBands(t *testing.T) {
 		}
 	}
 	for _, price := range []uint64{5000, 5001, 10000, 10001} {
-		_, net, _ := merchantSaleQuote(&model.Char{}, 400, price*4, true, 7, true)
+		_, net, _ := merchantSaleQuote(&model.Char{}, 419, price*4, 1, true, 7, true)
 		if net != price-price*7/100 {
 			t.Fatalf("price mismatch %d", net)
 		}

@@ -30,7 +30,7 @@ func (w *World) queueShopPurchase(p *Player, item model.Item, total, treasury ui
 	if dst < 0 {
 		return errShopInventoryFull
 	}
-	ch.Gold -= uint32(total)
+	ch.Gold = goldAfterCost(ch.Gold, uint32(total))
 	return w.submitCriticalShopItem(p, proposed, dst, city, treasury, "Save failed. The purchase was not applied.", false, func() {
 		publishShopPurchase(p, merchant, sellSlot, dst)
 	})
@@ -46,7 +46,7 @@ func (w *World) queueTicketPurchase(p *Player, ticket model.Item, dst int, total
 		ch.Inv[dst].Index != 0 || total > uint64(maxCharacterGold) || total > uint64(ch.Gold) {
 		return fmt.Errorf("invalid ticket purchase")
 	}
-	ch.Inv[dst], ch.Gold = ticket, ch.Gold-uint32(total)
+	ch.Inv[dst], ch.Gold = ticket, goldAfterCost(ch.Gold, uint32(total))
 	return w.submitCriticalShopItem(p, proposed, dst, city, treasury, "Save failed. The purchase was not applied.", false, func() {
 		p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
@@ -63,7 +63,7 @@ func (w *World) queueShopSale(p *Player, src int, net, treasury uint64, city int
 		net > uint64(maxCharacterGold) || uint64(ch.Gold) > uint64(maxCharacterGold)-net {
 		return fmt.Errorf("invalid shop sale")
 	}
-	ch.Inv[src], ch.Gold = model.Item{}, ch.Gold+uint32(net)
+	ch.Inv[src], ch.Gold = model.Item{}, goldAfterCredit(ch.Gold, uint32(net))
 	return w.submitCriticalShopItem(p, proposed, src, city, treasury, "Save failed. The inventory was not changed.", true, func() {
 		p.Session.Send(wire.SendItem(p.ID, placeInv, byte(src), p.Char.Inv[src]))
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))

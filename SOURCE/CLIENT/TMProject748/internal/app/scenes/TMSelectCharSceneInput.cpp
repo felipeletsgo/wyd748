@@ -753,7 +753,7 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 
 	pLevel->SetText(szValue, 0);
 
-	sprintf_s(szValue, "%10d", g_pObjectManager->m_stSelCharData.Coin[i]);
+	sprintf_s(szValue, "%10u", g_pObjectManager->m_stSelCharData.Coin[i]);
 
 	pCoin->m_cComma = 1;
 	pCoin->SetText(szValue, 0);

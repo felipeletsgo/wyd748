@@ -111,14 +111,14 @@ func parseAutoTradeRequest(pkt []byte, acc *model.Account, playerID uint16) (aut
 	itemCount := 0
 	for i := 0; i < maxGhostShopItems; i++ {
 		packetItem := decodeTradeItem(pkt[36+i*8 : 44+i*8])
-		signedPrice := int32(binary.LittleEndian.Uint32(pkt[144+i*4 : 148+i*4]))
+		price := binary.LittleEndian.Uint32(pkt[144+i*4 : 148+i*4])
 		if packetItem.Index == 0 {
-			if signedPrice != 0 {
+			if price != 0 {
 				return req, fmt.Errorf("price without an item in listing %d", i)
 			}
 			continue
 		}
-		if signedPrice <= 0 || uint32(signedPrice) > maxCharacterGold {
+		if price == 0 || price > maxCharacterGold {
 			return req, fmt.Errorf("invalid price in listing %d", i)
 		}
 		pos := int(pkt[132+i])
@@ -137,7 +137,7 @@ func parseAutoTradeRequest(pkt []byte, acc *model.Account, playerID uint16) (aut
 		}
 		req.Items[i] = acc.Cargo[pos]
 		req.CarryPos[i] = int8(pos)
-		req.Prices[i] = uint32(signedPrice)
+		req.Prices[i] = price
 		itemCount++
 	}
 	if itemCount == 0 {
@@ -493,8 +493,8 @@ func buildGhostShopPurchase(buyer *model.Char, seller *model.Account, shop *Ghos
 	}
 	buyerInv[buyerSlot] = shop.Items[pos]
 	sellerCargo[storageSlot] = model.Item{}
-	buyerGold -= price
-	sellerCargoGold += price
+	buyerGold = goldAfterCost(buyerGold, price)
+	sellerCargoGold = goldAfterCredit(sellerCargoGold, price)
 	return
 }
 

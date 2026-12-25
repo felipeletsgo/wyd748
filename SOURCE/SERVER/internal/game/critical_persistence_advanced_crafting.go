@@ -10,7 +10,10 @@ import (
 	"wydgo/internal/wire"
 )
 
-var errAdvancedRecipe = errors.New("critical composition: invalid advanced recipe")
+var (
+	errAdvancedRecipe = errors.New("critical composition: invalid advanced recipe")
+	errCraftNoRoom    = errors.New("critical composition: no inventory room for the result")
+)
 
 type advancedCraftPlan struct {
 	account *model.Account
@@ -57,6 +60,9 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 		}
 		if odinRune(req.Items[0].Index) && odinRune(req.Items[1].Index) &&
 			req.Items[2].Index == 413 && exactRecipeTailEmpty(req, 3) {
+			if !ehreMysteriousStoneFits(ch, req) {
+				return nil, errCraftNoRoom
+			}
 			if !w.applyEhreMysteriousStone(detached, req, plan.inv) {
 				return nil, errAdvancedRecipe
 			}
@@ -110,6 +116,9 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 	}
 	// Fury takes precedence over the seven-rune random fallback.
 	if exactRecipe(req, []uint16{5125, 5115, 5111, 5112, 5120, 5128, 5119}) {
+		if !craftHasRoom(ch, req, 0, 6) {
+			return nil, errCraftNoRoom
+		}
 		consume(0, 6)
 		return plan, put(int(req.Pos[0]), model.Item{Index: 3020})
 	}
@@ -117,12 +126,15 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 		if ch.Gold < odinSecretStoneGoldCost {
 			return nil, errAdvancedRecipe
 		}
+		if !craftHasRoom(ch, req, 0, 6) {
+			return nil, errCraftNoRoom
+		}
 		success := decide(chance)
 		if success && output == 0 {
 			output = uint16(5334 + w.intn(4))
 		}
 		consume(0, 6)
-		ch.Gold -= odinSecretStoneGoldCost
+		ch.Gold = goldAfterCost(ch.Gold, odinSecretStoneGoldCost)
 		if success {
 			return plan, put(int(req.Pos[0]), model.Item{Index: output})
 		}
@@ -136,6 +148,9 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 		{[]uint16{421, 422, 423, 424, 425, 426, 427}, 4032},
 	} {
 		if exactRecipe(req, recipe.inputs) {
+			if !craftHasRoom(ch, req, 0, 6) {
+				return nil, errCraftNoRoom
+			}
 			consume(0, 6)
 			return plan, put(int(req.Pos[0]), model.Item{Index: recipe.output})
 		}
@@ -203,6 +218,10 @@ func (w *World) admitAdvancedComposition(p *Player, req combineRequest, artisan 
 	if err := w.queueAdvancedComposition(p, req, artisan); err != nil {
 		if errors.Is(err, errAdvancedRecipe) {
 			w.sendCombineResult(p, 0)
+			return
+		}
+		if errors.Is(err, errCraftNoRoom) {
+			w.sendCombineNoRoom(p)
 			return
 		}
 		log.Printf("[#%d] %s composition admission rejected: %v", p.Session.ID, artisan, err)

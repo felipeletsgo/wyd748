@@ -28,13 +28,13 @@ func saleEconomyCases(t *testing.T) []saleEconomyCase {
 		t.Fatal(err)
 	}
 	return []saleEconomyCase{
-		{"quarter_5000", model.ItemDef{Index: 400, Price: 20000}, 5000, 5000},
-		{"quarter_5001", model.ItemDef{Index: 400, Price: 20004}, 5001, 3334},
-		{"quarter_10000", model.ItemDef{Index: 400, Price: 40000}, 10000, 6666},
-		{"quarter_10001", model.ItemDef{Index: 400, Price: 40004}, 10001, 5000},
-		{"powder_412", catalog.Items[412], 0, 800000},
-		{"powder_413", catalog.Items[413], 0, 225},
-		{"ability_185", model.ItemDef{Index: 400, Price: 20004,
+		{"quarter_5000", model.ItemDef{Index: 419, Price: 20000}, 5000, 5000},
+		{"quarter_5001", model.ItemDef{Index: 419, Price: 20004}, 5001, 3334},
+		{"quarter_10000", model.ItemDef{Index: 419, Price: 40000}, 10000, 6666},
+		{"quarter_10001", model.ItemDef{Index: 419, Price: 40004}, 10001, 5000},
+		{"powder_412", catalog.Items[412], 250000, 800000},
+		{"powder_413", catalog.Items[413], 225, 225},
+		{"ability_185", model.ItemDef{Index: 419, Price: 20004,
 			StaticEffects: []model.StaticEffect{{Name: "EF_VOLATILE", Value: 185}}}, 5001, 20004},
 	}
 }

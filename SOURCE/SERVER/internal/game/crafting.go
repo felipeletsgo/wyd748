@@ -253,7 +253,7 @@ func (w *World) onCombineTiny(s *net.Session, pkt []byte) {
 		p.Char.Inv[donorPos] = model.Item{}
 		changed[mainPos], changed[donorPos] = struct{}{}, struct{}{}
 	}
-	p.Char.Gold -= tinyGoldCost
+	p.Char.Gold = goldAfterCost(p.Char.Gold, tinyGoldCost)
 	code := uint32(2)
 	if success {
 		code = 1

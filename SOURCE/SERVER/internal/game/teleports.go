@@ -185,7 +185,7 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 			return
 		}
 		proposed := accountStateSnapshot(p.Account)
-		proposed.Chars[p.CharSlot].Gold -= portal.Price
+		proposed.Chars[p.CharSlot].Gold = goldAfterCost(proposed.Chars[p.CharSlot].Gold, portal.Price)
 		oldX, oldY := p.X, p.Y
 		if err := w.queuePlayerTeleport(p, proposed, portal.DestX, portal.DestY, "paid portal", func() {
 			s.Send(wire.UpdateEtc(p.ID, *p.Char))
@@ -197,7 +197,7 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 		return
 	}
 	oldGold := p.Char.Gold
-	p.Char.Gold -= portal.Price
+	p.Char.Gold = goldAfterCost(p.Char.Gold, portal.Price)
 	oldX, oldY := p.X, p.Y
 	w.cancelTrade(p, "teleport")
 	if !w.teleportPlayer(p, portal.DestX, portal.DestY) {

@@ -350,7 +350,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	}
 	grantCounters(p, quest.Rewards.Counters)
 	if quest.Requires.Gold != 0 {
-		p.Char.Gold -= quest.Requires.Gold
+		p.Char.Gold = goldAfterCost(p.Char.Gold, quest.Requires.Gold)
 	}
 	// Place rewards after spending items and recharging counters. An input
 	// can release a slot. The rollback restores every change if a grant fails.
@@ -386,8 +386,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		}
 	}
 	if quest.Rewards.Gold != 0 {
-		total := uint64(p.Char.Gold) + uint64(quest.Rewards.Gold)
-		p.Char.Gold = uint32(min(total, uint64(maxCharacterGold)))
+		p.Char.Gold = goldAfterCredit(p.Char.Gold, goldReward(p.Char.Gold, quest.Rewards.Gold))
 	}
 	cytheraChanged := false
 	leveledUp := false

@@ -63,10 +63,14 @@ Item* FindOwnedItem(Item* const (&items)[Count], int activeCount, Item* selectio
     return nullptr;
 }
 
-// Keep the existing prompt ceiling; an occupied offer must have a positive price.
+// The gold limit of a character and of a Cargo. It equals the server limit.
+// Gold is unsigned on the wire: the 32-bit maximum is 4,294,967,295.
+constexpr long long kGoldLimit = 4000000000LL;
+
+// The server accepts a price up to the limit. An occupied offer must have a positive price.
 constexpr bool IsValidAutoTradePrice(long long price)
 {
-    return price > 0 && price < 2000000000LL;
+    return price > 0 && price <= kGoldLimit;
 }
 
 // Inspect the complete wire array, including the last two native listings.

@@ -81,7 +81,8 @@ func TestOfficialCrystalCommitsWeaponAndAffectTogetherPostgres(t *testing.T) {
 	}
 	w.applyCriticalCompletion(committed)
 	wantExpiry := clock.Now().Add(160 * time.Second)
-	if p.Char.Equip[6] == before.Chars[0].Equip[6] || p.Char.Inv[0].Index != 0 ||
+	if p.Char.Equip[6] == before.Chars[0].Equip[6] || p.Char.Inv[0].Index != 421 ||
+		itemStackAmount(p.Char.Inv[0]) != 2 || p.Char.Inv[0].UID != before.Chars[0].Inv[0].UID || p.Char.Inv[1].Index != 0 ||
 		activePlayerAffectAt(p.Char, 23, w.now()) != nil {
 		t.Fatal("commit did not exchange the crystals and remove the previous aura")
 	}

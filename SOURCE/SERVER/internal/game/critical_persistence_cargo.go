@@ -15,11 +15,11 @@ func (w *World) queueCargoGoldTransfer(p *Player, deposit bool, amount uint32) e
 	proposed := accountStateSnapshot(p.Account)
 	character := &proposed.Chars[p.CharSlot]
 	if deposit {
-		character.Gold -= amount
-		proposed.CargoGold += amount
+		character.Gold = goldAfterCost(character.Gold, amount)
+		proposed.CargoGold = goldAfterCredit(proposed.CargoGold, amount)
 	} else {
-		proposed.CargoGold -= amount
-		character.Gold += amount
+		proposed.CargoGold = goldAfterCost(proposed.CargoGold, amount)
+		character.Gold = goldAfterCredit(character.Gold, amount)
 	}
 	gold, cargo := character.Gold, proposed.CargoGold
 	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonSession, "cargo gold move")}, []*Player{p}, false,

@@ -4,10 +4,20 @@ namespace server_sale_quote {
 inline bool ZeroResale(int item)
 {
     switch (item) {
+    case 400:
+    case 401:
+    case 402:
+    case 403:
+    case 404:
+    case 405:
+    case 406:
+    case 407:
+    case 408:
+    case 409:
+    case 410:
     case 411:
-    case 412:
-    case 413:
     case 414:
+    case 415:
     case 416:
     case 428:
     case 429:
@@ -17,11 +27,10 @@ inline bool ZeroResale(int item)
     case 433:
     case 434:
     case 435:
-    case 496:
-    case 497:
-    case 498:
+    case 446:
     case 499:
     case 500:
+    case 600:
     case 646:
     case 647:
     case 680:
@@ -38,76 +47,88 @@ inline bool ZeroResale(int item)
     case 691:
     case 699:
     case 776:
+    case 777:
+    case 778:
+    case 779:
+    case 780:
+    case 781:
+    case 782:
+    case 783:
+    case 784:
+    case 785:
     case 787:
-    case 1728:
-    case 1739:
     case 1764:
-    case 2390:
-    case 2391:
-    case 2392:
-    case 2393:
-    case 2394:
-    case 2395:
-    case 2397:
-    case 2398:
-    case 2399:
-    case 2400:
-    case 2402:
-    case 2403:
-    case 2404:
-    case 2405:
-    case 2406:
-    case 2408:
-    case 2409:
-    case 2410:
-    case 2411:
-    case 2412:
-    case 2413:
-    case 2414:
-    case 2415:
-    case 2416:
-    case 2420:
-    case 2421:
-    case 2422:
-    case 2423:
-    case 2424:
-    case 2425:
-    case 2426:
-    case 2427:
-    case 2428:
-    case 2429:
-    case 2430:
-    case 2431:
-    case 2432:
-    case 2433:
-    case 2434:
-    case 2435:
-    case 2436:
-    case 2437:
-    case 2438:
+    case 1765:
     case 3022:
-    case 3207:
-    case 3314:
+    case 3150:
+    case 3151:
+    case 3152:
+    case 3153:
+    case 3154:
+    case 3173:
+    case 3174:
+    case 3175:
+    case 3176:
+    case 3177:
+    case 3178:
+    case 3179:
+    case 3180:
+    case 3181:
+    case 3182:
+    case 3183:
+    case 3184:
+    case 3185:
+    case 3186:
+    case 3187:
+    case 3188:
+    case 3189:
+    case 3190:
+    case 3310:
+    case 3311:
+    case 3312:
+    case 3313:
+    case 3315:
+    case 3316:
+    case 3317:
+    case 3319:
+    case 3320:
+    case 3321:
     case 3322:
     case 3323:
-    case 3340:
-    case 3341:
-    case 3342:
-    case 3368:
-    case 3369:
-    case 3370:
-    case 3371:
-    case 3372:
-    case 3373:
-    case 3374:
-    case 3375:
-    case 3376:
-    case 3377:
-    case 3379:
-    case 3380:
-    case 3383:
-    case 3384:
-    case 3385:
+    case 3332:
+    case 3333:
+    case 3334:
+    case 3335:
+    case 3343:
+    case 3344:
+    case 3345:
+    case 3346:
+    case 3347:
+    case 3348:
+    case 3349:
+    case 3350:
+    case 3351:
+    case 3352:
+    case 3353:
+    case 3354:
+    case 3355:
+    case 3356:
+    case 3357:
+    case 3361:
+    case 3362:
+    case 3363:
+    case 3364:
+    case 3365:
+    case 3366:
+    case 3378:
+    case 3418:
+    case 3419:
+    case 3420:
+    case 3421:
+    case 3422:
+    case 3423:
+    case 3424:
+    case 3425:
     case 3429:
     case 3430:
     case 3431:
@@ -117,23 +138,12 @@ inline bool ZeroResale(int item)
     case 3435:
     case 3436:
     case 3437:
-    case 3442:
-    case 3445:
-    case 3446:
     case 3448:
-    case 3454:
     case 4016:
-    case 4017:
-    case 4018:
-    case 4019:
-    case 4020:
-    case 4024:
-    case 4056:
-    case 4057:
     case 4097:
+    case 4127:
     case 4131:
     case 4144:
-    case 4145:
     case 4148:
         return true;
     default:
@@ -153,6 +163,7 @@ inline bool UnitStack(int item)
     case 407:
     case 408:
     case 409:
+    case 410:
     case 411:
     case 412:
     case 413:
@@ -168,6 +179,7 @@ inline bool UnitStack(int item)
     case 433:
     case 434:
     case 435:
+    case 473:
     case 496:
     case 497:
     case 498:
@@ -189,6 +201,7 @@ inline bool UnitStack(int item)
     case 690:
     case 691:
     case 697:
+    case 699:
     case 776:
     case 777:
     case 787:
@@ -267,10 +280,24 @@ inline bool UnitStack(int item)
     case 3207:
     case 3208:
     case 3209:
+    case 3210:
+    case 3211:
+    case 3212:
+    case 3213:
+    case 3214:
+    case 3215:
+    case 3216:
+    case 3217:
+    case 3218:
+    case 3219:
+    case 3220:
     case 3314:
     case 3322:
     case 3323:
+    case 3324:
+    case 3325:
     case 3326:
+    case 3330:
     case 3336:
     case 3340:
     case 3341:
@@ -334,10 +361,40 @@ inline bool UnitStack(int item)
     case 4119:
     case 4120:
     case 4121:
-    case 4131:
+    case 4139:
     case 4140:
+    case 4141:
     case 4145:
     case 4146:
+    case 4900:
+    case 4901:
+    case 4902:
+    case 4903:
+    case 4904:
+    case 5110:
+    case 5111:
+    case 5112:
+    case 5113:
+    case 5114:
+    case 5115:
+    case 5116:
+    case 5117:
+    case 5118:
+    case 5119:
+    case 5120:
+    case 5121:
+    case 5122:
+    case 5123:
+    case 5124:
+    case 5125:
+    case 5126:
+    case 5127:
+    case 5128:
+    case 5129:
+    case 5130:
+    case 5131:
+    case 5132:
+    case 5133:
     case 5811:
     case 5812:
     case 5813:
@@ -348,6 +405,106 @@ inline bool UnitStack(int item)
         return true;
     default:
         return false;
+    }
+}
+inline int PackUnits(int item)
+{
+    switch (item) {
+    case 416:
+    case 428:
+    case 430:
+    case 432:
+    case 434:
+    case 496:
+    case 497:
+    case 498:
+    case 499:
+    case 500:
+    case 680:
+    case 683:
+    case 686:
+    case 689:
+    case 787:
+    case 1764:
+    case 2420:
+    case 2421:
+    case 2422:
+    case 2423:
+    case 2424:
+    case 2425:
+    case 2426:
+    case 2427:
+    case 2428:
+    case 2429:
+    case 2430:
+    case 2431:
+    case 2432:
+    case 2433:
+    case 2434:
+    case 2435:
+    case 2436:
+    case 2437:
+    case 2438:
+    case 4056:
+    case 4057:
+        return 5;
+    case 411:
+    case 429:
+    case 431:
+    case 433:
+    case 435:
+    case 646:
+    case 647:
+    case 681:
+    case 684:
+    case 687:
+    case 690:
+    case 776:
+    case 1728:
+    case 1739:
+    case 3340:
+    case 3341:
+    case 3342:
+    case 3442:
+    case 3445:
+    case 3446:
+    case 4145:
+        return 10;
+    case 682:
+    case 685:
+    case 688:
+    case 691:
+    case 3368:
+    case 3369:
+    case 3370:
+    case 3371:
+    case 3372:
+    case 3373:
+    case 3374:
+    case 3375:
+    case 3376:
+    case 3377:
+    case 3379:
+    case 3380:
+    case 3383:
+    case 3384:
+    case 3385:
+    case 3454:
+        return 20;
+    case 3429:
+    case 3430:
+    case 3432:
+    case 3433:
+    case 3434:
+    case 3435:
+    case 3436:
+    case 3437:
+        return 100;
+    case 3431:
+    case 4097:
+        return 120;
+    default:
+        return 1;
     }
 }
 }

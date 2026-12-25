@@ -66,6 +66,11 @@ func (e *economySimulation) addServices() error {
 		recipeOf("ehre soul", wire.OpCombineEhre, plainItems(2442, 2443, 2444)...),
 		recipeOf("alchemy", wire.OpCombineAlquimia, amountOf(413, 1), model.Item{Index: 2441}, model.Item{Index: 2442}),
 		recipeOf("alchemy seal", wire.OpCombineAlquimia, plainItems(4127, 4127, 4127)...),
+		recipeOf("odin clue stacks", wire.OpCombineOdin, slices.Repeat([]model.Item{amountOf(413, 9)}, 7)...),
+		recipeOf("odin stone stacks", wire.OpCombineOdin, amountOf(5126, 3), amountOf(5127, 3), amountOf(5121, 3), amountOf(5114, 3), amountOf(5125, 3), amountOf(5111, 3), amountOf(5118, 3)),
+		recipeOf("ehre stone stacks", wire.OpCombineEhre, amountOf(5110, 4), amountOf(5111, 4), amountOf(413, 37)),
+		recipeOf("ehre soul stacks", wire.OpCombineEhre, amountOf(2442, 5), amountOf(2443, 5), amountOf(2444, 5)),
+		recipeOf("alchemy stacks", wire.OpCombineAlquimia, amountOf(413, 6), amountOf(2441, 6), amountOf(2442, 6)),
 	}
 	for index := uint16(1100); index < 6500; index++ {
 		def, exists := e.w.items[index]
@@ -335,7 +340,8 @@ func (e *economySimulation) declareService(pkt []byte) (action string, results [
 		delta := economyDelta{gold: -gold, items: map[uint16]int64{}}
 		for _, k := range slots {
 			if items[k].Index != 0 {
-				delta.items[items[k].Index] -= int64(e.units(items[k]))
+				// A recipe spends one unit from each staged stack.
+				delta.items[items[k].Index] -= int64(e.units(model.Item{Index: items[k].Index}))
 			}
 		}
 		return delta

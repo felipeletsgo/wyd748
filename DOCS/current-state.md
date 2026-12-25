@@ -3,24 +3,24 @@
 Reviewed on 2026-12-25 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.209 beta
+## Active release 7.48.210 beta
 
-Release `20261225T044815Z` became active at 05:03 UTC on 2026-12-25.
-It uses commit `20ad519ed`, which passed all five GitHub jobs. Client 7.48.209 did not change.
-The launcher serves mandatory patch `48209`. Both channels require client
-revision `0x07480009` or later in this release line. The portal advertises
-7.48.209 in English and Brazilian Portuguese.
+Release `20261225T064356Z` became active at 06:45 UTC on 2026-12-25.
+It uses commit `face0d2f9`, which passed all five GitHub jobs.
+The launcher serves mandatory patch `48210`. Both channels require client
+revision `0x0748000A` or later in this release line. The portal advertises
+7.48.210 in English and Brazilian Portuguese.
 
-This update kept the test database, at schema v28. It has one account and no character. The daily backup timer is disabled at the owner's request.
+This update kept the test database, at schema v28. It has one account and one character. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
-Release `20261224T215043Z` also uses schema v28.
+Releases `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#server-release-20ad519ed--2026-12-25)
+The [release receipt](../.agents/research/release-history.md#patch-48210--2026-12-25)
 records the artifacts and the verification.
 
 ## Public portal and launcher routes
@@ -53,7 +53,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 9 pair of the published 7.48.209 passed these checks. The local test folder now has the unpublished revision 10.
+The Win32 revision 10 pair of the published 7.48.210 passed these checks. The local test folder now has the unpublished revision 11.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -72,8 +72,14 @@ access and the Caddy route. Unbound legacy marks require a new upload.
 The [economy changes](bug-register.md#economy-review-december-2026) use revision 7
 for patch `48207`. The visual fixes use `0x07480009` in published patch `48209`.
 
-The source has client revision 10 (`0x0748000A`) for the unpublished patch `48210`. It corrects the
-[interface texts](bug-register.md#bug-105--off-center-interface-texts). Publish it before a server that requires revision 10.
+The source has client revision 11 (`0x0748000B`) for the unpublished patch `48211`. It adds the official stackable items and corrects the [sapphire pack](bug-register.md#bug-107--one-sapphire-pack-splits-into-ten).
+Crafting NPCs then [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
+NPC prices then [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
+The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
+Publish this patch before you activate a server that requires revision 11.
+
+Published patch `48210` uses client revision 10 (`0x0748000A`). It corrects the
+[interface texts](bug-register.md#bug-105--off-center-interface-texts) and the [Gold Fairy grouping](bug-register.md#bug-106--gold-fairy-drops-in-separate-slots).
 
 The active release includes the [skill mana costs](client/combat-control.md#skill-mana-costs),
 [player visibility correction](bug-register.md#bug-072--player-view-entry),

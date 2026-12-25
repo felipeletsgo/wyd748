@@ -195,7 +195,7 @@ func TestGrantRuneRewardsRejectsInvalidParticipantsAndItems(t *testing.T) {
 
 func TestGrantRuneRewardsCapsGoldAtCharacterLimit(t *testing.T) {
 	w, leader, _, st, clock := uxmalTestWorld()
-	leader.Char.Gold = 1_999_999_990
+	leader.Char.Gold = maxCharacterGold - 10
 	inst := &ItemInstance{RuntimeID: "uxmal:6:0", LeaderID: leader.ID,
 		MemberIDs: []uint16{leader.ID}, UxmalRoom: 6, Remaining: 1}
 	completed := false
@@ -203,7 +203,7 @@ func TestGrantRuneRewardsCapsGoldAtCharacterLimit(t *testing.T) {
 		func() { completed = true; inst.RewardGranted = true }) {
 		t.Fatal("valid Rune Track reward was rejected")
 	}
-	if leader.Char.Gold != 2_000_000_000 || !completed || st.gameSaves != 1 || !inst.RewardGranted {
+	if leader.Char.Gold != maxCharacterGold || !completed || st.gameSaves != 1 || !inst.RewardGranted {
 		t.Fatalf("reward settlement: gold=%d completed=%t saves=%d rewarded=%t",
 			leader.Char.Gold, completed, st.gameSaves, inst.RewardGranted)
 	}

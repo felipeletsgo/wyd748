@@ -1106,7 +1106,7 @@ char SGridControl::AutoSellShowPrice(char* Price)
 	if (m_eGridType != TMEGRIDTYPE::GRID_TRADEMY2 && m_eGridType != TMEGRIDTYPE::GRID_TRADEOP)
 		return 0;
 
-	int nPrice = m_nTradeMoney;
+	const unsigned int nPrice = m_nTradeMoney;
 
 	char szPrice[128];
 	char szPrice2[128];

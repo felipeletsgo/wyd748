@@ -150,15 +150,38 @@ func (w *World) commitCombineWithSave(p *Player, oldInv [model.MaxCarry]model.It
 	return true
 }
 
+// consumeCraftUnit spends one unit of a staged material and keeps the rest of
+// its stack. Effect 61 of a mount holds its health. A sapphire pack is one item.
+func consumeCraftUnit(item *model.Item) {
+	if model.IsMount(item.Index) || model.IsMountEgg(item.Index) || item.Index == model.SapphirePack {
+		*item = model.Item{}
+		return
+	}
+	consumeOne(item)
+}
+
+// consumeCombineItems spends one unit from each staged slot, never the stack.
 func consumeCombineItems(ch *model.Char, req combineRequest, from, to int, changed map[int]struct{}) {
 	for i := from; i <= to && i < combineSlots; i++ {
 		if req.Items[i].Index == 0 {
 			continue
 		}
 		pos := int(req.Pos[i])
-		ch.Inv[pos] = model.Item{}
+		consumeCraftUnit(&ch.Inv[pos])
 		changed[pos] = struct{}{}
 	}
+}
+
+// craftHasRoom reports whether a new result fits after the recipe spends its
+// materials. Check it before the roll: a refused result must cost nothing.
+func craftHasRoom(ch *model.Char, req combineRequest, from, to int) bool {
+	probe := model.Char{Inv: ch.Inv}
+	consumeCombineItems(&probe, req, from, to, make(map[int]struct{}, combineSlots))
+	return freeInventorySlots(&probe) != 0
+}
+
+func (w *World) sendCombineNoRoom(p *Player) {
+	w.sendCombineResultMessage(p, 0, "Inventory is full. Nothing was consumed.")
 }
 
 // compositorMaterials is the exact material count: neither three nor five.
@@ -211,7 +234,7 @@ func (w *World) compositorRecipe(req combineRequest) (model.Item, int, string, b
 	targetDef, targetOK := w.items[target.Index]
 	if !targetOK || targetDef.Unique < 41 || targetDef.Unique > 49 || targetDef.Extra <= 0 ||
 		itemAbility(target, targetDef, "EF_MOBTYPE") == 3 || itemAbility(target, targetDef, "EF_ITEMLEVEL") <= 3 ||
-		jewel.Index < 2441 || jewel.Index > 2444 || itemStackAmount(jewel) > 1 {
+		jewel.Index < 2441 || jewel.Index > 2444 {
 		return model.Item{}, 0, "", false
 	}
 	chance, breakdown, chanceOK := w.compositorChance(req)
@@ -277,7 +300,7 @@ func (w *World) agathaRecipe(req combineRequest) (model.Item, int, bool) {
 		return model.Item{}, 0, false
 	}
 	for i := 2; i <= 5; i++ {
-		if req.Items[i].Index != 3140 || itemStackAmount(req.Items[i]) > 1 {
+		if req.Items[i].Index != 3140 {
 			return model.Item{}, 0, false
 		}
 	}
@@ -366,7 +389,7 @@ func (w *World) aylinRecipeResult(req combineRequest) (model.Item, string) {
 	if (defA.Pos == 64 || defA.Pos == 192) && !ancient {
 		return model.Item{}, "Only Ancient weapons can be composed to +10."
 	}
-	if req.Items[2].Index != 1774 || itemStackAmount(req.Items[2]) > 1 || req.Items[7].Index != 0 {
+	if req.Items[2].Index != 1774 || req.Items[7].Index != 0 {
 		return model.Item{}, "A Light Stone is required."
 	}
 	gem := req.Items[3].Index
@@ -374,8 +397,7 @@ func (w *World) aylinRecipeResult(req combineRequest) (model.Item, string) {
 		gem = uint16(2441 + defA.Grade - 5)
 	}
 	for i := 3; i <= 6; i++ {
-		if req.Items[i].Index < 2441 || req.Items[i].Index > 2444 || req.Items[i].Index != gem ||
-			itemStackAmount(req.Items[i]) > 1 {
+		if req.Items[i].Index < 2441 || req.Items[i].Index > 2444 || req.Items[i].Index != gem {
 			if ancient {
 				return model.Item{}, "This Ancient item requires four " + aylinGemNames[gem-2441] + " gems."
 			}
@@ -425,7 +447,7 @@ func (w *World) onCombineAylin(s *net.Session, pkt []byte) {
 		p.Char.Inv[donorPos] = model.Item{}
 		changed[mainPos], changed[donorPos] = struct{}{}, struct{}{}
 	}
-	p.Char.Gold -= aylinGoldCost
+	p.Char.Gold = goldAfterCost(p.Char.Gold, aylinGoldCost)
 	code := uint32(2)
 	if success {
 		code = 1
@@ -456,7 +478,7 @@ func (w *World) onCombineLindy(s *net.Session, pkt []byte) {
 		return
 	}
 	for i := 3; i <= 6; i++ {
-		if req.Items[i].Index != 413 || itemStackAmount(req.Items[i]) > 1 {
+		if req.Items[i].Index != 413 {
 			w.sendCombineResult(p, 0)
 			s.Send(wire.MessagePanel(w.msg("_WG_Four_Laktorerium_Powders_Required")))
 			return
@@ -511,7 +533,7 @@ func (w *World) onCombineLindy(s *net.Session, pkt []byte) {
 	old355, old370 := p.Char.ArchLevel355, p.Char.ArchLevel370
 	changedInv := make(map[int]struct{}, 7)
 	changedEquip := make(map[int]struct{}, 1)
-	consumeCombineItems(p.Char, req, 0, 6, changedInv)
+	consumeLindyItems(p.Char, req, changedInv)
 	// Only unlocking 355 creates the Elite cape. At 370, native behavior
 	// changes the flag/Fame while leaving the equipped cape intact.
 	if trava == archLockLevel355 {
@@ -548,6 +570,16 @@ func (w *World) onCombineLindy(s *net.Session, pkt []byte) {
 	}
 	s.Send(wire.MessagePanel(w.msg("_WG_Level_Limit_Has_Been_Lifted")))
 	log.Printf("[#%d] ARCH unlocked level %d (fame=%d)", s.ID, trava+1, counterBalance(p, fameCounter))
+}
+
+// consumeLindyItems spends both ten-unit packages and one unit of each other
+// material.
+func consumeLindyItems(ch *model.Char, req combineRequest, changed map[int]struct{}) {
+	for i := 0; i < 2; i++ {
+		pos := int(req.Pos[i])
+		ch.Inv[pos], changed[pos] = model.Item{}, struct{}{}
+	}
+	consumeCombineItems(ch, req, 2, 6, changed)
 }
 
 func lindyMaterialStack(item model.Item) bool {

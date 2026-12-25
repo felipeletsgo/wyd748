@@ -15,6 +15,7 @@ import (
 func saleIngressWorld(t *testing.T) (*World, *Player, *craftStore) {
 	t.Helper()
 	w, p, st := handlerTestWorld(t)
+	w.items[419] = model.ItemDef{Index: 419, Price: 1000}
 	w.items[400] = model.ItemDef{Index: 400, Price: 1000}
 	shop := &Mob{ID: 1100, X: 2101, Y: 2100, Def: &model.NPCDef{
 		Name: "Merchant", Tipo: model.TipoNPC,
@@ -34,7 +35,7 @@ func saleIngressPacket(merchant, sourceType, position uint16) []byte {
 	binary.LittleEndian.PutUint16(pkt[16:18], sourceType)
 	binary.LittleEndian.PutUint16(pkt[18:20], position)
 	binary.LittleEndian.PutUint32(pkt[20:24], 250)
-	wire.PutItem(pkt, 24, model.Item{Index: 400})
+	wire.PutItem(pkt, 24, model.Item{Index: 419})
 	return pkt
 }
 
@@ -55,7 +56,7 @@ func TestSaleIngressRejectsFullWidthSourceBeforeSideEffects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
 			for i := range p.Char.Inv {
-				p.Char.Inv[i] = model.Item{Index: 400}
+				p.Char.Inv[i] = model.Item{Index: 419}
 			}
 			p.Trade = &TradeState{OpponentID: 2, CarryPos: emptyTradePositions()}
 			beforeChar, beforeTrade := *p.Char, *p.Trade
@@ -84,7 +85,7 @@ func TestSaleIngressValidSlotsPersistOnceAndRejectReplay(t *testing.T) {
 	for _, slot := range []int{0, model.PlayerCarrySlots - 1} {
 		t.Run(fmt.Sprintf("slot_%d", slot), func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
-			p.Char.Inv[slot] = model.Item{Index: 400}
+			p.Char.Inv[slot] = model.Item{Index: 419}
 			pkt := saleIngressPacket(p.ShopNPC, placeInv, uint16(slot))
 			w.handle(command{s: p.Session, pkt: pkt})
 			if p.Char.Inv[slot].Index != 0 || p.Char.Gold != 5250 || st.saves != 1 {
@@ -104,7 +105,7 @@ func TestSaleIngressValidSlotsPersistOnceAndRejectReplay(t *testing.T) {
 func TestLegacyCommerceIntentsRejectedAtIngress(t *testing.T) {
 	for opcode, size := range map[uint16]int{wire.OpSellItem: 20, wire.OpTrade: 156, wire.OpCloseTrade: 12} {
 		w, p, st := saleIngressWorld(t)
-		p.Char.Inv[0] = model.Item{Index: 400}
+		p.Char.Inv[0] = model.Item{Index: 419}
 		pkt := inboundPacket(opcode, size)
 		if opcode == wire.OpSellItem {
 			binary.LittleEndian.PutUint16(pkt[12:14], p.ShopNPC)
@@ -112,7 +113,7 @@ func TestLegacyCommerceIntentsRejectedAtIngress(t *testing.T) {
 		}
 		w.handle(command{s: p.Session, pkt: pkt})
 		if w.security[p.Session] == nil || w.security[p.Session].violations != 1 ||
-			p.Char.Inv[0].Index != 400 || st.saves != 0 {
+			p.Char.Inv[0].Index != 419 || st.saves != 0 {
 			t.Fatalf("unexpected admission for %#x", opcode)
 		}
 	}
@@ -137,7 +138,7 @@ func TestQuotedSaleAcceptsEarlierTimedWireProjection(t *testing.T) {
 
 func TestSaleIngressPersistenceFailureRestoresState(t *testing.T) {
 	w, p, st := saleIngressWorld(t)
-	p.Char.Inv[0] = model.Item{Index: 400}
+	p.Char.Inv[0] = model.Item{Index: 419}
 	st.err = errors.New("sale persistence unavailable")
 	before := *p.Char
 	w.handle(command{s: p.Session, pkt: saleIngressPacket(p.ShopNPC, placeInv, 0)})

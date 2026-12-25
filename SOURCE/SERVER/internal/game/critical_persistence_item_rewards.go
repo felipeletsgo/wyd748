@@ -58,7 +58,7 @@ func (w *World) queueItemReward(p *Player, slot byte, rule model.VolatileRule) e
 		if !exists || def.Price > ch.Gold {
 			return reject("Not enough gold to revive the mount.")
 		}
-		ch.Gold -= def.Price
+		ch.Gold = goldAfterCost(ch.Gold, def.Price)
 		longevity := mount.MountLongev() - w.intn(3)
 		if longevity > 0 {
 			mount.SetMountLongev(longevity)

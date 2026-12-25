@@ -196,7 +196,7 @@ func TestCriticalLindyRejectsWithoutFallback(t *testing.T) {
 					setItemAmount(&req.Items[0], 9)
 					p.Char.Inv[int(req.Pos[0])] = req.Items[0]
 				case "powder":
-					setItemAmount(&req.Items[3], 2)
+					req.Items[3].Index = 412
 					p.Char.Inv[int(req.Pos[3])] = req.Items[3]
 				case "limit":
 					p.Char.Score.Level++

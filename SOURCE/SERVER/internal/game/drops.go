@@ -103,7 +103,7 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 			if rule, _, ok := w.volatiles.Rule(item.Index); ok && rule.Action == "ground_gold" {
 				value := volatileGoldValue(rule, item, def)
 				if value > 0 && p.Char.Gold <= maxCharacterGold && value <= maxCharacterGold-p.Char.Gold {
-					p.Char.Gold += value
+					p.Char.Gold = goldAfterCredit(p.Char.Gold, value)
 					continue
 				}
 				// Preserve the coin on the ground if its full value cannot fit.
@@ -205,6 +205,6 @@ func (w *World) rollMobGold(p *Player, m *Mob) uint32 {
 		return 0
 	}
 	credited := min(uint32(amount), maxCharacterGold-p.Char.Gold)
-	p.Char.Gold += credited
+	p.Char.Gold = goldAfterCredit(p.Char.Gold, credited)
 	return credited
 }

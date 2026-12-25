@@ -174,7 +174,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		Character: target.Char.Name, Account: target.Account.Name,
 		Rank: rank, JoinedAt: w.now().UTC(),
 	})
-	accounts[0].Chars[actor.CharSlot].Gold -= cost
+	accounts[0].Chars[actor.CharSlot].Gold = goldAfterCost(accounts[0].Chars[actor.CharSlot].Gold, cost)
 	targetIndex := 0
 	if !acceptance {
 		targetIndex = 1
@@ -207,7 +207,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 				return err
 			}
 			plan.install(w)
-			actor.Char.Gold -= cost
+			actor.Char.Gold = goldAfterCost(actor.Char.Gold, cost)
 			target.Char.GuildID, target.Char.GuildRank = id, rank
 			if acceptance {
 				target.clearGuildInvitation()

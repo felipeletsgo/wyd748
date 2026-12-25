@@ -394,7 +394,7 @@ void TMFieldScene::SendReqBuy(unsigned int dwControlID)
 
 	auto grid = m_pGridAutoTrade[slot];
 	if (!grid || !grid->GetAtItem(0, 0) || m_stAutoTrade.Item[slot].sIndex <= 0 ||
-		m_stAutoTrade.TradeMoney[slot] <= 0)
+		!m_stAutoTrade.TradeMoney[slot])
 		return;
 
 	MSG_ReqBuy stReqBuy{};
@@ -530,7 +530,7 @@ int TMFieldScene::OnPacketAutoTrade(MSG_STANDARD* pStd)
 
 			char price[32]{};
 			if (hasOffer)
-				sprintf_s(price, "%d", pAutoTrade->TradeMoney[i]);
+				sprintf_s(price, "%u", pAutoTrade->TradeMoney[i]);
 
 			pPrice->SetText(price, 0);
 			pPrice->SetVisible(hasOffer ? 1 : 0);

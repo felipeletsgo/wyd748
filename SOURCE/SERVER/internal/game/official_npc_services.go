@@ -123,7 +123,7 @@ func (w *World) useSilverDragon(p *Player) {
 	}
 	images := criticalPreimages(p)
 	p.Char.Inv = inventory
-	p.Char.Gold -= price
+	p.Char.Gold = goldAfterCost(p.Char.Gold, price)
 	// Publish the committed inventory and balance. Native dialogue 292 belongs
 	// to a different text table; it is not a valid 7.48 success-message index.
 	w.commitOfficialNPCService(p, images, "Silver Dragon Grewpain creation", false, 0)
@@ -233,9 +233,11 @@ func (w *World) useOfficialCrystalService(p *Player) {
 	images := criticalPreimages(p)
 	p.Char.Affects = proposal.Affects
 	p.Char.Equip[6] = w.rollOfficialCrystalWeapon(weapon, def)
+	// Spend one unit of each crystal. Extra crystals never raised the bonuses.
 	for slot, item := range p.Char.Inv[:circleCarrySlots] {
-		if item.Index >= 421 && item.Index <= 427 {
-			p.Char.Inv[slot] = model.Item{}
+		if item.Index >= 421 && item.Index <= 427 && crystals[item.Index-421] {
+			consumeOne(&p.Char.Inv[slot])
+			crystals[item.Index-421] = false
 		}
 	}
 	w.recalcPlayer(p.Char)

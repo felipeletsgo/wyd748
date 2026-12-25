@@ -113,7 +113,7 @@ func (w *World) useJeffi(p *Player) {
 		}
 		images := criticalPreimages(p)
 		p.Char.Equip[circleSlot].Index = result // Preserve effects and identity.
-		p.Char.Gold -= price
+		p.Char.Gold = goldAfterCost(p.Char.Gold, price)
 		w.commitCircleService(p, images, "Jeffi circle creation", false)
 		return
 	}
@@ -158,7 +158,7 @@ func (w *World) useJeffi(p *Player) {
 	}
 	images := criticalPreimages(p)
 	p.Char.Inv = proposed
-	p.Char.Gold -= 1_000_000
+	p.Char.Gold = goldAfterCost(p.Char.Gold, 1_000_000)
 	// Guild-fame wars explicitly disable gold treasury funding. The native
 	// auxiliary city counters are not converted into guild or personal fame.
 	w.commitCircleService(p, images, "Jeffi ingredient conversion", false)

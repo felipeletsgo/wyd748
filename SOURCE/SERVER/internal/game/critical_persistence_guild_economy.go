@@ -73,7 +73,7 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 		if uint64(prepared.Gold)+amount > uint64(maxCharacterGold) {
 			return fmt.Errorf("not enough room for the treasury gold")
 		}
-		prepared.Gold += uint32(amount)
+		prepared.Gold = goldAfterCredit(prepared.Gold, uint32(amount))
 	} else {
 		limit := amount / cityWarChequeValue
 		for slot := 0; slot < model.PlayerCarrySlots && uint64(units) < limit; slot++ {

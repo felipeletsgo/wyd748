@@ -104,7 +104,7 @@ public:
     unsigned int m_dwEnableColor;
     IVector2 m_vecPickupedPos;
     IVector2 m_vecPickupedSize;
-    int m_nTradeMoney;
+    unsigned int m_nTradeMoney;
 
 public:
     static inline short m_sLastMouseOverIndex{-1};

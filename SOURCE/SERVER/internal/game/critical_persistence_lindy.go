@@ -35,7 +35,7 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 		return errors.New("critical Lindy composition: invalid material package")
 	}
 	for i := 3; i <= 6; i++ {
-		if req.Items[i].Index != 413 || itemStackAmount(req.Items[i]) > 1 {
+		if req.Items[i].Index != 413 {
 			return errors.New("critical Lindy composition: invalid powder")
 		}
 	}
@@ -61,7 +61,7 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 	prepared := &proposed.Chars[p.CharSlot]
 	coins := copyCounters(p)
 	changed := make(map[int]struct{}, 7)
-	consumeCombineItems(prepared, req, 0, 6, changed)
+	consumeLindyItems(prepared, req, changed)
 	write := criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonCraft, "Lindy composition")}
 	if level == archLockLevel355 {
 		prepared.ArchLevel355, prepared.Equip[15] = true, cape

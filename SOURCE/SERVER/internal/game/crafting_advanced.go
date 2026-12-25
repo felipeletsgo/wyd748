@@ -39,6 +39,23 @@ func advancedEvolution(ch *model.Char, values ...string) bool {
 	return false
 }
 
+// validCraftAmount accepts one unmarked unit or one stack. Zero units and two
+// amount effects are ambiguous.
+func validCraftAmount(item model.Item) bool {
+	amounts := 0
+	for pair := 0; pair+1 < len(item.Eff); pair += 2 {
+		if item.Eff[pair] == effectAmount {
+			amounts++
+			if amounts > 1 || item.Eff[pair+1] == 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// validAdvancedCombineStacks accepts stacks of materials. The purified item is
+// a target: refining a whole stack for one price is refused.
 func validAdvancedCombineStacks(req combineRequest, artisan string) bool {
 	if artisan != "Ehre" && artisan != "Odin" {
 		return true
@@ -53,15 +70,9 @@ func validAdvancedCombineStacks(req combineRequest, artisan string) bool {
 		if i == 2 && (ehreLacExempt || odinBlessedTarget) {
 			continue
 		}
-		amounts := 0
-		for j := 0; j+1 < len(item.Eff); j += 2 {
-			if item.Eff[j] != effectAmount {
-				continue
-			}
-			amounts++
-			if amounts > 1 || item.Eff[j+1] != 1 {
-				return false
-			}
+		target := artisan == "Ehre" && i == 2 && (item.Index == 3338 || item.Index == 633)
+		if !validCraftAmount(item) || target && itemStackAmount(item) > 1 {
+			return false
 		}
 	}
 	return true
@@ -104,6 +115,12 @@ func (w *World) putCraftResult(p *Player, preferred int, item model.Item, change
 }
 
 const ehreMysteriousStoneLacCost = uint32(10)
+
+// ehreMysteriousStoneFits reports whether the ten stones have a slot after the
+// recipe spends two runes and ten powders.
+func ehreMysteriousStoneFits(ch *model.Char, req combineRequest) bool {
+	return itemStackAmount(req.Items[2]) == ehreMysteriousStoneLacCost || craftHasRoom(ch, req, 0, 1)
+}
 
 // debitEhreLacPowder validates and debits ten Lac powders from one stack.
 // It requires a single unambiguous EF_AMOUNT pair in any effect slot, updates
@@ -152,7 +169,7 @@ func (w *World) applyEhreMysteriousStone(target *Player, req combineRequest, cha
 	preferred := pos2
 	consumeCombineItems(target.Char, req, 0, 1, changed)
 	if exhausted {
-		consumeCombineItems(target.Char, req, 2, 2, changed)
+		target.Char.Inv[pos2], changed[pos2] = model.Item{}, struct{}{}
 	} else {
 		target.Char.Inv[pos2] = rem
 		changed[pos2] = struct{}{}
@@ -194,6 +211,10 @@ func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 	isRune := func(index uint16) bool { return index >= 5110 && index <= 5133 }
 	if isRune(req.Items[0].Index) && isRune(req.Items[1].Index) &&
 		req.Items[2].Index == 413 && exactRecipeTailEmpty(req, 3) {
+		if !ehreMysteriousStoneFits(p.Char, req) {
+			w.sendCombineNoRoom(p)
+			return
+		}
 		oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 		changed := make(map[int]struct{}, 3)
 		if !w.applyEhreMysteriousStone(p, req, changed) {
@@ -300,6 +321,10 @@ func odinRefineBonus(level int) int {
 }
 
 func (w *World) deterministicOdin(p *Player, req combineRequest, output uint16) {
+	if !craftHasRoom(p.Char, req, 0, 6) {
+		w.sendCombineNoRoom(p)
+		return
+	}
 	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 	changed := make(map[int]struct{}, 8)
 	preferred := int(req.Pos[0])
@@ -336,6 +361,10 @@ func (w *World) combineSecretStoneOdin(p *Player, req combineRequest, output uin
 		w.sendCombineResult(p, 0)
 		return
 	}
+	if !craftHasRoom(p.Char, req, 0, 6) {
+		w.sendCombineNoRoom(p)
+		return
+	}
 	roll := w.rollPercent(chance)
 	success := roll.Success
 	if success && output == 0 {
@@ -346,7 +375,7 @@ func (w *World) combineSecretStoneOdin(p *Player, req combineRequest, output uin
 	changed := make(map[int]struct{}, 8)
 	preferred := int(req.Pos[0])
 	consumeCombineItems(p.Char, req, 0, 6, changed)
-	p.Char.Gold -= odinSecretStoneGoldCost
+	p.Char.Gold = goldAfterCost(p.Char.Gold, odinSecretStoneGoldCost)
 	if success {
 		if !w.putCraftResult(p, preferred, model.Item{Index: output}, changed) {
 			p.Char.Inv, p.Char.Equip, p.Char.Gold = oldInv, oldEquip, oldGold

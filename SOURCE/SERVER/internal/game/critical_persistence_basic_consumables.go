@@ -74,7 +74,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 		if ch.Gold > maxCharacterGold || value > maxCharacterGold-ch.Gold {
 			return reject("Gold limit reached.")
 		}
-		ch.Gold += value
+		ch.Gold = goldAfterCredit(ch.Gold, value)
 	case "save_position":
 		if !w.canSaveGemPosition(p) {
 			return reject(savedPositionRestrictedMessage)

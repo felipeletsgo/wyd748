@@ -89,7 +89,7 @@ func (w *World) useMountRevive(s *net.Session, p *Player, item *model.Item, slot
 	}
 
 	oldItem, oldMount, oldGold := *item, *mount, p.Char.Gold
-	p.Char.Gold -= def.Price
+	p.Char.Gold = goldAfterCost(p.Char.Gold, def.Price)
 	longevity := mount.MountLongev() - w.intn(3)
 	if longevity > 0 {
 		mount.SetMountLongev(longevity)

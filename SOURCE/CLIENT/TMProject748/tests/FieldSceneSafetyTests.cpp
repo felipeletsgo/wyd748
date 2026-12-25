@@ -464,6 +464,7 @@ int RunFieldSceneSafetyTests(int& checks)
         !gamble_bet::IsValid(999'999) &&
         gamble_bet::Adjust(901'000, gamble_bet::LargeStep, 1'001'000) == 1'000'000 &&
         gamble_bet::Adjust(901'000, gamble_bet::LargeStep, 950'999) == 950'000 &&
+        gamble_bet::Adjust(901'000, gamble_bet::LargeStep, 4'000'000'000u) == 1'000'000 &&
         gamble_bet::Adjust(1'000, -gamble_bet::LargeStep, 1000) == 1'000,
         "gamble arrows and submit use the one-million limit and whole-thousand affordable stakes");
 

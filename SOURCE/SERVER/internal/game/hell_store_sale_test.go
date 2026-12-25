@@ -22,8 +22,8 @@ func TestDionysRefusesItemSales(t *testing.T) {
 			if !w.hellStoreAvailable(p, merchant) {
 				t.Fatal("expected a live Dionys with crafting available")
 			}
-			w.items[400] = model.ItemDef{Index: 400, Price: 200000}
-			p.Char.Inv[5] = model.Item{Index: 400, UID: "dionys-carry-item"}
+			w.items[419] = model.ItemDef{Index: 419, Price: 200000}
+			p.Char.Inv[5] = model.Item{Index: 419, UID: "dionys-carry-item"}
 			gold, carry := p.Char.Gold, p.Char.Inv
 			if name == "quoted" {
 				w.onQuotedSellItem(p.Session, hellStoreSalePacket(merchant.ID, placeInv, 5, 25000))
@@ -47,8 +47,8 @@ func TestDionysRefusesItemSales(t *testing.T) {
 
 func TestHellStorePublicSaleRetainsQuarterPrice(t *testing.T) {
 	w, p, st, merchant := hellStoreWorld(t)
-	w.items[400] = model.ItemDef{Index: 400, Price: 200000}
-	p.Char.Inv[5] = model.Item{Index: 400}
+	w.items[419] = model.ItemDef{Index: 419, Price: 200000}
+	p.Char.Inv[5] = model.Item{Index: 419}
 	gold := p.Char.Gold
 	w.onQuotedSellItem(p.Session, hellStoreSalePacket(merchant.ID, placeInv, 5, 50000))
 	if p.Char.Gold != gold+50000 || p.Char.Inv[5] != (model.Item{}) || st.saves != 1 {

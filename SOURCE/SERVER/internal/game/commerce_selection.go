@@ -83,8 +83,8 @@ func (w *World) buildShopQuote(p *Player, m *Mob, items []model.Item, kind uint3
 			binary.LittleEndian.PutUint32(packet[244+i*4:], q.prices[i])
 			continue
 		}
-		if def, ok := w.items[it.Index]; ok && it.Index != 0 && kind != wire.ShopPremium && m.Def.Score.Merchant != skillMasterMerchant {
-			price, _, _, _ := w.cityPriceForNPC(m, passiveMerchantPurchasePrice(p.Char, uint64(def.Price)))
+		if _, ok := w.items[it.Index]; ok && it.Index != 0 && kind != wire.ShopPremium && m.Def.Score.Merchant != skillMasterMerchant {
+			price, _, _, _ := w.cityPriceForNPC(m, w.merchantPurchasePrice(p.Char, it))
 			q.prices[i] = uint32(min(price, uint64(0xffffffff)))
 			binary.LittleEndian.PutUint32(packet[244+i*4:], q.prices[i])
 		}
@@ -95,7 +95,7 @@ func (w *World) buildShopQuote(p *Player, m *Mob, items []model.Item, kind uint3
 func (q *merchantQuote) accepts(pkt []byte, index int, it model.Item, price uint64) bool {
 	if q == nil || len(pkt) != 40 || index < 0 || index >= len(q.items) || q.generation == 0 ||
 		binary.LittleEndian.Uint16(pkt[12:]) != q.merchant || binary.LittleEndian.Uint32(pkt[24:]) != q.generation ||
-		binary.LittleEndian.Uint32(pkt[36:]) != q.prices[index] || price != uint64(q.prices[index]) {
+		binary.LittleEndian.Uint32(pkt[36:]) != q.prices[index] || min(price, 0xffffffff) != uint64(q.prices[index]) {
 		return false
 	}
 	var current [8]byte

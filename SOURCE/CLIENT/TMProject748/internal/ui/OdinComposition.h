@@ -41,6 +41,8 @@ inline bool IsRuneIndex(int itemIndex)
     return itemIndex >= 5110 && itemIndex <= 5133;
 }
 
+// The server spends one unit from each staged stack. Refuse only an ambiguous
+// quantity, or a powder package below ten units.
 template<class Item>
 inline bool AcceptsItemQuantity(const Item& item, bool requireAtLeastTen)
 {
@@ -56,7 +58,16 @@ inline bool AcceptsItemQuantity(const Item& item, bool requireAtLeastTen)
         return false;
     if (requireAtLeastTen)
         return amountPairs == 1 && amount >= 10;
-    return amountPairs == 0 || amount == 1;
+    return amountPairs == 0 || amount >= 1;
+}
+
+template<class Item>
+inline bool IsStack(const Item& item)
+{
+    for (const auto& effect : item.stEffect)
+        if (effect.cEffect == 61 && effect.cValue > 1)
+            return true;
+    return false;
 }
 
 // Validate mix slot quantities before queuing the packet.
@@ -73,6 +84,10 @@ inline bool AcceptsMixQuantities(const Item (&items)[8], MixQuantityMode mode)
             continue;
         if (isBlessedOdin && slot == 2)
             continue;
+        // The purified item is a target. A stack of targets is refused.
+        if (mode == MixQuantityMode::Ehre && slot == 2 &&
+            (items[slot].sIndex == 3338 || items[slot].sIndex == 633) && IsStack(items[slot]))
+            return false;
         if (!AcceptsItemQuantity(items[slot], isEhreRunePowder && slot == 2))
             return false;
     }

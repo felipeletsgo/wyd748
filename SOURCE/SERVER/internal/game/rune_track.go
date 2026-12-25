@@ -371,7 +371,7 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 	}
 	party := p.Party
 	w.runeTrackMutation(inst, members, "Rune Track registration", false, func() {
-		p.Char.Inv[ticket] = model.Item{}
+		consumeOne(&p.Char.Inv[ticket])
 		inst.RuneTrack.Parties = append(inst.RuneTrack.Parties, group)
 	}, func() {
 		// A mandatory departure can promote a member before the detached
@@ -636,7 +636,7 @@ func (w *World) moveRuneParty(inst *ItemInstance, index int, dest [2]uint16, pow
 		}
 		inst.RuneTrack.Parties[index].Destination = [2]uint16{}
 		if powder >= 0 {
-			leader.Char.Inv[powder] = model.Item{}
+			consumeOne(&leader.Char.Inv[powder])
 		}
 	}, func() {
 		if powder >= 0 && leader.Session != nil {
@@ -681,7 +681,7 @@ func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 		return true
 	}
 	w.runeTrackMutation(inst, []*Player{p}, "Rune Track donation", false, func() {
-		p.Char.Gold -= amount
+		p.Char.Gold = goldAfterCost(p.Char.Gold, amount)
 		inst.RuneTrack.Targets[index] = max(50, 100-int(amount/1_000_000))
 	}, func() {
 		if p.Session != nil {

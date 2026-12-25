@@ -99,7 +99,7 @@ func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 		instances.GamblePool -= poolDebit
 	}
 	prepared := &proposed.Chars[p.CharSlot]
-	gold, payout := gamblePayoutItems(uint64(prepared.Gold-bet) + uint64(outcome.prize))
+	gold, payout := gamblePayoutItems(uint64(goldAfterCost(prepared.Gold, bet)) + uint64(outcome.prize))
 	prepared.Gold = gold
 	if _, err := materializeGamblePayout(prepared, payout); err != nil {
 		w.sendGambleRejection(p, "_WG_Free_More_Inventory_Slots_Before_Playing")

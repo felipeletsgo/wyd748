@@ -84,11 +84,10 @@ func parseTradeRequest(pkt []byte, ch *model.Char) (tradeRequest, error) {
 	if req.OpponentID == 0 {
 		return req, fmt.Errorf("missing opponent")
 	}
-	signedGold := int32(binary.LittleEndian.Uint32(pkt[148:152]))
-	if signedGold < 0 || uint32(signedGold) > maxCharacterGold || uint32(signedGold) > ch.Gold {
-		return req, fmt.Errorf("invalid gold amount %d", signedGold)
+	req.Gold = binary.LittleEndian.Uint32(pkt[148:152])
+	if req.Gold > maxCharacterGold || req.Gold > ch.Gold {
+		return req, fmt.Errorf("invalid gold amount %d", req.Gold)
 	}
-	req.Gold = uint32(signedGold)
 	if pkt[152] > 1 {
 		return req, fmt.Errorf("invalid confirmation value %d", pkt[152])
 	}

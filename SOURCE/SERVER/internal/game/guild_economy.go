@@ -181,7 +181,7 @@ func (w *World) commitShopPurchase(p *Player, item model.Item, total uint64, cit
 		if dst < 0 {
 			return errShopInventoryFull
 		}
-		p.Char.Gold -= uint32(total)
+		p.Char.Gold = goldAfterCost(p.Char.Gold, uint32(total))
 		return w.creditCityTreasury(city, treasury)
 	}
 	if treasury != 0 {
@@ -211,7 +211,7 @@ func (w *World) commitTicketPurchase(p *Player, ticket model.Item, dst int, tota
 			return fmt.Errorf("inventory slot is no longer empty")
 		}
 		p.Char.Inv[dst] = ticket
-		p.Char.Gold -= uint32(total)
+		p.Char.Gold = goldAfterCost(p.Char.Gold, uint32(total))
 		return w.creditCityTreasury(city, treasury)
 	}
 	if treasury != 0 {
@@ -234,7 +234,7 @@ func (w *World) commitShopSale(p *Player, src *model.Item, net uint64, city int,
 	oldItem, oldGold := *src, p.Char.Gold
 	apply := func() error {
 		*src = model.Item{}
-		p.Char.Gold += uint32(net)
+		p.Char.Gold = goldAfterCredit(p.Char.Gold, uint32(net))
 		return w.creditCityTreasury(city, treasury)
 	}
 	if treasury != 0 {
@@ -285,7 +285,7 @@ func (w *World) withdrawCityTreasury(p *Player, city int) error {
 		}
 		amount := t.Treasury
 		if err := w.guildEconomyCommit(p, func() error {
-			p.Char.Gold += uint32(amount)
+			p.Char.Gold = goldAfterCredit(p.Char.Gold, uint32(amount))
 			t.Treasury = 0
 			return nil
 		}); err != nil {

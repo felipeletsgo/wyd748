@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <limits>
 
 // Local validation of the field-scene numeric/name input prompt (B_IG_OK).
@@ -39,7 +41,7 @@ enum class Rejection
     InvalidAmount,          // message 34, also hides the optional chat selector
     InvalidName,            // message 409 (mode 12)
     AutoTradeNonPositive,   // message 34 (mode 4)
-    AutoTradeAboveLimit,    // message 143 with the 2,000,000,000 limit (mode 4)
+    AutoTradeAboveLimit,    // message 143 with the gold limit (mode 4)
     ServerWarChannel        // message 34 (server-war declare/refuse modes)
 };
 
@@ -49,9 +51,9 @@ constexpr bool SkipsAmountCheck(int mode)
     return mode == 12 || mode == 11 || mode == 8 || mode == 3 || mode == 6;
 }
 
-// Largest amount that the 32-bit signed Parm/TradeMoney wire fields carry.
-constexpr long long kMaxWireAmount = (std::numeric_limits<std::int32_t>::max)();
-constexpr std::size_t kMaxWireAmountDigits = std::numeric_limits<std::int32_t>::digits10 + 1;
+// Largest amount that the 32-bit unsigned Parm/TradeMoney wire fields carry.
+constexpr long long kMaxWireAmount = (std::numeric_limits<std::uint32_t>::max)();
+constexpr std::size_t kMaxWireAmountDigits = std::numeric_limits<std::uint32_t>::digits10 + 1;
 
 // Currency modes whose action narrows the amount to a 32-bit wire field with no
 // later bound: Cargo deposit (0), trade gold (1), Cargo withdraw (2) and store
@@ -61,7 +63,7 @@ constexpr bool NarrowsToWireAmount(int mode)
     return mode == 0 || mode == 1 || mode == 2 || mode == kRuneDonationMode;
 }
 
-constexpr long long kGoldCap = 2000000000LL;
+constexpr long long kGoldCap = field_interaction::kGoldLimit;
 
 constexpr long long AmountLimit(int mode, long long carried, long long cargo)
 {
@@ -95,6 +97,35 @@ inline Rejection Validate(int mode, std::size_t length, bool nonDigit, long long
         !IsEncodableServerWarTargetChannel(value))
         return Rejection::ServerWarChannel;
     return Rejection::None;
+}
+
+// Adds gold to a displayed balance and stops at the limit.
+constexpr void AddGold(unsigned int& balance, unsigned int amount)
+{
+    const long long total = static_cast<long long>(balance) + amount;
+    balance = static_cast<unsigned int>(total < kGoldCap ? total : kGoldCap);
+}
+
+// Applies a confirmed Cargo transfer to the two displayed balances. A stale
+// balance stops at zero or at the limit; unsigned gold must never wrap.
+constexpr void MoveGold(unsigned int& from, unsigned int& to, unsigned int amount)
+{
+    from = amount < from ? from - amount : 0;
+    AddGold(to, amount);
+}
+
+// Writes gold in the place of the single %d of a message. printf %d shows a
+// negative number above 2,147,483,647.
+template <std::size_t Size>
+bool FormatGold(char (&text)[Size], const char* pattern, unsigned int gold)
+{
+    const char* const mark = pattern ? std::strstr(pattern, "%d") : nullptr;
+    const int written = mark ? std::snprintf(text, Size, "%.*s%u%s",
+        static_cast<int>(mark - pattern), pattern, gold, mark + 2) : -1;
+    if (written >= 0 && static_cast<std::size_t>(written) < Size)
+        return true;
+    text[0] = '\0';
+    return false;
 }
 
 enum class AllSource { None, Carried, Cargo };

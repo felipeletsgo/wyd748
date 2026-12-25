@@ -1926,7 +1926,7 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 		auto pOPGold = (SText*)pScene->m_pControlContainer->FindControl(TMT_TRADE_OPGOLD);
 
         char szGold[128]{};
-        sprintf(szGold, "%10d", pStd->TradeMoney);
+        sprintf(szGold, "%10u", pStd->TradeMoney);
 		const bool goldChanged = pScene->m_peerTradeGold != pStd->TradeMoney;
 		pScene->m_peerTradeGold = pStd->TradeMoney;
 		if (bChanged || goldChanged)

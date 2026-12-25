@@ -214,6 +214,7 @@ func consumeSapphires(ch *model.Char, amount uint32) bool {
 		}
 	}
 	for i := 0; i < plan.packs; i++ {
+		// Effect 61 of a pack holds its ten sapphires, not a number of packs.
 		ch.Inv[plan.packSlots[i]] = model.Item{}
 	}
 	return true

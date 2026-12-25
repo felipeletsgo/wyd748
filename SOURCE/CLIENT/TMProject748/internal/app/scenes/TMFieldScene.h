@@ -95,7 +95,7 @@ public:
 	void SetVisibleMixItem6(int bShow);
 	void SetVisibleHellGateStore(int bShow);
 	void SetVisibleGamble(int bShow, char cType);
-    void StartGambleRequest(int balance);
+    void StartGambleRequest(unsigned int balance);
     void UpdateFieldActionTimeouts();
     void OnFieldActionRejected(field_action_notice::Rejection action);
     void StopGambleRequestAnimation();
@@ -681,7 +681,7 @@ public:
     MSG_CAPSULEINFO m_peerSeals[15]{};
     unsigned long long m_tradeSession{}, m_tradeSerial{};
     unsigned int m_peerRevision{};
-    int m_peerTradeGold{};
+    unsigned int m_peerTradeGold{};
     unsigned short m_tradePeer{};
     unsigned char m_tradePhase{};
     unsigned char m_challengePrompt[32]{};

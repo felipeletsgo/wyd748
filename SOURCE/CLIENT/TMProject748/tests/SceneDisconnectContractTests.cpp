@@ -251,11 +251,11 @@ int RunSceneDisconnectContractTests(int& checks)
         }
     }
     for (long long price : {(std::numeric_limits<long long>::min)(), -1LL, 0LL,
-        1LL, 1999999999LL, 2000000000LL, 2147483647LL, 4294967295LL,
+        1LL, 2147483648LL, 3999999999LL, 4000000000LL, 4000000001LL, 4294967295LL,
         (std::numeric_limits<long long>::max)()}) {
         check(field_interaction::IsValidAutoTradePrice(price) ==
-            (price >= 1 && price <= 1999999999LL),
-            "auto-trade price requires positive gold and preserves the existing prompt ceiling");
+            (price >= 1 && price <= 4000000000LL),
+            "auto-trade price requires positive gold and accepts the server limit");
     }
     struct ListingItem { short sIndex; };
     for (unsigned int occupied = 0; occupied < (1u << 12); ++occupied) {
@@ -1359,7 +1359,7 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto saleHandler = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp"),
         "int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)");
     const auto salePrice = saleHandler.find("native_sale_price::Calculate(catalogPrice)");
-    const auto saleCredit = saleHandler.find("m_stMobData.Coin += nPrice;");
+    const auto saleCredit = saleHandler.find("coin_input::AddGold(g_pObjectManager->m_stMobData.Coin, static_cast<unsigned int>(nPrice));");
     check(salePrice != std::string::npos && saleCredit != std::string::npos &&
         saleHandler.find("itemIndex > 0 && itemIndex < MAX_ITEMLIST") < salePrice &&
         salePrice < saleCredit && saleHandler.find("(float)") == std::string::npos &&
@@ -1610,6 +1610,10 @@ int RunSceneDisconnectContractTests(int& checks)
         splitHandler.find("SetInVisibleInputCoin();", splitSend) != std::string::npos &&
         splitHandler.find("PickupItem(") == std::string::npos,
         "split rechecks slot ownership and quantity before sending without changing inventory");
+    const auto splitEligibility = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp"),
+        "int TMFieldScene::GetCarrySplitSlot(const SGridControlItem* item)");
+    check(splitEligibility.find("!server_sale_quote::UnitStack(index)") != std::string::npos,
+        "the split prompt opens only for items in the server stack list");
     const auto closeSplit = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp"),
         "void TMFieldScene::SetInVisibleInputCoin()");
     check(!closeSplit.empty() && closeSplit.find("if (m_nCoinMsgType == 12)") != std::string::npos &&

@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include "StackSalePolicy.h"
+#include "../application/FieldInteractionPolicy.h"
 #include <cstdint>
 
 // Display the current Go merchant policy. The server owns the transaction.
@@ -12,7 +13,8 @@ inline int Calculate(int item, int catalogPrice, int characterClass,
     if (item <= 0 || item >= 6500 || catalogPrice < 0 || tax < 0 || tax > 100)
         return 0;
     if (ZeroResale(item)) return 0;
-    std::int64_t price = catalogPrice / 4;
+    // A pack pays its catalog price once. Quote one of its units.
+    std::int64_t price = catalogPrice / 4 / PackUnits(item);
     if (characterClass == 3 && (learned & (1u << 9)) && price > 1000 &&
         item != 693 && item != 694 && item != 695) {
         const int bonus = (std::min)(26, (std::max)(0, trade) / 10 + 6) / 2;
@@ -23,7 +25,7 @@ inline int Calculate(int item, int catalogPrice, int characterClass,
 
 // Effect 61 is quantity only on products the server can split.
 template<class Item>
-inline int StackTotal(const Item& item, int unitPrice)
+inline long long StackTotal(const Item& item, int unitPrice)
 {
     if (!UnitStack(item.sIndex)) return unitPrice;
     int count = 1;
@@ -35,7 +37,7 @@ inline int StackTotal(const Item& item, int unitPrice)
         count = static_cast<unsigned char>(effect.cValue);
     }
     const auto price = static_cast<std::int64_t>(unitPrice) * count;
-    return price > 2000000000 ? -1 : static_cast<int>(price);
+    return price > field_interaction::kGoldLimit ? -1 : price;
 }
 
 }

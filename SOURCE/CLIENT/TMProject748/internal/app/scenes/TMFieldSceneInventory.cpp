@@ -6,6 +6,7 @@
 #include "../../core/ClientLanguage.h"
 #include "ClientDiagnostics.h"
 #include "SGrid.h"
+#include "StackSalePolicy.h"
 #include "SControlContainer.h"
 #include "TMGlobal.h"
 #include "TMItem.h"
@@ -212,8 +213,10 @@ int TMFieldScene::GetCarrySplitSlot(const SGridControlItem* item)
 		return -1;
 
 	const int index = item->m_pItem->sIndex;
-	// Mounts use the amount effect byte for HP.
-	if (index <= 0 || index >= MAX_ITEMLIST || (index >= 2330 && index < 2390))
+	// Mounts use the amount effect byte for HP. The server refuses to split
+	// every item outside its stack list, such as a sapphire pack.
+	if (index <= 0 || index >= MAX_ITEMLIST || (index >= 2330 && index < 2390) ||
+		!server_sale_quote::UnitStack(index))
 		return -1;
 
 	const int slot = GetCarrySlotForCell(m_pGridInv, item->m_nCellIndexX, item->m_nCellIndexY);

@@ -155,7 +155,7 @@ func TestQuotedSaleCommitRejectionRollbackAndReplay(t *testing.T) {
 	for _, name := range []string{"commit", "stale_merchant", "price_changed", "item_changed", "effects_changed", "save_failed"} {
 		t.Run(name, func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
-			item := model.Item{Index: 400, Eff: [6]byte{61, 1}}
+			item := model.Item{Index: 419, Eff: [6]byte{61, 1}}
 			p.Char.Inv[5] = item
 			peer := criticalTinyTradePeer(t, w, p)
 			trade, peerTrade := p.Trade, peer.Trade
@@ -200,7 +200,7 @@ func TestQuotedSaleIngressRejectsMalformedContracts(t *testing.T) {
 	for _, name := range []string{"version", "type", "type_alias", "slot", "slot_alias", "short", "long"} {
 		t.Run(name, func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
-			p.Char.Inv[0] = model.Item{Index: 400}
+			p.Char.Inv[0] = model.Item{Index: 419}
 			packet := quotedSalePacket(p, 0, 250, p.Char.Inv[0])
 			switch name {
 			case "version":
@@ -220,7 +220,7 @@ func TestQuotedSaleIngressRejectsMalformedContracts(t *testing.T) {
 			}
 			binary.LittleEndian.PutUint16(packet[:2], uint16(len(packet)))
 			w.handle(command{s: p.Session, pkt: packet})
-			if p.Char.Inv[0].Index != 400 || p.Char.Gold != 5000 || st.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
+			if p.Char.Inv[0].Index != 419 || p.Char.Gold != 5000 || st.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
 				t.Fatal("invalid quote escaped the pre-dispatch gate")
 			}
 		})

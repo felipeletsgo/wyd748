@@ -16,6 +16,7 @@
 #include "ClientDiagnostics.h"
 #include "../../core/NativeSalePrice.h"
 #include "FieldSceneInventorySupport.h"
+#include "../../application/FieldCoinInputPolicy.h"
 #include "../../core/ClientLanguage.h"
 #include "CPSock.h"
 #include "../../ui/ItemBonusText.h"
@@ -534,7 +535,7 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 		? &g_pObjectManager->m_stMobData.Equip[pSell->MyPos]
 		: &g_pObjectManager->m_stMobData.Carry[pSell->MyPos];
 	memset(soldSlot, 0, sizeof(STRUCT_ITEM));
-	g_pObjectManager->m_stMobData.Coin += nPrice;
+	coin_input::AddGold(g_pObjectManager->m_stMobData.Coin, static_cast<unsigned int>(nPrice));
 	UpdateScoreUI();
 	GetSoundAndPlay(31, 0, 0);
 	if (m_pMyHuman)

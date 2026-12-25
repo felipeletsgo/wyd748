@@ -139,20 +139,22 @@ int RunCoreDataSafetyTests(int& checks)
 
     // A08-01: currency prompts bound amounts to the 32-bit wire domain.
     {
-        constexpr int coin = 2147483647;
+        constexpr unsigned int coin = 4294967295u;
         const auto validate = [&](int mode, const char* text) {
             char buffer[32]{};
             std::memcpy(buffer, text, std::strlen(text) + 1);
             const int length = static_cast<int>(std::strlen(buffer));
             const bool nonDigit = coin_input::ScanAndSanitize(buffer, length);
-            return coin_input::Validate(mode, std::strlen(buffer), nonDigit, _atoi64(buffer), mode == 2 ? 0 : coin, mode == 2 ? coin : 0);
+            return coin_input::Validate(mode, std::strlen(buffer), nonDigit, _atoi64(buffer), mode == 2 ? 0u : coin, mode == 2 ? coin : 0u);
         };
         for (int mode : {1, 2, 7}) {
             const auto maximum = mode == 7 ? coin_input::Rejection::None : coin_input::Rejection::InvalidAmount;
-            check(validate(mode, "2147483647") == maximum,
+            check(validate(mode, "4294967295") == maximum,
                 "Cargo and trade apply the server cap before the wire bound");
-            check(validate(mode, "2147483648") == coin_input::Rejection::InvalidAmount,
-                "A08-01: INT32_MAX + 1 is rejected");
+            check(validate(mode, "2147483648") == coin_input::Rejection::None &&
+                validate(mode, "4000000000") == coin_input::Rejection::None &&
+                validate(mode, "4294967296") == coin_input::Rejection::InvalidAmount,
+                "A08-01: gold above INT32_MAX is accepted and UINT32_MAX + 1 is rejected");
             check(validate(mode, "9999999999") == coin_input::Rejection::InvalidAmount,
                 "A08-01: ten digits above the wire domain are rejected");
             check(validate(mode, "12345678901") == coin_input::Rejection::InvalidAmount,
@@ -165,15 +167,16 @@ int RunCoreDataSafetyTests(int& checks)
             check(validate(mode, "0") == zero && validate(mode, "1000000") == coin_input::Rejection::None,
                 "trade permits zero and all three actions accept one million");
         }
-        check(validate(0, "2147483648") == coin_input::Rejection::InvalidAmount,
+        check(validate(0, "4000000001") == coin_input::Rejection::InvalidAmount,
             "A08-01: deposit stays bounded by the carried coin");
-        check(validate(4, "3000000000") == coin_input::Rejection::AutoTradeAboveLimit,
+        check(validate(4, "4000000000") == coin_input::Rejection::None &&
+            validate(4, "4000000001") == coin_input::Rejection::AutoTradeAboveLimit,
             "A08-01: store price keeps its own limit message");
         check(validate(3, "12345678901234567890") == coin_input::Rejection::None &&
             validate(8, "12345678901") == coin_input::Rejection::None,
             "A08-01: text prompts are not currency amounts");
         // Every accepted trade amount fits the scene's 11-byte "%10lld" field.
-        for (long long accepted : {0LL, 9LL, 999999999LL, 2000000000LL}) {
+        for (long long accepted : {0LL, 9LL, 999999999LL, 4000000000LL}) {
             char field[11]{};
             const int written = std::snprintf(field, sizeof(field), "%10lld", accepted);
             check(written > 0 && written < static_cast<int>(sizeof(field)) &&

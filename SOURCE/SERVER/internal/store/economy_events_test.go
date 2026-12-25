@@ -542,7 +542,7 @@ func (w *economyTestWrite) step() {
 		x, y := w.gold(), w.gold()
 		*x, *y = *y, *x
 	case 9:
-		*w.gold() = uint32(w.rng.Intn(2_000_000_000))
+		*w.gold() = uint32(w.rng.Int63n(int64(model.MaxGoldBalance)+1))
 	case 10: // seal, open, or trade a character
 		account, other := w.accounts[w.rng.Intn(len(w.accounts))], w.accounts[w.rng.Intn(len(w.accounts))]
 		if n := len(account.CelestialCapsules); n > 0 {

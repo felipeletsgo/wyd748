@@ -81,7 +81,7 @@ struct MSG_Trade
 	MSG_STANDARD Header;
 	STRUCT_ITEM Item[15];
 	char CarryPos[15];
-	int TradeMoney;
+	unsigned int TradeMoney;
 	char MyCheck;
 	unsigned short OpponentID;
 };
@@ -111,7 +111,7 @@ struct MSG_CNFAccountLogin
 	char SecretCode[16];
 	STRUCT_SELCHAR SelChar;
 	STRUCT_ITEM Cargo[128];
-	int Coin;
+	unsigned int Coin;
 	char AccountName[16];
 	int SSN1;
 	int SSN2;
@@ -136,7 +136,7 @@ struct MSG_AutoTrade
 	char Desc[24];
 	STRUCT_ITEM Item[12];
 	BYTE CarryPos[12];
-	int TradeMoney[12];
+	unsigned int TradeMoney[12];
 	unsigned short Tax;
 	unsigned short TargetID;
 };
@@ -442,7 +442,7 @@ struct MSG_Buy
 	unsigned short TargetID;
 	short TargetCarryPos;
 	short MyCarryPos;
-	int Coin;
+	unsigned int Coin;
 };
 
 
@@ -676,7 +676,7 @@ struct MSG_ReqBuy
 	MSG_STANDARD Header;
 	int Pos;
 	unsigned short TargetID;
-	int Price;
+	unsigned int Price;
 	int Tax;
 	STRUCT_ITEM item;
 };
@@ -723,7 +723,7 @@ struct MSG_Carry
 {
 	MSG_STANDARD Header;
 	STRUCT_ITEM Carry[64];
-	int Coin;
+	unsigned int Coin;
 };
 
 static_assert(sizeof(MSG_Carry) == kCarrySnapshotPacketSize,
@@ -744,7 +744,7 @@ struct MSG_HellBuy
 	unsigned short TargetID;
 	short TargetCarryPos;
 	short MyCarryPos;
-	int Coin;
+	unsigned int Coin;
 };
 
 struct MSG_UpdateItem

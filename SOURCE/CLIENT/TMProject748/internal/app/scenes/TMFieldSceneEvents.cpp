@@ -145,11 +145,11 @@ void TMFieldScene::SetVisibleGamble(int bShow, char cType)
 	}
 }
 
-void TMFieldScene::StartGambleRequest(int balance)
+void TMFieldScene::StartGambleRequest(unsigned int balance)
 {
 	if (!g_pObjectManager || !g_pSocketManager ||
 		(m_cGambleType != 1 && m_cGambleType != 2) ||
-		!m_pGambleStore || !m_pGambleStore->IsVisible() || !gamble_bet::IsValid(m_nBet) || balance < m_nBet)
+		!m_pGambleStore || !m_pGambleStore->IsVisible() || !gamble_bet::IsValid(m_nBet) || balance < static_cast<unsigned int>(m_nBet))
 		return;
 
 	const auto connection = g_pSocketManager->ConnectionGeneration();

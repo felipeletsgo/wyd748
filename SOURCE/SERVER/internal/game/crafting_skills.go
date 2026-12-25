@@ -52,12 +52,8 @@ func alquimiaRecipe(req combineRequest) (int, bool) {
 		if item.Index == blockedCombineItem {
 			return 0, false
 		}
-		// EF_AMOUNT may occupy any effect pair. Reject stacks so a whole pack
-		// cannot be consumed as a single ingredient.
-		for effect := 0; effect < len(item.Eff); effect += 2 {
-			if item.Eff[effect] == effectAmount && item.Eff[effect+1] > 1 {
-				return 0, false
-			}
+		if !validCraftAmount(item) {
+			return 0, false
 		}
 	}
 	idx := func(i int) uint16 { return req.Items[i].Index }
@@ -92,11 +88,24 @@ func alchemyResult(p *Player, req combineRequest) (model.Item, int, bool) {
 	if !valid {
 		return model.Item{}, 0, false
 	}
-	result := model.Item{Index: uint16(3200 + combine), UID: req.Items[0].UID}
+	result := model.Item{Index: uint16(3200 + combine)}
+	if itemStackAmount(req.Items[0]) == 1 {
+		result.UID = req.Items[0].UID // An exhausted first ingredient becomes the result.
+	}
 	if p.Char.SecondaryLearnedSkill&0x10 != 0 {
 		result.Eff[0], result.Eff[1] = effectAmount, 5
 	}
 	return result, (int(playerMastery(p.Char, 2)) - 20) / 5, true
+}
+
+// placeAlchemyResult replaces an exhausted first ingredient. A remaining stack
+// keeps its slot and identity, and the result is a new item.
+func (w *World) placeAlchemyResult(ch *model.Char, main int, result model.Item, changed map[int]struct{}) bool {
+	if ch.Inv[main].Index == 0 {
+		ch.Inv[main], changed[main] = result, struct{}{}
+		return true
+	}
+	return w.putCraftResult(&Player{Char: ch}, main, result, changed)
 }
 
 func (w *World) onCombineAlquimia(s *net.Session, pkt []byte) {
@@ -109,6 +118,10 @@ func (w *World) onCombineAlquimia(s *net.Session, pkt []byte) {
 		w.sendCombineResult(p, 0)
 		return
 	}
+	if !craftHasRoom(p.Char, req, 0, combineSlots-1) {
+		w.sendCombineNoRoom(p)
+		return
+	}
 	if w.criticalWrites != nil {
 		w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Alquimia")
 		return
@@ -118,20 +131,16 @@ func (w *World) onCombineAlquimia(s *net.Session, pkt []byte) {
 	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 	changed := make(map[int]struct{}, combineSlots)
 	firstPos := int(req.Pos[0])
-	for i, item := range req.Items {
-		if item.Index == 0 {
-			continue
-		}
-		pos := int(req.Pos[i])
-		p.Char.Inv[pos] = model.Item{}
-		changed[pos] = struct{}{}
-	}
+	consumeCombineItems(p.Char, req, 0, combineSlots-1, changed)
 
 	roll := w.rollPercent(chance)
 	code := uint32(2)
 	if roll.Success {
-		p.Char.Inv[firstPos] = result
-		changed[firstPos] = struct{}{}
+		if !w.placeAlchemyResult(p.Char, firstPos, result, changed) {
+			p.Char.Inv, p.Char.Equip, p.Char.Gold = oldInv, oldEquip, oldGold
+			w.sendCombineResult(p, 0)
+			return
+		}
 		code = 1
 	}
 	w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll)

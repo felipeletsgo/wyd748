@@ -42,7 +42,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 		if beforeGold > maxCharacterGold || gold > maxCharacterGold-beforeGold {
 			return errors.New("critical pickup: currency overflow")
 		}
-		character.Gold += gold
+		character.Gold = goldAfterCredit(character.Gold, gold)
 	} else {
 		if requestedSlot < 0 || requestedSlot >= model.PlayerCarrySlots {
 			return errors.New("critical pickup: invalid inventory slot")
@@ -100,7 +100,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 			}
 			water.install(w)
 			if gold != 0 {
-				p.Char.Gold = beforeGold + gold
+				p.Char.Gold = goldAfterCredit(beforeGold, gold)
 			} else {
 				p.Char.Inv = character.Inv
 			}

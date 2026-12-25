@@ -54,15 +54,8 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		return &nativeConsumableRejection{}
 	}
 	cytheraChanged := levels > 0 && updateCelestialCythera(ch)
-	beforeGold := ch.Gold
-	if gold > 0 {
-		if gold >= maxCharacterGold || ch.Gold > maxCharacterGold-gold {
-			ch.Gold = maxCharacterGold
-		} else {
-			ch.Gold += gold
-		}
-	}
-	goldApplied := ch.Gold - beforeGold
+	goldApplied := goldReward(ch.Gold, gold)
+	ch.Gold = goldAfterCredit(ch.Gold, goldApplied)
 	index := ch.Inv[slot].Index
 	if rule.Consume {
 		consumeOne(&ch.Inv[slot])

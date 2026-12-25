@@ -156,8 +156,9 @@ func TestGamblePayoutItemsUsesNativeGoldBars(t *testing.T) {
 		items []uint16
 	}{
 		{uint64(maxCharacterGold) - 1, maxCharacterGold - 1, nil},
-		{uint64(maxCharacterGold), 0, []uint16{4011, 4011}},
-		{2_147_483_647, 47_483_647, []uint16{4011, 4011, 4010}},
+		{uint64(maxCharacterGold), 0, []uint16{4011, 4011, 4011, 4011}},
+		{2_147_483_647, 2_147_483_647, nil},
+		{4_147_483_647, 47_483_647, []uint16{4011, 4011, 4011, 4011, 4010}},
 	}
 	for _, tt := range tests {
 		gold, items := gamblePayoutItems(tt.total)

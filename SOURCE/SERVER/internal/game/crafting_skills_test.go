@@ -145,11 +145,9 @@ func TestCombineAlquimiaAllW2PPRecipes(t *testing.T) {
 	}
 }
 
-func TestCombineAlquimiaRejectsPackedIngredient(t *testing.T) {
+func TestCombineAlquimiaRejectsAmbiguousAmount(t *testing.T) {
 	for _, effects := range [][6]byte{
-		{effectAmount, 2},
-		{0, 0, effectAmount, 2},
-		{0, 0, 0, 0, effectAmount, 2},
+		{effectAmount, 0},
 		{effectAmount, 1, effectAmount, 2},
 	} {
 		t.Run(fmt.Sprint(effects), func(t *testing.T) {

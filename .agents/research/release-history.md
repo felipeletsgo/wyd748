@@ -9,7 +9,28 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 The owner authorized the commit, the push, the patch and the update of the test server without a database removal.
 Client revision 10 and patch `48210` correct [off-center interface texts](../../DOCS/bug-register.md#bug-105--off-center-interface-texts) and the Gold Fairy grouping.
-The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
+- Release `20261225T064356Z` uses commit `face0d2f93ed6a4df8fc1a4a81c419416a8f53c0` and Go 1.27.5.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51738868674) passed in all five jobs before publication.
+- The [first validation](https://github.com/felipeletsgo/wyd748/actions/runs/51736883542) of `40d870d37` failed in two jobs.
+  The locale source still had the earlier texts, and `face0d2f9` corrects it.
+  `TestServerMainStartsAndStopsGameProcess/graceful` also failed once. Its log was not available and the cause is unknown.
+  Five local runs with PostgreSQL 16 and the second validation passed without a server change.
+- Patch `48210` SHA-256 is `520800cc4a5abd8bf3d12648825b0cec0f8579423cf7df046eb370783a788e18`.
+  It has 15 entries. The public HTTPS download matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `c84ec308bb97d1bc68eb294786f440eb6722e182750812a04091a06ce46f9e84`.
+  `WydCrashReporter.dll` did not change. The passed WER capture receipt is `abc7fafd64bc4bbbb3e6d7d8fba96f51`. The WARP gates passed.
+- Release archive SHA-256 is `f0cf94b4df7d5775e2a5ccd3c96373b1cfb7ecf635c1fbececbf9f1fca2a75c4`.
+  Manifest SHA-256 is `b38661ad072eb10bfae51912c4d34091b5a19be4fe7cef2f246afdf612e84e7b`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48210-f0cf94b4df7d`, ID `sha256:1ad2ccdc37c4c985a1a63c2983941de795c25c45da8ba9595f4d647ef26a8770`.
+  Both channel processes match SHA-256 `1ce2c85bebe14cea7bc0ed5b78bfde92b0862f8b2bfd7983db0a05b430238631`.
+  The player API matches `2cc6ff8dacf0b6ffb45351e1a6709f820746b3476b67ddd77686438d25410eba`.
+- Nobody was connected. The database kept one account, one character, one email and schema v28.
+  A dump is in `/var/backups/wyd-go/before-face0d2f.dump`.
+- Public pages, readiness, the site manifest, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 10, refusal of revision 9 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Server release 20ad519ed — 2026-12-25
 

@@ -179,7 +179,7 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 		drops = append(drops, drop)
 	}
 	if reward.gold != 0 {
-		char.Gold = uint32(min(uint64(2_000_000_000), uint64(char.Gold)+uint64(reward.gold)))
+		char.Gold = goldAfterCredit(char.Gold, goldReward(char.Gold, reward.gold))
 	}
 	check := func() error {
 		claims := w.runeTrackRewards[uid]

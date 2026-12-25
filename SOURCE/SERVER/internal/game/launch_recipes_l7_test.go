@@ -388,7 +388,7 @@ func TestL7CompositionCooldownPostgres(t *testing.T) {
 				}
 				p.Char.Inv[req.Pos[k]] = item
 			}
-			p.Char.Inv[12] = model.Item{Index: req.Items[0].Index, Eff: [6]byte{7, 2, effectAmount, 2}}
+			p.Char.Inv[12] = model.Item{Index: req.Items[0].Index, Eff: [6]byte{effectAmount, 2, effectAmount, 1}}
 			if err := st.CreateAccount(p.Account); err != nil {
 				t.Fatal(err)
 			}
@@ -421,7 +421,7 @@ func TestL7CompositionCooldownPostgres(t *testing.T) {
 				return ch.Inv == before.Inv && ch.Equip == before.Equip && ch.Gold == before.Gold && ch.Exp == before.Exp && ch.SoulInfo == before.SoulInfo
 			}
 			if p.pendingComposition || w.criticalAccountReserved(p.Account.Name) || !unchanged(*p.Char) {
-				t.Fatal("oversized item accepted")
+				t.Fatal("ambiguous item accepted")
 			}
 			clock.Advance(799 * time.Millisecond)
 			send(req)
@@ -497,7 +497,7 @@ func TestL7SharedCraftInventoryPostgres(t *testing.T) {
 			p.Char.Equip[15].UID = ""
 			p.Account.Name, p.Account.PasswordHash, p.Char.Name, p.Char.UID = fmt.Sprintf("shared%d", pair), "test-only", fmt.Sprintf("Shared%d", pair), ""
 			powder := model.Item{Index: 413, Eff: [6]byte{7, 3, 8, 4, 9, 1}}
-			powder.Eff[2*pair], powder.Eff[2*pair+1] = effectAmount, 21
+			powder.Eff[2*pair], powder.Eff[2*pair+1] = effectAmount, 22
 			p.Char.Inv[59] = powder
 			for i := 0; i < 7; i++ {
 				p.Char.Inv[i] = model.Item{Index: 413}
@@ -530,7 +530,7 @@ func TestL7SharedCraftInventoryPostgres(t *testing.T) {
 				w.mobsByID[1500].Def.Name = artisan
 				p.CraftNPC = 0
 				req = combineRequest{}
-				slots := [][]int8{{62, 61, 59}, {60, 0, 1, 2, 3, 4, 5}, {10, 11, 59}}[step]
+				slots := [][]int8{{62, 61, 59}, {60, 0, 1, 2, 59, 4, 5}, {10, 11, 59}}[step]
 				for j, slot := range slots {
 					req.Pos[j] = slot
 					req.Items[j] = p.Char.Inv[slot]
@@ -539,10 +539,10 @@ func TestL7SharedCraftInventoryPostgres(t *testing.T) {
 				send := func(r combineRequest) { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, r, artisan)}) }
 				if step == 1 {
 					bad := req
-					bad.Pos[4], bad.Items[4] = 59, powder
+					bad.Items[4].Eff[2*pair+1] += 10 // the amount before the Ehre craft
 					send(bad)
 					if p.pendingComposition || p.Char.Inv != before || load().Chars[p.CharSlot].Inv != before {
-						t.Fatal("Odin consumed Ehre remainder")
+						t.Fatal("Odin accepted a stale stack")
 					}
 					clock.Advance(time.Second)
 				}
@@ -557,6 +557,8 @@ func TestL7SharedCraftInventoryPostgres(t *testing.T) {
 				saved := load().Chars[p.CharSlot]
 				if artisan == "Ehre" {
 					powder.Eff[2*pair+1] -= 10
+				} else {
+					powder.Eff[2*pair+1]-- // Odin spends one unit of the remainder.
 				}
 				want := before
 				for _, slot := range slots {

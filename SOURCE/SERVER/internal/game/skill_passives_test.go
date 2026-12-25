@@ -46,12 +46,12 @@ func TestPassiveMerchantSalePrice(t *testing.T) {
 func TestPassiveMerchantSaleLifecycle(t *testing.T) {
 	for _, mode := range []string{"success_and_replay", "save_failure", "gold_cap", "no_shop", "distant_shop"} {
 		t.Run(mode, func(t *testing.T) {
-			w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 400, Price: 8000})
+			w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 419, Price: 8000})
 			p.Char.Class, p.Char.LearnedSkill = 3, 1<<9
 			p.Char.RuntimeScore = testScore(*p.Char.Score)
 			p.Char.RuntimeScore.Mastery[2] = 100
 			p.Char.Gold = 1000
-			p.Char.Inv[0] = model.Item{Index: 400, UID: "11111111111141118111111111110400"}
+			p.Char.Inv[0] = model.Item{Index: 419, UID: "11111111111141118111111111110400"}
 			switch mode {
 			case "save_failure":
 				st.err = errors.New("unavailable")

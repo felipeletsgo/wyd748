@@ -407,7 +407,7 @@ func (w *World) onDoJackpotBet(s *gameNet.Session, pkt []byte) {
 		w.gamblePool -= poolDebit
 	}
 
-	total := uint64(p.Char.Gold-bet) + uint64(outcome.prize)
+	total := uint64(goldAfterCost(p.Char.Gold, bet)) + uint64(outcome.prize)
 	newGold, payoutIndexes := gamblePayoutItems(total)
 	p.Char.Gold = newGold
 	if _, err := materializeGamblePayout(p.Char, payoutIndexes); err != nil {

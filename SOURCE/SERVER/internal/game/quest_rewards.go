@@ -71,16 +71,8 @@ func (w *World) grantItemExpReward(s *net.Session, p *Player, item *model.Item,
 	}
 	cytheraChanged := levels > 0 && updateCelestialCythera(p.Char)
 
-	var goldApplied uint32
-	if gold > 0 {
-		before := p.Char.Gold
-		if gold >= maxCharacterGold || p.Char.Gold > maxCharacterGold-gold {
-			p.Char.Gold = maxCharacterGold
-		} else {
-			p.Char.Gold += gold
-		}
-		goldApplied = p.Char.Gold - before
-	}
+	goldApplied := goldReward(p.Char.Gold, gold)
+	p.Char.Gold = goldAfterCredit(p.Char.Gold, goldApplied)
 	if consume {
 		consumeOne(item)
 	}

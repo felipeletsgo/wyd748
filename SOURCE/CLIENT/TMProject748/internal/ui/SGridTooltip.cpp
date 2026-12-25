@@ -18,6 +18,7 @@
 #include "SellConfirmationText.h"
 #include "HuntressMerchantQuote.h"
 #include "ServerSaleQuote.h"
+#include "../application/FieldCoinInputPolicy.h"
 #include "SGridSupport.h"
 #include "SkillRequirementPresentation.h"
 #include "ItemHelpText.h"
@@ -64,10 +65,8 @@ void FormatShopPrice(const TMFieldScene& scene, const SGridControlItem& item,
 		return;
 	}
 	const auto* price = merchant_quote::Total(scene.m_shopQuote, slot, scene.m_shopPrices);
-	if (price && *price <= 0x7fffffffu)
-		sprintf_s(text, g_pMessageStringTable[57], static_cast<int>(*price));
-	else if (price)
-		sprintf_s(text, "%u", *price);
+	if (price)
+		coin_input::FormatGold(text, g_pMessageStringTable[57], *price);
 	else
 		text[0] = '\0';
 }
@@ -1025,9 +1024,9 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 		const bool hellStore = scene && scene->m_pHellgateStore && scene->m_pHellgateStore->IsVisible();
 		const auto shop = scene ? (hellStore ? scene->m_pGridHellStore : scene->m_pGridShop) : nullptr;
 		const unsigned int merchantID = shop ? shop->m_dwMerchantID : 0;
-		const int nPrice = hellStore && !merchantID ? -1 : WYD748_MerchantSalePrice(scene, *pItem->m_pItem, merchantID);
+		const long long nPrice = hellStore && !merchantID ? -1 : WYD748_MerchantSalePrice(scene, *pItem->m_pItem, merchantID);
 		char szText[128]{};
-		if (nPrice >= 0) sprintf(szText, g_pMessageStringTable[58], nPrice);
+		if (nPrice >= 0) coin_input::FormatGold(szText, g_pMessageStringTable[58], static_cast<unsigned int>(nPrice));
 		else if (!hellStore) strcpy_s(szText, "--");
 		pParamText->SetText(szText, 0);
 	}

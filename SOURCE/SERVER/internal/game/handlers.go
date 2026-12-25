@@ -1098,21 +1098,16 @@ func (w *World) onCargoGold(s *net.Session, pkt []byte, deposit bool) {
 		}
 		return
 	}
+	oldGold, oldCargo := p.Char.Gold, p.Account.CargoGold
 	if deposit {
-		p.Char.Gold -= amount
-		p.Account.CargoGold += amount
+		p.Char.Gold = goldAfterCost(p.Char.Gold, amount)
+		p.Account.CargoGold = goldAfterCredit(p.Account.CargoGold, amount)
 	} else {
-		p.Account.CargoGold -= amount
-		p.Char.Gold += amount
+		p.Account.CargoGold = goldAfterCost(p.Account.CargoGold, amount)
+		p.Char.Gold = goldAfterCredit(p.Char.Gold, amount)
 	}
 	if err := w.saveAccount(p.Account); err != nil {
-		if deposit {
-			p.Char.Gold += amount
-			p.Account.CargoGold -= amount
-		} else {
-			p.Account.CargoGold += amount
-			p.Char.Gold -= amount
-		}
+		p.Char.Gold, p.Account.CargoGold = oldGold, oldCargo
 		log.Printf("[#%d] save Cargo transfer: %v", s.ID, err)
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Transfer_Was_Not_Applied")))
 		return
@@ -1374,13 +1369,13 @@ func (w *World) onQuotedBuy(s *net.Session, pkt []byte) {
 		}
 		return
 	}
-	def, exists := w.items[it.Index]
+	_, exists := w.items[it.Index]
 	if !exists {
 		log.Printf("[#%d] purchase rejected: item %d absent from the server catalog", s.ID, it.Index)
 		s.Send(wire.MessagePanel(w.msg("_WG_Item_Unavailable_Server")))
 		return
 	}
-	basePrice := passiveMerchantPurchasePrice(p.Char, uint64(def.Price))
+	basePrice := w.merchantPurchasePrice(p.Char, it)
 	totalPrice, treasury, city, _ := w.cityPriceForNPC(m, basePrice)
 	if !p.shopQuote.accepts(pkt, index, it, totalPrice) {
 		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Shop_Item_No_Longer_Available")))
@@ -1536,39 +1531,40 @@ func (w *World) onBuyToto(s *net.Session, pkt []byte) {
 		s.ID, match, scoreA, scoreB, totalPrice, basePrice, dst)
 }
 
+// isScrollOrPotion lists the goods that the owner excludes from resale and from
+// the price for each unit. It includes healing kits and transformation letters.
+func isScrollOrPotion(itemID int) bool {
+	switch itemID {
+	case 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 415, 416,
+		428, 429, 430, 431, 432, 433, 434, 435, 446, 499, 500, 600, 646, 647,
+		680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 699, 776,
+		777, 778, 779, 780, 781, 782, 783, 784, 785, 787, 1764, 1765, 3150, 3151,
+		3152, 3153, 3154, 3173, 3174, 3175, 3176, 3177, 3178, 3179, 3180, 3181, 3182, 3183,
+		3184, 3185, 3186, 3187, 3188, 3189, 3190, 3310, 3311, 3312, 3313, 3315, 3316, 3317,
+		3319, 3320, 3321, 3322, 3323, 3332, 3333, 3334, 3335, 3343, 3344, 3345, 3346, 3347,
+		3348, 3349, 3350, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 3361, 3362, 3363, 3364,
+		3365, 3366, 3378, 3418, 3419, 3420, 3421, 3422, 3423, 3424, 3425, 3429, 3430, 3431,
+		3432, 3433, 3434, 3435, 3436, 3437, 4097, 4127:
+		return true
+	}
+	return false
+}
+
+// zeroResaleMerchantPrice holds every resale exclusion. Each other stackable
+// item sells for its unit price multiplied by its amount.
 func zeroResaleMerchantPrice(itemID int, price uint64) uint64 {
 	switch itemID {
-	case 411, 412, 413, 414, 416, 428, 429, 430, 431, 432:
+	// The recruit quests give 100 units of 4016 to each new character.
+	case 4016:
 		return 0
-	case 433, 434, 435, 496, 497, 498, 499, 500, 646, 647:
+	// Unstackable goods whose shop amount has no unit price.
+	case 414, 3022, 3448, model.SapphirePack, 4144, 4148:
 		return 0
-	case 680, 681, 682, 683, 684, 685, 686, 687, 688, 689:
-		return 0
-	case 690, 691, 699, 776, 787, 1728, 1739, 1764, 2390, 2391:
-		return 0
-	case 2392, 2393, 2394, 2395, 2397, 2398, 2399, 2400, 2402, 2403:
-		return 0
-	case 2404, 2405, 2406, 2408, 2409, 2410, 2411, 2412, 2413, 2414:
-		return 0
-	case 2415, 2416, 2420, 2421, 2422, 2423, 2424, 2425, 2426, 2427:
-		return 0
-	case 2428, 2429, 2430, 2431, 2432, 2433, 2434, 2435, 2436, 2437:
-		return 0
-	case 2438, 3022, 3207, 3314, 3322, 3323, 3340, 3341, 3342, 3368:
-		return 0
-	case 3369, 3370, 3371, 3372, 3373, 3374, 3375, 3376, 3377, 3379:
-		return 0
-	case 3380, 3383, 3384, 3385, 3429, 3430, 3431, 3432, 3433, 3434:
-		return 0
-	case 3435, 3436, 3437, 3442, 3445, 3446, 3448, 3454, 4016, 4017:
-		return 0
-	case 4018, 4019, 4020, 4024, 4056, 4057, 4097, 4131, 4144, 4145:
-		return 0
-	case 4148:
-		return 0
-	default:
-		return price
 	}
+	if isScrollOrPotion(itemID) {
+		return 0
+	}
+	return price
 }
 
 // onSellItem: 0x37A. Ordinary sales require the open shop context. The native
@@ -1666,7 +1662,7 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 		s.Send(wire.MessagePanel(w.msg("_WG_Sale_Quote_Changed")))
 		return
 	}
-	// Sale credits must respect the two-billion gold cap like every other
+	// Sale credits must respect the gold limit like every other
 	// server-side gold source.
 	if uint64(p.Char.Gold) > uint64(maxCharacterGold) || netPrice > uint64(maxCharacterGold)-uint64(p.Char.Gold) {
 		s.Send(wire.MessagePanel(w.msg("_NN_Cant_get_more_than_2G")))
@@ -3071,7 +3067,7 @@ func (w *World) onGetItem(s *net.Session, pkt []byte) {
 				}
 				return
 			}
-			p.Char.Gold += value
+			p.Char.Gold = goldAfterCredit(p.Char.Gold, value)
 			if err := w.saveGroundPickup(p, g); err != nil {
 				p.Char.Gold = oldGold
 				log.Printf("[#%d] currency pickup canceled after save failure: %v", s.ID, err)

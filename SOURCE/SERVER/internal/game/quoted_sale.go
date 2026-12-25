@@ -58,7 +58,7 @@ func (w *World) commitBargainSale(p *Player, slot int, price uint64) error {
 		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Bargain_Not_Enough_Mana")))
 		return nil
 	}
-	ch.Inv[slot], ch.Gold = model.Item{}, ch.Gold+uint32(price)
+	ch.Inv[slot], ch.Gold = model.Item{}, goldAfterCredit(ch.Gold, uint32(price))
 	apply := func() {
 		p.Char.Inv[slot], p.Char.Gold = ch.Inv[slot], ch.Gold
 		setPlayerCurMP(p.Char, playerCurMP(ch))

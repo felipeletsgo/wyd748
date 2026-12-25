@@ -20,13 +20,13 @@ namespace gamble_bet
 		return bet >= Minimum && bet <= Maximum && bet % Minimum == 0;
 	}
 
-	constexpr int Adjust(int bet, int step, int balance)
+	constexpr int Adjust(int bet, int step, unsigned int balance)
 	{
 		const int next = bet + step;
 		if (step < 0)
 			return next < Minimum ? Minimum : next;
-		const int affordable = balance / Minimum * Minimum;
-		const int upper = affordable < Maximum ? affordable : Maximum;
+		const int upper = balance < static_cast<unsigned int>(Maximum)
+			? static_cast<int>(balance) / Minimum * Minimum : Maximum;
 		if (upper <= bet)
 			return bet;
 		return next < upper ? next : upper;

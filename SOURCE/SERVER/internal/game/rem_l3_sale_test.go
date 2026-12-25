@@ -13,9 +13,15 @@ import (
 )
 
 func TestRemL3Sale(t *testing.T) {
-	listedIDs := catalogPackIDs(t)
-	if len(listedIDs) != 131 {
-		t.Fatalf("got %d catalog pack IDs", len(listedIDs))
+	var listedIDs []int
+	for id := 1; id <= 6500; id++ {
+		if zeroResaleMerchantPrice(id, 1) == 0 {
+			listedIDs = append(listedIDs, id)
+		}
+	}
+	// 134 scrolls and potions, the recruit reward and six unstackable products.
+	if len(listedIDs) != 141 {
+		t.Fatalf("got %d products without resale", len(listedIDs))
 	}
 	listed := make(map[int]bool, len(listedIDs))
 	for _, id := range listedIDs {
@@ -96,7 +102,26 @@ func TestL6SaleUnitTable(t *testing.T) {
 		fmt.Fprintf(&out, "        return true;\n    default:\n        return false;\n    }\n}\n")
 		t.Log(rule, count)
 	}
-	out.WriteString("}\n")
+	// The catalog price of these products pays more than one unit.
+	out.WriteString("inline int PackUnits(int item)\n{\n    switch (item) {\n")
+	units := map[uint64][]int{}
+	for i := 1; i < 6500; i++ {
+		if n := w.catalogPackUnits(uint16(i)); n > 1 {
+			units[n] = append(units[n], i)
+		}
+	}
+	var sizes []int
+	for n := range units {
+		sizes = append(sizes, int(n))
+	}
+	sort.Ints(sizes)
+	for _, n := range sizes {
+		for _, i := range units[uint64(n)] {
+			fmt.Fprintf(&out, "    case %d:\n", i)
+		}
+		fmt.Fprintf(&out, "        return %d;\n", n)
+	}
+	out.WriteString("    default:\n        return 1;\n    }\n}\n}\n")
 	path := "../../../CLIENT/TMProject748/internal/ui/StackSalePolicy.h"
 	if os.Getenv("WYD_GENERATE_STACK_POLICY") == "1" {
 		if err := os.WriteFile(path, []byte(out.String()), 0644); err != nil {
@@ -118,7 +143,7 @@ func TestL6SaleStackPublication(t *testing.T) {
 			item := model.Item{Index: 419, UID: "sold-stack", Eff: [6]byte{61, 13}}
 			price := uint32(3250)
 			if mode == "pack" {
-				item.Index = 412
+				item.Index = 410
 				price = 0
 			}
 			w.items[item.Index] = model.ItemDef{Index: item.Index, Price: 1000}
@@ -176,11 +201,11 @@ func TestL6ResaleReloadPostgres(t *testing.T) {
 	w.unindexPlayerCharacter(p)
 	p.Char.UID = ""
 	w.items[419] = model.ItemDef{Index: 419, Price: 1004}
-	w.items[412] = model.ItemDef{Index: 412, Price: 1004}
+	w.items[410] = model.ItemDef{Index: 410, Price: 1004}
 	for i, count := range []byte{9, 4, 5, 9} {
 		id := uint16(419)
 		if i == 3 {
-			id = 412
+			id = 410
 		}
 		p.Char.Inv[i] = model.Item{Index: id, Eff: [6]byte{61, count}}
 	}
@@ -242,28 +267,32 @@ func catalogPackIDs(t *testing.T) []int {
 	return ids
 }
 
+// Every NPC pack either has no resale or sells for its share of the price.
 func TestL6FullPackStock(t *testing.T) {
 	ids := catalogPackIDs(t)
-	raw, err := os.ReadFile("../../../CLIENT/TMProject748/internal/ui/StackSalePolicy.h")
-	if err != nil {
-		t.Fatal(err)
-	}
-	header := strings.Split(string(raw), "inline bool UnitStack")[0]
-	if len(ids) != 131 || strings.Count(header, "case ") != len(ids) {
+	if len(ids) != 131 {
 		t.Fatalf("NPC packs %d", len(ids))
 	}
 	catalog, _ := fairyDustCatalog(t)
 	w := &World{items: catalog.Items}
+	priced := 0
 	for _, i := range ids {
-		if !strings.Contains(header, fmt.Sprintf("case %d:", i)) {
-			t.Fatal("missing client exclusion", i)
-		}
 		for _, qty := range []byte{1, 5, 10, 120, 255} {
 			item := model.Item{Index: uint16(i), Eff: [6]byte{61, qty}}
 			base, net, treasury, ok := w.inventorySaleQuote(&model.Char{}, item, 13, true)
-			if !ok || base != 0 || net != 0 || treasury != 0 || zeroResaleMerchantPrice(i, 99) != 0 {
-				t.Fatal(i, qty)
+			unit := uint64(w.items[item.Index].Price) / 4 / w.catalogPackUnits(item.Index)
+			if zeroResaleMerchantPrice(i, 1) == 0 {
+				unit = 0
+			}
+			if !ok || base != unit*uint64(qty) || net > base || treasury > base-net || base*4 > w.shopCatalogPrice(item) {
+				t.Fatal(i, qty, base, net, treasury, unit)
+			}
+			if base > 0 {
+				priced++
 			}
 		}
+	}
+	if priced < 300 {
+		t.Fatalf("priced packs %d", priced)
 	}
 }

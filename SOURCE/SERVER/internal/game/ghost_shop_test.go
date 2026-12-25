@@ -118,7 +118,7 @@ func TestParseAutoTradePriceBoundariesInEveryNativeSlot(t *testing.T) {
 	acc.Cargo[7] = model.Item{Index: 4011, Eff: [6]byte{43, 9}}
 	originalCargo := acc.Cargo
 	for slot := 0; slot < maxGhostShopItems; slot++ {
-		for _, price := range []uint32{0, 1, 1_999_999_999, 2_000_000_000, 2_000_000_001, 0x7fffffff, 0x80000000, 0xffffffff} {
+		for _, price := range []uint32{0, 1, 0x7fffffff, 0x80000000, maxCharacterGold - 1, maxCharacterGold, maxCharacterGold + 1, 0xffffffff} {
 			var items [maxGhostShopItems]model.Item
 			positions := emptyGhostShopPositions()
 			var prices [maxGhostShopItems]uint32

@@ -139,7 +139,7 @@ func (w *World) onInviteGuild(s *net.Session, pkt []byte) {
 		Rank:      rank,
 		JoinedAt:  now.UTC(),
 	})
-	p.Char.Gold -= cost
+	p.Char.Gold = goldAfterCost(p.Char.Gold, cost)
 	target.Char.GuildID, target.Char.GuildRank = guild.ID, rank
 	if err := w.saveGuildState(p.Account, target.Account); err != nil {
 		w.restoreGuilds(guildSnapshot)

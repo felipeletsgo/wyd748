@@ -44,7 +44,7 @@ func callCriticalShop(w *World, p *Player, kind string, packet []byte) {
 }
 
 func configureCriticalShop(w *World, p *Player, shop *Mob, kind string) {
-	w.items = map[uint16]model.ItemDef{400: {Index: 400, Price: 1000}, 4147: {Index: 4147, Price: 3000}}
+	w.items = map[uint16]model.ItemDef{400: {Index: 400, Price: 1000}, 419: {Index: 419, Price: 1000}, 4147: {Index: 4147, Price: 3000}}
 	shop.Def.Score.Merchant = nativeShopMerchant
 	index := uint16(400)
 	if kind == "toto" {
@@ -59,7 +59,7 @@ func configureCriticalShop(w *World, p *Player, shop *Mob, kind string) {
 	p.Char.Inv[0] = model.Item{Index: 200, UID: "unrelated-visible-item"}
 	p.Char.Inv[model.PlayerCarrySlots] = model.Item{Index: 300, UID: "hidden-abi-item"}
 	if kind == "sale" {
-		p.Char.Inv[5] = model.Item{Index: 400, UID: "sold-item", Eff: [6]byte{61, 1}}
+		p.Char.Inv[5] = model.Item{Index: 419, UID: "sold-item", Eff: [6]byte{61, 1}}
 	}
 }
 

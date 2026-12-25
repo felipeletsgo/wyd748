@@ -34,7 +34,7 @@ func (w *World) enterKefraHall(p *Player, portal model.Teleport) {
 		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Not_Enough_Gold_Teleport")))
 		return
 	}
-	ch.Gold -= portal.Price
+	ch.Gold = goldAfterCost(ch.Gold, portal.Price)
 	oldX, oldY := p.X, p.Y
 	publish := func() {
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))

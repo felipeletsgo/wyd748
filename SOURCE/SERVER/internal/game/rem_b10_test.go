@@ -19,7 +19,6 @@ func TestRemB10ValidAdvancedCombineStacks(t *testing.T) {
 	badEffs := [][6]byte{
 		{effectAmount, 1, 0, 0, effectAmount, 1},
 		{0, 0, effectAmount, 0},
-		{0, 0, 0, 0, effectAmount, 2},
 	}
 	for _, mix := range mixtures {
 		var req combineRequest
@@ -31,6 +30,11 @@ func TestRemB10ValidAdvancedCombineStacks(t *testing.T) {
 		}
 		if !validAdvancedCombineStacks(req, mix.artisan) {
 			t.Fatalf("%s mixture %v should be valid", mix.artisan, mix.ids)
+		}
+		stack := req
+		stack.Items[1].Eff = [6]byte{0, 0, 0, 0, effectAmount, 200}
+		if !validAdvancedCombineStacks(stack, mix.artisan) {
+			t.Fatalf("%s mixture %v refused a stack of materials", mix.artisan, mix.ids)
 		}
 		for _, badEff := range badEffs {
 			bad := req
@@ -53,14 +57,10 @@ func TestRemB10ValidAdvancedCombineStacks(t *testing.T) {
 		t.Fatal("Ehre rune recipe with 26x413 should be allowed")
 	}
 	for _, slot := range []int{0, 1} {
-		bad := ehre
-		bad.Items[slot].Eff = [6]byte{effectAmount, 2}
-		before := bad.Items
-		if validAdvancedCombineStacks(bad, "Ehre") {
-			t.Fatalf("Ehre stacked rune in slot %d should fail", slot)
-		}
-		if bad.Items != before {
-			t.Fatalf("Ehre stacked rune rejection mutated slot %d", slot)
+		stack := ehre
+		stack.Items[slot].Eff = [6]byte{effectAmount, 2}
+		if !validAdvancedCombineStacks(stack, "Ehre") {
+			t.Fatalf("Ehre refused a rune stack in slot %d", slot)
 		}
 	}
 }

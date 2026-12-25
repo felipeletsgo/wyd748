@@ -53,7 +53,7 @@ func TestProductionContentHasNoGoldLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	shops, offers, drops := 0, 0, 0
+	shops, offers, drops, boxes := 0, 0, 0, 0
 	for name := range spawned {
 		npc := templates[name]
 		for _, item := range npc.Carry {
@@ -87,8 +87,18 @@ func TestProductionContentHasNoGoldLoop(t *testing.T) {
 			if lowest := uint32(uint64(price) * 74 / 100); gold > lowest {
 				t.Errorf("%s sells item %d from %d gold and its use gives %d", name, item.Index, lowest, gold)
 			}
+			// The Bargain skill sells a box reward for 31.5 percent at most.
+			if rule, _, ok := rules.Rule(item.Index); ok {
+				for _, reward := range rule.RewardItems {
+					boxes++
+					if best := uint64(catalog.Items[reward].Price) * 315 / 1000; best > uint64(price)*74/100 {
+						t.Errorf("%s sells box %d for %d gold and its item %d sells for %d", name, item.Index, price, reward, best)
+					}
+				}
+			}
 		}
 	}
+	t.Logf("shops=%d offers=%d drops=%d box rewards=%d", shops, offers, drops, boxes)
 	if shops < 20 || offers < 200 || drops < 1000 {
 		t.Fatalf("the test read too little content: shops=%d offers=%d drops=%d", shops, offers, drops)
 	}

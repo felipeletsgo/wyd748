@@ -298,7 +298,8 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
 - `TestProductionContentHasNoGoldLoop` reads the shops and drops of all production generators.
   It rejects Eye Wax and any offer whose use gives more gold than its lowest price. It passed for 384 offers.
 - Hell store items resell for less than 1% of their price.
-- The review of direct gold additions found the two billion limit before each one. No correction was necessary.
+- The review of direct gold additions found the gold limit before each one. No correction was necessary.
+  On 2026-12-25 the limit became [four billion](client/inventory-stack-and-cp-contract.md#gold-limit), and checked functions replaced the direct operations.
 
 Add one family at a time. Review each operation in both persistence outcomes.
 

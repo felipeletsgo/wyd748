@@ -685,7 +685,7 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 	}
 	images := criticalPreimages(p)
 	previous := p.Char.Inv[slot]
-	p.Char.Inv[slot] = model.Item{}
+	consumeOne(&p.Char.Inv[slot])
 	failed := func() {
 		if !s.IsClosed() {
 			s.Send(wire.MessagePanel(w.msg("_WG_Failed_Consume_Shout_No_Announcement_Was")))

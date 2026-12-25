@@ -15,9 +15,10 @@ import (
 
 func officialCrystalIngredients(p *Player) {
 	for i := 0; i < 7; i++ {
-		p.Char.Inv[i] = circleTestItem(uint16(421+i), 3)
+		p.Char.Inv[i] = circleTestItem(uint16(421+i), 1)
 	}
-	p.Char.Inv[7] = circleTestItem(421, 1) // All visible crystal slots are consumed.
+	p.Char.Inv[0] = circleTestItem(421, 3) // One exchange spends one unit.
+	p.Char.Inv[7] = circleTestItem(421, 1) // A second slot of the same crystal is kept.
 	p.Char.Inv[60] = circleTestItem(421, 10)
 }
 
@@ -121,10 +122,16 @@ func TestOfficialNPCServicesRouteAndPersist(t *testing.T) {
 					p.Char.Equip[6].ActivatedUnix != before.ActivatedUnix || p.Char.Gold != gold || st.saves != 1 {
 					t.Fatalf("incorrect persisted conversion: item=%+v gold=%d saves=%d", p.Char.Equip[6], p.Char.Gold, st.saves)
 				}
-				for _, item := range p.Char.Inv[:60] {
-					if item.Index >= 421 && item.Index <= 427 {
-						t.Fatal("visible crystal survived conversion")
+				if item := p.Char.Inv[0]; item.Index != 421 || itemStackAmount(item) != 2 {
+					t.Fatalf("crystal stack after conversion: %+v, want two units", item)
+				}
+				for _, item := range p.Char.Inv[1:7] {
+					if item.Index != 0 {
+						t.Fatalf("crystal survived conversion: %+v", item)
 					}
+				}
+				if p.Char.Inv[7].Index != 421 || itemStackAmount(p.Char.Inv[7]) != 1 {
+					t.Fatal("the second slot of a crystal was consumed")
 				}
 				if p.Char.Inv[60].Index != 421 || itemStackAmount(p.Char.Inv[60]) != 10 {
 					t.Fatal("hidden inventory was consumed")

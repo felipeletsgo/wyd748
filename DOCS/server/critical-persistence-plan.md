@@ -323,13 +323,10 @@ See the [batch 3 disposition](../bug-register.md#batch-3-local-review) for evide
 - Scope visit termination and owner stop to [shop control v1](../wire-opcode-catalog.md#ghost-shop-control-v1).
   Defer owner stop through the seller write fence. Acknowledge removal after settlement.
 - Freeze the shop honor cutoff on close. Retry rejected writes without adding new intervals.
-- Set resale to zero for the 131 product IDs in NPC packs, including test shops.
-  The earlier count of 82 omitted 49 products with catalog quantities.
-  Use the prepared stock after applying defaults to check the exclusion list.
-  Apply the rule to every stack size, including one unit. Keep purchase prices unchanged.
-  For other stackable goods, apply the policy, passive bonus and tax per unit before multiplying by the validated quantity.
+- Apply the [purchase and sale price rule](../client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices) to every stack size, including one unit.
+  For stackable goods, divide by the catalog quantity, then apply the policy, passive bonus and tax per unit before multiplying by the validated quantity.
   Use the same scale for the treasury share. Reject a malformed quantity or a balance over the cap.
-  Generate `StackSalePolicy.h` with `WYD_GENERATE_STACK_POLICY=1` and `TestL6SaleUnitTable` after changing stack rules or catalog amounts.
+  Generate `StackSalePolicy.h` with `WYD_GENERATE_STACK_POLICY=1` and `TestL6SaleUnitTable` after changing stack rules, resale exclusions or catalog amounts.
 
 ## Batch 2 persistence contract
 
@@ -876,6 +873,7 @@ Check the 160-second Magic Weapon grant against a copy of the affect bar.
 Keep the current effects and items if the grant fails. Preserve the existing
 potency and duration rules for replacing Magic Weapon.
 
+Spend one unit of each crystal.
 Commit the new weapon, consumed crystals and character sidecar together.
 Store the new absolute expiry and the removal of the prior aura. Send the
 private affect timer after acknowledgement.
@@ -1189,7 +1187,7 @@ requests cannot reroll or move the cooldown.
 Extraction preserves the strict `roll < chance` boundary, target UID/lifecycle,
 damage conversion, whole catalyst consumption, and item-only success/failure
 publication. Alchemy preserves all ten recipes, secondary-skill stack size,
-first ingredient UID, optional ingredient consumption, `roll <= chance`, and
+the UID of an exhausted first ingredient, optional ingredient consumption, `roll <= chance`, and
 the existing item/UpdateEtc/text/result response sequence. Retained recipe inputs
 and trade contexts are checked before applying a committed proposal. Unknown
 outcomes retain reservations and use the existing conservative containment;

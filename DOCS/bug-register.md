@@ -127,8 +127,9 @@ in progress. No publication or restart is authorized by this register.
 | BUG-102 | P2 | A recovery link with an unconfirmed result keeps the open website sessions | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Unconfirmed recovery](#bug-102--unconfirmed-recovery) |
 | BUG-103 | P3 | The email setup can report success when the service refused the settings | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Hidden refusal](#bug-103--hidden-refusal-of-the-email-setup) |
 | BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
-| BUG-105 | P3 | Texts of buttons, titles and lists are off-center or leave their area | Corrected in source on 2026-12-25 for client revision 10. Checks and owner acceptance are in [Off-center interface texts](#bug-105--off-center-interface-texts) |
-| BUG-106 | P2 | The Gold Fairy leaves essences, potions and Repliction drops in separate slots | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. [Gold Fairy grouping](#bug-106--gold-fairy-drops-in-separate-slots) |
+| BUG-105 | P3 | Texts of buttons, titles and lists are off-center or leave their area | Published on 2026-12-25 in patch 48210. Checks and owner acceptance are in [Off-center interface texts](#bug-105--off-center-interface-texts) |
+| BUG-106 | P2 | The Gold Fairy leaves essences, potions and Repliction drops in separate slots | Published on 2026-12-25 in patch 48210 and `AUTOMATED TESTED`. [Gold Fairy grouping](#bug-106--gold-fairy-drops-in-separate-slots) |
+| BUG-107 | P1 | One sapphire pack splits into ten packs that pay 100 sapphires | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not published. [Sapphire pack](#bug-107--one-sapphire-pack-splits-into-ten) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -308,6 +309,19 @@ The setup of 2026-12-24 was correct: the owner received the message.
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The script reads the complete log first. An unreadable log also restores the previous settings.
 
+### BUG-107 — One sapphire pack splits into ten
+
+Found on 2026-12-25 while the [one-unit crafting rule](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities) was under review.
+A sapphire pack (`4131`) pays ten sapphires for each slot, but the stack list accepted its catalog quantity of ten.
+A player could split one pack into ten packs and pay 100 sapphires. A merge of two packs destroyed ten sapphires.
+Release 7.48.210 and earlier versions have this defect. On 2026-12-25 the test server database had no sapphire packs.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The pack is not a stack. The server refuses to split or merge it, and a recipe spends the complete pack. The client opens the split prompt only for items in the stack list.
+The correction needs the server update and client revision 11.
+
+**AUTOMATED TESTED.** Before the correction, `TestSapphirePackIsNeverAStack` changed 10 sapphires into 20 with one split.
+**CLIENT-TESTED.** Pending.
+
 ### BUG-106 — Gold Fairy drops in separate slots
 
 On 2026-12-25 the owner reported separate essences, potions and Grade A items with an active Gold Fairy.
@@ -320,7 +334,7 @@ There were two causes:
 **Correction** (`MODERNIZACAO_COMPATIVEL`, owner decision). The fairy and the manual merge now use one rule.
 The [stack policy](client/inventory-stack-and-cp-contract.md#authoritative-stack-policy) owns the list. One use consumes one unit.
 A new drop joins the first compatible item. Older separate items stay apart until the player drags them together.
-A recipe that needs single gems still refuses a stack. Split it first.
+Patch 48210 recipes that need single gems refuse a stack. The next patch [spends one unit from a stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 Client revision 10 shows the total sale price of the new stacks. The previous client shows the price of one unit.
 In that client, the server refuses a Bargain sale of a stack when the shown price is different.
 
@@ -722,7 +736,8 @@ All three amount positions retained the same powder UID down to one unit.
 | GAME-107, GAME-108, GAME-109 | Apply mount HP and longevity limits. Clear the feeding deadline on injury and starvation. |
 | GAME-56 | Send changed equipment slots to the owner after event, Arcana and SubCelestial settlement. |
 
-ECON-29 uses `EXTENSAO_COORDENADA`. The server and panel enforce
+ECON-29 uses `EXTENSAO_COORDENADA`. It is superseded: since 2026-12-25 a recipe spends one unit from a stack.
+The server and panel enforce
 [fixed composition quantities](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 The Release x86 solution target built locally. A standalone C++ probe passed
 21 assertions. The guide specifies seven powders per clue. Confirm the
@@ -823,7 +838,7 @@ Keep the changes local. The [persistence contract](server/critical-persistence-p
 | ECON-05, ECON-06, GAME-27 | Order deferred decisions by trade identity and check both deadlines | Three Trade tests passed. Check other invitation consumers and replay cost. |
 | ECON-07, ECON-23, GAME-15, PERF-03 | Settle closing honor, check capacity, notify busy buyers and limit sale notices to subscribers | Four Shop tests passed. Verify failed close admission and retry. |
 | ECON-16, GAME-08, ECON-17, GAME-16, GAME-09, PERF-17 | Check live pickup rights, expiry and placement | Two Ground tests passed. ECON-16 uses the owner index. TestL6ProtectedPickupAfterPartyChange passed six race cases. See [restored Water pickup](#restored-water-pickup). Check full cells separately. |
-| ECON-36 | Apply the zero resale rule to 131 pack products. The first 82 excluded catalog defaults. | PostgreSQL credited 2259 for nine units and 1004 plus 1255 for split sales. Win32 checked 3930 pack cases. See the [visual follow-up](#merchant-resale-dialog). |
+| ECON-36 | Superseded on 2026-12-25 by the [price for each unit](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices). Apply the zero resale rule to 131 pack products. The first 82 excluded catalog defaults. | PostgreSQL credited 2259 for nine units and 1004 plus 1255 for split sales. Win32 checked 3930 pack cases. See the [visual follow-up](#merchant-resale-dialog). |
 | ECON-34, GAME-14, ECON-19, ECON-26 | Initially open | See the follow-up below. |
 
 **AUTOMATED TESTED** covers 18 new top-level `TestRemL3` cases with the race detector across local builds.

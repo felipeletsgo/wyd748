@@ -86,13 +86,13 @@ func TestSwapRejectsItemWithWrongNecklacePosition(t *testing.T) {
 
 func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	w, p, st := handlerTestWorld(t)
-	w.items[400] = model.ItemDef{Index: 400, Price: 1000}
+	w.items[419] = model.ItemDef{Index: 419, Price: 1000}
 	shop := &Mob{
 		ID: 1100, X: 2101, Y: 2100,
 		Def: &model.NPCDef{
 			Name: "Merchant", Tipo: model.TipoNPC,
 			Score: &model.Score{Merchant: nativeShopMerchant},
-			Vende: []model.Item{{Index: 400}},
+			Vende: []model.Item{{Index: 419}},
 		},
 	}
 	w.registerMobSpatial(shop)
@@ -109,7 +109,7 @@ func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	binary.LittleEndian.PutUint16(buy[14:16], 0)
 	w.onBuyItem(p.Session, buy)
-	if p.Char.Inv[0].Index != 400 || p.Char.Gold != 4000 || st.saves != 1 {
+	if p.Char.Inv[0].Index != 419 || p.Char.Gold != 4000 || st.saves != 1 {
 		t.Fatalf("incorrect purchase: item=%d gold=%d saves=%d", p.Char.Inv[0].Index, p.Char.Gold, st.saves)
 	}
 
@@ -119,7 +119,7 @@ func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	// item and slot. Rejection preserves the item, gold and persistence.
 	binary.LittleEndian.PutUint16(sell[12:14], shop.ID+1)
 	w.onSellItem(p.Session, sell)
-	if p.Char.Inv[0].Index != 400 || p.Char.Gold != 4000 || st.saves != 1 {
+	if p.Char.Inv[0].Index != 419 || p.Char.Gold != 4000 || st.saves != 1 {
 		t.Fatalf("sale to a different merchant changed state: item=%d gold=%d saves=%d",
 			p.Char.Inv[0].Index, p.Char.Gold, st.saves)
 	}

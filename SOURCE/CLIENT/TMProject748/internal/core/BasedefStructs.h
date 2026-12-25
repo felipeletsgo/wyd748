@@ -70,7 +70,7 @@ struct STRUCT_SELCHAR
 	STRUCT_SCORE Score[4];
 	STRUCT_ITEM Equip[4][MAX_EQUIPITEM];
 	unsigned short Guild[4];
-	int Coin[4];
+	unsigned int Coin[4];
 	long long Exp[4];
 };
 
@@ -82,7 +82,7 @@ struct STRUCT_MOB
 	char Class;
 	char Rsv;
 	unsigned short Quest;
-	int Coin;
+	unsigned int Coin;
 	long long Exp;
 	unsigned short HomeTownX;
 	unsigned short HomeTownY;

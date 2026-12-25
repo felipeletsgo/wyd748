@@ -226,8 +226,8 @@ critical reservation remain silent until its durable completion publishes state.
 Bounded malformed destinations, dead players and empty sources now receive
 their authoritative source slot. Invalid source addresses are never truncated.
 
-Sale tooltips follow current Go payment rules: quarter catalog price, Huntress
-passive, then integer city tax. Dionys crafts items for gold and shows no sale
+Sale tooltips follow current Go payment rules: quarter catalog price for one unit, Huntress
+passive, integer city tax, then the stack amount. Dionys crafts items for gold and shows no sale
 quote. Items 412
 and ability-185 items no longer display unsupported native quote overrides.
 The server retains all permission, persistence, inventory and gold-cap checks.
@@ -3025,9 +3025,9 @@ This is `MODERNIZACAO_COMPATIVEL`, not a new packet or parity claim.
 The price prompt rejects zero before reserving Cargo or populating a listing.
 Previously zero passed local validation, occupied a slot, and caused the server
 to reject publication. The prompt remains open and focused for correction,
-using existing message IDs. `IsValidAutoTradePrice` retains the existing client
-range of 1 through 1,999,999,999; it does not change the server's independently
-validated ceiling of 2,000,000,000. No tax or purchase accounting changed.
+using existing message IDs. `IsValidAutoTradePrice` accepts
+1 through the [gold limit](inventory-stack-and-cp-contract.md#gold-limit), which is also
+the server's independently validated ceiling. No tax or purchase accounting changed.
 
 The title prompt treats `all` as text. Only prompts with a balance source
 interpret the same word as an amount shortcut.

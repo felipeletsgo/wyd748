@@ -70,6 +70,26 @@ A residual origin retains its UID; a fully consumed origin is cleared. A full
 target is acknowledged and resynchronized without swapping or writing. An
 incompatible pair continues through the existing ordinary swap flow.
 
+### Official lists
+
+On 2026-12-25 the list was compared with two official programs. By owner decision, the list then added the 48 official IDs that exist in this catalog.
+It has 249 IDs, and 174 of them are in at least one official list.
+`STATICALLY VERIFIED`; no official program ran.
+
+| Source | Eligible items | Limit |
+| --- | --- | --- |
+| BR 7.59 `TMSRVIN.exe` (SHA-256 `27EE313B…`), function `0x4BA420` | `412`, `413`, `415`, `419`, `420`, `2390`–`2419`, `3200`–`3220`, `4049`, `4900`–`4904`, `4906`, `4907` | 120 |
+| KR 7.70+ `WYD.exe` (SHA-256 `71D2E774…`), function `0x57B670` with `ItemList.bin` | 239 catalog IDs, which include potions `400`–`409`, feeds, gems `2441`–`2444` and `697`, and runes `5110`–`5133` | 5, 10, 20, 100 or 120 for each item |
+
+- Neither program lists Repliction `4016`–`4025`, silver coins or medals. Those are project rules.
+- The BR Gold Fairy (`0x507C60`) groups only `412` and `413`. It can sell other drops automatically. This project does not copy that sale.
+- The KR client contains its function but does not call it. The KR server is not available, so its use there is not proven.
+- The 7.48 client has no eligibility list.
+- The added IDs are `410`, `473`, `699`, `3210`–`3220`, `3324`, `3325`, `3330`, `4139`, `4141`, `4900`–`4904` and `5110`–`5133`.
+- The sapphire pack `4131` is not a stack. See [BUG-107](../bug-register.md#bug-107--one-sapphire-pack-splits-into-ten).
+- `4082` and `4083` stay apart. The same numbers are different items in the KR catalog.
+- The limit of 255 is a project rule.
+
 The S2 coordinator receives a detached account proposal and reserves the
 account/participants. Repeated requests while pending or ready-but-unacknowledged
 cannot submit or publish another mutation. Trade cancellation uses the existing
@@ -84,17 +104,95 @@ the reservation, and resynchronizes both cells. Unknown outcomes retain failure
 containment and never acknowledge, replay, or roll back a potentially committed
 merge.
 
+## Direct use quantities
+
+One use of a stacked item spends one unit. The rest keeps its slot, UID and effects.
+
+- This rule covers food, feed, essences, potions, bars, scrolls, powders, Repliction, fireworks and entry tickets.
+- The client changes no amount. It shows the amount that the server sends after the write.
+- War medals `4051`–`4055`, lottery tickets and treasure boxes have no use, and no recipe consumes them.
+- `499`, `500` and feeds `2431`–`2435`, `3379` and `3380` have no effect in the catalog. The server refuses them and spends nothing.
+
+`TestEachUseSpendsOneUnitOfAStack` uses the other 151 stackable items in both save paths.
+`TestEntryTicketSpendsOneUnitOfAStack` covers Water and Nightmare tickets.
+
 ## Fixed composition quantities
 
-Local candidate 48207. See [ECON-29](../bug-register.md#economy-review-december-2026).
-The panel checks quantities on confirmation. The server reads the matched
-inventory slots before payment, a random draw or a write. Each fixed input
-must have no quantity effect or one effect 61 with value one. Split stacks
-before confirmation. Seven individual Lac powders make one Clue of Rune.
+By owner decision on 2026-12-25, a crafting NPC spends one unit from each staged slot. It never spends the complete stack.
+Classification: `EXTENSAO_COORDENADA`. Client revision 11 is necessary for stacks in the Odin and Ehre windows.
 
-Ehre accepts at least ten powders in slot 2 with two runes. The server
-debits ten and keeps any excess. Odin treats the Blessed Refinement target
-in slot 2 as equipment. The packet layout and item IDs stay unchanged.
+- One stack fills one recipe slot. A recipe with seven Lac powders needs seven slots, each with at least one powder.
+- The rest of a stack keeps its slot, UID and effects. The server sends the new amount after the write.
+- An item with no quantity effect is one unit. Odin, Ehre and Alchemy refuse amount zero and two quantity effects on one item.
+- A result uses an empty slot. If the recipe leaves no empty slot, the server refuses it before the roll and the cost.
+- Alchemy keeps the UID of an exhausted first ingredient. With a remaining stack, the result receives a new UID.
+- A rejected write keeps every stack.
+
+These inputs are not single units:
+
+| Recipe | Input | Rule |
+| --- | --- | --- |
+| Ehre, Mysterious Stone | `413` in slot 2 | Debit ten powders from one stack and keep the rest |
+| Lindy | two `3448` packages | Spend both complete ten-unit packages |
+| Ehre, purification and Spirit Stone | `3338` or `633` in slot 2 | The item is the target. Refuse a stack |
+| Odin, Blessed Refinement | equipment in slot 2 | The item is the target |
+
+The crystal weapon exchange spends one unit of each crystal `421`–`427`. Before, it removed every visible crystal.
+Shout, Rune Track tickets and powder, Sephira stones and spirits also spend one unit. A sapphire pack is one item with ten sapphires.
+Silver Dragon counts occupied slots of `1721`–`1725`, which are not stackable.
+`TestCraftingSpendsOneUnitFromEachStack` covers every artisan with stacks, in both save paths. Alchemy uses one of its ten recipes.
+On 2026-12-25 the complete Go suite, the PostgreSQL tests of the game package and the client architecture tests passed.
+**CLIENT-TESTED.** Pending. The [earlier rule](../bug-register.md#economy-review-december-2026), ECON-29, refused stacks.
+
+## Purchase and sale prices
+
+By owner decision on 2026-12-25, an NPC price follows the amount in the stack, and scrolls and potions have no resale.
+Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the same sale price.
+
+- The catalog price pays the catalog quantity `EF_AMOUNT`, or one unit without this effect. Five units of feed `2420` cost 3,000 gold.
+- **Purchase:** catalog price × amount ÷ catalog quantity, rounded up. Then apply the skill discount and the city tax.
+- **Sale:** a quarter of the catalog price for one unit, rounded down. Then apply the skill bonus and the city tax, and multiply by the amount.
+- **No resale:** 134 scrolls and potions, which include healing kits, Water, Nessus, hunting and transformation scrolls, and mount potions.
+  The shop slot of these items keeps its catalog price for any amount.
+- Repliction A (`4016`) has no resale, because recruit quest 16 gives 100 units to each new character.
+  With resale, a player could create a character, sell them for 750,000 gold, delete it and repeat.
+- The unstackable `414`, `3022`, `3448`, `4131`, `4144` and `4148` also have no resale.
+- `zeroResaleMerchantPrice` owns the exclusions, and `shopCatalogPrice` owns the purchase price.
+
+| Item | Purchase | Sale without tax or skill |
+| --- | --- | --- |
+| `419`, one scrap | 480,000 | 120,000 |
+| `419`, ten scraps | 4,800,000 | 1,200,000 |
+| `2390`, 120 essences | 1,200,000 | 300,000 |
+| `682`, 120 potions | 12,000 | 0 |
+
+Before this rule, 131 pack products had no resale, because a shop sold a pack of any amount for one catalog price.
+`TestNoShopProductSellsAboveItsPurchasePrice` compares the cheapest purchase with the best sale for 1,751 products in 139 shops.
+It found no product that sells above its purchase price. It does not calculate crafting results.
+An independent code review found no profitable conversion of goods from placed NPCs. No NPC in the public world changed its purchase price.
+The catalog and drop rates predict 7,987 gold for each kill before the change and 7,921 after it, as the average of 526 monster templates.
+
+## Gold limit
+
+By owner decision on 2026-12-25, a character and a Cargo each hold up to 4,000,000,000 gold.
+Classification: `EXTENSAO_COORDENADA`. The client needs revision 11, because older clients read gold as a signed number.
+
+- `model.MaxGoldBalance` owns the server limit, and `field_interaction::kGoldLimit` owns the client limit.
+- Gold is an unsigned 32-bit number on both sides. Packet sizes, offsets and stored data do not change.
+- The type maximum is 4,294,967,295. Do not raise the limit above it without 64-bit packets.
+- A subtraction below zero wraps an unsigned number: 100 − 200 gives 4,294,967,196. Each operation checks the balance first.
+- `goldAfterCost` and `goldAfterCredit` make every change of a server balance. They stop at zero and at the limit, and log an error.
+- `goldReward` returns the part of a reward that fits. Prices, sales and transfers are never partial.
+- `TestGoldChangesUseTheCheckedFunctions` rejects `+=`, `-=` and direct arithmetic on a stored balance in the game package.
+- `coin_input::MoveGold` applies the same limits to the displayed balances. `coin_input::FormatGold` shows amounts above 2,147,483,647.
+- A gamble payout becomes silver bars when the total reaches the limit. One prize and the jackpot keep their own limits.
+- Donate, score and lesson prices keep their separate limits of 2,000,000,000.
+
+**Huntress discount:** the trade skill gives up to 26% on an NPC purchase, and this value does not change.
+The price never goes below the gold that the item gives on use. A silver bar thus costs its full price to every class, and Eye Wax without a catalog price costs 50,000,000.
+`TestPurchaseNeverCostsLessThanItsGold` compares every catalog item with the maximum discount and sale bonus.
+`TestProductionContentHasNoGoldLoop` also compares each box in a real shop with its best reward. No real shop sells a box today.
+The optional test shops give mount boxes without a price. Do not load `NPCGenerTest.txt` in a public channel.
 
 ## Item mouse shortcuts — October 18, 2026
 

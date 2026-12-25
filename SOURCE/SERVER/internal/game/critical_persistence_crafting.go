@@ -77,6 +77,9 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		roll.Success != success || p.Char.Gold < cost {
 		return errors.New("critical composition: invalid prepared result or balance")
 	}
+	if skill && !craftHasRoom(p.Char, req, from, to) {
+		return errors.New("critical composition: no inventory room for the result")
+	}
 	oldInv, oldGold := p.Char.Inv, p.Char.Gold
 	proposed := accountStateSnapshot(p.Account)
 	prepared := &proposed.Chars[p.CharSlot]
@@ -90,15 +93,21 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 	code := uint32(2)
 	if roll.Success {
 		main, donor := int(req.Pos[0]), int(req.Pos[1])
-		prepared.Inv[main] = resultItem
-		changed[main] = struct{}{}
-		if artisan != "Compositor" {
+		if skill {
+			if !w.placeAlchemyResult(prepared, main, resultItem, changed) {
+				return errors.New("critical composition: the result cannot be placed")
+			}
+		} else {
+			prepared.Inv[main] = resultItem
+			changed[main] = struct{}{}
+		}
+		if !skill && artisan != "Compositor" {
 			prepared.Inv[donor] = model.Item{}
 			changed[donor] = struct{}{}
 		}
 		code = 1
 	}
-	prepared.Gold -= cost
+	prepared.Gold = goldAfterCost(prepared.Gold, cost)
 	positions := make([]int, 0, len(changed))
 	for pos := range changed {
 		positions = append(positions, pos)

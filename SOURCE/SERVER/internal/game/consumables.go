@@ -555,7 +555,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			return
 		}
 		if p.Char.Gold > maxCharacterGold || value > maxCharacterGold-p.Char.Gold {
-			// Native behavior does not consume a bar if the total would exceed two billion.
+			// Native behavior does not consume a bar if the total would exceed the gold limit.
 			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 			s.Send(wire.UpdateEtc(p.ID, *p.Char))
 			log.Printf("[#%d] bar item=%d rejected: gold=%d value=%d limit=%d",
@@ -566,8 +566,8 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		if rule.Consume {
 			consumeOne(item)
 		}
-		p.Char.Gold += value
-		// A bar may be worth up to two billion: persist before confirmation to
+		p.Char.Gold = goldAfterCredit(p.Char.Gold, value)
+		// A bar can hold one billion gold: persist before confirmation to
 		// prevent duplication by disconnecting between use and autosave.
 		if err := w.saveAccount(p.Account); err != nil {
 			*item, p.Char.Gold = oldItem, oldGold

@@ -71,7 +71,7 @@ func (w *World) handleMountMasterNPC(s *net.Session, p *Player, m *Mob, clickOk 
 	}
 
 	images := criticalPreimages(p)
-	p.Char.Gold -= price
+	p.Char.Gold = goldAfterCost(p.Char.Gold, price)
 	longevity := mount.MountLongev() - w.intn(3)
 	if longevity > 0 {
 		mount.SetMountLongev(longevity)

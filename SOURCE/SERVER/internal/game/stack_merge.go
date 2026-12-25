@@ -75,7 +75,9 @@ func stackUnitWithAmount(item model.Item) model.Item {
 
 func (w *World) isStackableItem(index uint16) bool {
 	def := w.items[index]
-	if index == 0 || def.Pos != 0 || model.IsMount(index) || model.IsMountEgg(index) {
+	// A sapphire pack pays ten sapphires for each slot, so its catalog quantity
+	// is not a stack: a split would multiply it and a merge would destroy it.
+	if index == 0 || index == model.SapphirePack || def.Pos != 0 || model.IsMount(index) || model.IsMountEgg(index) {
 		return false
 	}
 	// W2PP _MSG_TradingItem lists the legacy IDs. Its broad 5752–6500 range
@@ -84,8 +86,16 @@ func (w *World) isStackableItem(index uint16) bool {
 	case 412, 413, 415, 419, 420, 697, 777, 787, 1774, 3140, 3173, 3182,
 		3326, 3336, 4010, 4011, 4046, 4097, 4140, 4146:
 		return true
+	// The official KR 7.70 client catalog also stacks these IDs.
+	case 410, 473, 699, 3324, 3325, 3330, 4139, 4141:
+		return true
 	// The active NPC shops explicitly sell these IDs in packs.
 	case 3314, 3322, 3323:
+		return true
+	}
+	// Official lists: BR 7.59 stacks lottery tickets and treasure boxes, KR 7.70
+	// stacks runes. Each recipe spends one unit from a staged stack.
+	if index >= 3210 && index <= 3220 || index >= 4900 && index <= 4904 || index >= 5110 && index <= 5133 {
 		return true
 	}
 	// The project also groups basic potions (400-409) and premium Repliction (4021-4025).

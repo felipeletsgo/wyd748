@@ -80,22 +80,38 @@ int RunGridInsertionTests(int& checks)
         "Ctrl-sale and confirmation use the versioned expected-item and price contract");
     struct SaleCase { int item, price, cls; unsigned int learned; int trade, tax; int expected; };
     const SaleCase sales[] = {
-        {400, 20004, 0, 0, 0, 0, 5001},
-        {400, 40004, 0, 0, 0, 0, 10001},
-        {412, 1000000, 0, 0, 0, 0, 0},
+        {419, 20004, 0, 0, 0, 0, 5001},
+        {419, 40004, 0, 0, 0, 0, 10001},
+        {412, 1000000, 0, 0, 0, 0, 250000},
         {419, 1000000, 0, 0, 0, 0, 250000},
-        {412, 1000000, 3, 1u << 9, 255, 10, 0},
+        {412, 1000000, 3, 1u << 9, 255, 10, 283500},
         {419, 1000000, 3, 1u << 9, 255, 10, 283500},
         {693, 10000, 3, 1u << 9, 255, 10, 2250},
-        {400, 4000, 3, 1u << 9, 255, 5, 950},
-        {400, 4004, 3, 1u << 9, 0, 0, 1061},
-        {400, 16777223, 0, 0, 0, 10, 3774875},
-        {400, INT_MAX, 3, 1u << 9, 255, 100, 0},
+        {419, 4000, 3, 1u << 9, 255, 5, 950},
+        {419, 4004, 3, 1u << 9, 0, 0, 1061},
+        {419, 16777223, 0, 0, 0, 10, 3774875},
+        {419, INT_MAX, 3, 1u << 9, 255, 100, 0},
+        {400, 2000, 0, 0, 0, 0, 0},        // potion
+        {3173, 250000, 3, 1u << 9, 255, 0, 0}, // scroll
+        {2390, 10000, 0, 0, 0, 0, 2500},
+        {2420, 3000, 0, 0, 0, 0, 150},     // five units for one price
+        {3368, 12500, 0, 0, 0, 7, 146},    // twenty units
+        {3445, 500000, 3, 1u << 9, 255, 0, 15750},
     };
     for (const auto& sale : sales)
         check(server_sale_quote::Calculate(sale.item, sale.price, sale.cls, sale.learned,
             sale.trade, sale.tax) == sale.expected,
             "sale display matches Go quarter price, passive, tax and special-item policy");
+    struct StackCase { short sIndex; int unit; unsigned char amount; long long total; };
+    for (const auto& stack : {StackCase{419, 120000, 10, 1200000}, StackCase{2390, 2500, 120, 300000},
+        StackCase{2420, 150, 5, 750}, StackCase{400, 0, 120, 0}, StackCase{4131, 0, 10, 0},
+        StackCase{4011, 250000000, 16, 4000000000}, StackCase{4011, 250000000, 17, -1}})
+    {
+        struct { short sIndex; struct { unsigned char cEffect, cValue; } stEffect[3]; }
+            item{stack.sIndex, {{61, stack.amount}, {0, 0}, {0, 0}}};
+        check(server_sale_quote::StackTotal(item, stack.unit) == stack.total,
+            "a stack sells for its unit price multiplied by its amount");
+    }
     check(ReadGridSource("SGridTooltip.cpp").find("WYD748_MerchantSalePrice(") != std::string::npos &&
         source.find("server_sale_quote::Calculate(") != std::string::npos,
         "merchant tooltip uses server policy instead of the historical native quote");

@@ -13,6 +13,7 @@
 #include "SGridSupport.h"
 #include "GridItemPresentation.h"
 #include "ServerSaleQuote.h"
+#include "../application/FieldCoinInputPolicy.h"
 #include "TMHuman.h"
 #include "../app/scenes/InventoryCellSlots.h"
 
@@ -20,7 +21,7 @@
 static_assert(EF_VOLATILE == native_sale_quote::VolatileEffect,
 	"Native sale quote requires ability type 38");
 
-int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID)
+long long WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID)
 {
     if (!scene || !g_pObjectManager || !WYD748_IsValidItemIndex(item.sIndex)) return 0;
     const auto& character = g_pObjectManager->m_stMobData;
@@ -61,9 +62,9 @@ bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     packet.TargetID = static_cast<unsigned short>(merchantID);
     packet.MyType = 1;
     packet.MyPos = static_cast<unsigned short>(slot);
-    const int total = WYD748_MerchantSalePrice(scene, item, merchantID);
+    const long long total = WYD748_MerchantSalePrice(scene, item, merchantID);
     if (total < 0) return false;
-    packet.ExpectedPrice = total;
+    packet.ExpectedPrice = static_cast<unsigned int>(total);
     static_assert(sizeof(STRUCT_ITEM) == sizeof packet.ExpectedItem, "Item fingerprint size");
     memcpy(packet.ExpectedItem, &item, sizeof packet.ExpectedItem);
     return true;
@@ -111,8 +112,7 @@ bool WYD748_CaptureSale(TMFieldScene* scene, char (&price)[128], const STRUCT_IT
 {
     MSG_QuotedSale quote{};
     if (!WYD748_BuildQuotedSale(scene, item, merchantID, place, slot, quote)) return false;
-    if (_snprintf_s(price, sizeof(price), _TRUNCATE,
-        g_pMessageStringTable[58], static_cast<int>(quote.ExpectedPrice)) < 0) return false;
+    if (!coin_input::FormatGold(price, g_pMessageStringTable[58], quote.ExpectedPrice)) return false;
     scene->m_saleConfirmation = quote;
     return true;
 }

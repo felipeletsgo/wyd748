@@ -5,7 +5,7 @@
 #include <memory>
 
 class TMFieldScene;
-int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID);
+long long WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID);
 bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot, MSG_QuotedSale& packet);
 

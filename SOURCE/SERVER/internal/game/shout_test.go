@@ -20,7 +20,7 @@ func TestShoutMuteKeepsItemAndBlocksPublicationUntilExpiry(t *testing.T) {
 	w.clock = clock
 	st := &craftStore{}
 	w.store = st
-	item := model.Item{Index: magicTrumpet}
+	item := model.Item{Index: magicTrumpet, UID: "shout-stack", Eff: [6]byte{effectAmount, 3}}
 	sender.Char.Inv[0] = item
 	w.staffOps.mutes = map[string]time.Time{accountSessionKey(sender.Account.Name): now.Add(time.Minute)}
 
@@ -35,7 +35,8 @@ func TestShoutMuteKeepsItemAndBlocksPublicationUntilExpiry(t *testing.T) {
 	}
 	clock.Advance(time.Minute)
 	w.dispatchChatCommand(sender.Session, sender, "spk", "announcement")
-	if sender.Char.Inv[0].Index != 0 || st.saves != 1 || recipient.Session.QueuedPacketsForTest() != 1 {
+	item.Eff[1] = 2 // One announcement spends one unit of the stack.
+	if sender.Char.Inv[0] != item || st.saves != 1 || recipient.Session.QueuedPacketsForTest() != 1 {
 		t.Fatal("expiry did not restore payment and publication to the existing audience")
 	}
 }

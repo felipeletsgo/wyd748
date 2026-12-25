@@ -778,7 +778,8 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 				if (nInputValue <= 0)
 					sprintf_s(istrMessage, "%s", g_pMessageStringTable[34]);
 				else
-					sprintf_s(istrMessage, g_pMessageStringTable[143], 2000000000);
+					coin_input::FormatGold(istrMessage, g_pMessageStringTable[143],
+						static_cast<unsigned int>(coin_input::kGoldCap));
 
 				m_pMessagePanel->SetMessage(istrMessage, 1000);
 				m_pMessagePanel->SetVisible(1, 1);
@@ -810,7 +811,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 				stWithdraw.Header.Type = MSG_Withdraw_Opcode;
 				stWithdraw.Header.ID = m_pMyHuman->m_dwID;
-				stWithdraw.Parm = static_cast<int>(nInputValue);
+				stWithdraw.Parm = static_cast<int>(static_cast<unsigned int>(nInputValue));
 				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stWithdraw)->Type, reinterpret_cast<char*>(&stWithdraw), sizeof(stWithdraw)});
 			}
 			break;
@@ -820,7 +821,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 				stDeposit.Header.Type = MSG_Deposit_Opcode;
 				stDeposit.Header.ID = m_pMyHuman->m_dwID;
-				stDeposit.Parm = static_cast<int>(nInputValue);
+				stDeposit.Parm = static_cast<int>(static_cast<unsigned int>(nInputValue));
 				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stDeposit)->Type, reinterpret_cast<char*>(&stDeposit), sizeof(stDeposit)});
 			}
 			break;
@@ -846,7 +847,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 				m_dwLastCheckTime = g_pApp->m_pTimerManager->GetServerTime();
 
 				g_pObjectManager->m_stTrade.MyCheck = pMyCheckButton->m_bSelected;
-				g_pObjectManager->m_stTrade.TradeMoney = static_cast<int>(nInputValue);
+				g_pObjectManager->m_stTrade.TradeMoney = static_cast<unsigned int>(nInputValue);
 				g_pObjectManager->m_stTrade.Header.ID = m_pMyHuman->m_dwID;
 				g_pObjectManager->m_stTrade.Header.Type = MSG_Trade_Opcode;
 
@@ -953,11 +954,11 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 							pCargoItem->m_GCObj.dwColor = 0xFFFF0000;
 
 							m_stAutoTrade.CarryPos[j] = m_nLastAutoTradePos;
-							m_stAutoTrade.TradeMoney[j] = static_cast<int>(nInputValue);
+							m_stAutoTrade.TradeMoney[j] = static_cast<unsigned int>(nInputValue);
 
 							memcpy(&m_stAutoTrade.Item[j], &selectedItem, sizeof(STRUCT_ITEM));
 
-							pParent->m_nTradeMoney = static_cast<int>(nInputValue);
+							pParent->m_nTradeMoney = static_cast<unsigned int>(nInputValue);
 							m_nLastAutoTradePos = -1;
 							break;
 						}
@@ -977,7 +978,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 				stPacket.Header.Type = 977;
 				stPacket.Header.ID = m_pMyHuman->m_dwID;
-				stPacket.Parm = static_cast<int>(nInputValue);
+				stPacket.Parm = static_cast<int>(static_cast<unsigned int>(nInputValue));
 				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stPacket)->Type, reinterpret_cast<char*>(&stPacket), sizeof(stPacket)});
 			}
 			break;
@@ -2069,7 +2070,7 @@ ExtractedFlow TMFieldScene::OnGambleButton(unsigned int& idwControlID, int& extr
 	if (pText)
 		pText->SetText(szText, 0);
 
-	sprintf(szText, "%10d", g_pObjectManager->m_stMobData.Coin);
+	sprintf(szText, "%10u", g_pObjectManager->m_stMobData.Coin);
 
 	if (m_pMoney3)
 	{
@@ -2495,7 +2496,7 @@ ExtractedFlow TMFieldScene::OnMoneyButton(int& extractedResult)
 			{ extractedResult = 1; return ExtractedFlow::Return; }
 
 		char amount[24]{};
-		sprintf_s(amount, "%d", g_pObjectManager->m_stTrade.TradeMoney);
+		sprintf_s(amount, "%u", g_pObjectManager->m_stTrade.TradeMoney);
 		static_cast<SEditableText*>(pEdit)->SetText(amount);
 		m_nCoinMsgType = 1;
 		pText->SetText(g_pMessageStringTable[137], 0);
@@ -2724,7 +2725,7 @@ int TMFieldScene::ReceiveRecruitFee(MSG_STANDARD* packet)
     memcpy(&request, bytes + 16, 4);
     memcpy(&fee, bytes + 20, 4);
     if (bytes[12] != 1 || bytes[13] || target != m_recruitTarget || request != m_recruitRequest ||
-        !fee || fee > 2000000000u || m_pPGTOver->m_dwID != target ||
+        !fee || fee > coin_input::kGoldCap || m_pPGTOver->m_dwID != target ||
         strcmp(m_pPGTOver->m_szName, m_recruitName) || m_pPGTOver->m_usGuild)
         return 1;
     m_recruitFee = fee;
@@ -2732,7 +2733,7 @@ int TMFieldScene::ReceiveRecruitFee(MSG_STANDARD* packet)
     char prompt[80]{}, price[64]{};
     sprintf_s(prompt, pt ? "Recrutar %s?" : "Recruit %s?", m_recruitName);
     sprintf_s(price, pt ? "Custo: %u de ouro" : "Cost: %u gold", fee);
-    if (g_pObjectManager->m_stMobData.Coin < static_cast<int>(fee))
+    if (g_pObjectManager->m_stMobData.Coin < fee)
     {
         if (m_pMessagePanel)
         {
@@ -4145,7 +4146,7 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
         auto target = id && g_pObjectManager ? g_pObjectManager->GetHumanByID(id) : nullptr;
         if (!target || !m_pMyHuman || m_pMyHuman->m_cDie || !m_recruitFee || target->m_cDeleted || target->m_dwDelayDel ||
             target->m_usGuild || strcmp(target->m_szName, m_recruitName) ||
-            g_pObjectManager->m_stMobData.Coin < static_cast<int>(m_recruitFee))
+            g_pObjectManager->m_stMobData.Coin < m_recruitFee)
             break;
         MSG_STANDARDPARM2 invite{};
         invite.Header.Type = MSG_InviteGuild_Opcode;

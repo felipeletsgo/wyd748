@@ -11,7 +11,7 @@ func (w *World) queueHellStorePurchase(p *Player, item model.Item, dst int, pric
 	proposed := accountStateSnapshot(p.Account)
 	character := &proposed.Chars[p.CharSlot]
 	character.Inv[dst] = item
-	character.Gold -= uint32(price)
+	character.Gold = goldAfterCost(character.Gold, uint32(price))
 	gold := character.Gold
 	return w.queueCriticalSlotWrite(p, proposed, "Hell Gate store purchase", func() {
 		p.Char.Inv[dst], p.Char.Gold = item, gold

@@ -76,7 +76,7 @@ public:
 	STRUCT_ITEM m_stItemCargo[128];
 	STRUCT_MOB m_stMobData;
 	int m_nFakeExp;
-	int m_nCargoCoin;
+	unsigned int m_nCargoCoin;
 	unsigned int m_dwCharID;
 	MSG_Trade m_stTrade;
 	MSG_CombineItem m_stCombineItem;

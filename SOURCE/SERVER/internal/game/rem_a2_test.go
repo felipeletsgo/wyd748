@@ -96,15 +96,15 @@ func TestRemA2GambleCapacityOracleMatchesDenominationCliffs(t *testing.T) {
 		jackpot   uint32
 		wantExact int // -1 means verify exact equality with oracle only
 	}{
-		{"two-billion-17k-tie-cliff", maxCharacterGold, 17_000, 0, -1},
-		{"intermediate-1000x-beats-jackpot-and-1500x", maxCharacterGold, 1_000_000, 1_800_000_000, 11},
-		{"three-point-nine-billion-peak", maxCharacterGold, 500_000, 1_800_000_000, 12},
-		{"four-billion-cliff-drop", maxCharacterGold, 500_000, 1_851_000_000, 9},
-		{"max-jackpot-ceiling-stake", maxCharacterGold, 491_000, gambleJackpotMax, 9},
-		{"below-2b-exact-minus-one", 1_263_990_999, 491_000, 0, 0},
-		{"at-2b-exact-1500x-boundary", 1_263_991_000, 491_000, 0, 2},
-		{"uncommon-nonround-stake-near-3b", 1_999_123_456, 333_000, 1_000_000_000, -1},
-		{"high-gold-small-stake-high-jackpot", 1_999_999_000, 1_000, gambleJackpotMax, -1},
+		{"limit-17k-tie-cliff", maxCharacterGold, 17_000, 0, -1},
+		{"intermediate-1000x-beats-jackpot-and-1500x", maxCharacterGold, 1_000_000, 1_800_000_000, 13},
+		{"below-six-billion-peak", maxCharacterGold, 500_000, 1_800_000_000, 14},
+		{"six-billion-cliff-drop", maxCharacterGold, 500_000, 1_851_000_000, 11},
+		{"max-jackpot-ceiling-stake", maxCharacterGold, 491_000, gambleJackpotMax, 11},
+		{"below-limit-exact-minus-one", 3_263_990_999, 491_000, 0, 0},
+		{"at-limit-exact-1500x-boundary", 3_263_991_000, 491_000, 0, 4},
+		{"uncommon-nonround-stake-near-limit", 3_999_123_456, 333_000, 1_000_000_000, -1},
+		{"high-gold-small-stake-high-jackpot", 3_999_999_000, 1_000, gambleJackpotMax, -1},
 		{"mid-gold-mid-stake-low-jackpot", 1_512_345_678, 777_000, 444_444_444, -1},
 	}
 
@@ -132,7 +132,7 @@ func TestRemA2GambleCapacityOracleMatchesDenominationCliffs(t *testing.T) {
 	allocsValidate := testing.AllocsPerRun(50, func() {
 		_, sinkOK = validateGambleAdmission(ch, 1, 491_000, gambleJackpotMax)
 	})
-	if allocsSlots != 0 || allocsValidate != 0 || sinkSlots != 11 || !sinkOK {
+	if allocsSlots != 0 || allocsValidate != 0 || sinkSlots != 13 || !sinkOK {
 		t.Fatalf("expected zero allocations on Gamble capacity checks: slotsAllocs=%v validateAllocs=%v slots=%d ok=%t",
 			allocsSlots, allocsValidate, sinkSlots, sinkOK)
 	}
@@ -140,8 +140,8 @@ func TestRemA2GambleCapacityOracleMatchesDenominationCliffs(t *testing.T) {
 
 // TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths verifies ECON-13
 // across both direct and queued paths, both bet kinds, active trades, and a
-// denomination cliff where an intermediate 1000x win requires 11 bars while
-// the larger jackpot win requires only 4 bars.
+// denomination cliff where an intermediate 1000x win requires 13 bars while
+// the larger jackpot win requires only 6 bars.
 func TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths(t *testing.T) {
 	lossStops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(gambleMinBet, r) == 0 })
 	jackpotStops := findGambleStops(t, func(r [5]byte) bool { return r[1] == 14 })
@@ -154,7 +154,7 @@ func TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths(t *testing.T) {
 		cliffBet     = uint32(1_000_000)
 		cliffJackpot = uint32(1_800_000_000)
 		cliffPool    = uint64(500_000)
-		needSlots    = 11
+		needSlots    = 13
 	)
 
 	for _, queued := range []bool{false, true} {
@@ -283,8 +283,8 @@ func TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths(t *testing.T) {
 						count100M++
 					}
 				}
-				if count1B != 2 || count100M != 9 {
-					t.Fatalf("settled 11-bar payout got %d x 1B and %d x 100M, want 2 x 1B and 9 x 100M",
+				if count1B != 4 || count100M != 9 {
+					t.Fatalf("settled 13-bar payout got %d x 1B and %d x 100M, want 4 x 1B and 9 x 100M",
 						count1B, count100M)
 				}
 				assertCriticalPickupPacket(t, p, wire.ResultGamble(

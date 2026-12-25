@@ -182,9 +182,9 @@ func (w *World) craftSefirot(s *net.Session, p *Player, class int) {
 
 	images := criticalPreimages(p)
 	for _, slot := range stones {
-		p.Char.Inv[slot] = model.Item{}
+		consumeOne(&p.Char.Inv[slot])
 	}
-	p.Char.Gold -= sefirotGoldCost
+	p.Char.Gold = goldAfterCost(p.Char.Gold, sefirotGoldCost)
 	target := addToInv(p.Char, sefirot)
 	if target < 0 {
 		w.restoreCriticalPreimages(images)
@@ -235,8 +235,8 @@ func (w *World) craftEternalStone(s *net.Session, p *Player) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Could_Not_Consumed")))
 		return
 	}
-	p.Char.Inv[slot] = model.Item{}
-	p.Char.Inv[slot+1] = model.Item{}
+	consumeOne(&p.Char.Inv[slot])
+	consumeOne(&p.Char.Inv[slot+1])
 	target := addToInv(p.Char, model.Item{Index: eternalStoneItem})
 	if target < 0 {
 		w.restoreCriticalPreimages(images)

@@ -364,18 +364,24 @@ func (e *economySimulation) declare(i int, action string, pkt []byte) {
 	case wire.OpQuotedSellItem:
 		item, paid := wireItem(24), int64(binary.LittleEndian.Uint32(pkt[20:]))
 		units := int64(e.units(item))
-		payable := units
+		payable, pack := units, int64(1)
 		if !e.stackable[item.Index] {
 			payable = 1 // the shop pays a pack of such an item as one unit
+		} else {
+			for _, effect := range e.w.items[item.Index].StaticEffects {
+				if effect.Name == "EF_AMOUNT" && effect.Value > 1 {
+					pack = int64(effect.Value) // the catalog price pays this many units
+				}
+			}
 		}
-		if item.Index == 0 || paid > price(item.Index)*payable/2 {
+		if item.Index == 0 || paid > price(item.Index)*payable/pack/2 {
 			return // a sale must never approach the purchase price
 		}
 		intent.action = "npc sell"
 		intent.results = []economyDelta{{gold: paid, items: map[uint16]int64{item.Index: -units}}}
 		if e.cfg.rewards && paid != 0 {
 			// The city keeps its rate of the sale, and a quarter of that is treasury.
-			base := price(item.Index) / 4
+			base := price(item.Index) / 4 / pack
 			tax := base * int64(cityWarTaxRate) / 100
 			if paid != (base-tax)*payable {
 				return

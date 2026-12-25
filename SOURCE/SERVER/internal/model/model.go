@@ -18,7 +18,7 @@ const (
 	CharacterUIDHexLength = 32
 	MinCP                 = -75
 	MaxCP                 = 75
-	MaxGoldBalance        = uint32(2_000_000_000)
+	MaxGoldBalance        = uint32(4_000_000_000) // The uint32 maximum is 4,294,967,295.
 	// ChaosFormatVersion marks the signed model adopted by the emulator. The
 	// previous format stored CP=75 as "neutral"; the first read without this
 	// mark migrates that value to CP 0 and writes the mark on the next save.

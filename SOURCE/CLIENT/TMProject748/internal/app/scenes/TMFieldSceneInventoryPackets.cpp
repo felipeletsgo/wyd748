@@ -10,6 +10,7 @@
 #include "TMUtil.h"
 #include "WYD748Assets.h"
 #include "FieldSceneInventorySupport.h"
+#include "../../application/FieldCoinInputPolicy.h"
 #include "../../application/FieldInteractionPolicy.h"
 
 	bool WYD748_IsUnsupportedCompatEquipSlot(int slot)
@@ -151,10 +152,10 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 		int coin = (unsigned char)BASE_GetItemAbility(pStructItem, 36) << 8;
 		int tempb = BASE_GetItemAbility(pStructItem, 37);
 
-		g_pObjectManager->m_stMobData.Coin += coin + tempb;
+		coin_input::AddGold(g_pObjectManager->m_stMobData.Coin, static_cast<unsigned int>(coin + tempb));
 
 		char szMoney[64]{};
-		sprintf_s(szMoney, "%10d", g_pObjectManager->m_stMobData.Coin);
+		sprintf_s(szMoney, "%10u", g_pObjectManager->m_stMobData.Coin);
 		if (m_pMoney1)
 		{
 			m_pMoney1->m_cComma = 2;
@@ -557,8 +558,8 @@ int TMFieldScene::OnPacketDeposit(MSG_STANDARD* pStd)
 		return 0;
 	auto pDeposit = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
 
-	g_pObjectManager->m_nCargoCoin += pDeposit->Parm;
-	g_pObjectManager->m_stMobData.Coin -= pDeposit->Parm;
+	coin_input::MoveGold(g_pObjectManager->m_stMobData.Coin, g_pObjectManager->m_nCargoCoin,
+		static_cast<unsigned int>(pDeposit->Parm));
 	UpdateScoreUI();
 	return 1;
 }
@@ -569,8 +570,8 @@ int TMFieldScene::OnPacketWithdraw(MSG_STANDARD* pStd)
 		return 0;
 	auto pWithdraw = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
 
-	g_pObjectManager->m_nCargoCoin -= pWithdraw->Parm;
-	g_pObjectManager->m_stMobData.Coin += pWithdraw->Parm;
+	coin_input::MoveGold(g_pObjectManager->m_nCargoCoin, g_pObjectManager->m_stMobData.Coin,
+		static_cast<unsigned int>(pWithdraw->Parm));
 	UpdateScoreUI();
 	return 1;
 }
