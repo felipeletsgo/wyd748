@@ -9,6 +9,7 @@
 #include "Structures.h"
 #include "Basedef.h"
 #include "FieldCachePolicy.h"
+#include "../../ui/CaptionPlacement.h"
 
 // Defined in ui/controls/SControlBase.h; the RC reader helpers only take it by reference.
 enum class CONTROL_TYPE : int;
@@ -61,6 +62,8 @@ public:
 
     virtual int LoadRC(const char* szFileName);
     virtual int ReadRCBin(char* szBinFileName);
+    // Center resource captions in the window artwork. Call after LoadRC.
+    void PlaceCaptions(const caption_placement::Row* rows, std::size_t count);
     virtual int InitializeScene();
     int OnPacketEvent(unsigned int dwCode, char* pSBuffer) override;
     int OnKeyDownEvent(unsigned int iKeyCode) override;

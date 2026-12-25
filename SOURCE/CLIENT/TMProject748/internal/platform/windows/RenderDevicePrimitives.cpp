@@ -5,6 +5,7 @@
 #include "TextureManager.h"
 #include "MeshManager.h"
 #include "TMFont2.h"
+#include "SingleLineTextLayout.h"
 #include "RenderDevice.h"
 #include "TMGlobal.h"
 #include "TMMesh.h"
@@ -797,10 +798,11 @@ void RenderDevice::RenderGeomControl(GeomControl* ipControl)
 					}
 					else
 					{
-						ipControl->pFont->Render(
-							(int)(float)((float)((float)(ipControl->nWidth - (float)(6 * nLength)) / 2.0f) + ipControl->nPosX),
-							nUp + (int)(float)((float)((float)(ipControl->nHeight - 12.0f) / 2.0f) + ipControl->nPosY),
-							(int)ipControl->eRenderType);
+						const auto origin = font_layout::CenterCaption(
+							{ ipControl->nPosX, ipControl->nPosY, ipControl->nWidth, ipControl->nHeight },
+							ipControl->pFont->GetSingleLineWidth(), static_cast<float>(m_nFontSize));
+						ipControl->pFont->Render(static_cast<int>(std::lround(origin.x)),
+							nUp + static_cast<int>(std::lround(origin.y)), (int)ipControl->eRenderType);
 					}
 				}
 			}

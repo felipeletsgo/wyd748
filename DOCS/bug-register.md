@@ -1,6 +1,6 @@
 # Gameplay bug register
 
-Reviewed on 2026-12-24. This register owns the current status of each `BUG` ID.
+Reviewed on 2026-12-25. This register owns the current status of each `BUG` ID.
 Use [current state](current-state.md) for release identity and launch gates.
 
 ## Queue
@@ -127,6 +127,8 @@ in progress. No publication or restart is authorized by this register.
 | BUG-102 | P2 | A recovery link with an unconfirmed result keeps the open website sessions | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Unconfirmed recovery](#bug-102--unconfirmed-recovery) |
 | BUG-103 | P3 | The email setup can report success when the service refused the settings | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Hidden refusal](#bug-103--hidden-refusal-of-the-email-setup) |
 | BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
+| BUG-105 | P3 | Texts of buttons, titles and lists are off-center or leave their area | Corrected in source on 2026-12-25 for client revision 10. Checks and owner acceptance are in [Off-center interface texts](#bug-105--off-center-interface-texts) |
+| BUG-106 | P2 | The Gold Fairy leaves essences, potions and Repliction drops in separate slots | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. [Gold Fairy grouping](#bug-106--gold-fairy-drops-in-separate-slots) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -305,6 +307,51 @@ The recovery form permits eight simultaneous Turnstile checks, as the sign-in fo
 The setup of 2026-12-24 was correct: the owner received the message.
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The script reads the complete log first. An unreadable log also restores the previous settings.
+
+### BUG-106 — Gold Fairy drops in separate slots
+
+On 2026-12-25 the owner reported separate essences, potions and Grade A items with an active Gold Fairy.
+The server history confirmed it: 40 Grade A items (`4021`), 7 essences (`2390`) and 9 potions (`400`, `405`) arrived one in each slot.
+There were two causes:
+
+- The fairy refused two items without a quantity effect. Mob drops never have that effect, so essences, scraps, gems and Repliction stayed apart.
+- The stack list did not contain basic potions or four of the five premium Repliction grades.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`, owner decision). The fairy and the manual merge now use one rule.
+The [stack policy](client/inventory-stack-and-cp-contract.md#authoritative-stack-policy) owns the list. One use consumes one unit.
+A new drop joins the first compatible item. Older separate items stay apart until the player drags them together.
+A recipe that needs single gems still refuses a stack. Split it first.
+Client revision 10 shows the total sale price of the new stacks. The previous client shows the price of one unit.
+In that client, the server refuses a Bargain sale of a stack when the shown price is different.
+
+**AUTOMATED TESTED.** `TestGoldFairyGroupsUnmarkedMobDrops` failed for the reported items before the correction. It also checks a full inventory and one use.
+
+The economy simulation then gave two results for one seed. The unchanged code did the same with seeds 14 and 17.
+The server selected the next waiting Rune Track award in random order. It now uses a fixed order, and sixteen other runs repeated.
+No award was lost or paid twice.
+On 2026-12-25 `go vet` and every Go package passed: 3,471 game tests passed and 114 were skipped, mainly those that need PostgreSQL.
+**CLIENT-TESTED.** Pending owner acceptance.
+
+### BUG-105 — Off-center interface texts
+
+On 2026-12-25 the owner reported misplaced texts in server selection, character creation, character selection and the Character window.
+An offline drawing of the shipped art and strings at 1024×768 reproduced the four screenshots. It showed three causes:
+
+- A button estimated six pixels for each character. Its constructor also moved the button to compensate for the font.
+- The resources align titles to the left, at positions selected for the original texts.
+- Server selection added offsets in physical pixels, so rows left their art above 800×600.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Buttons use the measured text width and stay at their resource position.
+[CaptionPlacement.h](../SOURCE/CLIENT/TMProject748/internal/ui/CaptionPlacement.h) owns the title rectangles of the three scenes.
+Skill names start at the native inset. Only a longer name uses the space on its left.
+The creation caption is now beside its input box, which replaces the BUG-016 position. The guild value aligns with the other values.
+Some texts were wider than their buttons. The system menu now shows `Servidores` and `Personagens`, and the creation caption shows `Nome`.
+The guild and lottery buttons also have shorter texts.
+
+**AUTOMATED TESTED.** The layout test compares each title with its art box and measures EN and PT names with Windows GDI at four scales.
+Two source checks failed with the earlier button and server scene files. The Release build passed ArchitectureTests, crash capture and the WARP gates.
+The local `WYD.exe` has SHA-256 `C84EC308BB97D1BC68EB294786F440EB6722E182750812A04091A06CE46F9E84`.
+**CLIENT-TESTED.** Pending owner acceptance in EN and PT.
 
 ### BUG-104 — Recovery without a later commit
 
@@ -6786,6 +6833,7 @@ Logs are in `build/temporary/client-build/helper-mounted88-2026-12-02/`.
   `build/temporary/client-build/bug-016-layout.log`.
 - **CLIENT-TESTED.** Pending EN/PT visual and click acceptance in the
   character creation scene.
+- **Superseded.** [BUG-105](#bug-105--off-center-interface-texts) moved the caption beside the box.
 
 ### BUG-001 — Attacker HIT/MISS feedback
 

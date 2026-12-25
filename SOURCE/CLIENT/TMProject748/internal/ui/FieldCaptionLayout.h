@@ -46,8 +46,8 @@ inline Band DrawingBounds(unsigned int parent, unsigned int control,
     const font_layout::Rectangle& text, float controlWidth,
     float leftPadding, float rightPadding, float uiScale)
 {
-    // The kingdom flag ends before x=69. A two-pixel caption inset leaves
-    // complete EN/PT mastery names readable before the value text at x=154.
+    // This two-pixel inset is the minimum for long EN/PT mastery names before
+    // the value text at x=154. SText keeps the native inset for shorter names.
     if (IsValueLabel(parent, control))
         leftPadding = 2.0f * uiScale;
     return {text.x + leftPadding, text.x + controlWidth - rightPadding, false};

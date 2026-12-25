@@ -55,6 +55,42 @@ func TestGoldFairyGroupsSinglePowdersWithoutAmountEffect(t *testing.T) {
 	}
 }
 
+// The owner reported ungrouped essences, potions and Grade A drops with an
+// equipped Gold Fairy. Mob drops carry no quantity effect.
+func TestGoldFairyGroupsUnmarkedMobDrops(t *testing.T) {
+	catalog, volatiles := fairyDustCatalog(t)
+	for _, index := range []uint16{400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 415, 419, 420, 697, 787, 2390, 2408, 2441, 3140,
+		4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025} {
+		for _, fairy := range []uint16{0, goldFairyIndex} {
+			w := fairyTestWorld()
+			for id, def := range catalog.Items {
+				w.items[id] = def
+			}
+			w.volatiles = volatiles
+			w.items[goldFairyIndex] = fairyTestDef(goldFairyIndex, 7)
+			ch := &model.Char{}
+			ch.Equip[fairySlot] = model.Item{Index: fairy}
+			for i := range ch.Inv {
+				ch.Inv[i] = model.Item{Index: 999}
+			}
+			ch.Inv[7] = model.Item{Index: index, UID: "first"}
+			_, second := w.receiveLoot(ch, model.Item{Index: index, UID: "second"}, -1)
+			_, third := w.receiveLoot(ch, model.Item{Index: index, UID: "third"}, -1)
+			grouped := fairy == goldFairyIndex
+			if second != grouped || third != grouped || grouped && (itemStackAmount(ch.Inv[7]) != 3 || ch.Inv[7].UID != "first") ||
+				!grouped && ch.Inv[7] != (model.Item{Index: index, UID: "first"}) {
+				t.Errorf("item %d, fairy %d: got %+v", index, fairy, ch.Inv[7])
+			}
+			if grouped {
+				consumeOne(&ch.Inv[7])
+				if itemStackAmount(ch.Inv[7]) != 2 {
+					t.Errorf("item %d: one use spent more than one unit", index)
+				}
+			}
+		}
+	}
+}
+
 func TestGoldFairyRequiresStackableItemType(t *testing.T) {
 	w := fairyTestWorld()
 	ch := &model.Char{}

@@ -9,6 +9,18 @@ struct Rectangle {
     float x, y, width, height;
 };
 
+struct Point {
+    float x, y;
+};
+
+// Center a caption with its measured width. The font advances one pixel down
+// when it draws, so the returned origin subtracts that pixel.
+inline Point CenterCaption(const Rectangle& bounds, float textWidth, float lineHeight)
+{
+    return {bounds.x + (bounds.width - textWidth) * 0.5f,
+        bounds.y + (bounds.height - lineHeight) * 0.5f - 1.0f};
+}
+
 inline float WithinPanel(const Rectangle& text, float panelWidth, float margin)
 {
     if (text.x < 0.0f || panelWidth <= 0.0f)

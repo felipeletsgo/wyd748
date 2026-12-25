@@ -85,12 +85,13 @@ func (w *World) isStackableItem(index uint16) bool {
 		3326, 3336, 4010, 4011, 4046, 4097, 4140, 4146:
 		return true
 	// The active NPC shops explicitly sell these IDs in packs.
-	case 3314, 3322, 3323, 4024:
+	case 3314, 3322, 3323:
 		return true
 	}
-	return index >= 2390 && index <= 2419 || index >= 2441 && index <= 2444 ||
+	// The project also groups basic potions (400-409) and premium Repliction (4021-4025).
+	return index >= 400 && index <= 409 || index >= 2390 && index <= 2419 || index >= 2441 && index <= 2444 ||
 		index >= 3027 && index <= 3030 || index >= 3200 && index <= 3209 ||
-		index >= 4016 && index <= 4020 || index >= 4026 && index <= 4029 ||
+		index >= 4016 && index <= 4025 || index >= 4026 && index <= 4029 ||
 		index >= 4051 && index <= 4055 || index >= 4117 && index <= 4121 ||
 		index >= 5811 && index <= 5817 || itemAbility(model.Item{}, def, "EF_AMOUNT") > 0
 }

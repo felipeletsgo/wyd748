@@ -42,7 +42,7 @@
 42	Classe
 43	Atributos_Básicos
 44	Dados_do_Personagem
-45	Nome_do_Personagem
+45	Nome
 46	For
 47	Int
 48	Des
@@ -50,8 +50,8 @@
 50	Confirmar
 51	Cancelar
 52	Digite_a_Senha
-53	Trocar_Servidor
-54	Trocar_Personagem
+53	Servidores
+54	Personagens
 55	Sair_do_Jogo
 56	Cancelar
 57	Menu_do_Sistema
@@ -66,11 +66,11 @@
 66	10_:_10
 67	Todos:Todos
 68	Expulsar
-69	Declarar_Guerra
+69	Guerra
 70	Aliado
 71	Convidar
 72	Menu
-73	Membro_da_Guild
+73	Membro
 74	Líder
 75	Líder
 76	Líder
@@ -179,7 +179,7 @@
 179	Você
 180	Vendido_por_5000_Gold
 181	Vendido_por_5000_Gold
-182	Seleção_Automática
+182	Automática
 183	Comprar
 184	Cancelar
 185	Fechar
@@ -201,7 +201,7 @@
 201	Restaurar
 202	0
 203	Selecionar_Canal
-204	Selecionar_Servidor
+204	Servidores
 205	[NONE,NONE]_Local_de_Teleporte
 206	[Nome_da_Área]
 207	Local_da_Área

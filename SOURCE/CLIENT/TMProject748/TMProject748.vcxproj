@@ -379,6 +379,7 @@
     <ClInclude Include="internal\render\world\water\TMFloat.h" />
     <ClInclude Include="internal\platform\windows\TMFont2.h" />
     <ClInclude Include="internal\platform\windows\SingleLineTextLayout.h" />
+    <ClInclude Include="internal\ui\CaptionPlacement.h" />
     <ClInclude Include="internal\ui\FieldCaptionLayout.h" />
     <ClInclude Include="internal\platform\windows\FontGdiResources.h" />
     <ClInclude Include="internal\platform\windows\ResourceTextGdi.h" />

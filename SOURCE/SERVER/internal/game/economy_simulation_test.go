@@ -450,8 +450,9 @@ func (e *economySimulation) seedAccounts(t *testing.T, catalog map[uint16]model.
 			continue
 		}
 		if e.w.isStackableItem(index) {
-			// A recall selects its cell outside the seeded generator.
-			if rule, _, _ := e.w.volatiles.Rule(index); len(stacks) < 2 && rule.Action != "recall" {
+			// A recall selects its cell outside the seeded generator. The minimum
+			// activity was measured with powders, not with basic potions.
+			if rule, _, _ := e.w.volatiles.Rule(index); len(stacks) < 2 && rule.Action != "recall" && rule.Action != "restore" {
 				stacks = append(stacks, index)
 			}
 		} else if index >= 1100 && def.Price > 100 && len(uniques) < 4 {

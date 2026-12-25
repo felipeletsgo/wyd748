@@ -155,7 +155,7 @@ func TestQuotedSaleCommitRejectionRollbackAndReplay(t *testing.T) {
 	for _, name := range []string{"commit", "stale_merchant", "price_changed", "item_changed", "effects_changed", "save_failed"} {
 		t.Run(name, func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
-			item := model.Item{Index: 400, Eff: [6]byte{61, 3}}
+			item := model.Item{Index: 400, Eff: [6]byte{61, 1}}
 			p.Char.Inv[5] = item
 			peer := criticalTinyTradePeer(t, w, p)
 			trade, peerTrade := p.Trade, peer.Trade

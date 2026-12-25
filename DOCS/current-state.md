@@ -53,7 +53,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The locally installed Win32 revision 9 pair matches the published 7.48.209 pair.
+The Win32 revision 9 pair of the published 7.48.209 passed these checks. The local test folder now has the unpublished revision 10.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -71,6 +71,9 @@ access and the Caddy route. Unbound legacy marks require a new upload.
 
 The [economy changes](bug-register.md#economy-review-december-2026) use revision 7
 for patch `48207`. The visual fixes use `0x07480009` in published patch `48209`.
+
+The source has client revision 10 (`0x0748000A`) for the unpublished patch `48210`. It corrects the
+[interface texts](bug-register.md#bug-105--off-center-interface-texts). Publish it before a server that requires revision 10.
 
 The active release includes the [skill mana costs](client/combat-control.md#skill-mana-costs),
 [player visibility correction](bug-register.md#bug-072--player-view-entry),

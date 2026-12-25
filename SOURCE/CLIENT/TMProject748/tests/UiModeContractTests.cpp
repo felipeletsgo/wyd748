@@ -184,6 +184,15 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(editSource, "editable_text_bounds::CopyPrefix(m_strText, istrText", "BASE_UnderBarToSpace(m_strText)") &&
         source_contract::Lacks(editSource, "BASE_UnderBarToSpace(const_cast"),
         "B18#04 both constructors normalize their own copies of the input");
+    const auto captionDraw = source_contract::Method(ReadAppSource("internal/platform/windows/RenderDevicePrimitives.cpp"),
+        "void RenderDevice::RenderGeomControl(GeomControl* ipControl)");
+    check(source_contract::Lacks(buttonCtor, "m_nPosX") && source_contract::Lacks(buttonCtor, "m_nPosY") &&
+        source_contract::Before(captionDraw, "font_layout::CenterCaption(", "ipControl->pFont->GetSingleLineWidth()"),
+        "BUG-105 button captions use the measured width and leave the button at its resource position");
+    const auto serverScene = ReadAppSource("internal/app/scenes/TMSelectServerScene.cpp");
+    check(source_contract::Lacks(serverScene, "m_nPosY += 2") && source_contract::Lacks(serverScene, "m_nPosX += 1") &&
+        source_contract::Before(serverScene, "PlaceCaptions(caption_placement::ServerSelection", "InitializeUI();"),
+        "BUG-105 the server lists use scaled offsets");
     const auto buttonDraw = source_contract::Method(buttonSource,
         "void SButton::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)");
     check(source_contract::Before(mouseButton, "m_bOver = PointInRect(", "m_pAltText->SetVisible(m_bOver || m_cAlwaysAlt != 0)") &&

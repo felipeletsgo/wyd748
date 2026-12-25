@@ -55,6 +55,7 @@ int TMSelectServerScene::InitializeScene()
 	// runtime. SelServerScene.bin is the older wooden skin, not a fallback.
 	if (!LoadRC("UI\\SelServerScene2.txt"))
 		return 0;
+	PlaceCaptions(caption_placement::ServerSelection, std::size(caption_placement::ServerSelection));
 
 	// The 7.48 asset is a fixed binary table; load it once before building the
 	// server-group controls. A text parser must never consume this file.
@@ -110,17 +111,6 @@ int TMSelectServerScene::InitializeScene()
 
 	m_pSelServerText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_SEL_SERVER_TEXT));
 	m_pSelChannelText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_SEL_CHANNEL_TEXT));
-
-	if (m_pSelServerText)
-		m_pSelServerText->m_nPosY += 5.0f;
-
-	if (m_pSelChannelText)
-	{
-		// The 7.48 constructor moves the channel caption right by 8 and down by
-		// 5; applying both offsets to X displaced its label from the panel.
-		m_pSelChannelText->m_nPosX += 8.0f;
-		m_pSelChannelText->m_nPosY += 5.0f;
-	}
 
 	m_pLoginPanelText = static_cast<SText*>(m_pControlContainer->FindControl(T_LOGIN_BOX_TEXT));
 	m_pLoginIDText = static_cast<SText*>(m_pControlContainer->FindControl(T_LOGIN_ID_TEXT));
@@ -937,7 +927,7 @@ void TMSelectServerScene::InitializeUI()
 				else
 					sprintf_s(szStr, g_pMessageStringTable[66], count);
 
-				pGroupItem[i] = new SListBoxItem(szStr, 0xD0FFFFFF, 0.0f, 0.0f, 63.0f, 16.0f, 0, 0x77777777u, 1u, 0);
+				pGroupItem[i] = new SListBoxItem(szStr, 0xD0FFFFFF, 0.0f, 0.0f, 63.0f, 16.0f, 0, 0x77777777u, 1u, SText::TEXT_ALIGN_CENTER);
 				m_pNServerGroupList->AddItem(pGroupItem[i]);
 
 				// The list compacts configured groups into visible rows. Anchor each
@@ -965,10 +955,10 @@ void TMSelectServerScene::InitializeUI()
 	// 7.48 InitializeUI then applies these final offsets after composing the
 	// NewUI frame; omitting them separates text/hit boxes from their row skins.
 	if (m_pNServerGroupList)
-		m_pNServerGroupList->m_nPosY += 22.0f;
+		m_pNServerGroupList->m_nPosY += RenderDevice::UiPx(22.0f);
 	if (m_pNServerList)
 	{
-		m_pNServerList->m_nPosX += 11.0f;
-		m_pNServerList->m_nPosY += 27.0f;
+		m_pNServerList->m_nPosX += RenderDevice::UiPx(11.0f);
+		m_pNServerList->m_nPosY += RenderDevice::UiPx(27.0f);
 	}
 }

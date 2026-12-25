@@ -1751,6 +1751,9 @@
     <ClInclude Include="internal\ui\CapePresentation748.h">
       <Filter>Header Files\Engine\UI</Filter>
     </ClInclude>
+    <ClInclude Include="internal\ui\CaptionPlacement.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
     <ClInclude Include="internal\ui\FieldCaptionLayout.h">
       <Filter>Header Files\Engine\UI</Filter>
     </ClInclude>

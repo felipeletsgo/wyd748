@@ -7,7 +7,7 @@
 namespace client_build {
 constexpr unsigned int Protocol = 748;
 constexpr unsigned int Prefix = 0x07480000;
-constexpr unsigned int Revision = 9;
+constexpr unsigned int Revision = 10;
 static_assert(Prefix != 0 && (Prefix & 0xFFFF) == 0, "client build prefix must occupy the upper word");
 constexpr unsigned int Identity = Prefix | Revision;
 static_assert(Revision <= 0xFFFF, "client build revision must not wrap");

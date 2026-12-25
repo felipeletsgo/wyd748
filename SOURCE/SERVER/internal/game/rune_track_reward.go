@@ -111,7 +111,9 @@ func (w *World) deliverRuneTrackRewards(now time.Time) {
 	if w.shuttingDown {
 		return
 	}
-	for uid, pending := range w.runeTrackRewards {
+	// A fixed order lets the economy simulation repeat a seed.
+	for _, uid := range slices.Sorted(maps.Keys(w.runeTrackRewards)) {
+		pending := w.runeTrackRewards[uid]
 		// Every claim is in one row, so one award is in progress at a time.
 		if w.criticalInstanceRuntimeReserved("") {
 			return

@@ -51,14 +51,6 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 		m_pAltText = altTextOwner.get();
 		m_pAltText->SetVisible(0);
 		m_pAltText->SetAlwaysOnTop(1);
-
-		if (inTextureSetIndex == -1 || inTextureSetIndex == -2)
-		{
-			// Font-size compensation measured at the 800x600 layout, then scaled.
-			m_nPosX = m_nPosX
-				- RenderDevice::UiPx((layoutFontSize - 12.0f) * ((float)strlen(caption) * 0.3f));
-			m_nPosY = m_nPosY - RenderDevice::UiPx((layoutFontSize - 12.0f) * 0.6f);
-		}
 	}
 
 	Update();

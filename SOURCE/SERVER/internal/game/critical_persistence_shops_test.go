@@ -59,7 +59,7 @@ func configureCriticalShop(w *World, p *Player, shop *Mob, kind string) {
 	p.Char.Inv[0] = model.Item{Index: 200, UID: "unrelated-visible-item"}
 	p.Char.Inv[model.PlayerCarrySlots] = model.Item{Index: 300, UID: "hidden-abi-item"}
 	if kind == "sale" {
-		p.Char.Inv[5] = model.Item{Index: 400, UID: "sold-item", Eff: [6]byte{61, 7}}
+		p.Char.Inv[5] = model.Item{Index: 400, UID: "sold-item", Eff: [6]byte{61, 1}}
 	}
 }
 

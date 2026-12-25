@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.209',
-  feedVersion: 48209,
-  publishedAt: '2026-12-22' as string | null,
+  clientVersion: '7.48.210',
+  feedVersion: 48210,
+  publishedAt: '2026-12-25' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48209.zip' },
+  patch: { url: '/patch/patch-48210.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,13 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-25', category: 'Client and server', title: 'Client 7.48.210 — Aligned texts and Gold Fairy grouping', entries: [
+    'Buttons, titles and lists now show centered texts in server selection, character creation, character selection and the game windows.',
+    'With the Gold Fairy equipped, essences, basic potions and other stackable drops group in the inventory.',
+  ], titlePT: 'Cliente 7.48.210 — textos alinhados e agrupamento da Fada Dourada', entriesPT: [
+    'Botões, títulos e listas agora mostram textos centralizados na seleção de servidor, na criação e na seleção de personagem e nas janelas do jogo.',
+    'Com a Fada Dourada equipada, essências, poções básicas e outros drops acumuláveis se agrupam no inventário.',
+  ] },
   { date: '2026-12-22', category: 'Client and server', title: 'Client 7.48.209 — Interface fixes and beta reset', entries: [
     'This beta update fixes the monster counter, the Water exit timer, the Griphon Master panel, the arrival camera, and the guild invitation button.',
     'The beta server started again with an empty database. Register a new account to play.',

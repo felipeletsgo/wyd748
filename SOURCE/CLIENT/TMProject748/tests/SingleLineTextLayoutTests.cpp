@@ -1,10 +1,13 @@
 #include "../internal/platform/windows/SingleLineTextLayout.h"
 #include "../internal/platform/windows/FontGdiResources.h"
 #include "../internal/ui/FieldCaptionLayout.h"
+#include "../internal/ui/CaptionPlacement.h"
 #include <cstdio>
 #include "../internal/platform/windows/ResourceTextGdi.h"
 #include <vector>
 #include <limits>
+#include <algorithm>
+#include <iterator>
 #include <string>
 
 int RunSingleLineTextLayoutTests(int& checks)
@@ -94,15 +97,56 @@ int RunSingleLineTextLayoutTests(int& checks)
     check(!points.centered && points.left == 59 && points.right == 109,
         "skill points keep their own caption/value budget");
 
+    // A caption uses the same free space on both sides of its button.
+    const auto centered = font_layout::CenterCaption({100, 40, 87.5f, 26.25f}, 51, 16);
+    check(centered.x == 118.25f && centered.y == 44.125f, "caption origin uses measured size");
+    check(font_layout::CenterCaption({0, 0, 70, 21}, 94, 13).x == -12, "a wide caption exceeds both sides equally");
+    check(caption_placement::LabelInset(85, 60, 6) == 6 && caption_placement::LabelInset(85, 82, 6) == 3 &&
+        caption_placement::LabelInset(85, 90, 6) == 0, "long labels use the free space on the left");
+
+    // Art boxes measured in the shipped textures, relative to the window.
+    struct ArtBox { const caption_placement::Row* rows; std::size_t count; unsigned int control; float left, right; };
+    using namespace caption_placement;
+    const ArtBox boxes[]{
+        {ServerSelection, std::size(ServerSelection), 5635, 0, 143},
+        {ServerSelection, std::size(ServerSelection), 5636, 143, 299},
+        {CharacterSelection, std::size(CharacterSelection), 5656, 0, 249},
+        {CharacterSelection, std::size(CharacterSelection), 5681, 13, 137},
+        {CharacterSelection, std::size(CharacterSelection), 5683, 151, 240},
+        {CharacterSelection, std::size(CharacterSelection), 5661, 0, 250},
+        {Field, std::size(Field), 5753, 43, 166},
+        {Field, std::size(Field), 5781, 39, 97},
+        {Field, std::size(Field), 5782, 17, 72},
+        {Field, std::size(Field), 5784, 173, 214},
+        {Field, std::size(Field), 5785, 128, 212},
+        {Field, std::size(Field), 5787, 43, 166},
+        {Field, std::size(Field), 5788, 30, 86},
+        {Field, std::size(Field), 6048, 43, 166},
+        {Field, std::size(Field), 6104, 0, 226},
+    };
+    for (const auto& box : boxes) {
+        const auto* row = std::find_if(box.rows, box.rows + box.count,
+            [&](const Row& candidate) { return candidate.control == box.control; });
+        check(row != box.rows + box.count && row->align == Align::Center &&
+            std::abs(row->x + row->width * 0.5f - (box.left + box.right) * 0.5f) <= 0.5f,
+            "a title shares the center of its art box");
+    }
+    // The class name label starts right of the panel border at x=73.
+    check(67 + 2 + LabelInset(85, 73.3f, 6) >= 74, "mastery names start inside their area");
+    const auto* name = std::find_if(std::begin(CharacterSelection), std::end(CharacterSelection),
+        [](const Row& row) { return row.control == 5665; });
+    check(name != std::end(CharacterSelection) && name->y == 330 && name->x + name->width <= 104,
+        "the name caption stays beside its input box");
+
     struct CaptionInput { unsigned int parent, control; float x, y, width, leftPadding, rightPadding; const char* text; };
     // FieldScene2.bin coordinates and the shipped EN/PT locale text. Expected
     // acceptance is complete names, not merely containment of an ellipsis.
     const CaptionInput completeCaptions[]{
-        {513, 5781, 34, 27, 90, 8, 2, "Meus Dados"},
-        {513, 5782, 19, 115, 90, 8, 2, "Meus Dados"},
-        {513, 5783, 16, 290, 90, 8, 2, "Kingdom"},
-        {513, 5784, 169, 115, 56, 8, 2, "Resist."},
-        {513, 5785, 125, 290, 90, 8, 2, "Skill Mastery"},
+        {513, 5781, 28, 25, 80, 2, 2, "Meus Dados"},
+        {513, 5782, 5, 112, 79, 2, 2, "Meus Dados"},
+        {513, 5783, 9, 290, 60, 2, 2, "Kingdom"},
+        {513, 5784, 163, 112, 61, 2, 2, "Resist."},
+        {513, 5785, 120, 288, 100, 2, 2, "Skill Mastery"},
         {513, 5768, 127, 132, 55, 8, 1, "Sagrado"},
         {513, 5769, 127, 148, 55, 8, 1, "Lightning"},
         {513, 5772, 115, 216, 67, 8, 1, "Move Speed"},
@@ -113,11 +157,11 @@ int RunSingleLineTextLayoutTests(int& checks)
         {513, 5778, 67, 341, 87, 8, 1, "Magia Negra"},
         {513, 5779, 67, 357, 87, 8, 1, "Magia Especial"},
         {513, 5779, 67, 357, 87, 8, 1, "Espada Magica"},
-        {1905, 5788, 33, 40, 90, 8, 2, "Magia Branca"},
-        {1905, 5789, 33, 130, 90, 8, 2, "Magia Negra"},
-        {1905, 5790, 33, 220, 90, 8, 2, "Magia Especial"},
-        {1905, 5790, 33, 220, 90, 8, 2, "Special Magic"},
-        {1905, 5788, 33, 40, 90, 8, 2, "Sobreviv\xEAncia"},
+        {1905, 5788, 13, 39, 90, 2, 2, "Magia Branca"},
+        {1905, 5789, 13, 129, 90, 2, 2, "Magia Negra"},
+        {1905, 5790, 13, 219, 90, 2, 2, "Magia Especial"},
+        {1905, 5790, 13, 219, 90, 2, 2, "Special Magic"},
+        {1905, 5788, 13, 39, 90, 2, 2, "Sobreviv\xEAncia"},
         {1889, 6050, 14, 40, 90, 2, 2, "Confian\xE7" "a"},
         {1889, 6052, 14, 220, 90, 2, 2, "Espada M\xE1gica"},
         {1905, 5786, 51, 400, 60, 8, 2, "Pts. Hab."},

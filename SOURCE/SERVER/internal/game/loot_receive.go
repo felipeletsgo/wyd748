@@ -19,18 +19,12 @@ func (w *World) receiveLoot(ch *model.Char, item model.Item, requested int) ([]i
 
 	var staged [model.PlayerCarrySlots]model.Item
 	copy(staged[:], carry)
-	rule, _, hasRule := w.volatiles.Rule(item.Index)
-	// Only powders, eligible quest loot, and catalog packs group without an existing amount.
-	allowsUnmarked := item.Index == 412 || item.Index == 413 || hasRule && rule.Action == "quest_reward" && rule.Consume ||
-		itemAbility(model.Item{}, w.items[item.Index], "EF_AMOUNT") > 0
 	for i := 0; i < model.PlayerCarrySlots && item.Index != 0; i++ {
 		candidate, incoming := staged[i], item
 		if candidate.Index != item.Index {
 			continue
 		}
-		if !allowsUnmarked && itemAmountEffectSlot(item) < 0 && itemAmountEffectSlot(candidate) < 0 {
-			continue
-		}
+		// Mob drops carry no quantity effect. Each unmarked item is one unit.
 		candidate, incoming = stackUnitWithAmount(candidate), stackUnitWithAmount(incoming)
 		target, rest, ok := mergeStackItems(candidate, incoming)
 		if ok {

@@ -70,7 +70,7 @@
 70	Allied
 71	Invite
 72	Menu
-73	Normal_guild_member
+73	Member
 74	Chief¥°master
 75	Chief¥±master
 76	Chief¥²master

@@ -73,6 +73,19 @@ catch (const std::bad_alloc&)
 	return 0;
 }
 
+void TMScene::PlaceCaptions(const caption_placement::Row* rows, std::size_t count)
+{
+	for (const auto* row = rows; m_pControlContainer && row != rows + count; ++row)
+	{
+		auto* control = m_pControlContainer->FindControl(row->control);
+		if (!control || control->m_eCtrlType != CONTROL_TYPE::CTRL_TYPE_TEXT)
+			continue;
+		control->SetPos(RenderDevice::UiPx(row->x), RenderDevice::UiPx(row->y));
+		control->SetSize(RenderDevice::UiPx(row->width), RenderDevice::UiPx(row->height));
+		static_cast<SText*>(control)->m_dwAlignType = static_cast<unsigned int>(row->align);
+	}
+}
+
 int TMScene::ReadRCBin(char* szBinFileName) try
 {
 	if (!szBinFileName || !m_pControlContainer)

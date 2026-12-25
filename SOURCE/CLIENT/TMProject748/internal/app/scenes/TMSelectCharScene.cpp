@@ -85,12 +85,7 @@ int TMSelectCharScene::InitializeScene()
 	// Match the input box in NewCharacter2.wyt.
 	nameEdit->SetPos(RenderDevice::UiPx(104.0f), RenderDevice::UiPx(331.0f));
 	nameEdit->SetSize(RenderDevice::UiPx(116.0f), RenderDevice::UiPx(15.0f));
-	// Give localized captions a full row above the nickname input.
-	if (auto caption = m_pControlContainer->FindControl(TMT_CREATE_NAME_C))
-	{
-		caption->SetPos(RenderDevice::UiPx(21.0f), RenderDevice::UiPx(310.0f));
-		caption->SetSize(RenderDevice::UiPx(210.0f), RenderDevice::UiPx(16.0f));
-	}
+	PlaceCaptions(caption_placement::CharacterSelection, std::size(caption_placement::CharacterSelection));
 
 	g_pDevice->m_dwClearColor = 0x444433;
 	g_pDevice->m_nHeightShift = 0;
@@ -156,9 +151,6 @@ int TMSelectCharScene::InitializeScene()
 
 		m_pSelCharTitle = static_cast<SText*>(m_pControlContainer->FindControl(5656u));
 
-		if (m_pSelCharTitle)
-			m_pSelCharTitle->m_nPosY += 5.0f;
-
 		m_pSp1Caption = static_cast<SText*>(m_pControlContainer->FindControl(5648u));
 
 		m_pSp2Caption = static_cast<SText*>(m_pControlContainer->FindControl(5649u));
@@ -199,7 +191,6 @@ int TMSelectCharScene::InitializeScene()
 		}
 
 		m_pGuildCaption = static_cast<SText*>(m_pControlContainer->FindControl(1312u));
-		m_pGuildCaption->m_dwAlignType = 1;
 
 		auto pCreBG1 = m_pControlContainer->FindControl(1543u);
 		auto pCreBG2 = m_pControlContainer->FindControl(1544u);

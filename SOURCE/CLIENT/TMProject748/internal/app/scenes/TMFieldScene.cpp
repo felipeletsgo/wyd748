@@ -457,6 +457,7 @@ int TMFieldScene::InitializeScene()
 		LOG_WRITELOG("Can't load FieldScene2 resource\r\n");
 		return 0;
 	}
+	PlaceCaptions(caption_placement::Field, std::size(caption_placement::Field));
 	// FieldScene2 is the native 7.48 resource. The later client's HUD path,
 	// which needed controls such as 66817, was removed with those controls:
 	// the world and the character are initialized by the 7.48 path only.

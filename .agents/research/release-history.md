@@ -5,6 +5,12 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48210 — 2026-12-25
+
+The owner authorized the commit, the push, the patch and the update of the test server without a database removal.
+Client revision 10 and patch `48210` correct [off-center interface texts](../../DOCS/bug-register.md#bug-105--off-center-interface-texts) and the Gold Fairy grouping.
+The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
 ### Server release 20ad519ed — 2026-12-25
 
 The owner authorized the commit, the push and the update of the test server without a database removal.

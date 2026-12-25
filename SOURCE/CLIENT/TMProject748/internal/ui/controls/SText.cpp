@@ -9,6 +9,7 @@
 #include "../../application/BoundedText.h"
 #include "../../platform/windows/SingleLineTextLayout.h"
 #include "../FieldCaptionLayout.h"
+#include "../CaptionPlacement.h"
 
 SText::SText(int inTextureSetIndex, const char* istrText, unsigned int idwFontColor, float inX, float inY, float inWidth, float inHeight, int ibBorder, unsigned int idwBorderColor, unsigned int dwType, unsigned int dwAlignType)
 	: SControl(inX, inY, inWidth, inHeight)
@@ -335,6 +336,10 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 			m_GCText.nPosX = ivParentPos.x + band.left + (availableWidth - textWidth) * 0.5f;
 		else if (m_dwAlignType == 2)
 			m_GCText.nPosX = ivParentPos.x + band.right - textWidth;
+		else if (valueLabel)
+			// The band starts at the minimum inset, two pixels inside the rectangle.
+			m_GCText.nPosX = ivParentPos.x + band.left + caption_placement::LabelInset(
+				availableWidth, textWidth, leftPadding - 2.0f * fWidthRatio);
 		else
 			m_GCText.nPosX = ivParentPos.x + band.left;
 	}

@@ -52,12 +52,14 @@ normal Repliction A–E (`4016`–`4020`). The historical `5752`–`6500` range
 contains unrelated items in 7.48. Keep its explicit `5811`–`5817` entries.
 
 The list also accepts catalog items with a positive static `EF_AMOUNT`,
-shop packs `3322`, `3323`, and `4024`, and Gold Fairy quest items `4117`–`4121`.
+shop packs `3322` and `3323`, and Gold Fairy quest items `4117`–`4121`.
+By owner decision, it also accepts basic potions `400`–`409` and premium Repliction `4021`–`4025`.
 Equipment, mounts, and eggs are ineligible. Manual splits, merges and Gold Fairy
 pickup enforce the list. For a split, require a valid stack signature and one
 positive amount on the server item before creating a UID or reserving a write.
-The fairy still requires an amount on one item
-except for powders, eligible quest rewards, and catalog packs.
+The Gold Fairy uses the same list and the same unit rule as a manual merge.
+Mob drops have no quantity effect, and each one is one unit.
+See [BUG-106](../bug-register.md#bug-106--gold-fairy-drops-in-separate-slots).
 
 For eligible Carry and Cargo items, a missing effect 61 represents one unit.
 Reject explicit quantity zero. Require a free effect pair on an unmarked item.

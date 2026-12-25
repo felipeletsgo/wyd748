@@ -143,6 +143,16 @@ inline bool ZeroResale(int item)
 inline bool UnitStack(int item)
 {
     switch (item) {
+    case 400:
+    case 401:
+    case 402:
+    case 403:
+    case 404:
+    case 405:
+    case 406:
+    case 407:
+    case 408:
+    case 409:
     case 411:
     case 412:
     case 413:
@@ -301,7 +311,11 @@ inline bool UnitStack(int item)
     case 4018:
     case 4019:
     case 4020:
+    case 4021:
+    case 4022:
+    case 4023:
     case 4024:
+    case 4025:
     case 4026:
     case 4027:
     case 4028:
