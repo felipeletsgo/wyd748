@@ -109,6 +109,18 @@ func TestSanctionBanDisconnectsAndBlocksLogin(t *testing.T) {
 	}
 }
 
+// The final snapshot includes the player. A later save could replace a pending commit.
+func TestSanctionBanDuringShutdownOnlyClosesSession(t *testing.T) {
+	w, p, base := handlerTestWorld(t)
+	p.Account.Name = "player"
+	w.claimAccountSession(p.Session, p.Account.Name)
+	w.shutdownStarted = true
+	w.applySanctionState("player", store.SanctionState{BanUntil: store.PermanentSanction}, control.SanctionBan)
+	if !p.Session.IsClosed() || base.saves != 0 || w.players[p.Session] != p {
+		t.Fatalf("closed=%t saves=%d", p.Session.IsClosed(), base.saves)
+	}
+}
+
 func TestApplySanctionStateReachesEveryChannel(t *testing.T) {
 	first, firstPlayer, _ := handlerTestWorld(t)
 	second, secondPlayer, _ := handlerTestWorld(t)

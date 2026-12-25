@@ -126,6 +126,20 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		t.Fatalf("invalid profile timestamps or name: %+v", p)
 	}
 	createdAt := p.CreatedAt
+	// The role cannot give an account an earlier time, and with it older orders.
+	if _, err := db.pool.Exec(ctx, `INSERT INTO accounts(name_key,payload,created_at)
+		SELECT 'backdated', payload || '{"name":"Backdated","cargo":[]}' || jsonb_build_object('cargo',
+			(SELECT jsonb_agg(jsonb_build_object('index',0)) FROM generate_series(1,128))), now()-interval '1 year'
+		FROM accounts WHERE name_key='webplayer'`); err != nil {
+		t.Fatal(err)
+	}
+	var recent bool
+	if err := owner.QueryRow(ctx, `SELECT created_at > now()-interval '1 hour' FROM accounts WHERE name_key='backdated'`).Scan(&recent); err != nil || !recent {
+		t.Fatalf("backdated account recent=%t err=%v", recent, err)
+	}
+	if _, err := owner.Exec(ctx, `DELETE FROM accounts WHERE name_key='backdated'`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Profile(ctx, "MissingPlayer"); err == nil {
 		t.Fatal("missing account produced a profile")
 	}

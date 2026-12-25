@@ -7,6 +7,7 @@ import (
 	"log"
 	"time"
 
+	"wydgo/internal/control"
 	"wydgo/internal/model"
 	"wydgo/internal/net"
 	"wydgo/internal/store"
@@ -338,6 +339,30 @@ func (w *World) sendDonateReversal(p *Player, amount int64) {
 	}
 }
 
+// refreshReversalBan applies the ban that the payment database wrote with a
+// refund or dispute (payment-privileges.sql). Login reads the same record, so
+// a failed refresh only delays the disconnection. The other channels also get
+// the change, because a login there can already be past its ban check.
+func (w *World) refreshReversalBan(account string) {
+	backend, ok := w.sanctionBackend()
+	if !ok {
+		return
+	}
+	w.outbox.publish(outboxSanction, outboxPayload{Account: account, Notify: control.SanctionBan})
+	go func() {
+		for wait := time.Second; wait < 10*time.Minute; wait *= 2 {
+			ctx, cancel := context.WithTimeout(context.Background(), premiumPollTimeout)
+			live := w.pushSanctionState(ctx, backend, account, control.SanctionBan)
+			cancel()
+			if live != "pending" {
+				return
+			}
+			time.Sleep(wait)
+		}
+		log.Printf("donate reversal for %q: the ban was not refreshed; it applies at the next login", account)
+	}()
+}
+
 // tickPremium starts a background poll of the catalog and of pending credits
 // for accounts in the world. Database I/O never runs on the World goroutine.
 func (w *World) tickPremium(now time.Time) {
@@ -437,14 +462,17 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		var ids []int64
 		var ledger []store.DonateLedgerEntry
 		var received, reversed int64
+		var refresh bool
 		for _, credit := range pending {
 			rows, ok := store.ApplyDonate(proposed, credit.Amount, store.DonateLedgerEntry{
 				Kind: store.DonateKindCredit, CreditID: credit.ID, Character: p.Char.Name})
 			if !ok {
 				log.Printf("donate credit %d for %q exceeds the balance cap; left pending", credit.ID, key)
+				refresh = refresh || credit.Amount < 0
 				continue
 			}
 			received += max(credit.Amount, 0)
+			refresh = refresh || credit.Amount < 0
 			for _, row := range rows {
 				if row.Kind == store.DonateKindReversal {
 					reversed -= row.Delta
@@ -454,6 +482,9 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 			ledger = append(ledger, rows...)
 		}
 		if len(ids) == 0 {
+			if refresh {
+				w.refreshReversalBan(key)
+			}
 			continue
 		}
 		balance, debt := proposed.Donate, proposed.DonateDebt
@@ -485,6 +516,9 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 			}
 			log.Printf("[#%d] donate credits %v applied to %q: +%d reversed=%d balance=%d debt=%d",
 				p.Session.ID, ids, key, received, reversed, balance, debt)
+			if refresh {
+				w.refreshReversalBan(key)
+			}
 			return nil
 		}, nil, func(criticalPersistenceResult) error {
 			release()

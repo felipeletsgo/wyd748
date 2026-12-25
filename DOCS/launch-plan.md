@@ -91,7 +91,7 @@ Two agents may prepare LP-03 and LP-04 together only with separate file lists.
 | ID | Decision | Needed by |
 | --- | --- | --- |
 | D1 | Decided on 2026-12-23: optional email at registration, without confirmation, for a recovery link. The sender uses the owner's domain through Resend, as in another project of the owner. Completed on 2026-12-24. | LP-07 recovery |
-| D2 | Provider selected on 2026-12-22: Stripe. The account has cards and Pix enabled. The owner approved [three packages](protocol/donate-payments.md#configuration) on 2026-12-24. Still required: written confirmation that Stripe accepts this private server, and a review of legal and tax duties. | LP-08 |
+| D2 | Provider selected on 2026-12-22: Stripe. The account has cards and Pix enabled, but donations use only Pix since 2026-12-25. The owner approved [three packages](protocol/donate-payments.md#configuration) on 2026-12-24. Still required: written confirmation that Stripe accepts this private server and [donations with a reward](protocol/donate-payments.md#purpose), and a review of legal and tax duties. | LP-08 |
 | D3 | Select the VPS plan and approve its cost and migration. | LP-10 |
 | D4 | Decided on 2026-12-23: ntfy on the phone of the owner. | LP-05 |
 | D5 | Decide whether purchased items stay tradeable. Trading makes chargeback fraud easier. | LP-08 |
@@ -110,7 +110,7 @@ Use these rules to prevent partial commits and lost edits.
 4. Reserve shared files for one agent at a time:
    `postgres_schema.sql`, `postgres_schema_contract.go`, `handlers.go`, `world.go`, `ci.yml`, `go.mod`,
    `player-privileges.sql`, `wyd-site.caddy`, `compose.yaml`, the locale files and this plan.
-5. Allocate schema versions in merge order. The active server and the source use 27. The next change takes 28.
+5. Allocate schema versions in merge order. The active server and the source use 28. The next change takes 29.
    Add the upgrade to `postgresSchemaUpgrades` in the same change. A test fails when a version has no upgrade.
 6. Run heavy tests from one agent at a time. Set `GOMEMLIMIT` and use `-p 2` on the development PC.
 7. Use the lane agent for implementation and a different agent for review.
@@ -474,7 +474,7 @@ The API log shows `outcome=sent` and `outcome=changed`. Recovery by email is acc
 
 ### LP-08 — Automatic payments
 
-**Status, 2026-12-23.** The service, page, reversals and deployment files are in source with schema version 26.
+**Status, 2026-12-23.** The service, page, reversals and deployment files are in source since schema version 26.
 They are `AUTOMATED TESTED` with a simulated provider and PostgreSQL 16. The service is off by default.
 The [payment contract](protocol/donate-payments.md) owns the behavior. The [shop contract](protocol/premium-shop.md#state) owns the balance.
 
@@ -489,7 +489,8 @@ The [payment contract](protocol/donate-payments.md) owns the behavior. The [shop
 
 - The [restricted business list](https://stripe.com/legal/restricted-businesses) includes products that infringe the intellectual property of others.
   It also includes in-game currency, except when the seller operates the virtual world.
-  Describe the private server accurately when requesting approval.
+  Reviewed again on 2026-12-24: it also includes a business that offers a reward in return for a donation.
+  Describe the private server and the donations accurately when requesting approval.
 - [Pix](https://docs.stripe.com/payments/pix) accepts refunds for 90 days and has a dispute process. Confirm that the account can use it.
 - [Webhooks](https://docs.stripe.com/webhooks) can arrive repeated or out of order. Live delivery retries for up to three days.
   Signature verification requires the unchanged request body.

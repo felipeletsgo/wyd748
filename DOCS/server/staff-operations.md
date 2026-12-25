@@ -112,6 +112,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 - Stored in PostgreSQL table `account_sanctions` (schema v9). Rows are an
   append-only history: revocation stamps `revoked_at`/`revoked_by`, expiry is
   computed from `expires_at`. Duration is 1 minute to 1 year, or permanent.
+- A refunded or disputed donation also writes a permanent ban. See [the rule](../protocol/donate-payments.md#ban-after-a-reversal).
 - `requestId` makes a retry idempotent. A different body under the same ID is
   `operation_conflict`.
 - The row is written before any live effect. The World then receives the

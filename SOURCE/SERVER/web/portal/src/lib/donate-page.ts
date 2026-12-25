@@ -8,14 +8,14 @@ type Shop = { test: boolean; currency: string; packages: Package[] };
 type Order = Package & { state: string; reversedDonate: number; currency: string; checkoutUrl: string; createdAt: string };
 
 const states: Record<string, { label: string; message: string }> = {
-  requested: { label: t("Preparing"), message: t("Your order is being prepared.") },
+  requested: { label: t("Preparing"), message: t("Your donation is being prepared.") },
   open: { label: t("Waiting for payment"), message: t("The payment is not confirmed yet. This page checks again automatically.") },
-  paid: { label: t("Paid"), message: t("Payment confirmed. The Donate arrives when your character is in the game.") },
-  expired: { label: t("Expired"), message: t("This order ended without a payment. Start a new order to try again.") },
-  failed: { label: t("Failed"), message: t("This order was refused. Start a new order to try again.") },
-  review: { label: t("In review"), message: t("This order needs a review. Contact the staff.") },
+  paid: { label: t("Paid"), message: t("Payment confirmed. Thank you for your support! The Donate arrives when your character is in the game.") },
+  expired: { label: t("Expired"), message: t("This donation ended without a payment. Start a new donation to try again.") },
+  failed: { label: t("Failed"), message: t("This donation was refused. Start a new donation to try again.") },
+  review: { label: t("In review"), message: t("This donation needs a review. Contact the staff.") },
 };
-const unknown = { label: t("Unknown"), message: t("The state of this order is unknown. Contact the staff.") };
+const unknown = { label: t("Unknown"), message: t("The state of this donation is unknown. Contact the staff.") };
 const orderState = (order: Order) => Object.hasOwn(states, order.state) ? states[order.state] : unknown;
 const pending = (order: Order) => order.state === 'requested' || order.state === 'open';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -90,8 +90,8 @@ export async function mountDonate(root: HTMLElement) {
     find('packages').replaceChildren(...(shop?.packages ?? []).map(item => {
       if (!session) return row(quantity(item.donate), price(item.amount, shop!.currency), '');
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'button'; button.textContent = t("Buy");
-      button.setAttribute('aria-label', t("Buy {amount} Donate", { amount: quantity(item.donate) }));
+      button.type = 'button'; button.className = 'button'; button.textContent = t("Support");
+      button.setAttribute('aria-label', t("Donate and receive {amount} Donate", { amount: quantity(item.donate) }));
       button.addEventListener('click', () => select(item, button));
       buyButtons.push(button);
       return row(quantity(item.donate), price(item.amount, shop!.currency), button);
@@ -120,16 +120,16 @@ export async function mountDonate(root: HTMLElement) {
   function renderReturn(orders: Order[]) {
     if (!returned || !uuid.test(returned)) return;
     const order = orders.find(item => item.id === returned.toLowerCase());
-    if (!order) report('return-status', t("This order is not in the recent orders of the account {account}.", { account: session!.username }), true);
-    else if (order.state === 'paid' && order.reversedDonate) report('return-status', t("Paid. {amount} Donate of this order was reversed.", { amount: quantity(order.reversedDonate) }));
-    else if (late && pending(order)) report('return-status', t("The payment is not confirmed yet. Refresh your orders in some minutes."));
+    if (!order) report('return-status', t("This donation is not in the recent donations of the account {account}.", { account: session!.username }), true);
+    else if (order.state === 'paid' && order.reversedDonate) report('return-status', t("Paid. {amount} Donate of this donation was reversed.", { amount: quantity(order.reversedDonate) }));
+    else if (late && pending(order)) report('return-status', t("The payment is not confirmed yet. Refresh your donations in some minutes."));
     else report('return-status', orderState(order).message, !pending(order) && order.state !== 'paid');
   }
   function endSession() {
     session = undefined; rendered = ''; find('orders').replaceChildren();
     render();
     report('status', t("Your website session ended. Sign in again."), true);
-    if (returned) report('return-status', t("Sign in to see this order."), true);
+    if (returned) report('return-status', t("Sign in to see this donation."), true);
   }
   async function loadOrders(): Promise<Order[] | undefined> {
     const current = ++reading;
@@ -138,13 +138,13 @@ export async function mountDonate(root: HTMLElement) {
       if (!Array.isArray(orders)) throw new RequestError();
       if (current !== reading || !session) return undefined;
       renderOrders(orders); renderReturn(orders);
-      report('orders-status', orders.length ? '' : t("No orders yet."));
+      report('orders-status', orders.length ? '' : t("No donations yet."));
       unconfirmed = false; update();
       return orders;
     } catch (error) {
       if (current !== reading || !session) return undefined;
       if ((error as RequestError).status === 401) endSession();
-      else report('orders-status', t("Your orders are unavailable now. Try Refresh."), true);
+      else report('orders-status', t("Your donations are unavailable now. Try Refresh."), true);
       return undefined;
     }
   }
@@ -185,15 +185,16 @@ export async function mountDonate(root: HTMLElement) {
       const status = (error as RequestError).status ?? 0;
       if (status === 401) endSession();
       else if (status === 403) report('status', t("Session expired; reload this page"), true);
+      else if (status === 409) report('status', t("This account is banned and cannot donate. Contact the staff."), true);
       else if (status === 422) report('status', t("This package is not available now. Reload this page."), true);
-      else if (status === 429) report('status', t("Order limit reached. Use an open order below, or try again later."), true);
-      else if (status >= 400 && status < 500) report('status', t("The order was refused. Try again later."), true);
+      else if (status === 429) report('status', t("Donation limit reached. Use an open donation below, or try again later."), true);
+      else if (status >= 400 && status < 500) report('status', t("The donation was refused. Try again later."), true);
       else {
         // The order can exist without an answer. Never send it again automatically.
         unconfirmed = true;
         const orders = await loadOrders();
-        if (session) report('status', orders ? t("The order was not confirmed. Check your orders below before you try again.")
-          : t("The order was not confirmed. Refresh your orders before you try again."), true);
+        if (session) report('status', orders ? t("The donation was not confirmed. Check your donations below before you try again.")
+          : t("The donation was not confirmed. Refresh your donations before you try again."), true);
       }
       return false;
     }
@@ -202,13 +203,13 @@ export async function mountDonate(root: HTMLElement) {
       return order.state !== 'requested';
     });
     if (done === undefined) return false;
-    if (!done) report('status', t("Your order is still being prepared. Refresh your orders in a moment."), true);
+    if (!done) report('status', t("Your donation is still being prepared. Refresh your donations in a moment."), true);
     else if (order.state !== 'open') report('status', orderState(order).message, order.state !== 'paid');
     else {
       const address = checkoutAddress(order.checkoutUrl);
       if (!address) report('status', t("The payment address is not valid. Do not pay, and contact the staff."), true);
       else if (order.donate !== item.donate || order.amount !== item.amount || order.currency.toLowerCase() !== currency.toLowerCase()) {
-        report('status', t("The package changed. Check the new order below before you pay."), true);
+        report('status', t("The package changed. Check the new donation below before you pay."), true);
       } else {
         report('status', t("Opening the payment page…"));
         location.assign(address);
@@ -222,7 +223,7 @@ export async function mountDonate(root: HTMLElement) {
     if (busy || unconfirmed || !selected || !session || !shop) return;
     // The purchase replaces the automatic check of a returned order.
     busy = late = true; update();
-    report('status', t("Creating your order…"));
+    report('status', t("Creating your donation…"));
     if (await buy(selected.item, shop.currency, session.csrf)) return;
     busy = false; update();
     closeConfirm();
@@ -242,8 +243,8 @@ export async function mountDonate(root: HTMLElement) {
   else report('status', connected ? '' : offline, !connected);
   if (returned === null) { if (session) await loadOrders(); return; }
   find('return').hidden = false;
-  if (!uuid.test(returned)) report('return-status', t("This order link is not valid."), true);
-  else if (!session) report('return-status', connected ? t("Sign in to see this order.") : offline, true);
+  if (!uuid.test(returned)) report('return-status', t("This donation link is not valid."), true);
+  else if (!session) report('return-status', connected ? t("Sign in to see this donation.") : offline, true);
   else {
     report('return-status', t("Loading…"));
     const done = await watch(3000, 120000, orders => {
@@ -252,7 +253,7 @@ export async function mountDonate(root: HTMLElement) {
     });
     if (done === false) {
       late = true;
-      if (!await loadOrders() && session) report('return-status', t("The payment is not confirmed yet. Refresh your orders in some minutes."));
+      if (!await loadOrders() && session) report('return-status', t("The payment is not confirmed yet. Refresh your donations in some minutes."));
     }
     return;
   }

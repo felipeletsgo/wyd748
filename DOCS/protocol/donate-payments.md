@@ -5,6 +5,16 @@ The [premium shop](premium-shop.md#state) owns the balance and its use.
 
 **Status.** On the test server since 2026-12-24, but off. No real or sandbox payment was made.
 
+## Purpose
+
+The owner decided on 2026-12-24 that a payment is a voluntary donation, not a sale.
+The project is open source and non-profit. Donations pay for hosting, AI subscriptions, backup storage and other project costs.
+The Donate points are only a reward for the financial help.
+
+- The page `/donate` and the checkout must say this in English and Portuguese. Use "donation", never "buy" or "purchase", for a payment.
+- Do not claim that the project is a registered charity or that a donation reduces taxes.
+- Do not claim that a donation cannot be disputed. A bank can still accept a dispute. The page asks the player to contact the staff first.
+
 ## Parts
 
 | Part | Role | Secrets |
@@ -60,7 +70,7 @@ The webhook is only a verified signal. It never gives a credit from its own cont
 
 1. The payment process verifies the signature of the unchanged body and a maximum age of five minutes.
 2. It stores the event once and requests a check of the order.
-3. A single loop reads the checkout, the refunds and the disputes from the provider API.
+3. A single loop reads the checkout, its charge and the refunds from the provider API.
 4. It compares mode, order ID, session ID, currency and amount. A difference selects `review` and gives nothing.
 5. In one transaction, it locks the order and calculates the Donate that the order must have given.
    It then writes one row in `donate_credits` with the difference to the rows that exist.
@@ -75,18 +85,37 @@ New orders come before the later checks of paid orders. A failed answer of the p
 **Rule.** For each paid order, the sum of its `donate_credits` equals `donate - reversed_donate`.
 The [economy audit](../server/operations.md#economy-audit-and-alerts) checks this rule in the game process and sends an alert.
 
+## Ban after a reversal
+
+The owner decided on 2026-12-24 that a refund or a dispute bans the account of the donation.
+
+- The database writes a permanent ban in the transaction that records the reversal. The actor is `stripe`, and the reason contains the order ID.
+- A partial refund and an inquiry of the bank also ban. A failed refund does not ban.
+- The game removes the Donate and then disconnects the player on every channel. Login reads the same ban.
+- A player at the character selection is disconnected a few seconds after the character enters the world. Any other session is refused at the next login.
+- When the reversal comes before the first Donate, no credit exists. The ban then applies at the next login.
+- A cancelled refund gives the Donate back, but the ban stays. The staff decides and [revokes it](../server/staff-operations.md#sanctions-ban-and-mute).
+- After a won dispute, the staff decides about the ban. The [next section](#reversal-and-debt) describes the Donate.
+- The same reversal does not ban again after a revocation. A larger reversal adds a ban. Revoke each active ban.
+- A banned account cannot start a donation. A checkout that opened before the ban, or in the same moment, can still accept a payment. That payment does not remove the ban.
+- The page and its confirmation box show this rule before the payment.
+- A refund that the staff gives also bans. Revoke the ban when the staff caused the problem.
+
+The rule is in [`payment-privileges.sql`](../../tools/deployment/vps/payment-privileges.sql). Install the current file before you enable payments.
+
 ## Reversal and debt
 
 A refund or dispute writes a negative row in `donate_credits`. Only a row with an order can be negative.
 
 - A full reversal removes all the Donate of the order. A partial reversal removes the proportional part, rounded up.
-- Refunds with the state `failed` or `canceled` do not count. An inquiry (`warning_*`) and a won dispute do not count.
-- A dispute counts from its start, because the provider withdraws the money then. A won dispute gives the Donate back.
+- Refunds with the state `failed` or `canceled` do not count.
+- A dispute removes all the Donate of the order. The loop reads only the mark `disputed` of the charge.
+  The provider does not document whether this mark stays after a won dispute. If it goes away, the Donate returns and the ban stays. The owner decided on 2026-12-24 that the key gets no permission for disputes.
 - An account deletion also deletes its credits. A later check of its paid order selects `review`.
   A new account with the same name receives nothing from the earlier order.
 - The game removes the available balance first. The rest becomes `Account.DonateDebt`.
 - Each later credit or Wyden coin pays the debt first. A positive balance and a debt therefore never exist together.
-- The game never removes an item and never blocks the account automatically.
+- The game never removes an item.
   Use the [economy history](../server/staff-operations.md) to trace purchased items.
 
 Decision D5 of the [launch plan](../launch-plan.md) can select a stricter rule.
@@ -97,7 +126,7 @@ Player API, with the session, origin and CSRF rules of the other player routes:
 
 | Route | Answer |
 | --- | --- |
-| `POST /api/player/v1/orders` `{package, locale}` | 201 `{version:1, order}`. 401 without a session, 422 for invalid input, 429 at an order limit |
+| `POST /api/player/v1/orders` `{package, locale}` | 201 `{version:1, order}`. 401 without a session, 409 for a banned account, 422 for invalid input, 429 at an order limit |
 | `GET /api/player/v1/orders` | 200 `{version:1, orders:[order]}`, the newest 20 orders of the account |
 
 `order` is `{id, package, state, donate, reversedDonate, amount, currency, checkoutUrl, createdAt, paidAt?}`.
@@ -135,6 +164,7 @@ Test cards are public. In test mode, only the listed accounts can receive Donate
 A process ignores the orders of the other mode.
 
 A leaked database password of `wyd_payment` can still change orders and give Donate through them. It cannot reach items, accounts or the ledger.
+It can also ban an account that has an order.
 Replace it with the [enable script](../server/public-launch.md#payment-service), which also installs the service.
 
 **Shared provider account.** The owner decided on 2026-12-23 to use the account, key and webhook of another project.
@@ -150,9 +180,13 @@ Both projects also share the rate limit, and a suspension of the account stops b
 | `d275` | R$ 25 | 275 | 10% |
 | `d600` | R$ 50 | 600 | 20% |
 
-The checkout accepts cards and Pix. Enable both methods in the provider dashboard. Pix requires the currency `brl`.
+The checkout accepts only Pix. The owner decided this on 2026-12-25, because a card dispute costs more than the largest package.
+Enable Pix in the provider dashboard. The package file accepts only the currency `brl`.
+Some banks and apps let the donor pay a Pix with a credit card. The project then receives a normal Pix.
 
-Permissions of a restricted key: write Checkout Sessions; read PaymentIntents, Charges, Refunds and Disputes. Nothing else.
+Permissions of a restricted key: write Checkout Sessions; read PaymentIntents, Charges and Refunds. Nothing else.
+A donor can also [dispute a Pix](https://docs.stripe.com/payments/pix) through the bank, for example for fraud. The project cannot contest that dispute.
+The provider lists its dispute fee under [card payments](https://stripe.com/br/payments/pricing). It does not state whether a Pix dispute has a fee.
 
 Events for a webhook of this service: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `refund.updated`, `refund.failed`,
@@ -164,5 +198,7 @@ Cloudflare must not show a challenge on `POST /api/payment/v1/stripe`.
 ## Pending
 
 - Sandbox payment, refund and dispute with the account of the owner. This also verifies the signature format against the provider.
-- Written acceptance of this private server by the provider, prices, purchase terms and refund policy.
+- Written acceptance by the provider of this private server and of donations with a reward, and a refund policy.
+  The provider lists a [reward in return for a donation](https://stripe.com/legal/restricted-businesses) as a restricted business.
+  The same list accepts organizations that raise funds for a charity only in four countries. Brazil is not one of them.
 - One approved live payment and one refund before opening.

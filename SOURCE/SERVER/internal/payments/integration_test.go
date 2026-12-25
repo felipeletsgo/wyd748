@@ -102,8 +102,8 @@ func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]any{"id": session.id, "url": "https://checkout.stripe.com/c/pay/" + session.id})
 	case r.URL.Path == "/v1/refunds":
 		list(func(s *fakeSession) []fakeEntry { return s.refunds })
-	case r.URL.Path == "/v1/disputes":
-		list(func(s *fakeSession) []fakeEntry { return s.disputes })
+	case r.URL.Path == "/v1/disputes": // the key has no permission
+		w.WriteHeader(403)
 	default:
 		session := f.sessions[strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions/")]
 		if session == nil {
@@ -224,8 +224,31 @@ func (f *paymentFixture) exec(sql string, args ...any) {
 	}
 }
 
+// bans returns the bans of an account that the staff did not revoke.
+func (f *paymentFixture) bans(name string) (active int) {
+	f.t.Helper()
+	state, err := f.game.ActiveSanctionState(context.Background(), name)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := f.owner.QueryRow(context.Background(), `SELECT count(*) FROM account_sanctions WHERE account_key=$1 AND kind='ban'
+		AND actor='stripe' AND revoked_at IS NULL`, name).Scan(&active); err != nil {
+		f.t.Fatal(err)
+	}
+	if (active > 0) != state.BanUntil.Equal(store.PermanentSanction) {
+		f.t.Fatalf("%s has %d bans, but the login reads %v", name, active, state.BanUntil)
+	}
+	return active
+}
+
+func (f *paymentFixture) revokeBans() {
+	f.exec(`UPDATE account_sanctions SET revoked_at=now(), revoked_by='staff' WHERE revoked_at IS NULL`)
+}
+
+// request starts an order. The staff first revokes the bans of earlier reversals.
 func (f *paymentFixture) request(name string) string {
 	f.t.Helper()
+	f.revokeBans()
 	var order *string
 	if err := f.owner.QueryRow(context.Background(), `SELECT wyd_request_payment_order($1,'d1000','en')::text`, name).Scan(&order); err != nil {
 		f.t.Fatal(err)
@@ -340,6 +363,7 @@ func TestPaymentOrdersIntegration(t *testing.T) {
 	t.Run("life of an order", testOrderLife)
 	t.Run("role limits", testPaymentRole)
 	t.Run("refusals", testOrderRefusals)
+	t.Run("ban after a reversal", testReversalBan)
 	t.Run("random events and failures", testRandomPayments)
 	t.Run("two processes", testTwoWorkers)
 }
@@ -386,19 +410,6 @@ func testOrderLife(t *testing.T) {
 	f.drain()
 	f.want(order, StatePaid, fixtureDonate)
 
-	// An inquiry, a dispute and a won dispute. No event arrives for the last one.
-	session.disputes = []fakeEntry{{Amount: fixtureAmount, Currency: "brl", Status: "warning_needs_response"}}
-	f.notify(session, "charge.dispute.created")
-	f.drain()
-	f.want(order, StatePaid, fixtureDonate)
-	session.disputes[0].Status = "needs_response"
-	f.notify(session, "charge.dispute.updated")
-	f.drain()
-	f.want(order, StatePaid, 0)
-	session.disputes[0].Status = "won"
-	f.due()
-	f.drain()
-	f.want(order, StatePaid, fixtureDonate)
 	// A refund arrives after the check read the provider, but before it settles.
 	// The old answer must not end the new check.
 	late := &lateProvider{Provider: f.worker.Provider, after: func() {
@@ -441,7 +452,7 @@ func testOrderLife(t *testing.T) {
 
 	// The game applies the inbox once, and the ledger ends at the balance.
 	credits, err := f.game.PendingDonateCredits(context.Background(), []string{"buyer0"}, 50)
-	if err != nil || len(credits) != 7 {
+	if err != nil || len(credits) != 5 {
 		t.Fatalf("credits=%+v err=%v", credits, err)
 	}
 	buyer, err := f.game.LoadAccount("buyer0")
@@ -468,8 +479,8 @@ func testOrderLife(t *testing.T) {
 	if err := f.game.SaveDonateAccount(buyer, nil, []store.DonateLedgerEntry{{Account: "buyer0", Delta: -fixtureDonate, Kind: store.DonateKindPurchase}}, 0); err != nil {
 		t.Fatal(err)
 	}
-	session.disputes[0].Status = "lost"
-	f.due()
+	session.disputes = []fakeEntry{{Status: "needs_response"}}
+	f.notify(session, "charge.dispute.created")
 	f.drain()
 	credits, err = f.game.PendingDonateCredits(context.Background(), []string{"buyer0"}, 50)
 	if err != nil || len(credits) != 1 || credits[0].Amount != -fixtureDonate {
@@ -492,6 +503,123 @@ func testOrderLife(t *testing.T) {
 	f.exec(`UPDATE donate_credits SET amount=amount+1 WHERE id=(SELECT min(id) FROM donate_credits)`)
 	if kinds := f.audit(); kinds[store.EconomyDifferencePayment] != 1 {
 		t.Fatalf("audit of a changed credit: %v", kinds)
+	}
+}
+
+// A refund or dispute bans the account once. The staff can revoke the ban.
+func testReversalBan(t *testing.T) {
+	f := newPaymentFixture(t)
+	order := f.request("buyer0")
+	f.drain()
+	session := f.session(order)
+	step := func(name string, want int) {
+		t.Helper()
+		f.due()
+		f.drain()
+		if got := f.bans("buyer0"); got != want {
+			t.Fatalf("%s: %d bans, want %d", name, got, want)
+		}
+	}
+	session.status = "complete" // a Pix that the bank did not settle yet
+	step("pending Pix", 0)
+	f.want(order, StateOpen, 0)
+	session.paid = true
+	step("payment", 0)
+	session.disputes = []fakeEntry{{Status: "needs_response"}}
+	step("dispute", 1)
+	f.want(order, StatePaid, 0)
+	step("repeated check", 1)
+	var refused *pgconn.PgError
+	if _, err := f.owner.Exec(context.Background(), `SELECT wyd_request_payment_order('buyer0','d1000','en')`); !errors.As(err, &refused) || refused.Code != "WYBAN" {
+		t.Fatalf("order of a banned account: %v", err)
+	}
+	session.disputes[0].Status = "won"
+	step("won dispute", 1) // The staff decides.
+	f.want(order, StatePaid, 0)
+	session.disputes = nil
+	step("cleared dispute", 1) // The Donate returns, the ban stays.
+	f.want(order, StatePaid, 1000)
+	f.revokeBans()
+	step("revoked", 0)
+	order = f.request("buyer0")
+	f.drain()
+	session = f.session(order)
+	session.status, session.paid = "complete", true
+	step("second payment", 0)
+	session.refunds = []fakeEntry{{Amount: 100, Currency: "brl", Status: "succeeded"}}
+	step("partial refund", 1)
+	f.revokeBans()
+	step("same refund after a revocation", 0)
+	session.refunds[0].Amount = fixtureAmount
+	step("larger refund", 1)
+	// A larger reversal bans again also while an earlier ban is active, so a
+	// revocation at the same time cannot hide it.
+	order = f.request("buyer0")
+	f.drain()
+	session = f.session(order)
+	session.status, session.paid = "complete", true
+	session.refunds = []fakeEntry{{Amount: 100, Currency: "brl", Status: "succeeded"}}
+	step("first part", 1)
+	session.refunds[0].Amount = 200
+	step("second part", 2)
+
+	// The refund can arrive before the first check of the payment. No credit exists then.
+	early := f.request("buyer1")
+	f.drain()
+	other := f.session(early)
+	other.status, other.paid = "complete", true
+	other.refunds = []fakeEntry{{Amount: fixtureAmount, Currency: "brl", Status: "succeeded"}}
+	f.due()
+	f.drain()
+	f.want(early, StatePaid, 0)
+	if f.bans("buyer1") != 1 || f.bans("buyer2") != 0 {
+		t.Fatal("a refund before the credit, or an account without a refund")
+	}
+	// A reversal of an earlier account does not ban a new account with its name.
+	ctx := context.Background()
+	old := f.request("buyer2")
+	f.drain()
+	if _, err := f.owner.Exec(ctx, `CREATE TEMP TABLE same_name AS SELECT name_key, payload FROM accounts WHERE name_key='buyer2';
+		DELETE FROM accounts WHERE name_key='buyer2'; INSERT INTO accounts(name_key,payload) SELECT name_key, payload FROM same_name`); err != nil {
+		t.Fatal(err)
+	}
+	gone := f.session(old)
+	gone.status, gone.paid = "complete", true
+	gone.refunds = []fakeEntry{{Amount: fixtureAmount, Currency: "brl", Status: "succeeded"}}
+	f.due()
+	f.drain()
+	if f.bans("buyer2") != 0 {
+		t.Fatal("the new account got the ban of the earlier account")
+	}
+	// An order waits for a deletion of its account, and then does not start.
+	deletion, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = deletion.Rollback(ctx) }()
+	if _, err := deletion.Exec(ctx, `DELETE FROM accounts WHERE name_key='buyer3'`); err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan error, 1)
+	go func() {
+		_, err := f.owner.Exec(ctx, `SELECT wyd_request_payment_order('buyer3','d1000','en')`)
+		waiting <- err
+	}()
+	select {
+	case err := <-waiting:
+		t.Fatalf("the order did not wait for the deletion: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := deletion.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-waiting; !errors.As(err, &refused) || refused.Code != "23503" {
+		t.Fatalf("order during a deletion: %v", err)
+	}
+	// The payment role cannot write a ban itself.
+	if _, err := f.worker.Store.pool.Exec(context.Background(), `INSERT INTO account_sanctions(account_key,kind,reason,actor,duration_minutes,request_id)
+		VALUES('buyer2','ban','x','stripe',0,'x')`); !errors.As(err, &refused) || refused.Code != "42501" {
+		t.Fatalf("direct ban: %v", err)
 	}
 }
 
@@ -618,7 +746,6 @@ func testOrderRefusals(t *testing.T) {
 	unsafe("other currency", func(s *fakeSession) { s.currency = "usd" })
 	unsafe("other order", func(s *fakeSession) { s.order = first })
 	unsafe("other application", func(s *fakeSession) { s.application = "other" })
-	unsafe("unknown dispute", func(s *fakeSession) { s.disputes = []fakeEntry{{Amount: 1, Currency: "brl", Status: "new_status"}} })
 
 	// The database of the live mode never accepts a test event or test order.
 	f.exec(`DELETE FROM payment_orders`)
@@ -791,8 +918,8 @@ func testRandomPayments(t *testing.T) {
 				back += refund.Amount
 			}
 		}
-		if len(session.disputes) != 0 && session.disputes[0].Status != "won" {
-			back += session.disputes[0].Amount
+		if len(session.disputes) != 0 {
+			back = session.amount
 		}
 		if back > 0 {
 			reversed++

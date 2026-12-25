@@ -1,7 +1,11 @@
 package game
 
 import (
+	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/store"
@@ -64,5 +68,95 @@ func TestDonateReversalTakesBalanceThenDebt(t *testing.T) {
 	w.applyDonateCredits([]store.DonateCredit{{ID: 77, Account: p.Account.Name, Amount: -1}})
 	if len(backend.entered) != 0 || p.Account.DonateDebt != model.MaxDonateBalance {
 		t.Fatal("a debt passed its limit")
+	}
+}
+
+type reversalBanStore struct {
+	*premiumTestStore
+	sanctionStore // only ActiveSanctionState is in use
+	state         store.SanctionState
+	reads         atomic.Int32
+}
+
+func (s *reversalBanStore) ActiveSanctionState(context.Context, string) (store.SanctionState, error) {
+	if s.reads.Add(1) == 1 {
+		return store.SanctionState{}, errors.New("the database does not answer")
+	}
+	return s.state, nil
+}
+
+// A refund or dispute bans the account in the payment database. The player in
+// the game must leave after the Donate is removed, also after a failed read.
+func TestDonateReversalDisconnectsBannedPlayer(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		amount int64
+		ban    bool
+		closed bool
+		reads  int32
+	}{
+		{"payment", 100, true, false, 0},
+		{"revoked ban", -100, false, false, 2},
+		{"refund", -100, true, true, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, p, _, premium, queue, release := premiumFixture(t)
+			release()
+			backend := &reversalBanStore{premiumTestStore: premium}
+			if c.ban {
+				backend.state.BanUntil = store.PermanentSanction
+			}
+			w.store = backend
+			w.commands = make(chan command, 8)
+			w.outbox = &ChannelOutbox{channel: 1, queue: make(chan store.ChannelMessage, 4)}
+			p.Account.Donate = 300
+			w.applyDonateCredits([]store.DonateCredit{{ID: 1, Account: p.Account.Name, Amount: c.amount}})
+			awaitCriticalWrite(t, premium.entered)
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if p.Session.IsClosed() || p.Account.Donate != uint32(300+c.amount) {
+				t.Fatalf("closed=%t balance=%d before the refresh", p.Session.IsClosed(), p.Account.Donate)
+			}
+			// Each refresh sends two commands. The first read fails after one.
+			for range map[bool]int{true: 3}[c.reads > 0] {
+				select {
+				case cmd := <-w.commands:
+					w.handle(cmd)
+				case <-time.After(5 * time.Second):
+					t.Fatal("no sanction refresh")
+				}
+			}
+			if p.Session.IsClosed() != c.closed || backend.reads.Load() != c.reads {
+				t.Fatalf("closed=%t reads=%d", p.Session.IsClosed(), backend.reads.Load())
+			}
+			// A login on another channel can be past its ban check.
+			if sent := len(w.outbox.queue); sent != map[bool]int{true: 1}[c.reads > 0] {
+				t.Fatalf("%d messages to the other channels", sent)
+			} else if sent == 1 && (<-w.outbox.queue).Kind != outboxSanction {
+				t.Fatal("the message is not a sanction refresh")
+			}
+		})
+	}
+}
+
+// A debt at its limit keeps the credit pending, but the ban still applies.
+func TestDonateReversalAtDebtLimitDisconnects(t *testing.T) {
+	w, p, _, premium, _, release := premiumFixture(t)
+	release()
+	backend := &reversalBanStore{premiumTestStore: premium, state: store.SanctionState{BanUntil: store.PermanentSanction}}
+	backend.reads.Store(1)
+	w.store, w.commands = backend, make(chan command, 8)
+	p.Account.Donate, p.Account.DonateDebt = 0, model.MaxDonateBalance
+	w.applyDonateCredits([]store.DonateCredit{{ID: 1, Account: p.Account.Name, Amount: -1}})
+	for range 2 {
+		select {
+		case cmd := <-w.commands:
+			w.handle(cmd)
+		case <-time.After(5 * time.Second):
+			t.Fatal("no sanction refresh")
+		}
+	}
+	if !p.Session.IsClosed() || len(premium.entered) != 0 {
+		t.Fatalf("closed=%t writes=%d", p.Session.IsClosed(), len(premium.entered))
 	}
 }

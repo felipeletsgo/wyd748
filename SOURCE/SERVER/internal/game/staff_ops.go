@@ -312,7 +312,9 @@ func (w *World) applyLocalSanctionStateWithMute(account string, state store.Sanc
 		if banned {
 			// Close first so pending packets cannot act while cleanup/persistence runs.
 			s.Close()
-			w.onDisconnect(s)
+			if !w.shutdownStarted { // The final snapshot includes this player.
+				w.onDisconnect(s)
+			}
 			continue
 		}
 		switch {

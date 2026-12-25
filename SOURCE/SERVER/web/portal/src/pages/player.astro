@@ -20,7 +20,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAA
   </section>
   <section class="panel" id="profile-panel" hidden>
     <span class="title" id="profile-username">{t("Account")}</span>
-    <div class="row"><span><span id="profile-balance"></span> <a href={href("/donate/")}>{t("Buy Donate")}</a></span><button type="button" class="button" id="logout-button">{t("Logout")}</button></div>
+    <div class="row"><span><span id="profile-balance"></span> <a href={href("/donate/")}>{t("Support the server")}</a></span><button type="button" class="button" id="logout-button">{t("Logout")}</button></div>
     <p class="status" id="logout-status" role="status" aria-live="polite"></p>
     <p id="profile-created" class="muted"></p>
     <p id="profile-asof" class="muted"></p>

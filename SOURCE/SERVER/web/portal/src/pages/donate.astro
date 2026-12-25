@@ -6,27 +6,38 @@ const { t, href } = portalLocale(Astro.url.pathname);
 <Public title={t("Donate")}>
   <section class="panel" id="donate-panel">
     <h1 class="title">{t("Donate")}</h1>
-    <p id="donate-test" class="site-banner" hidden>{t("This is a test shop. No real money is charged.")}</p>
+    <p id="donate-test" class="site-banner" hidden>{t("This page is in test mode. No real money is charged.")}</p>
+    <section class="character-detail" aria-labelledby="donate-about-title">
+      <h2 id="donate-about-title">{t("What is Donate?")}</h2>
+      <p>{t("Donate is a voluntary donation, not a sale. WYD is an open-source, non-profit project, and everyone can play without donating.")}</p>
+      <p>{t("Donations keep the server running. They help to pay for the hosting, the AI subscriptions, the backup storage and the other costs of the project.")}</p>
+      <p>{t("The Donate points that your account receives are only a reward for your financial help.")}</p>
+      <p>{t("Donate only if you want to support the project. If something goes wrong, talk to the staff before you open a dispute with your bank.")}</p>
+      <p>{t("If a donation is refunded or disputed, the game removes its Donate points and the account is banned.")}</p>
+    </section>
+    <p class="center">{t("Donations are by Pix only.")} {t("Do you want to use a credit card? Some banks and apps, such as PicPay, let you pay a Pix with a credit card. They charge the fee for this, not us.")}</p>
     <p class="center">{t("The Donate arrives when your character is in the game.")}</p>
     <section id="donate-return" class="character-detail" hidden aria-labelledby="donate-return-title">
-      <h2 id="donate-return-title">{t("Your order")}</h2>
+      <h2 id="donate-return-title">{t("Your donation")}</h2>
       <p class="status" id="donate-return-status" role="status" aria-live="polite"></p>
     </section>
-    <div class="table-wrap" id="donate-shop" hidden><table><thead><tr><th>{t("Donate")}</th><th>{t("Price")}</th><th><span class="sr-only">{t("Buy")}</span></th></tr></thead><tbody id="donate-packages"></tbody></table></div>
-    <p class="links" id="donate-login" hidden><a href={href("/player/")}>{t("Sign in to your account to buy and to see your orders")}</a></p>
+    <div class="table-wrap" id="donate-shop" hidden><table><thead><tr><th>{t("Donate")}</th><th>{t("Donation amount")}</th><th><span class="sr-only">{t("Support")}</span></th></tr></thead><tbody id="donate-packages"></tbody></table></div>
+    <p class="links" id="donate-login" hidden><a href={href("/player/")}>{t("Sign in to your account to donate and to see your donations")}</a></p>
     <section id="donate-confirm" class="character-detail" hidden aria-labelledby="donate-confirm-title">
-      <h2 id="donate-confirm-title" tabindex="-1">{t("Check your order")}</h2>
+      <h2 id="donate-confirm-title" tabindex="-1">{t("Check your donation")}</h2>
       <dl class="catalog-values">
         <div><dt>{t("Account")}</dt><dd id="donate-confirm-account"></dd></div>
         <div><dt>{t("Donate")}</dt><dd id="donate-confirm-amount"></dd></div>
-        <div><dt>{t("Price")}</dt><dd id="donate-confirm-price"></dd></div>
+        <div><dt>{t("Donation amount")}</dt><dd id="donate-confirm-price"></dd></div>
       </dl>
+      <p>{t("This is a voluntary donation to support the project.")}</p>
+      <p><strong>{t("If this donation is refunded or disputed, this account will be banned.")}</strong></p>
       <div class="pagination"><button type="button" class="button" id="donate-cancel">{t("Cancel")}</button><button type="button" class="button" id="donate-pay">{t("Go to payment")}</button></div>
     </section>
     <p class="status" id="donate-status" role="status" aria-live="polite"></p>
     <section id="donate-history" class="character-detail" hidden aria-labelledby="donate-history-title">
-      <div class="row"><h2 id="donate-history-title">{t("Your orders")}</h2><button type="button" class="button" id="donate-refresh">{t("Refresh")}</button></div>
-      <div class="table-wrap"><table><thead><tr><th>{t("Date")}</th><th>{t("Donate")}</th><th>{t("Price")}</th><th>{t("State")}</th></tr></thead><tbody id="donate-orders"></tbody></table></div>
+      <div class="row"><h2 id="donate-history-title">{t("Your donations")}</h2><button type="button" class="button" id="donate-refresh">{t("Refresh")}</button></div>
+      <div class="table-wrap"><table><thead><tr><th>{t("Date")}</th><th>{t("Donate")}</th><th>{t("Donation amount")}</th><th>{t("State")}</th></tr></thead><tbody id="donate-orders"></tbody></table></div>
       <p class="status" id="donate-orders-status" role="status" aria-live="polite"></p>
     </section>
     <noscript>{t("Enable JavaScript to load the packages.")}</noscript>

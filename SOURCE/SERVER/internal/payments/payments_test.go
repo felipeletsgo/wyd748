@@ -128,7 +128,7 @@ func TestConfigRefusesUnsafeValues(t *testing.T) {
 		}
 	}
 	for name, text := range map[string]string{
-		"empty": `{"version":1,"currency":"brl","packages":[]}`, "extra": catalog + "{}", "currency": strings.Replace(catalog, "brl", "BRL", 1),
+		"empty": `{"version":1,"currency":"brl","packages":[]}`, "extra": catalog + "{}", "not Pix": strings.Replace(catalog, "brl", "usd", 1), "currency": strings.Replace(catalog, "brl", "BRL", 1),
 		"unknown field": strings.Replace(catalog, `"id"`, `"price":1,"id"`, 1), "free": strings.Replace(catalog, `"amount":1000`, `"amount":0`, 1),
 		"negative": strings.Replace(catalog, `"donate":1000`, `"donate":-1`, 1), "name": strings.Replace(catalog, "d1000", "D 1", 1),
 		"repeated": strings.Replace(catalog, "}]", `},{"id":"d1000","donate":1,"amount":1}]`, 1), "version": strings.Replace(catalog, ":1,", ":2,", 1),
@@ -183,5 +183,27 @@ func TestDeployedPackages(t *testing.T) {
 	want := []Package{{"d100", 100, 1000}, {"d275", 275, 2500}, {"d600", 600, 5000}}
 	if catalog.Currency != "brl" || !slices.Equal(catalog.Packages, want) {
 		t.Fatalf("packages = %+v", catalog)
+	}
+}
+
+func TestCheckoutNamesADonation(t *testing.T) {
+	for locale, want := range map[string]string{"en": "Donation to WYD (reward: 275 Donate)", "pt": "Doação ao WYD (recompensa: 275 Donate)"} {
+		var name string
+		var methods []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			name = r.FormValue("line_items[0][price_data][product_data][name]")
+			methods = r.Form["allowed_payment_method_types[]"]
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		client := NewStripe("rk_test_1", "https://wyd.example")
+		client.base = server.URL
+		_, _, _ = client.CreateCheckout(context.Background(), Checkout{Key: "k", OrderID: "o", Locale: locale, Donate: 275, Amount: 2500, Currency: "brl"})
+		server.Close()
+		if name != want {
+			t.Errorf("%s: %q", locale, name)
+		}
+		if !slices.Equal(methods, []string{"pix"}) {
+			t.Errorf("%s: payment methods %q", locale, methods)
+		}
 	}
 }

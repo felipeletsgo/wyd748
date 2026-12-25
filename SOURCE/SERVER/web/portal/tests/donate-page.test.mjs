@@ -89,7 +89,7 @@ test('a visitor sees the packages and the account link but no buy button', async
 });
 test('a purchase needs a confirmation, sends one order and opens the verified checkout', async () => {
   const f = await fixture({ packages: [200, { ...shop, test: true }], orders: [list(), list(requested), list(order('open'))] });
-  assert.equal(f.el('test').hidden, false); assert.equal(f.buyButton().attributes['aria-label'], 'Buy 1,000 Donate');
+  assert.equal(f.el('test').hidden, false); assert.equal(f.buyButton().attributes['aria-label'], 'Donate and receive 1,000 Donate');
   f.buyButton().handlers.click();
   assert.equal(f.el('confirm').hidden, false); assert.equal(f.focused, f.el('confirm-title')); assert.equal(f.posts.length, 0);
   assert.deepEqual(['account', 'amount', 'price'].map(name => f.text(`confirm-${name}`)), ['Hero', '1,000', 'R$10.50']);
@@ -102,7 +102,7 @@ test('a purchase needs a confirmation, sends one order and opens the verified ch
   f.events.pageshow({ persisted: true }); assert.equal(f.reloaded, true);
 });
 test('a refused order or an order that stays in preparation gives control back', async () => {
-  for (const [status, expected] of [[422, /package is not available/], [429, /Order limit reached/], [403, /^Session expired/], [415, /was refused/]]) {
+  for (const [status, expected] of [[422, /package is not available/], [429, /Donation limit reached/], [409, /is banned/], [403, /^Session expired/], [415, /was refused/]]) {
     const f = await fixture({ create: [status, { error: 'refused' }] }); await f.pay();
     assert.match(f.text('status'), expected); assert.equal(f.el('status').dataset.error, 'true');
     assert.equal(f.reads, 1); assert.equal(f.buyButton().disabled, false); assert.equal(f.focused, f.buyButton());
@@ -119,11 +119,11 @@ test('a lost answer never sends a second order and shows the order list', async 
   for (const create of [new TypeError('lost'), [502, undefined], [201, undefined], [200, { version: 1, order: requested }]]) {
     const f = await fixture({ create, orders: [list(), list(order('open'))] }); await f.pay();
     assert.equal(f.posts.length, 1); assert.equal(f.timers.length, 0); assert.deepEqual(f.assigned, []);
-    assert.match(f.text('status'), /not confirmed\. Check your orders/); assert.equal(f.el('orders').all('a')[0].href, checkout);
+    assert.match(f.text('status'), /not confirmed\. Check your donations/); assert.equal(f.el('orders').all('a')[0].href, checkout);
     assert.equal(f.buyButton().disabled, false);
   }
   const f = await fixture({ create: new TypeError('lost'), orders: [list(), new TypeError('offline'), list(order('open'))] }); await f.pay();
-  assert.match(f.text('status'), /Refresh your orders/); assert.equal(f.buyButton().disabled, true); assert.equal(f.focused, f.el('refresh'));
+  assert.match(f.text('status'), /Refresh your donations/); assert.equal(f.buyButton().disabled, true); assert.equal(f.focused, f.el('refresh'));
   f.el('refresh').handlers.click(); await flush(); assert.equal(f.buyButton().disabled, false); assert.equal(f.posts.length, 1);
 });
 test('only the exact HTTPS checkout host opens, and a changed package stops the purchase', async () => {
@@ -139,13 +139,13 @@ test('the return page shows the state of the order and never claims a payment', 
   const f = await fixture({ search: `?order=${id.toUpperCase()}`, orders: [list(order('open')), new TypeError('offline'), list(order('paid'))] });
   assert.equal(f.el('return').hidden, false); assert.match(f.text('return-status'), /not confirmed yet/);
   assert.equal(await f.tick(), 3000); assert.match(f.text('return-status'), /not confirmed yet/); assert.match(f.text('orders-status'), /unavailable/);
-  await f.tick(); assert.match(f.text('return-status'), /^Payment confirmed\. The Donate arrives when your character is in the game/); assert.equal(f.timers.length, 0);
+  await f.tick(); assert.match(f.text('return-status'), /^Payment confirmed\. Thank you for your support! The Donate arrives when your character is in the game/); assert.equal(f.timers.length, 0);
   for (const [state, expected] of [['expired', /without a payment/], ['failed', /refused/], ['review', /Contact the staff/], ['other', /unknown/]]) {
     assert.match((await fixture({ search: `?order=${id}`, orders: [list(order(state))] })).text('return-status'), expected);
   }
   const reversed = await fixture({ search: `?order=${id}`, orders: [list(order('paid', { reversedDonate: 1000 }))] });
-  assert.equal(reversed.text('return-status'), 'Paid. 1,000 Donate of this order was reversed.');
-  assert.match((await fixture({ search: `?order=${other}`, orders: [list(order('paid'))] })).text('return-status'), /not in the recent orders of the account Hero/);
+  assert.equal(reversed.text('return-status'), 'Paid. 1,000 Donate of this donation was reversed.');
+  assert.match((await fixture({ search: `?order=${other}`, orders: [list(order('paid'))] })).text('return-status'), /not in the recent donations of the account Hero/);
   const invalid = await fixture({ search: '?order=%3Cimg%3E' });
   assert.match(invalid.text('return-status'), /not valid/); assert.equal(invalid.reads, 1); assert.equal(invalid.timers.length, 0);
   assert.match((await fixture({ search: `?order=${id}`, signedIn: false })).text('return-status'), /^Sign in/);
@@ -168,7 +168,7 @@ test('every phrase has a Portuguese translation and Portuguese orders use the pt
   const source = read('../src/lib/donate-page.ts');
   const used = [...(page + source).matchAll(/\bt\("([^"]+)"/g)].map(match => match[1]);
   assert.ok(used.length > 50);
-  for (const phrase of [...used, 'Buy Donate']) assert.ok(Object.hasOwn(phrases.exports.default, phrase), phrase);
+  for (const phrase of [...used, 'Support the server']) assert.ok(Object.hasOwn(phrases.exports.default, phrase), phrase);
   assert.equal(/\bt\((?!")/.test(source), false); assert.equal(source.includes('innerHTML'), false);
   assert.match(read('../src/layouts/Public.astro'), /\['\/donate\/', 'Donate'\]/); assert.match(read('../src/pages/player.astro'), /href\("\/donate\/"\)/);
   const f = await fixture({ lang: 'pt-BR', orders: [list(), list(order('open'))] });

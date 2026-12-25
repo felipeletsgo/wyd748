@@ -46,7 +46,16 @@ func testRestrictedOrders(t *testing.T, ctx context.Context, owner *pgxpool.Pool
 			t.Errorf("%s: %v", sql, err)
 		}
 	}
-	if _, err := owner.Exec(ctx, `DELETE FROM payment_orders`); err != nil {
+	// payment-privileges.sql refuses a banned account with this code.
+	if _, err := owner.Exec(ctx, `DELETE FROM payment_orders;
+		CREATE FUNCTION fixture_ban() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'banned' USING ERRCODE='WYBAN'; END $$;
+		CREATE TRIGGER fixture_ban BEFORE INSERT ON payment_orders FOR EACH ROW EXECUTE FUNCTION fixture_ban()`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.RequestOrder(ctx, "webplayer", "d1000", "en"); !errors.Is(err, ErrAccountBanned) {
+		t.Fatalf("banned account: %v", err)
+	}
+	if _, err := owner.Exec(ctx, `DROP TRIGGER fixture_ban ON payment_orders; DROP FUNCTION fixture_ban()`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -105,6 +114,10 @@ func TestOrderRequests(t *testing.T) {
 	backend.err = ErrOrderLimit
 	if got := post(valid, csrf, true); got != 429 {
 		t.Fatalf("limit: HTTP %d", got)
+	}
+	backend.err = ErrAccountBanned
+	if got := post(valid, csrf, true); got != 409 {
+		t.Fatalf("banned account: HTTP %d", got)
 	}
 	backend.err = errors.New("private")
 	if got := post(valid, csrf, true); got != 503 {

@@ -13,7 +13,7 @@ Deployment identities and validation limits are in [current state](../current-st
 | Player authentication | Secure session cookie, login/logout, profile, session listing and revoke/revoke-all | Session controls do not replace in-game authority |
 | Password change | Signed-in form on `/player` with the current password, attempt limits and revocation of the other website sessions | On the test server since 2026-12-24. It needs schema v25 and the current privilege script for the [password function](#password-change) |
 | Password recovery | Link by email to `/new-password`, requested on `/forgot-password` | On the test server since 2026-12-24, with the [email service](#email-service). It needs schema v27. The owner completed a real recovery on 2026-12-24 |
-| Donate purchase | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | On the test server since 2026-12-24, but off. No real or sandbox payment was made |
+| Donations | [Hosted checkout](../protocol/donate-payments.md), order list and reversals on `/donate` | On the test server since 2026-12-24, but off. No real or sandbox payment was made |
 | Account characters | Private saved character summaries, attributes, equipment appearance, kingdom, CP, Fame, Gold and experience | Owned slot selectors only; saved/cached state, not a live World mirror |
 | Inventory and Cargo | Private read-only snapshots with item presentation | No website item mutation, withdrawal or trading |
 | Progression advice | Saved-state Arch, Celestial and SubCelestial advice | Advisory only; no web ascension or guaranteed live eligibility |

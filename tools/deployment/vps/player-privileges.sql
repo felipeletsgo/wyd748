@@ -67,7 +67,9 @@ BEGIN
         RAISE EXCEPTION 'Registration requires an empty account' USING ERRCODE='23514';
     END IF;
     -- Generate these identities on the database side. The registration role
-    -- cannot choose an item, its quantity, the timer, or an existing UID.
+    -- cannot choose an item, its quantity, the timer, or an existing UID. It also
+    -- cannot give a new account an earlier time, and with it the orders of a deleted one.
+    NEW.created_at := now(); -- wyd_set_registration_email compares the same time
     NEW.payload := jsonb_set(NEW.payload, '{cargo}', jsonb_build_array(
         jsonb_build_object('index',3980,'uid',replace(gen_random_uuid()::text,'-','')),
         jsonb_build_object('index',3314,'uid',replace(gen_random_uuid()::text,'-',''),

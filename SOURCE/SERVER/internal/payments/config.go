@@ -36,9 +36,8 @@ const (
 )
 
 var (
-	packageID    = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
-	currencyCode = regexp.MustCompile(`^[a-z]{3}$`)
-	accountName  = regexp.MustCompile(`^[a-z0-9]{1,12}$`)
+	packageID   = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
+	accountName = regexp.MustCompile(`^[a-z0-9]{1,12}$`)
 )
 
 func (c Catalog) Find(id string) (Package, bool) {
@@ -60,9 +59,9 @@ func ParseCatalog(raw []byte) (Catalog, error) {
 	if decoder.Decode(&struct{}{}) != io.EOF {
 		return Catalog{}, errors.New("payments: package file has extra content")
 	}
-	if catalog.Version != 1 || !currencyCode.MatchString(catalog.Currency) ||
+	if catalog.Version != 1 || catalog.Currency != "brl" || // Pix accepts only this currency
 		len(catalog.Packages) == 0 || len(catalog.Packages) > maximumPackages {
-		return Catalog{}, errors.New("payments: package file needs version 1, a currency and 1 to 20 packages")
+		return Catalog{}, errors.New("payments: package file needs version 1, the currency brl and 1 to 20 packages")
 	}
 	seen := make(map[string]bool)
 	for _, offer := range catalog.Packages {

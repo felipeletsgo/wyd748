@@ -9,10 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Order is a Donate purchase of the signed-in account
+// Order is a donation of the signed-in account
 // (DOCS/protocol/donate-payments.md). Only the payment process changes it.
 type Order struct {
 	ID             string     `json:"id"`
@@ -29,6 +30,9 @@ type Order struct {
 
 // ErrOrderLimit means that the account has too many recent or open orders.
 var ErrOrderLimit = errors.New("portal: too many payment orders")
+
+// ErrAccountBanned means that a banned account cannot start a donation.
+var ErrAccountBanned = errors.New("portal: the account is banned")
 
 type OrderStore interface {
 	RequestOrder(ctx context.Context, username, offer, locale string) (Order, error)
@@ -54,6 +58,10 @@ func (d *Database) RequestOrder(ctx context.Context, username, offer, locale str
 	var id pgtype.Text
 	if err := d.pool.QueryRow(ctx, `SELECT public.wyd_request_payment_order($1,$2,$3)::text`,
 		strings.ToLower(username), offer, locale).Scan(&id); err != nil {
+		var refused *pgconn.PgError
+		if errors.As(err, &refused) && refused.Code == "WYBAN" { // payment-privileges.sql
+			return Order{}, ErrAccountBanned
+		}
 		return Order{}, err
 	}
 	if !id.Valid {
@@ -84,7 +92,7 @@ func (d *Database) Orders(ctx context.Context, username string) ([]Order, error)
 func (h *Handler) requestOrder(w http.ResponseWriter, r *http.Request) {
 	s, _, ok := h.current(r)
 	if !ok || s.Account == "" {
-		failure(w, 401, "Sign in to buy Donate")
+		failure(w, 401, "Sign in to donate")
 		return
 	}
 	var body struct {
@@ -111,6 +119,8 @@ func (h *Handler) requestOrder(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrOrderLimit):
 		failure(w, 429, "You have too many recent orders. Finish an open order or try again later")
+	case errors.Is(err, ErrAccountBanned):
+		failure(w, 409, "This account is suspended")
 	case err != nil:
 		slog.Error("payment order not recorded", "account", s.Account)
 		failure(w, 503, "Order not confirmed. Check your order list before you try again")

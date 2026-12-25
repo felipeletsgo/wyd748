@@ -50,7 +50,7 @@ type Payment struct {
 	Status                                      string // open, complete or expired
 	Paid, Live                                  bool
 	Amount                                      int64
-	// Reversed is the amount of refunds and disputes.
+	// Reversed is the amount of the refunds, or all of a disputed payment.
 	Reversed int64
 	// Problem explains a state that needs a person.
 	Problem string
@@ -125,23 +125,23 @@ func (s *Stripe) call(ctx context.Context, method, path string, values url.Value
 }
 
 func (s *Stripe) CreateCheckout(ctx context.Context, c Checkout) (string, string, error) {
-	back, locale := s.origin+"/donate/?order="+c.OrderID, "en"
+	back, locale, name := s.origin+"/donate/?order="+c.OrderID, "en", "Donation to WYD (reward: %d Donate)"
 	if c.Locale == "pt" {
-		back, locale = s.origin+"/pt/donate/?order="+c.OrderID, "pt-BR"
+		back, locale, name = s.origin+"/pt/donate/?order="+c.OrderID, "pt-BR", "Doação ao WYD (recompensa: %d Donate)"
 	}
 	values := url.Values{
 		"mode":                  {"payment"},
 		"client_reference_id":   {c.OrderID},
 		"metadata[application]": {stripeApplication},
 		"payment_intent_data[metadata][application]":    {stripeApplication},
-		"allowed_payment_method_types[]":                {"card", "pix"},
+		"allowed_payment_method_types[]":                {"pix"}, // a card payment has a chargeback fee above the largest package
 		"metadata[wyd_order]":                           {c.OrderID},
 		"payment_intent_data[metadata][wyd_order]":      {c.OrderID},
-		"payment_intent_data[description]":              {fmt.Sprintf("WYD %d Donate, account %s", c.Donate, c.Account)},
+		"payment_intent_data[description]":              {fmt.Sprintf("Donation to WYD, reward %d Donate, account %s", c.Donate, c.Account)},
 		"line_items[0][quantity]":                       {"1"},
 		"line_items[0][price_data][currency]":           {c.Currency},
 		"line_items[0][price_data][unit_amount]":        {strconv.FormatInt(c.Amount, 10)},
-		"line_items[0][price_data][product_data][name]": {fmt.Sprintf("WYD %d Donate", c.Donate)},
+		"line_items[0][price_data][product_data][name]": {fmt.Sprintf(name, c.Donate)},
 		"adaptive_pricing[enabled]":                     {"false"}, // the amount must stay the amount of the order
 		"locale":                                        {locale},
 		"success_url":                                   {back},
@@ -217,25 +217,22 @@ func (s *Stripe) Payment(ctx context.Context, session string) (Payment, error) {
 		return payment, nil
 	}
 	if charge.Refunded || charge.AmountRefunded != 0 {
-		if err := s.reversals(ctx, "/v1/refunds", &payment, map[string]bool{
-			"succeeded": true, "pending": true, "requires_action": true, "failed": false, "canceled": false}); err != nil {
+		if err := s.refunds(ctx, &payment); err != nil {
 			return Payment{}, err
 		}
 	}
 	if charge.Disputed {
-		// The provider withdraws the money when a dispute starts. An inquiry
-		// (warning) withdraws nothing. A prevented dispute ends with a refund.
-		if err := s.reversals(ctx, "/v1/disputes", &payment, map[string]bool{
-			"needs_response": true, "under_review": true, "lost": true, "appeal_needs_response": true, "appeal_under_review": true,
-			"won": false, "prevented": false, "warning_needs_response": false, "warning_under_review": false, "warning_closed": false}); err != nil {
-			return Payment{}, err
-		}
+		// The key has no permission to read the state of a dispute. Any dispute
+		// therefore reverses the full payment for as long as the provider
+		// reports it (DOCS/protocol/donate-payments.md).
+		payment.Reversed = payment.Amount
 	}
 	return payment, nil
 }
 
-// reversals adds the amount of each entry whose status counts.
-func (s *Stripe) reversals(ctx context.Context, path string, payment *Payment, counts map[string]bool) error {
+// refunds adds the amount of each refund that did not fail.
+func (s *Stripe) refunds(ctx context.Context, payment *Payment) error {
+	counts := map[string]bool{"succeeded": true, "pending": true, "requires_action": true, "failed": false, "canceled": false}
 	var list struct {
 		HasMore bool `json:"has_more"`
 		Data    []struct {
@@ -243,16 +240,16 @@ func (s *Stripe) reversals(ctx context.Context, path string, payment *Payment, c
 			Currency, Status string
 		}
 	}
-	if err := s.call(ctx, http.MethodGet, path, url.Values{"payment_intent": {payment.PaymentIntent}, "limit": {"100"}}, "", &list); err != nil {
+	if err := s.call(ctx, http.MethodGet, "/v1/refunds", url.Values{"payment_intent": {payment.PaymentIntent}, "limit": {"100"}}, "", &list); err != nil {
 		return err
 	}
 	if list.HasMore {
-		payment.Problem = "too many refunds or disputes"
+		payment.Problem = "too many refunds"
 	}
 	for _, entry := range list.Data {
 		counted, known := counts[entry.Status]
 		if !known || entry.Currency != payment.Currency || entry.Amount < 0 || entry.Amount > maximumAmount {
-			payment.Problem = "unknown refund or dispute"
+			payment.Problem = "unknown refund"
 			continue
 		}
 		if counted {
