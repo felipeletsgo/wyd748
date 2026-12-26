@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 
@@ -547,25 +548,29 @@ func TestShopSlotFromClientRecusaRegiaoMorta(t *testing.T) {
 
 // --- cidadania ---------------------------------------------------------------
 
-// A taxa nativa e invertida (rand()%rate == 0 dropa), entao bonus precisa
-// DIVIDIR o rate. Somar deixaria o drop mais raro -- o oposto do pretendido.
-func TestScaleDropRateDividesTheRate(t *testing.T) {
-	if got := model.ScaleDropRate(100, 100); got != 100 {
-		t.Fatalf("sem bonus a taxa nao muda: %d", got)
-	}
-	if got := model.ScaleDropRate(110, 110); got != 100 {
-		t.Fatalf("+10%% em 110 deveria dar 100, deu %d", got)
-	}
-	if got := model.ScaleDropRate(180, 180); got != 100 {
-		t.Fatalf("+80%% em 180 deveria dar 100, deu %d", got)
-	}
-	// Taxa nunca pode zerar (rand.Intn(0) entra em panico).
-	if got := model.ScaleDropRate(2, 1100); got < 1 {
-		t.Fatalf("taxa ajustada precisa ser >= 1, deu %d", got)
-	}
-	// Drop garantido (rate <= 1) nao e afetado.
-	if got := model.ScaleDropRate(1, 150); got != 1 {
-		t.Fatalf("drop garantido nao deveria mudar: %d", got)
+// Player bonuses and drop_rate multiply the chance of a one-in-N rate.
+func TestDropChanceMultipliesTheRate(t *testing.T) {
+	for _, tc := range []struct {
+		rate, percent int
+		want          float64
+		display       int
+	}{
+		{100, 100, 0.01, 100},
+		{110, 110, 0.01, 100},
+		{270, 300, 1.0 / 90, 90},
+		{4, 300, 0.75, 2},
+		{4, 400, 1, 1},
+		{2, 1100, 1, 1},
+		{4, 50, 0.125, 8},
+		{1, 50, 1, 1},
+		{0, 50, 1, 0},
+	} {
+		if got := model.DropChance(tc.rate, tc.percent); math.Abs(got-tc.want) > 1e-12 {
+			t.Errorf("one in %d at %d%% = %v, want %v", tc.rate, tc.percent, got, tc.want)
+		}
+		if got := model.DisplayDropRate(tc.rate, tc.percent); got != tc.display {
+			t.Errorf("one in %d at %d%% shows one in %d, want %d", tc.rate, tc.percent, got, tc.display)
+		}
 	}
 }
 

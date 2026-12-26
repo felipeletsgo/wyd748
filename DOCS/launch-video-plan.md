@@ -280,7 +280,7 @@ Show the notice in the language of the invitation. Include it in the video and i
 ### Rates
 
 The current setting is `exp_rate=100`. The server reads it as 100%, not as 100x.
-The current base drop is `drop_rate=100`, also 100%.
+The current base drop is `drop_rate=300`, 300% of the native rate.
 Do not call the server "1x" without an explanation. The [EXP balance](server/operations.md#launch-experience-balance)
 also sets a minimum and a maximum for the base reward of each monster.
 

@@ -113,10 +113,10 @@ The client ignores responses for hidden panels, old request IDs or another mode.
 Queries have no economic mutation, persistence write or gameplay-space traversal.
 
 For each monster/item pair, combine independent slot rolls as `1 - product(1 - probability)`.
-Apply `model.DropRateForSlot` and the exact `model.ScaleDropRate` function before combining current chances.
+Apply `model.DropRateForSlot` and the exact `model.DropChance` function before combining current chances.
 The base chance includes the server [`drop_rate`](../server/operations.md#base-drop-rate). The current chance also includes the personal bonus.
 The level bands of slots 0–23 follow the [beginner drop correction](../bug-register.md#bug-117--beginner-monster-drops).
-The bonus changes ordinary one-in-N rates with `floor(rate * 100 / (drop_rate + bonus))`; it is not a percentage-point addition or a direct multiplier of the final chance.
+The bonus changes the chance of an ordinary one-in-N rate to `(drop_rate + bonus) / (100 * N)`, up to 100 %; it is not a percentage-point addition or a direct multiplier of the final chance.
 The displayed bonus is the character's total citizenship, equipped-gem and applicable skill bonus at query time.
 Boss rows use their own configured table, without inheriting ordinary template carry.
 Boss configured and global-event fixed chances retain their configured percentages. The personal bonus changes ordinary rate-based rolls only.

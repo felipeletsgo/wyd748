@@ -183,7 +183,7 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 			var always bool
 			if percent == 0 {
 				oneIn, always = model.DropRateForSlot(dropRates, slot, int(mob.Level))
-				oneIn = model.ScaleDropRate(oneIn, dropPercent)
+				oneIn = model.DisplayDropRate(oneIn, dropPercent)
 				always = always || oneIn <= 0
 			}
 			if _, known := catalog.Items[carried.Index]; !known {

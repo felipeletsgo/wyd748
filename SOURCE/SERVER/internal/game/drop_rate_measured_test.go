@@ -27,11 +27,13 @@ func TestShippedDropListMatchesMeasuredLoot(t *testing.T) {
 		name     string
 		oneIn    int // native 7.59 rate of carry slot 0
 		dropRate uint32
-		slot0    int // rate of slot 0 with drop_rate
+		slot0    int // displayed rate of slot 0 with drop_rate
 	}{
 		{"Gremlin", 270, 100, 270},
 		{"Gremlin", 270, 200, 135},
 		{"Gremlin", 270, 50, 540},
+		{"Gremlin", 270, 300, 90},
+		{"Porco_de_Guerra", 270, 300, 90}, // slot 8 is one in four: 75%, not 100%
 		{"Lobo", 360, 100, 360},
 		{"Troll_Insano", 720, 400, 180},
 	} {
@@ -46,9 +48,6 @@ func TestShippedDropListMatchesMeasuredLoot(t *testing.T) {
 				t.Errorf("slot 0 drops one in %d, want one in %d", rate, tc.oneIn)
 			}
 			w.gameplay.DropRatePercent = tc.dropRate
-			if rate := model.ScaleDropRate(tc.oneIn, w.totalDropPercent(w.dropBonusFor(p))); rate != tc.slot0 {
-				t.Errorf("drop_rate=%d gives one in %d for slot 0, want one in %d", tc.dropRate, rate, tc.slot0)
-			}
 			index := staffcontent.Build(w.npcs, nil, catalog, model.QuestFile{}, model.QuestZoneFile{}, rates, int(tc.dropRate), nil, time.Now())
 			if mob, ok := index.Mob(def.Name); !ok || len(mob.Drops) == 0 {
 				t.Error("the staff index has no drops")
@@ -99,8 +98,5 @@ func TestDropRateAddsToThePlayerBonus(t *testing.T) {
 	w.gameplay.DropRatePercent = 200
 	if got := w.totalDropPercent(32); got != 232 {
 		t.Fatalf("drop_rate=200 and a +32%% bonus give %d%%, want 232%%", got)
-	}
-	if got := model.ScaleDropRate(1, 50); got != 1 {
-		t.Fatalf("a drop on every kill became one in %d", got)
 	}
 }

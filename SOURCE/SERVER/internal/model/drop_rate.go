@@ -121,12 +121,25 @@ func DropRateForSlot(base [MaxCarry]int, slot int, mobLevel int) (rate int, guar
 	return rate, false
 }
 
-// ScaleDropRate applies a total drop percentage to a one-in-N rate: 100 keeps
-// the rate and 200 makes the drop twice as frequent. A drop on every kill
+// DropChance applies a total drop percentage to a one-in-N rate: 100 keeps the
+// rate and 300 makes the drop three times as frequent. A drop on every kill
 // (rate 0 or 1) does not change.
-func ScaleDropRate(rate, percent int) int {
-	if rate <= 1 || percent <= 0 {
+func DropChance(rate, percent int) float64 {
+	if rate <= 1 {
+		return 1
+	}
+	return min(1, float64(max(0, percent))/float64(100*rate))
+}
+
+// DisplayDropRate returns the nearest whole one-in-N value of DropChance. Only
+// a certain drop shows one in 1.
+func DisplayDropRate(rate, percent int) int {
+	chance := DropChance(rate, percent)
+	if rate <= 1 || chance <= 0 {
 		return rate
 	}
-	return max(1, rate*100/percent)
+	if chance >= 1 {
+		return 1
+	}
+	return max(2, int(1/chance+0.5))
 }

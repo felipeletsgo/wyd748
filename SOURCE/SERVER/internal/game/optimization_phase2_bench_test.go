@@ -246,14 +246,15 @@ func TestOptimizationMobDropSequence(t *testing.T) {
 		name, want string
 		expire     bool
 	}{
-		{name: "active-fairy", want: "bdbabc906aabb842715b5960ad29c5d87e2a5cf08c44ef806ca30a790b8e285b"},
-		{name: "expires-during-kill", want: "4c6b5c80e33be018239a8301ef2596616d9d422b709f18e402c76db6bab74911", expire: true},
+		{name: "active-fairy", want: "43bcf310b80330a58464a93dd98483e400577fe89ca85dc76c3bbbfa4c63b1d1"},
+		{name: "expires-during-kill", want: "1ac3c72ed66c749b8ccab8be34006e1bbf969776e04ae904984807f7790af184", expire: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, p, m := optimizationMobDropFixture()
 			clock := newFakeClock(time.Unix(1_700_000_000, 0))
 			w.clock = clock
-			rng := &optimizationDropRNG{rng: rand.New(rand.NewSource(99))}
+			// This seed gives different loot when the fairy expires during the kill.
+			rng := &optimizationDropRNG{rng: rand.New(rand.NewSource(283))}
 			w.rng = rng
 			if tc.expire {
 				rng.first = func() { clock.Advance(time.Second) }

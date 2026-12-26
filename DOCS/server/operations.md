@@ -705,11 +705,13 @@ The server has these systems. The server has authority on each system.
 `MODERNIZACAO_COMPATIVEL`. `drop_rate` in the server configuration is the base drop percentage of ordinary monster items.
 The default is 100. A value of 200 makes these items twice as frequent, and 50 makes them half as frequent. Use 1 to 10,000.
 Restart the server after a change. Put the same value in the file of each channel.
+The owner selected 300 for the local and VPS templates on 2026-12-26.
 
 - The player bonus adds to it: `drop_rate=200` and a bonus of +32 % give 232 %. The native server adds its global setting in the same way.
 - The drop list and the staff content index include it. The client needs no patch.
 - It does not change gold, boss tables, global events, [fixed quest percentages](data-layout.md#quest-item-drops-and-trade) or items that drop on every kill.
-- The server rounds each one-in-N rate down. Very frequent items can therefore increase more than the selected percentage.
+- The loot and the drop list use the exact chance, up to 100 %. For example, a chance of 25 % becomes 75 % at 300.
+- The staff content index shows the nearest whole "1 in N" value.
 
 ## Launch experience balance
 

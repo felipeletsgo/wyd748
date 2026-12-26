@@ -82,7 +82,7 @@ party_exp_bonus=2
 # Use 1 to 10000. Player bonuses add to it: 200 and a +32% bonus give 232%.
 # It does not change gold, boss tables, global events, fixed quest item
 # percentages or items that drop on every kill. The drop list shows it.
-drop_rate=100
+drop_rate=300
 
 # Compositor (Anct). Composition requires exactly four materials, all from
 # set D (item level 4) or E (item level 5), all refined to +7, +8 or +9.

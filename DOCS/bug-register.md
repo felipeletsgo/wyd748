@@ -473,6 +473,8 @@ Boss tables, fixed quest percentages, slots 8–11 and slots 24–63 did not cha
 | Lobo, with the fixed 10 % for item 4038 | 2.88 | 1.51 |
 | Troll Insano | 1.23 | 0.20 |
 
+The second column is for `drop_rate=100`. The owner then selected 300 for the beta, which gives 0.94 items for ten Gremlins.
+
 **Evidence.** `AUTOMATED TESTED`: `TestShippedDropListMatchesMeasuredLoot` uses the shipped monsters and rates.
 It compares 200,000 loot plans with the list for each case, also with other `drop_rate` values. It failed before the correction.
 

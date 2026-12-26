@@ -273,11 +273,7 @@ func (w *World) dropListData(now time.Time) *dropListData {
 func dropListChance(r dropListRelation, percent int) uint32 {
 	miss := 1.0
 	for _, base := range r.rates {
-		rate := model.ScaleDropRate(base, percent)
-		if rate <= 1 {
-			return wire.DropListChanceScale
-		}
-		miss *= 1 - 1/float64(rate)
+		miss *= 1 - model.DropChance(base, percent)
 	}
 	for _, chance := range r.fixed {
 		miss *= 1 - chance

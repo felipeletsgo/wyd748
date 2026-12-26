@@ -51,6 +51,18 @@ func (w *World) totalDropPercent(playerBonus int) int {
 	return w.gameplay.DropPercent() + playerBonus
 }
 
+// rollDropRate uses the exact chance. A rounded one-in-N rate would turn a 25%
+// drop at drop_rate=300 into a drop on every kill.
+func (w *World) rollDropRate(rate, percent int) bool {
+	if rate <= 0 {
+		return true
+	}
+	if rate == 1 || percent == 100 {
+		return w.intn(rate) == 0
+	}
+	return w.intn(rate*100) < percent
+}
+
 func (w *World) rollMobDrops(p *Player, m *Mob) {
 	w.publishPlannedDrops(w.planMobDrops(p, m))
 }
@@ -85,8 +97,8 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 		} else {
 			rate, guaranteed := w.dropRateForSlot(i, lvl)
 			// A fairy can expire between rolls while the equipment bonus stays fixed.
-			rate = model.ScaleDropRate(rate, w.totalDropPercent(baseBonus+w.activeFairyBonus(p.Char).dropPercent))
-			if !guaranteed && rate > 0 && w.intn(rate) != 0 {
+			percent := w.totalDropPercent(baseBonus + w.activeFairyBonus(p.Char).dropPercent)
+			if !guaranteed && !w.rollDropRate(rate, percent) {
 				continue
 			}
 		}
