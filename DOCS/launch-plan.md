@@ -566,8 +566,8 @@ Container limits on that host total about 4.2 GB. Three other projects share it.
    Do not record the candidate or selected provider in this public repository.
 2. Prefer a host dedicated to WYD. Keep total container limits below physical memory.
 3. Set new CPU, memory and PostgreSQL limits from a measurement on the new host.
-4. Recalculate the connection budget. The configured pools and listeners use up to about 25 of 32 connections.
-   LP-05, LP-08 and LP-11 must fit in the remaining margin.
+4. Recalculate the connection budget. The pools, listeners, staff panel, audit and payments use up to 31 connections.
+   The source has a limit of 48, and PostgreSQL reserves three of them. The VPS still has 32 until the next deployment update.
 5. Measure CPU steal, disk latency and player network latency before migration.
    Use the [candidate host measurement](server/public-launch.md#candidate-host-measurement).
 6. Publish a mandatory client patch with the new address in `serverlist.bin`.
@@ -712,6 +712,7 @@ Use the development PC first and set a memory limit. Test the final host only wi
 3. Review economy, bot and crash reports each day.
 4. Fix only defects. Restart affected acceptance checks after each correction.
 5. Apply D6 and verify the staff accounts before opening. Start with an empty database if D6 selects it.
+   If payments are on, run `enable-payments.sh` again after the new database starts.
 6. Open after every gate below passes. Keep an operator present for the first event cycle.
 
 ### LP-16 — Remove the legacy write path

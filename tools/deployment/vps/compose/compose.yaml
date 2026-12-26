@@ -22,7 +22,7 @@ services:
       WYD_WAL_RESERVE_MB: ${WYD_WAL_RESERVE_MB:-3072}
     command:
       - postgres
-      - -cmax_connections=32
+      - -cmax_connections=48
       - -cshared_buffers=128MB
       - -cwork_mem=4MB
       - -cmaintenance_work_mem=64MB

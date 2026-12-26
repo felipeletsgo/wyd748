@@ -308,6 +308,29 @@ class ShipmentTests(unittest.TestCase):
         with patch.object(pitr, "utc_now", return_value=day):
             self.assertEqual(chosen(None), (bases[2], 30, 39))
 
+    def test_latest_state_refuses_a_gap(self):
+        start = datetime(2026, 1, 2, 3, tzinfo=timezone.utc)
+        base = base_name(start, pitr.segment_name(1, 10), pitr.segment_name(1, 11))
+        names = [stored_name(name) for name in (base, *(pitr.segment_name(1, index) for index in (10, 11, 12, 14)))]
+        with self.assertRaisesRegex(ValueError, f"{pitr.segment_name(1, 13)} is missing.*earlier recovery time"):
+            pitr.select(names, None)
+        # PostgreSQL reports a gap before a selected time by itself.
+        self.assertEqual(len(pitr.select(names, start + timedelta(hours=1))[1]), 4)
+
+    def test_download_refuses_files_of_another_cluster(self):
+        for name in (base_name(datetime(2026, 1, 2, 3)), START, END):
+            payload = self.root / "payload"
+            payload.write_text(name)
+            pitr.publish(self.args, "77", name, payload)
+        store = self.root / "download"
+        args = SimpleNamespace(drive=self.args.drive, system=None, target=None, store=store)
+        with contextlib.redirect_stdout(None):
+            pitr.fetch(args)
+            pitr.fetch(args)  # A repeated download keeps the verified files.
+        (store / stored_name(pitr.segment_name(1, 99))).touch()
+        with self.assertRaisesRegex(ValueError, "empty directory"):
+            pitr.fetch(args)
+
     @unittest.skipIf(os.name == "nt", "fcntl is not available")
     def test_only_one_base_backup_runs(self):
         with pitr.exclusive(self.root, ".base.lock", wait=False):

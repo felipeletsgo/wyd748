@@ -188,7 +188,7 @@ Without the profile, the stack starts without `payment.env` and the payment rout
 
 Prepare these items before you enable it:
 
-1. Activate a game release with schema 27 and `wyd-payment-api`.
+1. Activate a game release with `wyd-payment-api`. Its database must have the schema version of that release.
 2. Install the matching deployment files at `/srv/wyd-go/deployment/`. Compose 2.24 or later is necessary.
 3. Check that UID 10051 is free on the host.
 4. Install [`payment-packages.json`](../../tools/deployment/vps/payment-packages.json) at `/srv/wyd-go/compose/config/` with mode 0644.
@@ -204,6 +204,7 @@ sudo bash /srv/wyd-go/deployment/compose/enable-payments.sh \
 ```
 
 Use `live` without accounts for real payments. Run the script again to replace the keys. Each run also replaces the database password.
+Run it again after each new database volume. The new volume has the earlier password, so the payment service cannot connect.
 The script writes `private/payment.env` with mode 0600, applies
 [`payment-privileges.sql`](../../tools/deployment/vps/payment-privileges.sql) and starts only the payment services.
 It does not restart the channels. After a successful start it writes `COMPOSE_PROFILES=payments` in `release.env`.
@@ -370,7 +371,9 @@ historical deployment records below.
   403; missing protection or verifier/database outages return 503, before
   password lookup. HTTPS staff authentication cannot opt out of protection.
 - Durable PostgreSQL quotas survive service restarts and are shared across
-  processes. Each login scope admits 600 attempts globally, 100 per IPv4 or
+  processes. Only a request with an accepted token uses a login quota.
+  A stranger therefore cannot lock an account without solving challenges.
+  Each login scope admits 600 attempts globally, 100 per IPv4 or
   IPv6 /64 network, and 40 per account per hour. Registration admits five per
   network per hour, ten per day, and global limits of 30/minute, 300/hour and
   1,000/day. These are database-clock-aligned fixed windows; earlier in-memory
@@ -579,7 +582,8 @@ deployment, browser inspection, repository layout validation and scoped
 
 `__Host-wyd_player` is Secure, HttpOnly, SameSite=Strict and path `/`. Random
 256-bit cookie and CSRF values are independent; server storage indexes a hash
-of the cookie. Anonymous sessions expire after 20 minutes and are IP-bound;
+of the cookie. Anonymous sessions expire after 20 minutes and are IP-bound.
+The API keeps at most 1,024 anonymous and 2,048 total sessions. When it is full, the oldest anonymous session ends;
 authenticated sessions expire after eight hours, with a 30-minute idle timeout.
 Logout invalidates the server record; restarting the API invalidates all
 sessions. There is no localStorage token or CORS allowance.
@@ -1071,7 +1075,8 @@ docker run -d --name wyd-restore --network none -v "$work/volume:/var/lib/postgr
 docker logs -f wyd-restore
 ```
 
-Run `fetch` again after an interruption. It keeps verified files. If Google Drive has more than one cluster, it lists them.
+Run `fetch` again after an interruption. It keeps verified files. It refuses a directory with files of another cluster.
+With `latest`, both commands refuse a gap in the WAL and name the missing segment. Select a time before that gap. If Google Drive has more than one cluster, it lists them.
 Select the cluster with `--system`. The status file of the lost host has this value as `systemId`.
 Recovery is complete when the log shows `archive recovery complete`. `recovery stopping before commit` shows the exact point.
 `recovery ended before configured recovery target was reached` means that no commit after the target exists, or that WAL has a gap.

@@ -888,7 +888,12 @@ func (e *economySimulation) replay() {
 	if e.rng.Intn(2) == 0 && len(pkt) > 12 {
 		pkt[12+e.rng.Intn(len(pkt)-12)] ^= byte(1 << e.rng.Intn(8))
 	}
-	e.send(old.player, "replay", pkt)
+	e.resend(old.player, pkt)
+}
+
+func (e *economySimulation) resend(i int, pkt []byte) {
+	e.askReplayedTicket(i, pkt)
+	e.send(i, "replay", pkt)
 }
 
 func (e *economySimulation) act(i, j int) string {
@@ -1213,9 +1218,6 @@ func (e *economySimulation) activity() error {
 		if e.cfg.rewards && e.lost < max(1, e.cfg.steps/1000) {
 			return fmt.Errorf("only %d chosen write(s) lost their answer and recovered in %d steps", e.lost, e.cfg.steps)
 		}
-		if e.cfg.rewards && e.quizLost < max(1, e.cfg.steps/2000) {
-			return fmt.Errorf("only %d quiz claim(s) passed a recovery in %d steps", e.quizLost, e.cfg.steps)
-		}
 		return nil // fenced accounts leave the session; economyTally checks all seeds together
 	}
 	for action, divisor := range map[string]int{"move": 100, "split": 400, "cargo gold": 400, "drop": 400, "pick up": 400,
@@ -1282,18 +1284,23 @@ type economyTally struct {
 	mu       sync.Mutex
 	sessions int
 	settled  map[string]int
+	quizLost int // quiz claims that passed a recovery; one session can have none
 }
 
-func (c *economyTally) add(settled map[string]int) {
+func (c *economyTally) add(settled map[string]int, quizLost int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sessions++
+	c.quizLost += quizLost
 	for action, count := range settled {
 		c.settled[action] += count
 	}
 }
 
 func (c *economyTally) check(cfg economyConfig) error {
+	if least := c.sessions * max(1, cfg.steps/2000); cfg.rewards && cfg.unknownCommits && c.quizLost < least {
+		return fmt.Errorf("only %d quiz claim(s) passed a recovery in %d session(s) instead of %d", c.quizLost, c.sessions, least)
+	}
 	for action := range cfg.actions() {
 		least := 1
 		if !cfg.unknownCommits {
@@ -1368,11 +1375,11 @@ func runEconomySeeds(t *testing.T, cfg economyConfig, fallback int64) {
 					t.Fatal(err)
 				}
 				if unknown {
-					tallies[1].add(e.settled)
+					tallies[1].add(e.settled, e.quizLost)
 				} else {
-					tallies[0].add(e.settled)
+					tallies[0].add(e.settled, e.quizLost)
 				}
-				t.Log(e.summary(), e.settled)
+				t.Log(e.summary(), e.settled, "quiz recoveries", e.quizLost)
 			})
 		}
 	}

@@ -10,7 +10,25 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized the commit, the push, the patch and the update of the test server without a database removal.
 Client revision 11 and patch `48211` raise the [gold limit](../../DOCS/client/inventory-stack-and-cp-contract.md#gold-limit) and show prices by stack amount.
 The server spends one unit from a stack for each use and each crafting material.
-The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
+- Release `20261225T182705Z` uses commit `89cb9873ebb4ec5cdb68253cade43395f6b1abbf` and Go 1.27.5.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51825335837) passed in all five jobs before publication.
+- Patch `48211` SHA-256 is `1e368e9513f7ba71fd795882eb166876cc2a6640e8e148ad12fd214602f0d1b9`.
+  It has 12 entries. The public HTTPS download matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `ad32da184fab7013cce3129239d555fa359742bd0297f4ac0274a7af21709a94`.
+  `WydCrashReporter.dll` did not change. The passed WER capture receipt is `68828cec92de4de58d88d9bf3979f972`. The WARP gates passed.
+- Release archive SHA-256 is `bbc102d14d1e6df87b7bd6f415c6f44b4c72b33455a02ea4870866ae6d2680af`.
+  Manifest SHA-256 is `0a49db4a44d8df39dba9e691449d28036ef358e1bdf021827664713e9921fb4e`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48211-bbc102d14d1e`, ID `sha256:a81a2e4b78e9271676b7a1a49c56df660a48005925c1b1bf1bb25e50c84c7514`.
+  Both channel processes match SHA-256 `6546c6f0534bff598b3f5b25cfcbfbaf075667472922f1aea135541b952a8b7a`.
+  The player API matches `79403071b8b81cee944638be6c60b608bb07b143e03fc09bfd2229becc10cde1`.
+- The first server package failed, because Git Bash placed its own `tar` before the Windows program. A build from PowerShell passed.
+- Nobody was connected. The database kept one account, one character, one email and schema v28.
+  A dump is in `/var/backups/wyd-go/before-89cb9873.dump`.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 11, refusal of revision 10 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Patch 48210 — 2026-12-25
 

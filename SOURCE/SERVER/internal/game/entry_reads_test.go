@@ -237,3 +237,30 @@ func TestAsyncCharacterEntryRejectsOnceThenRetriesOnSameSession(t *testing.T) {
 	}
 	assertCriticalEntryPackets(t, p)
 }
+
+// A password change during the login must refuse the old password. A channel
+// transfer uses its ticket, so the change does not affect it.
+func TestLoginRefusesPasswordReplacedDuringAdmission(t *testing.T) {
+	for _, mode := range []string{"password", "transfer"} {
+		t.Run(mode, func(t *testing.T) {
+			w, s, st := asyncLoginWorld(t)
+			st.account.PasswordHash = "new"
+			verified := loginTestAccount()
+			verified.PasswordHash = "old"
+			result := &loginResult{accountName: "Felipe", account: verified}
+			if mode == "transfer" {
+				result.durableTicket = []byte("ticket")
+			}
+			w.onLoginResult(s, result)
+			awaitSignal(t, st.entered, "account reload")
+			close(st.gate)
+			w.handle(awaitEntryCommand(t, w))
+			if admitted := w.players[s] != nil; admitted != (mode == "transfer") {
+				t.Fatalf("admitted=%v", admitted)
+			}
+			if mode == "password" && (w.accountSessions["felipe"] != nil || w.loginReloads[s] != nil) {
+				t.Fatal("the refused login kept the account claim")
+			}
+		})
+	}
+}

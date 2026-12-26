@@ -290,6 +290,13 @@ func (h *Handler) current(r *http.Request) (session, [32]byte, bool) {
 	h.sessions[key] = s
 	return s, key, true
 }
+
+// A full server must accept new visitors, so the oldest anonymous session ends.
+const (
+	maxAnonymousSessions = 1024
+	maxSessions          = 2048
+)
+
 func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (session, bool) {
 	value, csrf := token(), token()
 	now, peer := h.now(), h.peer(r)
@@ -306,6 +313,8 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (se
 		}
 	}
 	anonymous, peerAnonymous := 0, 0
+	var oldest [32]byte
+	var oldestCreated time.Time
 	for key, s := range h.sessions {
 		if !now.Before(s.Expires) || now.Sub(s.Idle) > 30*time.Minute {
 			delete(h.sessions, key)
@@ -313,16 +322,23 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (se
 		}
 		if s.Account == "" {
 			anonymous++
+			if anonymous == 1 || s.Created.Before(oldestCreated) {
+				oldest, oldestCreated = key, s.Created
+			}
 			if limitNetwork(s.Peer) == limitNetwork(peer) {
 				peerAnonymous++
 			}
 		}
 	}
-	if len(h.sessions) >= 512 || (name == "" && (anonymous >= 128 || peerAnonymous >= 4)) {
+	full := len(h.sessions) >= maxSessions || name == "" && anonymous >= maxAnonymousSessions
+	if name == "" && peerAnonymous >= 4 || full && anonymous == 0 {
 		if hasCaller && now.Before(callerSession.Expires) && now.Sub(callerSession.Idle) <= 30*time.Minute {
 			h.sessions[callerKey] = callerSession
 		}
 		return session{}, false
+	}
+	if full {
+		delete(h.sessions, oldest)
 	}
 	lifetime := 8 * time.Hour
 	if name == "" {
@@ -401,7 +417,10 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		failure(w, 422, "Username is too long")
 		return
 	}
-	if !h.durableLimit(w, r, "player_login", c.Username) {
+	// Only verified requests use the durable quotas. Otherwise a stranger could
+	// lock an account without solving a challenge.
+	if !h.allow("login-verify:"+limitNetwork(h.peer(r)), 16) {
+		failure(w, 429, "Please wait before trying again")
 		return
 	}
 	if h.loginVerifySlots != nil {
@@ -413,7 +432,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !h.verifyHuman(w, r, h.cfg.LoginVerifier, c.TurnstileToken) {
+	if !h.verifyHuman(w, r, h.cfg.LoginVerifier, c.TurnstileToken) || !h.durableLimit(w, r, "player_login", c.Username) {
 		return
 	}
 	if !h.work(w, r, c.Username, "login") {

@@ -57,8 +57,10 @@ Read the difference before you act:
 SELECT order_id, account_key, problem, amount, currency, donate, session_id, payment_intent FROM payment_orders WHERE state = 'review';
 ```
 
-Compare the order with the provider dashboard. Refund the player there, or give a staff credit with the order ID in the reason.
-Then close the order as the database owner. A new provider event opens it again.
+Compare the order with the provider dashboard and correct the cause of the difference. The next check then gives the Donate.
+Do not give a staff credit for the order. The order does not know that credit, so a later check gives the Donate again.
+If the difference cannot be corrected, refund the payment at the provider. That refund can ban the account later. Revoke the ban.
+After the refund, close the order as the database owner. A new provider event opens it again.
 
 ```sql
 UPDATE payment_orders SET state = 'failed', next_check_at = NULL WHERE order_id = '<id>' AND state = 'review';

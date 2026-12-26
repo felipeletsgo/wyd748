@@ -543,6 +543,43 @@ It made 3,000 sessions. The base and Services profiles passed. Fourteen sessions
 - One session must now reach a quarter of the usual changes. The mean of all sessions must reach the full number.
 - With these changes, 20 seeds in both modes passed for each profile on 2026-12-24. They include seeds 1125, 1131, 1278 and 1294.
 
+## Second scheduled simulation
+
+The [run of 2026-12-25](https://github.com/felipeletsgo/wyd748/actions/runs/51783357380) used commit `face0d2f9` and seeds 2000 to 2299 in both modes.
+The base, Services and Evolution profiles passed. The other profiles failed. A local repetition in parts of 25 seeds found one failed session in each profile:
+
+| Session | Failure | Cause |
+| --- | --- | --- |
+| Instances, seed 2114 | A Nightmare entry changed without an admission | Test. A repeated old packet used the new ticket in its slot. The server took one ticket and one entry. The check did not expect a ticket from a repeated packet. |
+| Rewards, seed 2262 | One quiz claim passed a recovery instead of two | Test. The number is random: twelve other sessions had 4 to 15. |
+
+- The simulation now records the ticket of a repeated packet. The new test case failed with the same message before the change, and seed 2114 now passes.
+- The mean of all sessions must now reach two quiz recoveries. One session can have fewer.
+- The repetition stopped at seed 2274. Seeds 2275 to 2299 did not run locally.
+
+## Final audit before the launch
+
+Codex `gpt-6.3-astra` and Gemini `gemini-4-neon-high`, both with high effort, audited commit `89cb9873e` at the same time on 2026-12-25.
+Both read the source only. Both gave the verdict NOT READY. A third agent checked each finding in the code.
+
+| Claim | Disposition |
+| --- | --- |
+| The website refuses new visitors after 128 anonymous sessions | Confirmed. BUG-108 |
+| A stranger can use the login quota of another account | Confirmed for players and staff. BUG-109 |
+| A login accepts a password that changed during the login | Confirmed. BUG-110. The period is short, at most about five seconds |
+| A recovery of the latest state accepts a missing WAL segment | Confirmed. BUG-111 |
+| A reused download directory can mix two database clusters | Confirmed. BUG-111 |
+| The services can exceed 32 database connections | Confirmed by a count of 31 against 29 usable connections. BUG-112. No failure was observed |
+| The review procedure of a payment can give the Donate twice | Confirmed in the document, not in the program. The procedure no longer permits a staff credit |
+| A new database volume keeps the earlier payment password | Confirmed. The activation script must run again. The documents now say it |
+| The payment instructions name schema 27 | Confirmed and corrected |
+| A deletion can remove an item from a trade that commits at the same moment | True for a packet that arrives before the commit and waits in the input queue. A packet in the network has the same effect, and the server cannot distinguish it. The item must have the same index and slot. Accepted |
+| A crash can lose a Rune Track item for the ground | True when the bag is full and the crash comes between the commit and the next server step. All items on the ground are lost in a crash. Accepted |
+| A second Jackpot request becomes a second bet | Not a defect. The player sent two valid requests, and each one is paid correctly |
+| Two channels can hold more than four accounts of one address after a database outage | True after an outage of more than 30 seconds that ends at different times. It gives no item or gold. Accepted |
+| A channel start at boot fails when the new database has no tables | True only when old channel containers exist and the host restarts before the first start. Run `start-channels.sh` without `--boot` |
+| The site policy blocks the visitor statistics | Refuted. The public response permits the script. Cloudflare adds it |
+
 ## Evidence limits
 
 These results are `AUTOMATED TESTED` or `STATICALLY VERIFIED`. No game client or VPS test was run.

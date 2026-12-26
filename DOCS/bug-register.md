@@ -129,7 +129,12 @@ in progress. No publication or restart is authorized by this register.
 | BUG-104 | P3 | A database recovery stops with an error when nobody played after the selected time | Corrected in source on 2026-12-24 and `AUTOMATED TESTED`; on the VPS since the same day. [Recovery without a later commit](#bug-104--recovery-without-a-later-commit) |
 | BUG-105 | P3 | Texts of buttons, titles and lists are off-center or leave their area | Published on 2026-12-25 in patch 48210. Checks and owner acceptance are in [Off-center interface texts](#bug-105--off-center-interface-texts) |
 | BUG-106 | P2 | The Gold Fairy leaves essences, potions and Repliction drops in separate slots | Published on 2026-12-25 in patch 48210 and `AUTOMATED TESTED`. [Gold Fairy grouping](#bug-106--gold-fairy-drops-in-separate-slots) |
-| BUG-107 | P1 | One sapphire pack splits into ten packs that pay 100 sapphires | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not published. [Sapphire pack](#bug-107--one-sapphire-pack-splits-into-ten) |
+| BUG-107 | P1 | One sapphire pack splits into ten packs that pay 100 sapphires | Published on 2026-12-25 in patch 48211 and `AUTOMATED TESTED`. [Sapphire pack](#bug-107--one-sapphire-pack-splits-into-ten) |
+| BUG-108 | P1 | The website refuses new visitors after 128 anonymous sessions in 20 minutes | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-109 | P1 | A stranger can lock the web sign-in of a player or staff account for one hour | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-110 | P2 | A game login that started before a password change accepts the old password | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-111 | P2 | A recovery of the latest state hides a gap in the WAL | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-112 | P2 | All services together can exceed the PostgreSQL connection limit | Corrected in source on 2026-12-25. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -308,6 +313,19 @@ The recovery form permits eight simultaneous Turnstile checks, as the sign-in fo
 The setup of 2026-12-24 was correct: the owner received the message.
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The script reads the complete log first. An unreadable log also restores the previous settings.
+
+### BUG-108 to BUG-112 — Final audit
+
+Codex and Gemini audited commit `89cb9873e` on 2026-12-25. The [audit record](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch) has each claim and its result.
+All corrections are `MODERNIZACAO_COMPATIVEL` and need no client patch.
+
+| ID | Cause | Correction | Test |
+| --- | --- | --- | --- |
+| BUG-108 | Each page visit without an account keeps one session for 20 minutes. Visitor 129 received status 503. | 1,024 anonymous sessions. The oldest one ends when the service is full. | `TestAnonymousSessionsNeverBlockNewVisitors` |
+| BUG-109 | A request used the account quota before the human verification. Forty requests without a solved challenge were sufficient. | The verification comes first. A network limit comes before it. | `TestUnverifiedLoginKeepsAccountQuota`, `TestUnverifiedStaffLoginKeepsAccountQuota` |
+| BUG-110 | The server read the account again after the password check, but it did not compare the password. | A different password hash refuses the login. A channel transfer keeps its ticket rule. | `TestLoginRefusesPasswordReplacedDuringAdmission` |
+| BUG-111 | PostgreSQL ends the recovery at a missing segment without an error when no time is selected. A download directory could also mix two clusters. | The recovery program refuses both cases. | `test_latest_state_refuses_a_gap`, `test_download_refuses_files_of_another_cluster` |
+| BUG-112 | The limit was 32, with three reserved connections. The services can use 31. | The limit is 48. | Count of the connections in the source |
 
 ### BUG-107 — One sapphire pack splits into ten
 

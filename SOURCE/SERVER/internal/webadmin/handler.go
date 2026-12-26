@@ -114,6 +114,7 @@ type Handler struct {
 	sessions       map[[32]byte]session
 	rates          map[string]rate
 	hashSlots      chan struct{}
+	verifySlots    chan struct{}
 	trustedProxies []netip.Prefix
 	now            func() time.Time
 	mux            *http.ServeMux
@@ -151,7 +152,7 @@ func New(cfg Config) (*Handler, error) {
 	if _, err := cfg.Staff(); err != nil {
 		return nil, err
 	}
-	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_session", sessions: make(map[[32]byte]session), rates: make(map[string]rate), hashSlots: make(chan struct{}, 2), trustedProxies: append([]netip.Prefix(nil), cfg.TrustedProxies...), now: time.Now, mux: http.NewServeMux()}
+	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_session", sessions: make(map[[32]byte]session), rates: make(map[string]rate), hashSlots: make(chan struct{}, 2), verifySlots: make(chan struct{}, 4), trustedProxies: append([]netip.Prefix(nil), cfg.TrustedProxies...), now: time.Now, mux: http.NewServeMux()}
 	if cfg.DevHTTP {
 		h.cookie = "wyd_local_session"
 	}
@@ -626,8 +627,37 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 401, "invalid_credentials")
 		return
 	}
+	if !h.allowAll(rateLimit{key: "login:ip:" + h.peerRateKey(r), limit: 10}) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, 429, "rate_limited")
+		return
+	}
+	// Only verified requests use the account and global quotas. Otherwise a
+	// stranger could lock the staff out without solving a challenge.
+	protected := h.cfg.RequireLoginProtection || !h.cfg.DevHTTP
+	if protected {
+		if h.cfg.AuthenticationLimiter == nil || h.cfg.LoginVerifier == nil {
+			writeError(w, 503, "authentication_unavailable")
+			return
+		}
+		if len(body.TurnstileToken) == 0 || len(body.TurnstileToken) > 2048 || strings.TrimSpace(body.TurnstileToken) != body.TurnstileToken {
+			writeError(w, 403, "human_verification_required")
+			return
+		}
+		select {
+		case h.verifySlots <- struct{}{}:
+		default:
+			writeError(w, 503, "auth_busy")
+			return
+		}
+		err := h.cfg.LoginVerifier.Verify(r.Context(), body.TurnstileToken, h.peer(r))
+		<-h.verifySlots
+		if err != nil {
+			writeError(w, 403, "human_verification_failed")
+			return
+		}
+	}
 	if !h.allowAll(
-		rateLimit{key: "login:ip:" + h.peerRateKey(r), limit: 10},
 		rateLimit{key: "login:account:" + name, limit: 5},
 		rateLimit{key: "login:global", limit: 60},
 	) {
@@ -635,11 +665,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 429, "rate_limited")
 		return
 	}
-	if h.cfg.RequireLoginProtection || !h.cfg.DevHTTP {
-		if h.cfg.AuthenticationLimiter == nil || h.cfg.LoginVerifier == nil {
-			writeError(w, 503, "authentication_unavailable")
-			return
-		}
+	if protected {
 		wait, err := h.cfg.AuthenticationLimiter.Admit(r.Context(), authlimit.Policy("staff_login", h.peer(r), name))
 		if err != nil {
 			writeError(w, 503, "authentication_unavailable")
@@ -648,14 +674,6 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		if wait > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 			writeError(w, 429, "rate_limited")
-			return
-		}
-		if len(body.TurnstileToken) == 0 || len(body.TurnstileToken) > 2048 || strings.TrimSpace(body.TurnstileToken) != body.TurnstileToken {
-			writeError(w, 403, "human_verification_required")
-			return
-		}
-		if h.cfg.LoginVerifier.Verify(r.Context(), body.TurnstileToken, h.peer(r)) != nil {
-			writeError(w, 403, "human_verification_failed")
 			return
 		}
 	}

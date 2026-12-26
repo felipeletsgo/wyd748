@@ -95,3 +95,36 @@ func TestPublishedStaffLoginProtection(t *testing.T) {
 		})
 	}
 }
+
+// An unverified request must not use the quotas of the staff account that it names.
+func TestUnverifiedStaffLoginKeepsAccountQuota(t *testing.T) {
+	h, _, _, _ := newTestHandler(t)
+	charged := 0
+	h.cfg.AuthenticationLimiter = securityLimiter(func(context.Context, []authlimit.Limit) (time.Duration, error) {
+		charged++
+		return 0, nil
+	})
+	h.cfg.LoginVerifier = securityVerifier(func(_ context.Context, token, _ string) error {
+		if token != "human" {
+			return errors.New("rejected")
+		}
+		return nil
+	})
+	session := request(h, "GET", "/api/v1/auth/session", "", nil, "")
+	csrf, cookie := readTestSession(t, session).CSRF, session.Result().Cookies()[0]
+	login := func(token string) int {
+		body := fmt.Sprintf(`{"username":"operator","password":"TestPass10","adminPin":%q,"turnstileToken":%q}`, testAdminPIN, token)
+		return request(h, "POST", "/api/v1/auth/login", body, cookie, csrf).Code
+	}
+	for _, token := range []string{"", "", "", "forged", "forged", "forged"} {
+		if code := login(token); code != 403 {
+			t.Fatalf("unverified staff login status=%d", code)
+		}
+	}
+	if charged != 0 {
+		t.Fatalf("durable quota charged %d times", charged)
+	}
+	if code := login("human"); code != 200 || charged != 1 {
+		t.Fatalf("verified staff login status=%d, charged %d", code, charged)
+	}
+}

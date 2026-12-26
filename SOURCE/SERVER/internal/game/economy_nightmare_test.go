@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"fmt"
 	"maps"
 	"slices"
@@ -175,6 +176,29 @@ func (e *economySimulation) fightNightmare(i int, inst *ItemInstance) {
 	e.observe("a Nightmare kill")
 }
 
+// askReplayedTicket records an old packet that uses the ticket now in its slot.
+// While an earlier write is open, the slot can still receive a ticket.
+func (e *economySimulation) askReplayedTicket(i int, pkt []byte) {
+	if !e.cfg.instances || !e.online(i) || len(pkt) != 36 || binary.LittleEndian.Uint16(pkt[4:]) != wire.OpUseItem ||
+		pkt[12] != placeInv || int(pkt[16]) >= len(e.players[i].Char.Inv) {
+		return
+	}
+	p := e.players[i]
+	ticket := p.Char.Inv[pkt[16]].Index
+	if ticket != economyNightmareParty && ticket != economyNightmareSolo && !e.w.criticalPlayerReserved(p) {
+		return
+	}
+	asked := []int{i}
+	if p.Party != nil && ticket != economyNightmareSolo {
+		for k := range e.players {
+			if k != i && e.online(k) && slices.Contains(p.Party.Members, e.players[k]) {
+				asked = append(asked, k)
+			}
+		}
+	}
+	e.askNightmare(asked)
+}
+
 // otherAction forgets the certainty: a waiting packet can delete, sell or drop
 // the ticket after the server refuses the entry.
 func (x *economyNightmare) otherAction(p *Player, action string) {
@@ -323,7 +347,8 @@ func (e *economySimulation) checkNightmare(now economyCount) error {
 func TestEconomyNightmareTicketOfClosedSession(t *testing.T) {
 	quietEconomyLog(t)
 	const i = 4 // a Celestial
-	for _, waiting := range []bool{false, true} {
+	for _, mode := range []struct{ waiting, replay bool }{{}, {waiting: true}, {replay: true}, {true, true}} {
+		waiting := mode.waiting
 		e := newEconomySimulation(t, economyConfig{seed: 1, steps: 1, instances: true})
 		if err := e.run(); err != nil {
 			t.Fatal(err)
@@ -345,10 +370,14 @@ func TestEconomyNightmareTicketOfClosedSession(t *testing.T) {
 			t.Fatalf("waiting=%t: wrong reservation", waiting)
 		}
 		entries, tickets := e.players[i].Char.NightmareTickets, e.liveCount().owned[i][economyNightmareSolo]
-		e.askNightmare([]int{i})
 		use := e.packet(wire.OpUseItem, e.players[i], 36)
 		use[12], use[16] = placeInv, byte(slots[0])
-		e.send(i, "nightmare", use)
+		if mode.replay { // an old packet of the slot uses the new ticket
+			e.resend(i, use)
+		} else {
+			e.askNightmare([]int{i})
+			e.send(i, "nightmare", use)
+		}
 		if waiting {
 			if err := e.deliver(1); err != nil { // the deposit ends and the ticket starts
 				t.Fatal(err)
@@ -362,7 +391,7 @@ func TestEconomyNightmareTicketOfClosedSession(t *testing.T) {
 		e.observe("relogin")
 		paid, used := entries-e.players[i].Char.NightmareTickets, tickets-e.live.owned[i][economyNightmareSolo]
 		if e.fault != nil || paid != 1 || used != 1 {
-			t.Fatalf("waiting=%t: paid %d entries and used %d tickets: %v", waiting, paid, used, e.fault)
+			t.Fatalf("%+v: paid %d entries and used %d tickets: %v", mode, paid, used, e.fault)
 		}
 	}
 }

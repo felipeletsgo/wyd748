@@ -131,7 +131,7 @@ def verify_chain(names, base):
     last = max([number(end), *present])
     for index in range(number(start), last + 1):
         if index not in present:
-            raise ValueError(f"WAL segment {segment_name(timeline, index)} is missing. Take a new base backup")
+            raise ValueError(f"WAL segment {segment_name(timeline, index)} is missing. Take a new base backup, or select an earlier recovery time")
     return segment_name(timeline, last)
 
 
@@ -334,6 +334,8 @@ def select(names, target):
     if not before:
         raise ValueError("No base backup is older than the selected time")
     name, file = before[-1]
+    if target is None:
+        verify_chain(files, name)  # Without a target, PostgreSQL stops at a gap and reports no error.
     timeline, first = position(re.fullmatch(BASE, name)[2])
     # PostgreSQL needs a commit after the target to stop. A base that started later supplies the limit.
     ends = [position(re.fullmatch(BASE, entry[0])[3]) for entry in bases
@@ -354,6 +356,8 @@ def fetch(args):
     entries = dict(found[system])
     selected, wal = select(entries, args.target)
     args.store.mkdir(mode=0o700, exist_ok=True)
+    if not stored(os.listdir(args.store)).keys() <= entries.keys():
+        raise ValueError(f"{args.store} has files of another cluster or an old download. Use an empty directory")
 
     def download(file):
         args.drive.download(entries[file], args.store / file, digest_of(file))

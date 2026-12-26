@@ -187,6 +187,11 @@ func (w *World) onLoginReload(s *net.Session, result *loginReloadResult) {
 	case result.err != nil || result.account == nil || accountSessionKey(result.account.Name) != key:
 		log.Printf("[#%d] LOGIN failed to reload account %q: %v", s.ID, reload.name, result.err)
 		w.failLoginReload(s, reload, "_WG_Error_Loading_Account_Try_Again")
+	case reload.auth.transfer == nil && reload.auth.durableTicket == nil &&
+		reload.auth.account.PasswordHash != result.account.PasswordHash:
+		// The password changed after its verification. A transfer has a ticket.
+		log.Printf("[#%d] LOGIN rejected account=%q: password changed during the login", s.ID, reload.name)
+		w.failLoginReload(s, reload, "_WG_Login_Temporarily_Unavailable_Try_Again_Shortly")
 	default:
 		delete(w.loginReloads, s)
 		admitted = true
