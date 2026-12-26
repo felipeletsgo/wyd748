@@ -76,7 +76,7 @@ func TestKRMobsCloneAgmoKrillAndHaveCatalogFaces(t *testing.T) {
 				// Preserve native gameplay data with the restored 7.48 appearance.
 				expected.Equip.Rosto = model.Item{Index: 73, Eff: [6]byte{43, 7}}
 			}
-			if !reflect.DeepEqual(got, launchBalancedFixture(expected, catalog.Items)) {
+			if !reflect.DeepEqual(got, launchBalancedFixture(expected, got.ExpReward, catalog.Items)) {
 				t.Errorf("%s differs from its approved native definition", want.name)
 			}
 			continue

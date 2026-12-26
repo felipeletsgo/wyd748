@@ -140,6 +140,8 @@ inline bool ZeroResale(int item)
     case 3437:
     case 3448:
     case 4016:
+    case 4017:
+    case 4018:
     case 4097:
     case 4127:
     case 4131:

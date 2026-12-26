@@ -68,17 +68,17 @@ func nightmareTestProtectors(w *World, rule *model.VolatileRule) {
 
 func assertNightmareLevelingBalance(t *testing.T, mob *Mob, tier string) {
 	t.Helper()
-	want := map[string][2]uint32{
-		"normal": {2000, 2500}, "mystic": {5000, 2500}, "arcane": {10000, 2500},
+	want := map[string]uint32{
+		"normal": 2000, "mystic": 5000, "arcane": 10000,
 	}[tier]
 	if mob == nil || mob.Def == nil || mob.Def.Score == nil {
 		t.Fatal("missing Nightmare monster")
 	}
 	score := mob.Def.Score
-	if mob.HP != want[0] || score.MaxHP != want[0] || score.CurHP != want[0] ||
-		score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 || mob.Def.ExpReward != want[1] {
-		t.Fatalf("%s balance: HP=%d score=%+v EXP=%d, want HP=%d attack/defense=1 EXP=%d",
-			tier, mob.HP, score, mob.Def.ExpReward, want[0], want[1])
+	if mob.HP != want || score.MaxHP != want || score.CurHP != want ||
+		score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 {
+		t.Fatalf("%s balance: HP=%d score=%+v, want HP=%d attack/defense=1",
+			tier, mob.HP, score, want)
 	}
 }
 

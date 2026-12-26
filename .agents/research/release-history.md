@@ -5,6 +5,13 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48213 — 2026-12-26
+
+The owner authorized the commit, the push, the patch and the update of the test server.
+Client revision 13 and patch `48213` bring the Repliction prices and the [centered confirmation window](../../DOCS/bug-register.md#bug-118--confirmation-window).
+The server update sets [each monster to 350 EXP](../../DOCS/server/operations.md#launch-experience-balance), removes the Hecate Ring from `OrcLord` and removes the resale of the Replictions A, B and C.
+The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
 ### Server update with the base drop rate — 2026-12-26
 
 The owner authorized a base drop rate of 300 %, the commit, the push and the update of the test server. The client patch stays `48212`.

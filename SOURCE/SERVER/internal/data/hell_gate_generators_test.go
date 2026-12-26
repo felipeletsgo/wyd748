@@ -155,7 +155,7 @@ func TestHellGateDedicatedGeneratorDefinitions(t *testing.T) {
 			calibrated.CurHP = got.Score.CurHP
 			want.Score = &calibrated
 		}
-		if !reflect.DeepEqual(got, launchBalancedFixture(want, items.Items)) {
+		if !reflect.DeepEqual(got, launchBalancedFixture(want, got.ExpReward, items.Items)) {
 			t.Errorf("%s changed existing balance, visuals or loot while separating templates", dedicated)
 		}
 	}

@@ -76,7 +76,7 @@ gameplay_log=summary
 # Apply the monster EXP bounds before the rate and party bonus.
 # exp_rate=0 disables EXP gain.
 exp_rate=100
-exp_minimum=500
+exp_minimum=350
 party_exp_bonus=2
 # drop_rate is the base drop percentage: 100=100%, 200=200%, 50=50%.
 # Use 1 to 10000. Player bonuses add to it: 200 and a +32% bonus give 232%.

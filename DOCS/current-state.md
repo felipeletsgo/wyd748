@@ -78,7 +78,8 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
+The source has revision 13 (`0x0748000D`) for the next patch, with the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
+Publish that patch before the server release that requires it. Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.
 
 The active release has the [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch).
@@ -130,7 +131,7 @@ that priority on a scene retry. In-game acceptance is pending.
 ## Launch configuration
 
 Both deployed channels use a 500 EXP floor and a 2,500 base EXP ceiling for
-monster kills. The global rate is 100%, with the existing 2% bonus per nearby
+monster kills. The source sets the floor and each monster to 350 EXP for the next server release. The global rate is 100%, with the existing 2% bonus per nearby
 party member. The standard population excludes the Korean preview mobs in Armia
 PvP and loads the test NPCs only with an explicit QA overlay. Ordinary monsters
 and Rune Track and Colosseum enemies drop Oriharukon and Laktorerium scraps in

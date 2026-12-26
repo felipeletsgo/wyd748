@@ -1554,8 +1554,8 @@ func isScrollOrPotion(itemID int) bool {
 // item sells for its unit price multiplied by its amount.
 func zeroResaleMerchantPrice(itemID int, price uint64) uint64 {
 	switch itemID {
-	// The recruit quests give 100 units of 4016 to each new character.
-	case 4016:
+	// The owner excludes the shop Repliction grades. The recruit quests give 100 units of 4016.
+	case 4016, 4017, 4018:
 		return 0
 	// Unstackable goods whose shop amount has no unit price.
 	case 414, 3022, 3448, model.SapphirePack, 4144, 4148:

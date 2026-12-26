@@ -42,7 +42,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 				inst := &ItemInstance{RuntimeID: cfg.ID + "#2", Config: cfg, MemberIDs: []uint16{player.ID}}
 				w.itemInstances[inst.RuntimeID] = inst
 				w.indexInstanceMembers(inst)
-				want := map[string][2]uint32{"normal": {1000, 2500}, "mystic": {4000, 2500}, "arcane": {10000, 2500}}[tier]
+				want := map[string]uint32{"normal": 1000, "mystic": 4000, "arcane": 10000}[tier]
 				population := 0
 				for _, spawn := range stage.Spawns {
 					population += spawn.Count
@@ -59,8 +59,8 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 							t.Fatal("missing spawned Magic Chamber monster")
 						}
 						score := mob.Def.Score
-						if mob.HP != want[0] || score.MaxHP != want[0] || score.CurHP != want[0] ||
-							mob.Def.ExpReward != want[1] || score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 ||
+						if mob.HP != want || score.MaxHP != want || score.CurHP != want ||
+							score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 ||
 							len(mob.Def.Carry) != 0 || mob.Def.Gold != 0 || !strings.HasPrefix(mob.Def.Name, "MC") {
 							t.Fatalf("incorrect dedicated Magic Chamber monster: %+v", mob.Def)
 						}

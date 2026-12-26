@@ -3,7 +3,7 @@
   "tipo": "monstro",
   "equip": { "rosto": { "index": 348, "eff": [43, 7, 0, 0, 0, 0] } },
   "classInfo": 1,
-  "expReward": 2500,
+  "expReward": 350,
   "score": {
     "version": 2, "level": 60, "attack": 0, "magicAttack": 0,
     "defense": 200, "maxHP": 50000000, "maxMP": 0,

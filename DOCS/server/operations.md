@@ -715,9 +715,10 @@ The owner selected 300 for the local and VPS templates on 2026-12-26.
 
 ## Launch experience balance
 
-`MODERNIZACAO_COMPATIVEL`. The local and VPS templates set `exp_minimum=500`,
+`MODERNIZACAO_COMPATIVEL`. The local and VPS templates set `exp_minimum=350`,
 `exp_rate=100`, and `party_exp_bonus=2`. Combat bounds the base NPC kill reward
-from 500 to 2,500 EXP with these settings. The ceiling applies to stored
+from 350 to 2,500 EXP with these settings. By owner decision on 2026-12-26, each monster grants 350 EXP.
+The owner raises monsters individually with `expReward` in `data/npcs/`. A value below `exp_minimum` has no effect. The ceiling applies to stored
 channel overrides and scripted boss stats. Rates, party, equipment, and Kefra
 bonuses apply afterwards. [Party quest items](data-layout.md#party-experience-from-quest-items)
 use the global rate and a separate sharing rule.
@@ -1537,6 +1538,14 @@ try {
 } finally {
     Pop-Location
 }
+```
+
+[run_go_tests.py](../../tools/repository/run_go_tests.py) runs the same tests as `go test ./...` in less time.
+It shares the tests of `internal/game` and `internal/webadmin` between four processes, one CPU each.
+It starts the slowest tests first, and it fails when a listed test does not run:
+
+```powershell
+python -B tools/repository/run_go_tests.py
 ```
 
 For the final Linux/CI validation, also run:

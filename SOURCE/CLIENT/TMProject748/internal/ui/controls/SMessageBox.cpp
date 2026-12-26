@@ -11,7 +11,9 @@
 
 namespace
 {
+	constexpr float kFrameWidth = 232.0f;
 	constexpr float kMessageTextWidth = 210.0f;
+	constexpr float kMessageLeft = (kFrameWidth - kMessageTextWidth) * 0.5f;
 }
 
 SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float inX, float inY)
@@ -38,13 +40,14 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 
 	m_pPanel1 = new SPanel(164, 0.0f, 0.0f, 232.0f, 107.0f,
 		0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-	m_pMessage = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 36.0f,
-		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
-	m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 52.0f,
-		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
-	m_detail = new SText(-1, "", 0xFFFFFFFF, 10.0f, 31.0f, kMessageTextWidth, 12.0f, -1, 1, 0, 0);
-	m_pCaption = new SText(-1, g_pMessageStringTable[237], 0xFFFFFFFF, 96.0f, 8.0f,
-		(float)strlen(g_pMessageStringTable[237]) * 6.0f, 12.0f, -1, 1, 0, 0);
+	m_pMessage = new SText(-1, istrMessage, 0xFFFFFFFF, kMessageLeft, 36.0f,
+		kMessageTextWidth, 12.0f, -1, 1, 0, SText::TEXT_ALIGN_CENTER);
+	m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, kMessageLeft, 52.0f,
+		kMessageTextWidth, 12.0f, -1, 1, 0, SText::TEXT_ALIGN_CENTER);
+	m_detail = new SText(-1, "", 0xFFFFFFFF, kMessageLeft, 31.0f,
+		kMessageTextWidth, 12.0f, -1, 1, 0, SText::TEXT_ALIGN_CENTER);
+	m_pCaption = new SText(-1, g_pMessageStringTable[237], 0xFFFFFFFF, 0.0f, 8.0f,
+		kFrameWidth, 12.0f, -1, 1, 0, SText::TEXT_ALIGN_CENTER);
 
 	m_bPickable = 1;
 
@@ -150,12 +153,6 @@ void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, cha
 	bounded_text::Prepare(text, istrMessage, sizeof(text) - 1, false);
 	char second[256]{};
 	const int width = static_cast<int>(kMessageTextWidth * RenderDevice::m_fUIScaleX);
-	// The constructor uses a short placeholder caption. Resize both message
-	// controls to the actual text band before rendering a localized prompt.
-	if (m_pMessage)
-		m_pMessage->SetSize(static_cast<float>(width), m_pMessage->m_nHeight);
-	if (m_pMessage2)
-		m_pMessage2->SetSize(static_cast<float>(width), m_pMessage2->m_nHeight);
 	if (istrMessage2)
 		bounded_text::Prepare(second, istrMessage2, sizeof(second) - 1, false);
 	else

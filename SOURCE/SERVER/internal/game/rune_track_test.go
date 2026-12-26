@@ -202,7 +202,7 @@ func TestRuneTrackProductionPopulationIsIndependent(t *testing.T) {
 		t.Fatalf("population mismatch: %v, %d templates", counts, len(names))
 	}
 	lich := w.npcDefByName("RT_LichKing")
-	if lich.ExpReward != 2500 || lich.Score.Level != 499 || lich.Score.Defense != 5350 || lich.Score.Attack != 5600 || lich.Score.MaxHP != 32000 {
+	if lich.Score.Level != 499 || lich.Score.Defense != 5350 || lich.Score.Attack != 5600 || lich.Score.MaxHP != 32000 {
 		t.Fatalf("unexpected Rune Track launch stats: %+v", lich)
 	}
 	broken := cfgCopy(*w.uxmal)

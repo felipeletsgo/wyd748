@@ -140,6 +140,7 @@ in progress. No publication or restart is authorized by this register.
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 | BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
+| BUG-118 | P3 | The texts of the confirmation window start at the left edge | Corrected in source on 2026-12-26 with client revision 13. The patch is not published. [Confirmation window](#bug-118--confirmation-window) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -441,6 +442,16 @@ Snow, rain and skills 111 and 113 use the same path. They were not checked in th
 
 **Build environment.** The external crash capture cases fail when a program with a private copy of the user registry starts the build.
 Windows Error Reporting then cannot see the test registration. The complete build passed from an ordinary terminal.
+
+### BUG-118 — Confirmation window
+
+On 2026-12-26 the owner reported a teleport question that starts at the left edge of its window.
+The window placed its two message rows, its detail row and its title with left alignment. The title used an estimate of six pixels for each character.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The four texts use the measured width and the center of the 232-pixel frame.
+The message band keeps its width of 210 pixels, so the line breaks do not change. The correction applies to every question and notice that uses `SMessageBox`.
+
+**Evidence.** `AUTOMATED TESTED`: `UiModeContractTests` checks the alignment of the four texts. The Release build passed the crash capture and the WARP gates. **CLIENT-TESTED.** Pending.
 
 ### BUG-117 — Beginner monster drops
 

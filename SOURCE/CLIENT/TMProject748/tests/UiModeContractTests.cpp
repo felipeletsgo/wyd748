@@ -244,7 +244,7 @@ int RunUiModeContractTests(int& checks)
     const auto messagePanel = ReadAppSource("internal/ui/controls/SMessagePanel.h");
     const auto setMessage = source_contract::Method(messageBox,
         "void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)");
-    check(source_contract::Before(messageBox, "istrMessage = istrMessage ? istrMessage :", "strlen(istrMessage)") &&
+    check(source_contract::Before(messageBox, "istrMessage = istrMessage ? istrMessage :", "new SText(-1, istrMessage") &&
         source_contract::Before(setMessage, "bounded_text::Prepare(text, istrMessage", "strlen(text)") &&
         source_contract::Before(setMessage, "if (istrMessage2)", "resource_text::PromptBreak(") &&
         messagePanel.find("using SPanel::SetVisible;") != std::string::npos,
@@ -273,6 +273,13 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(messageBox, "AddChild(m_pCancelButton);", "AddChild(m_pPanelBtn2);") &&
         source_contract::Before(messageBox, "AddChild(m_pPanelBtn2);", "AddChild(m_pPanel1);"),
         "B18#16 confirmation controls retain the 7.48 drawing and click order");
+    std::size_t centeredTexts = 0;
+    for (auto at = messageBox.find("SText::TEXT_ALIGN_CENTER"); at != std::string::npos;
+         at = messageBox.find("SText::TEXT_ALIGN_CENTER", at + 1))
+        ++centeredTexts;
+    check(centeredTexts == 4 && source_contract::Lacks(setMessage, "SetSize(") &&
+        messageBox.find("kMessageLeft = (kFrameWidth - kMessageTextWidth) * 0.5f") != std::string::npos,
+        "BUG-118 the confirmation caption and its three text rows are centered in the frame");
     const auto affect = source_contract::Method(fieldUi, "int TMFieldScene::Affect_Main(unsigned int dwServerTime)");
     const auto caption = affect.find("m_pAffectDesc->SetText(");
     check(source_contract::InOrder(affect.find("if (tooltip.icon)"), caption) &&

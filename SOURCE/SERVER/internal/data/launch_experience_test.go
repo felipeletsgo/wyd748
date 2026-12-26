@@ -8,8 +8,9 @@ import (
 	"wydgo/internal/model"
 )
 
-func launchBalancedFixture(npc model.NPCDef, items map[uint16]model.ItemDef) model.NPCDef {
-	npc.ExpReward = min(npc.ExpReward, model.MaxNPCBaseEXPReward)
+// The owner tunes the EXP of each monster. The bounds are in TestLaunchNPCExperience.
+func launchBalancedFixture(npc model.NPCDef, exp uint32, items map[uint16]model.ItemDef) model.NPCDef {
+	npc.ExpReward = exp
 	npc.Carry = slices.Clone(npc.Carry)
 	for slot, item := range npc.Carry {
 		item.Index = model.LaunchCarryDropIndex(&npc, items, item.Index)
@@ -64,8 +65,8 @@ func TestLaunchNPCExperience(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if config.Gameplay.EXPMinimum != 500 {
-			t.Errorf("%s configures EXP floor %d, want 500", path, config.Gameplay.EXPMinimum)
+		if config.Gameplay.EXPMinimum != 350 {
+			t.Errorf("%s configures EXP floor %d, want 350", path, config.Gameplay.EXPMinimum)
 		}
 		if config.BossPath != "" {
 			t.Errorf("%s enables the world boss catalog", path)

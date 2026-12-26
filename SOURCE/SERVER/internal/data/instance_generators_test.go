@@ -151,20 +151,20 @@ func TestNightmareDedicatedMonsterDefinitions(t *testing.T) {
 			if monster == source || monster.Score == source.Score || !monster.IsMonster() || len(monster.VisibleName()) > model.MaxNPCDisplayNameBytes {
 				t.Fatal("dedicated definition is shared, non-hostile or exceeds the wire name limit")
 			}
-			want := map[string][2]uint32{"normal": {2000, 2500}, "mystic": {5000, 2500}, "arcane": {10000, 2500}}[tc.tier]
+			want := map[string]uint32{"normal": 2000, "mystic": 5000, "arcane": 10000}[tc.tier]
 			score := monster.Score
-			if score.MaxHP != want[0] || score.CurHP != want[0] || monster.ExpReward != want[1] ||
+			if score.MaxHP != want || score.CurHP != want ||
 				score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 {
-				t.Fatalf("incorrect dedicated balance: score=%+v EXP=%d", score, monster.ExpReward)
+				t.Fatalf("incorrect dedicated balance: score=%+v", score)
 			}
 			if len(monster.Carry) != 0 || monster.Gold != 0 {
 				t.Fatal("Nightmare monsters must not contain item or gold drops")
 			}
 			// Preserve the template except for identity, leveling balance and removed loot.
 			expected, expectedScore := *source, *source.Score
-			expected.Name, expected.ExpReward = monster.Name, want[1]
+			expected.Name, expected.ExpReward = monster.Name, monster.ExpReward
 			expected.Carry, expected.Gold = nil, 0
-			expectedScore.MaxHP, expectedScore.CurHP = want[0], want[0]
+			expectedScore.MaxHP, expectedScore.CurHP = want, want
 			expectedScore.Attack, expectedScore.MagicAttack, expectedScore.Defense = 1, 1, 1
 			expected.Score = &expectedScore
 			// Item 2947 has no 7.48 catalog entry; adapted variants keep that slot empty.
@@ -174,7 +174,7 @@ func TestNightmareDedicatedMonsterDefinitions(t *testing.T) {
 			if !reflect.DeepEqual(&expected, monster) {
 				t.Fatal("dedicated monster unexpectedly changed appearance or unrelated statistics")
 			}
-			if source.Score.MaxHP == want[0] || source.Score.Attack == 1 {
+			if source.Score.MaxHP == want || source.Score.Attack == 1 {
 				t.Fatal("original template no longer retains its independent balance")
 			}
 		})

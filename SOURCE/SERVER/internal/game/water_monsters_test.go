@@ -40,7 +40,7 @@ func TestWaterRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 			cfg := *rule.Instance
 			inst := &ItemInstance{RuntimeID: cfg.ID + "#2", Config: cfg}
 			w.itemInstances[inst.RuntimeID] = inst
-			want := map[string][2]uint32{"normal": {1000, 2500}, "mystic": {4000, 2500}, "arcane": {10000, 2500}}[strings.Split(cfg.ID, "-")[1]]
+			want := map[string]uint32{"normal": 1000, "mystic": 4000, "arcane": 10000}[strings.Split(cfg.ID, "-")[1]]
 			population := 0
 			for _, spawn := range cfg.Spawns {
 				population += spawn.Count
@@ -55,8 +55,8 @@ func TestWaterRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 					t.Fatal("missing spawned Water monster")
 				}
 				score := mob.Def.Score
-				if mob.HP != want[0] || score.MaxHP != want[0] || score.CurHP != want[0] ||
-					mob.Def.ExpReward != want[1] || score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 ||
+				if mob.HP != want || score.MaxHP != want || score.CurHP != want ||
+					score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 ||
 					len(mob.Def.Carry) != 0 || mob.Def.Gold != 0 || !strings.HasPrefix(mob.Def.Name, "WT") {
 					t.Fatalf("incorrect dedicated Water monster: %+v", mob.Def)
 				}
