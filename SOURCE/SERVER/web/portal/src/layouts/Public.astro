@@ -4,7 +4,7 @@ import '../styles/wyd-theme.css';
 import { portalLocale } from '../lib/portal-locale';
 interface Props { title: string; description?: string }
 const { lang, href, alternatePath, t } = portalLocale(Astro.url.pathname);
-const { title, description = t('WYD 7.48 — accounts, guides, ranking, project news and client downloads.') } = Astro.props;
+const { title, description = t('WYD-Go — accounts, guides, ranking, project news and client downloads.') } = Astro.props;
 // Optional site-wide notice set at build time (for example during maintenance).
 const englishBanner = (import.meta.env.PUBLIC_SITE_BANNER ?? '').trim().slice(0, 200);
 const portugueseBanner = (import.meta.env.PUBLIC_SITE_BANNER_PT ?? '').trim().slice(0, 200);
@@ -26,7 +26,7 @@ const languages = [
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} /><meta name="theme-color" content="#101211" />
-    <title>{title} · WYD 7.48</title><link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} · WYD-Go</title><link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" hreflang={lang} href={Astro.url.pathname} />
     <link rel="alternate" hreflang={isPortuguese ? 'en' : 'pt-BR'} href={alternatePath} />
     {analyticsBeacon && <script type="module" src={analyticsBeacon} data-cf-beacon='{"token":"78b73b2185534bd0a50825b64b0c9dbe"}'></script>}
@@ -48,12 +48,12 @@ const languages = [
           ><img src={flag} width="22" height="16" alt="" />{label}</Option>;
         })}
       </nav>
-      <a href={href('/')} class="logo" aria-label={t('WYD 7.48 home')}><img src="/ui/logo.png" alt="WYD" width="505" height="164" /></a>
+      <a href={href('/')} class="logo" aria-label={t('WYD-Go home')}><img src="/ui/logo.png" alt="WYD" width="505" height="164" /></a>
       <nav aria-label={t('Main navigation')}>{links.map(([url, label]) => <a class="button" href={href(url)} aria-current={Astro.url.pathname === href(url) ? 'page' : url !== '/' && Astro.url.pathname.startsWith(href(url)) ? 'location' : undefined}>{t(label)}</a>)}</nav>
     </header>
     {banner && <p class="site-banner" lang={usePortugueseBanner ? 'pt-BR' : 'en'} role="status">{banner}</p>}
     <main id="main"><slot /></main>
-    <footer class="site-footer"><nav aria-label={t('Project information')}><a href={href('/play/rules/')}>{t('Guidelines')}</a><a href={href('/play/faq/')}>{t('Help')}</a><a href={href('/changelog/')}>{t('Changelog')}</a><a href={href('/roadmap/')}>{t('Roadmap')}</a></nav><p>WYD 7.48 · With Your Destiny</p></footer>
+    <footer class="site-footer"><nav aria-label={t('Project information')}><a href={href('/play/rules/')}>{t('Guidelines')}</a><a href={href('/play/faq/')}>{t('Help')}</a><a href={href('/changelog/')}>{t('Changelog')}</a><a href={href('/roadmap/')}>{t('Roadmap')}</a></nav><p>WYD-Go · WYD 7.48 · With Your Destiny</p></footer>
     <script>
       const link = document.querySelector<HTMLAnchorElement>('[data-language-switch]');
       if (link) {

@@ -5,6 +5,13 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48212 — 2026-12-26
+
+The owner authorized the commit, the push, the patch and the update of the test server.
+Client revision 12 and patch `48212` correct the [stream buffer](../../DOCS/bug-register.md#bug-116--stream-buffer).
+The server update corrects the [Noatum gates](../../DOCS/bug-register.md#bug-115--noatum-gates), the [attackers of Dionys](../../DOCS/bug-register.md#bug-114--idle-attackers-of-dionys) and the appearance of Lich Vatama.
+The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
 ### Server update for patch 48211 — 2026-12-26
 
 The owner authorized the commit and the update of the test server with the corrections of the [final audit](launch-audit-2026-12-22.md#final-audit-before-the-launch).

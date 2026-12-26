@@ -135,6 +135,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-110 | P2 | A game login that started before a password change accepts the old password | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
 | BUG-111 | P2 | A recovery of the latest state hides a gap in the WAL | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
 | BUG-112 | P2 | All services together can exceed the PostgreSQL connection limit | Corrected in source on 2026-12-25. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-113 | P3 | A guard of Kefra shows a dragon model | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Lich model](#bug-113--lich-vatama-model) |
+| BUG-114 | P2 | Attackers of Dionys stand in lines and ignore the players | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Idle attackers](#bug-114--idle-attackers-of-dionys) |
+| BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Not on the VPS. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
+| BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. The patch is not published. [Stream buffer](#bug-116--stream-buffer) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -313,6 +317,129 @@ The recovery form permits eight simultaneous Turnstile checks, as the sign-in fo
 The setup of 2026-12-24 was correct: the owner received the message.
 
 **Correction** (`MODERNIZACAO_COMPATIVEL`). The script reads the complete log first. An unreadable log also restores the previous settings.
+
+### BUG-113 — Lich Vatama model
+
+The owner reported on 2026-12-25 that a guard of Kefra has the dragon model.
+The `Lich_Vatama` template copied `Lich_Dragon2`, with face 293 (`Bone_Dragon`) and no weapon.
+The original server template uses face 365 (`Arc_Lich`) and weapon 1926, as `Lich_Batama` does.
+The template now uses both values. This is `PARIDADE_NATIVA` and needs no client patch.
+The other spawned monsters with an original template of the same name have the original face.
+The level, attack, defense, and HP did not change. The original values are different: level 320, attack 2,000, defense 5,000, and HP 32,000.
+
+- `TestKefraHallMagosUseMageModels` failed before the correction and passes after it.
+
+### BUG-114 — Idle attackers of Dionys
+
+The owner saw on 2026-12-25 that many skeletons stand still in the last phase of Hell Gate.
+Only eight tiles touch Dionys, and the event keeps 252 attackers.
+A blocked attacker waited for a closer free tile. It never stepped aside, and it ignored the members beside it.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Dionys stays the first objective. A blocked attacker does the first possible action:
+
+1. It steps aside when that tile has a free way ahead.
+2. It fights a member in the normal view of four tiles. It returns to Dionys when that member dies or leaves.
+3. It prowls: at one retry in three, it takes a free tile at most one step farther.
+
+Beyond three tiles from Dionys, an attacker does not enter a tile with more than three occupied neighbours. The crowd thus keeps space to move.
+The event is harder: Dionys is surrounded sooner, and the members also receive attacks. HP, attack, and population did not change.
+
+- `TestHellGateHistoricalAttackersStayBusyAroundDionys` fails without the member fights and without the prowl. Dionys was surrounded after 63 steps and is now surrounded after 39 to 43.
+- `TestHellGateHistoricalAttackerReturnsToDionys` covers the return to the objective.
+- `CLIENT-TESTED` on 2026-12-25 on a local server with raised Dionys HP: 202 to 223 of 252 attackers changed tile in each ten seconds.
+- A run with a full party and normal HP is pending.
+
+Gemini reviewed this change on 2026-12-26. The code and measurements gave these results:
+
+| Finding | Result |
+| --- | --- |
+| An attacker that chased a member to Dionys kept the member as its target | Confirmed and corrected. `TestHellGateHistoricalAttackerAtTheFrontHitsDionys` failed before the correction. |
+| The occupancy scans stop the server | Not confirmed. One tick with 252 attackers used 5.6 ms of each 500 ms on the development PC. Fewer scans decreased it to 4.2 ms. |
+| A chase can leave the route and strand an attacker | Not confirmed. None of the 10,115 route tiles of the shipped map permits such a step. |
+| An attacker can select a member with a pending critical write | Not confirmed. `mobCanTargetPlayerAt` already refuses that member. |
+
+### BUG-115 — Noatum gates
+
+Found on 2026-12-25 in a local siege with the 7.48.211 client. Three server defects caused it. The client needs no patch.
+
+1. **No attack.** A closed gate raises its cells to height 16. The actor stood on one of these cells.
+   The client and the server reject an attack across a height step of 8 or more. The client could select the actor, but it sent no attack.
+2. **Movement.** The gate actors and the towers of Thor could walk. Gate 5 went from `(1129,1707)` to `(1129,1706)` and `(1129,1708)`.
+3. **Disconnection.** The client sends `0x374` for each click on a closed gate. The server counted each click on a gate without a key as an anomaly.
+   Twelve clicks disconnected the player. This included the arena, Colosseum and Noatum gates.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). The actor stands on a free cell in front of the gate, on the attackers' side. If a player holds that cell, the server uses an adjacent one.
+Noatum actors do not move and Divine Fury does not pull them. Gate actors do not fight.
+A click on a gate that no key opens gives the "no key" message, as in the 7.59 server (`case 0x374`). It is not an anomaly.
+
+The 7.59 server (`sub_572640`) creates the attackable `Gate` monster only for `EF_KEYID` 15. The gate classes are:
+
+| Class | Gates | `EF_KEYID` |
+| --- | --- | --- |
+| A key opens it | Training field, Orc castle, Zakum castle | 1–8, 10–14 |
+| Only an event moves it | City arenas, Colosseum, OX quiz | 9 |
+| Attackers can break it | First three Noatum gates (item `773`) | 15 |
+| Closed for the complete battle | Fourth Noatum gate (item `800`) | 16 |
+
+**Evidence.** `AUTOMATED TESTED`: the tests in `guild_war_noatum_gate_test.go` use the shipped map and gates. Four of them failed before the correction.
+`CLIENT-TESTED` locally with the published 7.48.211 client: normal attacks damaged the gate, it opened, and the attacker walked through it.
+A test command decreased the gate HP before the last attacks. Not on the VPS.
+
+**Gate strength.** On 2026-12-26 the owner selected 2,000,000 HP, defense 2,000 and resistance 50 to all four elements.
+The native `Gate` file has 32,000 HP and defense 22,000, so almost each hit caused one point of damage.
+Resistance 50 decreases elemental magic by approximately 17 %. It does not change physical damage.
+
+One level 381 character in a local siege gave these values. The last column divides the time by 20 and ignores deaths and movement.
+
+| Attack | HP each second | One attacker, one gate | 20 attackers, one gate |
+| --- | --- | --- | --- |
+| Physical (attack 1,965) | 1,646 | 20 min | 1 min |
+| Foema damage spells without Holy Judgement | 784 | 43 min | 2 min |
+| Foema damage spells with Holy Judgement | 4,478–5,493 | 6–7 min | 20 s |
+
+Holy Judgement adds the caster's HP to the damage and keeps two thirds of that HP. Each cast removed approximately 29,000 HP.
+The demo character recovered its HP automatically, so a player needs potions to keep this rate.
+
+### BUG-116 — Stream buffer
+
+On 2026-12-25, two clients showed 3 and 4 FPS among 252 monsters in the last Hell Gate room.
+Both clients were approximately 30 minutes old and used 2560×1920 windows. The NVIDIA GPU showed 97 % use and 82 °C.
+The two clients returned to 61 FPS in town. New clients showed 45 to 60 FPS in the same room. The 3 FPS did not occur again.
+
+**Defect found.** `UploadStream` in `TexturedDraw11.cpp` used one buffer for water, shadows, fireworks, rain and snow.
+The buffer grew to the largest draw and stayed large until the client closed. Each small draw then discarded the complete buffer.
+Three sources are large: water up to 181 KB (field `0330`), snow up to 375 KB, and the area effect of skills 111 and 113, 315 KB.
+
+**Measurements before the correction** (RTX 3050 Laptop, two clients, same room and crowd):
+
+| Condition | Render time | FPS |
+| --- | --- | --- |
+| New client | 5.8 ms | 60 |
+| After one large water area | 8–11 ms | 51–60 |
+| After three water areas, with video capture | 11–15 ms | 45–60 |
+
+An isolated program made 2,000 small draws for each frame. It needed 8 ms with a 128 KB buffer and 85 ms with a 181 KB buffer.
+
+**Limit of the proof.** The defect explains the dependency on session time and the recovery after a restart. It does not explain 3 FPS alone.
+GPU load from two large windows and heat are possible additional causes. Memory, handles and scene nodes did not grow.
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Draws append to a 1 MB vertex ring and a 128 KB index ring. Only a full ring discards its contents.
+`ClientBuildContract.h` and `client_build.go` use revision 12. The client patch is mandatory for players.
+
+**Evidence.** `AUTOMATED TESTED`: `CheckWorldStream` in `D3D11RenderTests.cpp` makes large draws and 15,360 small draws, and it checks the pixels.
+Before the correction, each of the first 10,240 test draws restarted the buffer. Now 15,360 draws cause six vertex and one index restarts, with WARP and with a physical GPU.
+After the Gemini review of 2026-12-26, the test also covers the index ring, odd index counts, draws without indices and buffer growth. A wrong index offset makes it fail.
+`CLIENT-TESTED` locally with the revision 12 client, same room and approximately 272 to 279 actors, from `WYD_PERF_LOG`:
+
+| Condition | Published client, median render | Revision 12, median render |
+| --- | --- | --- |
+| Before a visit to field `0330` | 5.8 ms | 4.5–4.8 ms |
+| After the visit | 8.9–9.6 ms | 4.6–5.0 ms |
+
+Snow, rain and skills 111 and 113 use the same path. They were not checked in the game.
+
+**Build environment.** The external crash capture cases fail when a program with a private copy of the user registry starts the build.
+Windows Error Reporting then cannot see the test registration. The complete build passed from an ordinary terminal.
 
 ### BUG-108 to BUG-112 — Final audit
 
@@ -7052,7 +7179,8 @@ Logs are in `build/temporary/client-build/helper-mounted88-2026-12-02/`.
 - Objective AI: version-3 defense attackers remain awake without nearby players,
   ignore the ordinary home leash, and march toward the live same-runtime Dionys
   using a cached terrain-aware reverse route. Dynamic occupancy delays movement
-  rather than allowing passage through another actor. Each casualty queues its
+  rather than allowing passage through another actor. [BUG-114](#bug-114--idle-attackers-of-dionys)
+  adds the behavior of blocked attackers. Each casualty queues its
   own original spawn anchor and NPC for replacement on the next event tick;
   temporary capacity/occupancy failure retries once per tick. Surviving mobs,
   protector HP and the absolute deadline are not reset. No replacement occurs
@@ -7665,7 +7793,7 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
   | 12–13 | Colosseum Steel_Window (472, 9) | `SetColoseumDoor`, Battle Royale | open at startup, locked by the event | fixed: open at startup; the Colosseum locks them from minute 5 to 17 (no Battle Royale event yet) |
   | 14–18 | Colosseum gates (471, 9) | `SetColoseumDoor2`, Colosseum event | locked, opened by the event | fixed: Colosseum opens them with wave 1 at minute 6 and locks them at minute 17 |
   | 35–40 | OX quiz gates (471, 9) | 7.59 `sub_561C10` | locked, driven by the OX event | fixed: staff panel "OX arena" (`game.event.ox`) locks/opens them |
-  | 41–44 | Noatum castle gates (773/800, 15/16) | `SetCastleDoor`, castle war | open; locked during the castle war | always open (no castle battle) |
+  | 41–44 | Noatum castle gates (773/800, 15/16) | `SetCastleDoor`, castle war | open; locked during the castle war | closed during the assault; attackers can break the first three ([BUG-115](#bug-115--noatum-gates)) |
   | 66–70 | Victory's_Tower (3145) | 7.59 init (`EF_GROUND` 8) | 7.59 locked; W2PP open | open (sunk) — confirm 7.48 |
   | 71–72 | Gate_Of_Time (4101, 19) | 7.59 init + `sub_578CE0` | 7.59 locked; not in W2PP | open — confirm 7.48 |
   | 73–74 | Slot machines (4102/4103, 20) | `gamble.go` | open, interactive | working |

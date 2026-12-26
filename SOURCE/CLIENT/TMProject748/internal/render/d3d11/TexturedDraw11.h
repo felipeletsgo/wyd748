@@ -220,10 +220,16 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> constants_;
     Microsoft::WRL::ComPtr<ID3D11Buffer> skin_;
     Microsoft::WRL::ComPtr<ID3D11Buffer> screenVertices_;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> worldVertices_;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> worldIndices_;
-    UINT worldVertexBytes_ = 0;
-    UINT worldIndexBytes_ = 0;
+    // Draws append to a ring. Only a full ring discards its contents.
+    struct StreamBuffer {
+        Microsoft::WRL::ComPtr<ID3D11Buffer> buffer;
+        UINT capacity = 0;
+        UINT used = 0;
+    };
+    static HRESULT UploadStream(ID3D11DeviceContext* context, StreamBuffer& stream, UINT binding,
+        UINT minimumBytes, const void* data, UINT size, UINT& offset);
+    StreamBuffer worldVertices_;
+    StreamBuffer worldIndices_;
     Microsoft::WRL::ComPtr<ID3D11Buffer> terrainVertices_;
     Microsoft::WRL::ComPtr<ID3D11Buffer> terrainIndices_;
     using SamplerPair = std::array<Microsoft::WRL::ComPtr<ID3D11SamplerState>, 2>;

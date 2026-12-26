@@ -178,6 +178,81 @@ void CheckTerrainRetry(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     }
 }
 
+// One large draw must not make each later small draw discard the complete buffer.
+// Unused vertices before the quad shift its indices, so a wrong range draws a wrong color.
+void CheckWorldStream(Offscreen& screen, textured_draw11::Pipeline& pipeline)
+{
+    using namespace textured_draw11;
+    constexpr UINT Cells = 16, Quads = Cells * Cells, Rounds = 60;
+    constexpr UINT VertexRing = 1024 * 1024 / sizeof(Vertex);
+    constexpr std::uint16_t face[] = {0, 1, 2, 2, 1, 3};
+    XMFLOAT4X4 transform;
+    XMStoreFloat4x4(&transform, XMMatrixIdentity());
+    WorldMeshStyle style;
+    style.replaceVertexColor = false;
+    const PassState pass{Blend::Opaque, Depth::Disabled, Sampling::LinearWrap};
+    UINT vertexRestarts = 0, indexRestarts = 0;
+    const auto colorOf = [](UINT cell, UINT salt) { return 0xff000000u | cell << 16 | (255 - cell) << 8 | salt; };
+    const auto draw = [&](UINT cell, std::uint32_t color, UINT unused, bool indexed) {
+        const float left = -1 + 2.0f * (cell % Cells) / Cells, top = 1 - 2.0f * (cell / Cells) / Cells;
+        const auto corner = [&](UINT i) {
+            Vertex vertex{};
+            vertex.position = {left + (i % 2) * 2.0f / Cells, top - (i / 2) * 2.0f / Cells, 0.5f};
+            vertex.color = color;
+            return vertex;
+        };
+        std::vector<Vertex> vertices;
+        std::vector<std::uint16_t> indices;
+        if (indexed) {
+            vertices.resize(unused);
+            for (auto& vertex : vertices) {
+                vertex = corner(0);
+                vertex.color = 0xffff00ff;
+            }
+            for (UINT i = 0; i < 4; ++i) vertices.push_back(corner(i));
+            for (const auto index : face) indices.push_back(static_cast<std::uint16_t>(unused + index));
+            if (cell % 2) indices.push_back(0); // An odd count leaves the next offset unaligned.
+        } else {
+            for (const auto index : face) vertices.push_back(corner(index));
+        }
+        Require(pipeline.DrawWorldStream(screen.context.Get(), vertices.data(), static_cast<UINT>(vertices.size()),
+            indexed ? indices.data() : nullptr, static_cast<UINT>(indices.size()),
+            D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST, nullptr, transform, Side, Side, pass, style), "Draw world stream");
+        ComPtr<ID3D11Buffer> buffer;
+        UINT stride = 0, offset = 0;
+        screen.context->IAGetVertexBuffers(0, 1, buffer.GetAddressOf(), &stride, &offset);
+        vertexRestarts += offset == 0;
+        if (indexed) {
+            DXGI_FORMAT format{};
+            screen.context->IAGetIndexBuffer(buffer.ReleaseAndGetAddressOf(), &format, &offset);
+            Check(format == DXGI_FORMAT_R16_UINT && offset % 4 == 0, "World stream index binding");
+            indexRestarts += offset == 0;
+        }
+    };
+    const auto checkRound = [&](UINT salt, bool indexed) {
+        screen.Begin(ClearColor);
+        for (UINT cell = 0; cell < Quads; ++cell) draw(cell, colorOf(cell, salt), cell % 7, indexed);
+        const auto pixels = screen.Read();
+        for (UINT cell = 0; cell < Quads; ++cell) {
+            const UINT x = (cell % Cells) * Side / Cells + Side / Cells / 2;
+            const UINT y = (cell / Cells) * Side / Cells + Side / Cells / 2;
+            Check((pixels[y * Side + x] & 0x00ffffffu) == (colorOf(cell, salt) & 0x00ffffffu),
+                "World stream drew a wrong range");
+        }
+    };
+
+    screen.Begin(ClearColor);
+    draw(0, colorOf(0, 1), 5000, true); // More vertices than the largest water surface and area effect.
+    vertexRestarts = indexRestarts = 0;
+    for (UINT round = 0; round < Rounds; ++round) checkRound(round, true);
+    std::printf("World stream: %u small draws, %u vertex and %u index restarts\n", Rounds * Quads, vertexRestarts, indexRestarts);
+    Check(vertexRestarts && indexRestarts, "World stream did not wrap");
+    Check((vertexRestarts + indexRestarts) * 100 < Rounds * Quads, "Small draws discard the complete stream buffer");
+    checkRound(101, false);
+    draw(0, colorOf(0, 1), VertexRing, true); // Larger than the ring: the buffer grows.
+    checkRound(102, true);
+}
+
 void CheckRecoveryBudget()
 {
     DeviceRecovery11 recovery;
@@ -441,6 +516,7 @@ int wmain(int argc, wchar_t* argv[])
         CheckAlphaAndDepth(screen, pipeline);
         CheckRecoveryBudget();
         CheckTerrainRetry(screen, pipeline);
+        CheckWorldStream(screen, pipeline);
         std::puts("Repeated device loss, bounded reopen and same-device terrain retry PASS");
 
         const auto mipChain = LoadWrapped(screen.device.Get(), runtime / "mesh/aabarrack.wys", 4);

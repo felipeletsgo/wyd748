@@ -10,7 +10,7 @@ const { item } = Astro.props;
 const skill = item.bookSkillId !== undefined ? catalog.skills.find(skill => skill.id === item.bookSkillId) : undefined;
 const quests = catalog.quests.filter(q => [...q.requiredItems, ...q.consumedItems, ...q.rewardItems].some(ref => ref.id === item.id) || q.recharge?.itemId === item.id);
 ---
-<Public title={item.name} description={t("{title} — WYD 7.48 item {id}.", { title: item.name, id: item.id })}>
+<Public title={item.name} description={t("{title} — WYD-Go item {id}.", { title: item.name, id: item.id })}>
   <section class="page-title"><a class="muted" href={href("/database/items/")}>{t("Items")}</a><h1>{item.name}</h1><p class="muted">ID {item.id}</p></section>
   <section class="panel"><dl class="catalog-values"><div><dt>{t("Base value")}</dt><dd>{item.baseValue.toLocaleString(numberLocale)}</dd></div>{skill && <div><dt>{t("Skill")}</dt><dd><a href={href(skillURL(skill.id))}>{skill.name}</a></dd></div>}</dl>
     <details class="disclosure"><summary>{t("Static effects")} <span class="muted">({item.effects.length})</span></summary>{item.effects.length ? <div class="table-wrap"><table><thead><tr><th>{t("Effect")}</th><th>{t("Value")}</th></tr></thead><tbody>{item.effects.map(effect => <tr><td>{effect.code}</td><td>{effect.value}</td></tr>)}</tbody></table></div> : <p class="muted">{t("No static effects.")}</p>}</details>

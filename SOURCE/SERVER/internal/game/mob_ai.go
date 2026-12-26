@@ -32,7 +32,8 @@ func (w *World) moveMobToward(m *Mob, targetX, targetY uint16, stopDistance int,
 
 func (w *World) moveMobTowardWithin(m *Mob, targetX, targetY uint16, stopDistance int,
 	distance func(uint16, uint16, uint16, uint16) int, now time.Time) int {
-	if m == nil || m.Def == nil || m.Def.Score == nil || m.crystalRole != crystalNone || w.criticalGuildMobReserved(m) {
+	if m == nil || m.Def == nil || m.Def.Score == nil || m.crystalRole != crystalNone || m.noatumActor != 0 ||
+		w.criticalGuildMobReserved(m) {
 		return 0
 	}
 	attackRun := effectiveMobAttackRunAt(m, now)

@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 248.
+Markdown documents: 249.
 
 | Document | Type |
 | --- | --- |
@@ -224,6 +224,7 @@ Markdown documents: 248.
 | [DOCS/guild-wars.md](<guild-wars.md>) | Canonical (guild-wars) |
 | [DOCS/language-migration.md](<language-migration.md>) | Historical record. [Current owner](<agent-environments.md>) |
 | [DOCS/launch-plan.md](<launch-plan.md>) | Canonical (launch-execution-plan) |
+| [DOCS/launch-video-plan.md](<launch-video-plan.md>) | Canonical (launch-videos) |
 | [DOCS/login-dispatch.md](<login-dispatch.md>) | Canonical (client-build-admission) |
 | [DOCS/protocol/data-consistency.md](<protocol/data-consistency.md>) | Canonical (data-consistency) |
 | [DOCS/protocol/donate-payments.md](<protocol/donate-payments.md>) | Canonical (donate-payments) |

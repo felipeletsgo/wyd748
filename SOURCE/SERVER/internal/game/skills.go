@@ -246,7 +246,7 @@ func (w *World) mobImmuneToDivineFuryPull(m *Mob) bool {
 	if m == nil || m.Dead || m.HP == 0 || m.Def == nil {
 		return true
 	}
-	if m.GuildWarTower || m.crystalRole != crystalNone || isThornWall(m) {
+	if m.GuildWarTower || m.noatumActor != 0 || m.crystalRole != crystalNone || isThornWall(m) {
 		return true
 	}
 	if m.Def.Score != nil && m.Def.Score.Merchant != 0 {

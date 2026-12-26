@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.211',
-  feedVersion: 48211,
-  publishedAt: '2026-12-25' as string | null,
+  clientVersion: '7.48.212',
+  feedVersion: 48212,
+  publishedAt: '2026-12-26' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48211.zip' },
+  patch: { url: '/patch/patch-48212.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,19 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-26', category: 'Client and server', title: 'Client 7.48.212 — Performance, Noatum gates and Hell Gate', entries: [
+    'The game no longer becomes slower after a visit to large water areas.',
+    'Attackers can now hit and break the first three gates of the Noatum castle during the war.',
+    'A click on a closed gate without its key shows a message and no longer disconnects the player.',
+    'In the last Hell Gate room, monsters that cannot reach Dionys now move and attack the players.',
+    'Lich Vatama has the correct lich mage appearance.',
+  ], titlePT: 'Cliente 7.48.212 — desempenho, portões de Noatum e Portão Infernal', entriesPT: [
+    'O jogo não fica mais lento depois de passar por áreas grandes de água.',
+    'Os atacantes agora conseguem atingir e derrubar os três primeiros portões do castelo de Noatum durante a guerra.',
+    'Clicar em um portão fechado sem a chave mostra um aviso e não desconecta mais o jogador.',
+    'Na última sala do Portão Infernal, os monstros que não alcançam o Dionys agora se movem e atacam os jogadores.',
+    'O Lich Vatama aparece com o visual correto de mago lich.',
+  ] },
   { date: '2026-12-25', category: 'Client and server', title: 'Client 7.48.211 — Stacks, NPC prices and gold limit', entries: [
     'More items stack, such as runes, treasure boxes, lottery tickets, Return Scrolls and Warp Scrolls.',
     'Crafting NPCs and item use spend one unit from a stack. The rest stays in the inventory.',
@@ -484,7 +497,7 @@ export const playPages = [
   {
     slug: 'server', title: 'Server information', summary: 'What this test environment currently provides.',
     sections: [
-      { title: 'WYD 7.48', paragraphs: ['The project pairs a 7.48-compatible Windows client with an authoritative Go game server. Character state and economy changes are validated by the server.'] },
+      { title: 'WYD-Go', paragraphs: ['The project pairs a 7.48-compatible Windows client with an authoritative Go game server. Character state and economy changes are validated by the server.'] },
       { title: 'Accounts and progression', paragraphs: ['Each game account has up to four character slots. The character panel displays the saved class, level and evolution. Mortal, Arch, Celestial and Subcelestial are represented in the current ranking.'] },
       { title: 'Testing status', paragraphs: ['Client compatibility and gameplay are still being validated. Availability of a feature does not mean every interaction has completed in-game testing. Follow the changelog for concrete changes.'] },
       { title: 'Rates and schedules', paragraphs: ['This page does not publish unverified rates, level caps or event schedules. Check in-game information until those values have an authoritative public feed.'] },

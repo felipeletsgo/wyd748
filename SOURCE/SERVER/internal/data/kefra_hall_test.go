@@ -45,3 +45,26 @@ func TestKefraHallSpawnsKefraAndHisMagos(t *testing.T) {
 		t.Fatalf("Kefra hall spawns = %v", counts)
 	}
 }
+
+// The original templates give the two guards the mage models: Hell_Lich (364)
+// with staff 1925 and Arc_Lich (365) with staff 1926, not Bone_Dragon (293).
+func TestKefraHallMagosUseMageModels(t *testing.T) {
+	npcs, err := LoadNPCs("../../data/npcs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]uint16{"Lich_Crunt": {364, 1925}, "Lich_Vatama": {365, 1926}, "Lich_Batama": {365, 1926}}
+	for _, npc := range npcs {
+		visual, ok := want[npc.Name]
+		if !ok {
+			continue
+		}
+		delete(want, npc.Name)
+		if npc.Equip.Rosto.Index != visual[0] || npc.Equip.Arma.Index != visual[1] {
+			t.Errorf("%s uses face %d and weapon %d, want %v", npc.Name, npc.Equip.Rosto.Index, npc.Equip.Arma.Index, visual)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing guard templates: %v", want)
+	}
+}

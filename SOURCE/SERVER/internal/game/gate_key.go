@@ -177,7 +177,13 @@ func (w *World) onUpdateGroundItem(s *net.Session, pkt []byte) {
 	gateDef, ok := w.items[gate.Item.Index]
 	keyID := staticEffect(gateDef, "EF_KEYID")
 	if !ok || !playerGateKeyID(keyID) {
-		w.recordSecurityViolation(s, wire.OpUpdateItem, "object is not a keyed gate")
+		// The client sends this request for each click on a closed fixture. No
+		// key opens an event gate (EF_KEYID 9) or a castle gate (15, 16). Answer
+		// as TMSrv does for a missing key. The click is not an anomaly.
+		if ok && keyID != 0 {
+			s.Send(wire.MessagePanel(w.msg("_NN_No_Key")))
+		}
+		s.Send(groundItemUpdatePacket(gate))
 		return
 	}
 	slot := w.gateKeySlot(p, keyID)

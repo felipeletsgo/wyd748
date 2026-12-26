@@ -4,8 +4,8 @@ import { catalog } from '../../lib/catalog';
 import { portalLocale } from "../../lib/portal-locale";
 const { t, href } = portalLocale(Astro.url.pathname);
 ---
-<Public title={t("Database")} description={t("Items, skills and quests from the current WYD 7.48 server tables.")}>
-  <section class="page-title"><p class="eyebrow">WYD 7.48</p><h1>{t("Database")}</h1></section>
+<Public title={t("Database")} description={t("Items, skills and quests from the current WYD-Go server tables.")}>
+  <section class="page-title"><p class="eyebrow">WYD-Go</p><h1>{t("Database")}</h1></section>
   <div class="card-grid"><a class="content-card" href={href("/database/items/")}><h2>{t("Items")}</h2><p>{t("{count} entries", { count: catalog.items.length })}</p></a><a class="content-card" href={href("/database/skills/")}><h2>{t("Skills")}</h2><p>{t("{count} entries", { count: catalog.skills.length })}</p></a><a class="content-card" href={href("/database/quests/")}><h2>{t("Quests")}</h2><p>{t("{count} entries", { count: catalog.quests.length })}</p></a></div>
   <p class="muted">{t("Server tables, not live item rolls.")}</p>
 </Public>

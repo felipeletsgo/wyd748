@@ -8,7 +8,7 @@ export function getStaticPaths() { return catalog.skills.map(skill => ({ params:
 interface Props { skill: CatalogSkill }
 const { skill } = Astro.props;
 ---
-<Public title={skill.name} description={t("{title} — WYD 7.48 skill {id}.", { title: skill.name, id: skill.id })}>
+<Public title={skill.name} description={t("{title} — WYD-Go skill {id}.", { title: skill.name, id: skill.id })}>
   <section class="page-title"><a class="muted" href={href("/database/skills/")}>{t("Skills")}</a><h1>{skill.name}</h1><p class="muted">ID {skill.id} · {classLabel(skill.class)}</p></section>
   <section class="panel"><dl class="catalog-values"><div><dt>{t("Skill points")}</dt><dd>{skill.skillPoints}</dd></div><div><dt>{t("Base mana")}</dt><dd>{skill.baseMana}</dd></div><div><dt>{t("Base cooldown")}</dt><dd>{skill.baseCooldown}s</dd></div><div><dt>{t("Book")}</dt><dd><a href={href(itemURL(skill.bookItemId))}>{skill.name}</a></dd></div></dl></section>
   <p class="muted">{t("Base table values. Skill-specific rules may override them.")}</p>

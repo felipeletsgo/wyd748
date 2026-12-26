@@ -528,27 +528,38 @@ void Pipeline::DrawIndexed(ID3D11DeviceContext* context, const Geometry& geometr
 }
 
 namespace {
-HRESULT UploadStream(ID3D11DeviceContext* context, ComPtr<ID3D11Buffer>& buffer, UINT& capacity,
-    UINT binding, const void* data, UINT size)
+// One restart serves approximately 4,000 effect quads. The largest water surface uses 182 KB.
+constexpr UINT WorldVertexRingBytes = 1024 * 1024;
+constexpr UINT WorldIndexRingBytes = 128 * 1024;
+}
+
+HRESULT Pipeline::UploadStream(ID3D11DeviceContext* context, StreamBuffer& stream, UINT binding,
+    UINT minimumBytes, const void* data, UINT size, UINT& offset)
 {
-    if (size > capacity) {
+    if (size > stream.capacity) {
         ComPtr<ID3D11Device> device;
         context->GetDevice(device.GetAddressOf());
-        const UINT bytes = (std::max)(size, (std::max)(capacity * 2, 1024u));
+        const UINT bytes = (std::max)(size, minimumBytes);
         const D3D11_BUFFER_DESC description{bytes, D3D11_USAGE_DYNAMIC, binding, D3D11_CPU_ACCESS_WRITE, 0, 0};
         ComPtr<ID3D11Buffer> next;
         const HRESULT result = device->CreateBuffer(&description, nullptr, next.GetAddressOf());
         if (FAILED(result)) return result;
-        buffer.Swap(next);
-        capacity = bytes;
+        stream.buffer.Swap(next);
+        stream.capacity = bytes;
+        stream.used = 0;
     }
+    // Earlier draws can still read their range, so never write to it before a discard.
+    const bool restart = !stream.used || size > stream.capacity - stream.used;
+    const UINT start = restart ? 0 : stream.used;
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    const HRESULT result = context->Map(buffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    const HRESULT result = context->Map(stream.buffer.Get(), 0,
+        restart ? D3D11_MAP_WRITE_DISCARD : D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped);
     if (FAILED(result)) return result;
-    std::memcpy(mapped.pData, data, size);
-    context->Unmap(buffer.Get(), 0);
+    std::memcpy(static_cast<std::uint8_t*>(mapped.pData) + start, data, size);
+    context->Unmap(stream.buffer.Get(), 0);
+    offset = start;
+    stream.used = (std::min)(stream.capacity, (start + size + 3) & ~3u); // Buffer offsets need four-byte alignment.
     return S_OK;
-}
 }
 
 HRESULT Pipeline::DrawWorldStream(ID3D11DeviceContext* context, const Vertex* vertices, UINT vertexCount,
@@ -559,12 +570,13 @@ HRESULT Pipeline::DrawWorldStream(ID3D11DeviceContext* context, const Vertex* ve
     if (!context || !vertices || vertexCount < 3 || vertexCount > UINT16_MAX + 1u ||
         indexCount > 6u * UINT16_MAX || (indexCount && !indices) || !width || !height)
         return E_INVALIDARG;
-    HRESULT result = UploadStream(context, worldVertices_, worldVertexBytes_, D3D11_BIND_VERTEX_BUFFER,
-        vertices, vertexCount * static_cast<UINT>(sizeof(Vertex)));
+    UINT vertexOffset = 0, indexOffset = 0;
+    HRESULT result = UploadStream(context, worldVertices_, D3D11_BIND_VERTEX_BUFFER, WorldVertexRingBytes,
+        vertices, vertexCount * static_cast<UINT>(sizeof(Vertex)), vertexOffset);
     if (FAILED(result)) return result;
     if (indexCount) {
-        result = UploadStream(context, worldIndices_, worldIndexBytes_, D3D11_BIND_INDEX_BUFFER,
-            indices, indexCount * static_cast<UINT>(sizeof(std::uint16_t)));
+        result = UploadStream(context, worldIndices_, D3D11_BIND_INDEX_BUFFER, WorldIndexRingBytes,
+            indices, indexCount * static_cast<UINT>(sizeof(std::uint16_t)), indexOffset);
         if (FAILED(result)) return result;
     }
     ID3D11SamplerState* samplers[2]{};
@@ -574,11 +586,10 @@ HRESULT Pipeline::DrawWorldStream(ID3D11DeviceContext* context, const Vertex* ve
         style.minAlpha, style.surface, &style);
     context->PSSetSamplers(0, ARRAYSIZE(samplers), samplers);
     const UINT stride = sizeof(Vertex);
-    const UINT offset = 0;
     context->IASetPrimitiveTopology(topology);
-    context->IASetVertexBuffers(0, 1, worldVertices_.GetAddressOf(), &stride, &offset);
+    context->IASetVertexBuffers(0, 1, worldVertices_.buffer.GetAddressOf(), &stride, &vertexOffset);
     if (indexCount) {
-        context->IASetIndexBuffer(worldIndices_.Get(), DXGI_FORMAT_R16_UINT, 0);
+        context->IASetIndexBuffer(worldIndices_.buffer.Get(), DXGI_FORMAT_R16_UINT, indexOffset);
         context->DrawIndexed(indexCount, 0, 0);
     } else {
         context->Draw(vertexCount, 0);

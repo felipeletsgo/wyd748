@@ -141,7 +141,9 @@ func (w *World) syncNoatumActors(now time.Time) {
 		}
 		w.setFixtureState(gate, state)
 		if i < 3 && state == gateClosed && active && (live|mask)&(1<<(4+i)) == 0 {
-			w.spawnNoatumActor(w.npcRoles.NoatumGate, pos[0], pos[1], uint8(5+i))
+			if x, y, ok := w.noatumGateActorCell(pos); ok {
+				w.spawnNoatumActor(w.npcRoles.NoatumGate, x, y, uint8(5+i))
+			}
 		}
 	}
 	if !active {
@@ -154,6 +156,20 @@ func (w *World) syncNoatumActors(now time.Time) {
 			w.spawnNoatumActor(spawn.Template, spawn.X, spawn.Y, uint8(i+1))
 		}
 	}
+}
+
+// noatumGateActorCell returns a free cell in front of a closed gate. The fixture
+// raises its own cells, so neither side permits an attack on an actor there.
+// Attackers come from the higher X side of each gate.
+func (w *World) noatumGateActorCell(pos [2]uint16) (uint16, uint16, bool) {
+	for dx := uint16(1); dx <= 3; dx++ {
+		for _, y := range [...]uint16{pos[1], pos[1] - 1, pos[1] + 1} {
+			if !w.positionOccupiedExcept(pos[0]+dx, y, nil, nil) {
+				return pos[0] + dx, y, true
+			}
+		}
+	}
+	return 0, 0, false
 }
 
 func (w *World) noatumGateAt(pos [2]uint16) *GroundItem {
@@ -222,6 +238,9 @@ func (w *World) evictNoatumOpponents(now time.Time) {
 		w.recallPlayer(p, "Noatum war transition")
 	}
 }
+
+// isNoatumGate reports a gate actor. It takes damage but never fights.
+func (m *Mob) isNoatumGate() bool { return m.noatumActor >= 5 }
 
 func noatumActorTemplate(def *model.NPCDef) *model.NPCDef {
 	copyDef, score := *def, *def.Score

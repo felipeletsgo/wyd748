@@ -3,7 +3,7 @@ import Public from '../layouts/Public.astro';
 import { portalLocale } from "../lib/portal-locale";
 const { t } = portalLocale(Astro.url.pathname);
 ---
-<Public title={t("Guilds")} description={t("Guild names from the WYD 7.48 server's public client directory.")}>
+<Public title={t("Guilds")} description={t("Guild names from the WYD-Go server's public client directory.")}>
   <section class="panel" id="guilds-panel">
     <h1 class="title">{t("Guilds")}</h1>
     <label>{t("Guild")}<input id="guilds-search" type="search" maxlength="12" placeholder={t("Search guilds")} autocomplete="off" disabled /></label>

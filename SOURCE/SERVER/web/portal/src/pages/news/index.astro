@@ -5,7 +5,7 @@ import { portalLocale } from "../../lib/portal-locale";
 import { localNews } from '../../data/news';
 const { lang, t, href } = portalLocale(Astro.url.pathname);
 ---
-<Public title={t("News")} description={t("Project news and announcements for WYD 7.48.")}>
+<Public title={t("News")} description={t("Project news and announcements for WYD-Go.")}>
   <section class="panel"><h1 class="title">{t("News")}</h1>
     {news.map(post => localNews(post, lang)).map(post => <article class="content-entry" lang={post.lang}><p class="eyebrow"><time datetime={post.date}>{post.date}</time> · {t(post.category)}</p><h2><a href={href(`/news/${post.slug}/`)}>{post.title}</a></h2><p>{post.summary}</p></article>)}
     <p class="links"><a href={href("/changelog/")}>{t("Technical changelog")}</a> · <a href={href("/roadmap/")}>{t("Roadmap")}</a></p>

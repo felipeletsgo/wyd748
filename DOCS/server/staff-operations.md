@@ -430,7 +430,7 @@ The counters halve at 4096 actions, so old play loses its weight.
 A score needs 150 actions and 3 minutes of play. Before that, the state is `collecting`.
 All limits are initial operator values in
 [`activity_score.go`](../../SOURCE/SERVER/internal/game/activity_score.go). They are not native game rules.
-Measure them in the closed beta before any decision uses them.
+Measure them with known testers during the public beta before any decision uses them.
 
 | Reason | Measurement | Points start | Maximum at | Points |
 | --- | --- | ---: | ---: | ---: |

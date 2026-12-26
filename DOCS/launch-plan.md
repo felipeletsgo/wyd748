@@ -1,7 +1,7 @@
 # Launch execution plan
 
 This plan owns the order, dependencies and acceptance of the remaining launch work.
-It has no calendar deadline. Start each package when its dependencies pass.
+The owner set the [opening date](#opening-schedule) on 2026-12-25. Start each package when its dependencies pass.
 [Current state](current-state.md#launch-readiness) owns the launch gates.
 The [bug register](bug-register.md#queue) owns defect status.
 
@@ -12,7 +12,7 @@ This plan does not authorize a commit, publication, restart, purchase or securit
 
 | Subject | Decision |
 | --- | --- |
-| Schedule | As soon as possible. Quality gates replace dates. |
+| Schedule | Open on Thursday, 2027-01-14 at 19:00, Brasília time (22:00 UTC). The [opening gate](#opening-gate) still applies. |
 | Capacity | Up to 300 simultaneous players |
 | First priority | Stability and item safety |
 | Gameplay | Faithful to 7.48, with comfort improvements |
@@ -57,12 +57,12 @@ Priority `P0` blocks a public opening. `P1` blocks it unless the owner accepts t
 | [LP-07](#lp-07--password-change-and-recovery) | Players can change and recover passwords | P0 | M | Web | None for change; email provider (D1) for recovery | In review |
 | [LP-08](#lp-08--automatic-payments) | A verified payment credits Donate exactly once | P0 | L | Web | All other P0 packages except LP-14 and LP-15; D2, D5 | In review |
 | [LP-09](#lp-09--bot-and-abuse-detection) | Staff see evidence of automation | P1 | M | Core | LP-03 | In progress |
-| [LP-10](#lp-10--protected-production-host) | The game ports have attack protection | P0 | M | Operations | D3 | Waiting |
+| [LP-10](#lp-10--protected-production-host) | The game ports have attack protection | P0 | M | Operations | D3 | Ready |
 | [LP-11](#lp-11--backup-and-restore) | Data survives the loss of the VPS | P0 | M | Operations | None locally; LP-10 for the final host | In progress |
 | [LP-12](#lp-12--event-rehearsals) | Wars, Noatum and Colosseum pass with real clients | P0 | L | Client | LP-01 locally; LP-04 and LP-10 for the live sequence | In progress |
 | [LP-13](#lp-13--client-acceptance) | The published client passes the launch checklist | P0 | M | Client | None for the first pass; LP-10 for the final pass | Ready |
 | [LP-14](#lp-14--release-candidate-drills) | The final build passes load and failure drills | P0 | M | Operations | All other P0 packages except LP-15 | Waiting |
-| [LP-15](#lp-15--closed-beta-and-opening) | The owner opens the server | P0 | M | Owner | All other P0 packages, D6 | Waiting |
+| [LP-15](#lp-15--public-beta-and-opening) | The owner opens the server | P0 | M | Owner | All other P0 packages, D6 | Waiting |
 | [LP-16](#lp-16--remove-the-legacy-write-path) | Each economic action has one implementation | P2 | L | Core | LP-15 | Waiting |
 | [LP-17](#lp-17--schema-upgrade-path) | A schema change preserves live player data | P0 | M | Core | LP-02 | In review |
 | [LP-18](#lp-18--account-limit-across-channels) | The four-account limit covers both channels | P1 | S | Core | LP-02 | In review |
@@ -86,16 +86,43 @@ LP-01, LP-02, LP-03 and LP-04 form the critical path. Assign the strongest avail
 Within the Core lane, run one package at a time.
 Two agents may prepare LP-03 and LP-04 together only with separate file lists.
 
+### Opening schedule
+
+The owner decided the date and time on 2026-12-25. The intermediate dates are proposals that work back from it.
+The date does not waive a gate. If a gate is open on 2027-01-12, the owner decides between a delay and a recorded exception.
+
+| Date | Result required |
+| --- | --- |
+| 2026-12-28 | D5 decided. Written request for D2 sent to Stripe. Protection question sent to the new host provider. |
+| 2027-01-02 | Beta server updated with the pending corrections, with owner authorization. Backups on, with one restore on another computer. |
+| 2027-01-03, Sunday | First live event sequence with real clients on the beta server (LP-12) |
+| 2027-01-04 | Feature freeze. Start LP-14 and the LP-15 scripted tests during the public beta. |
+| 2027-01-06 | Date check before the public announcement. Decide D7 if the Stripe confirmation is absent. |
+| 2027-01-08 | New host bought by the owner. Start its measurement and installation (LP-10). |
+| 2027-01-10, Sunday | Complete live event cycle with the release candidate on the beta server |
+| 2027-01-11 | New host measured, installed and tested: two channels, website, reboot, backup and client acceptance through its new address |
+| 2027-01-12 | Go or no-go decision with the opening gate |
+| 2027-01-14 | Stop the beta server. Publish the client patch with the new address. Verify staff accounts and open at 19:00, Brasília time, on the new host. |
+
+The owner decided on 2026-12-25 to use the beta server until the opening. The new host starts with an empty database.
+D6 erases the beta data, so no player data moves between the hosts. Never let both hosts accept players.
+The live event cycle therefore runs on the beta server. The new host gets its first live Sunday on 2027-01-17, after the opening.
+The owner must accept this limit in the go or no-go decision, because LP-12 requests the production host.
+
+Only the Sundays 2026-12-27, 2027-01-03 and 2027-01-10 are available for live event sequences before the opening.
+Anyone can register and play during the [public beta](current-state.md#launch-readiness). No invitation is required.
+Include the [reset notice](launch-video-plan.md#beta-reset-notice) when inviting players to register or play before the opening.
+
 ### Owner input required
 
 | ID | Decision | Needed by |
 | --- | --- | --- |
 | D1 | Decided on 2026-12-23: optional email at registration, without confirmation, for a recovery link. The sender uses the owner's domain through Resend, as in another project of the owner. Completed on 2026-12-24. | LP-07 recovery |
 | D2 | Provider selected on 2026-12-22: Stripe. The account has cards and Pix enabled, but donations use only Pix since 2026-12-25. The owner approved [three packages](protocol/donate-payments.md#configuration) on 2026-12-24. Still required: written confirmation that Stripe accepts this private server and [donations with a reward](protocol/donate-payments.md#purpose), and a review of legal and tax duties. | LP-08 |
-| D3 | Select the VPS plan and approve its cost and migration. | LP-10 |
+| D3 | Provider decided on 2026-12-25. The owner states that it hosts unofficial game servers. Still required by 2027-01-08: the plan size, its cost and the migration approval. The beta server stays in use until the opening. | LP-10 |
 | D4 | Decided on 2026-12-23: ntfy on the phone of the owner. | LP-05 |
 | D5 | Decide whether purchased items stay tradeable. Trading makes chargeback fraud easier. | LP-08 |
-| D6 | Decided on 2026-12-23: erase the complete closed-beta database at the opening. | LP-15 |
+| D6 | Decided on 2026-12-23: erase the complete beta database at the opening. | LP-15 |
 | D7 | Optional: move LP-08 out of the opening scope. The present decision keeps automatic payment at opening. | LP-14 |
 | D8 | Decided on 2026-12-24: the [history](#lp-19--economy-history-size) keeps ordinary records for two days, and exchanges for 30 days. | LP-19 |
 
@@ -540,7 +567,7 @@ The [payment contract](protocol/donate-payments.md) owns the behavior. The [shop
   A wrong probe would disconnect a legitimate player. Recommendation: keep the present probe and rely on items 1 to 3 and 5.
 - On 2026-12-23, one panel showed ten bots on two real channel processes. Seven that walked often scored 70 to 72, and three scored 30.
   After a forced end of channel 2, the panel kept the players of channel 1 and reported the missing channel.
-- The closed-beta measurement remains.
+- The measurement with known testers during the public beta remains pending.
 
 Start in observation mode. Do not ban automatically.
 
@@ -549,9 +576,9 @@ Start in observation mode. Do not ban automatically.
 3. Show staff a score with its reasons.
 4. Add automation cases to the client integrity checks. The present manifest probes one mesh file.
 5. Keep all movement, speed, range and cooldown decisions on the server.
-6. Measure false positives in the closed beta before any restriction.
+6. Measure false positives with known testers during the public beta before any restriction.
 
-**Acceptance.** The load-test bot is flagged. Normal closed-beta sessions stay below the review threshold.
+**Acceptance.** The load-test bot is flagged. Normal sessions of known testers stay below the review threshold.
 
 ### LP-10 — Protected production host
 
@@ -660,6 +687,8 @@ Confirm that the production build cannot use that override.
    City battles start at 20:00 and Noatum at 21:00. Noatum alternates channels each week.
 5. Verify the second Noatum channel locally, or wait for its next live Sunday.
 
+Install the [BUG-115 correction](bug-register.md#bug-115--noatum-gates) before the Noatum part. It includes the gate strength that the owner selected.
+
 The [war contract](guild-wars.md) owns rules and schedules.
 
 **Acceptance.** Each row has a dated `CLIENT-TESTED` record and no unexplained economy change.
@@ -705,9 +734,9 @@ The 12-hour run and the release candidate remain.
 Targets: p99 queue age below 250 ms, no missed tick, no locked account, no unexplained economy difference.
 Use the development PC first and set a memory limit. Test the final host only with owner approval.
 
-### LP-15 — Closed beta and opening
+### LP-15 — Public beta and opening
 
-1. Invite a small group with a written test script. Include players who try to break the economy.
+1. Recruit volunteers for scripted tests within the public beta. Include players who try to break the economy.
 2. Offer a private report channel for exploits.
 3. Review economy, bot and crash reports each day.
 4. Fix only defects. Restart affected acceptance checks after each correction.
@@ -890,7 +919,7 @@ Open the server only when all statements are true:
 
 - [ ] All P0 packages other than LP-15 are `Accepted`.
 - [ ] No confirmed defect can create, lose or alter items, gold or Donate.
-- [ ] Economy history reconciles after the full closed beta.
+- [ ] Economy history reconciles after the full public beta.
 - [ ] A restore from independent storage passed for the candidate database version.
 - [ ] Each alert reached the operator.
 - [ ] A complete live event cycle passed.

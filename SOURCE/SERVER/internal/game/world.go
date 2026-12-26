@@ -3070,7 +3070,7 @@ func (w *World) spawnInitItems() error {
 // only keyed gates with EF_KEYID 1..14 are locked at start, except the
 // Colosseum Steel_Window pair that W2PP reopens (SetColoseumDoor(1)). Castle gates
 // (15/16), towers, cannons, rune slates and machines stay open; the Noatum
-// castle gates close only during a castle war, which this server does not run.
+// castle gates close only during a castle war (syncNoatumActors).
 // Objects without EF_GROUND (cannons) keep state 0, which their CreateItem
 // already carried.
 func initialFixtureState(def model.ItemDef) byte {

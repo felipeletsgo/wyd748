@@ -515,6 +515,8 @@ The server has these systems. The server has authority on each system.
   rewards even when persistence starts at the cutoff.
   Hell Gate adds each replacement to the defense roster before publishing it.
   Distant replacements can target Dionys immediately, even without nearby players.
+  An attacker with no free way to Dionys steps aside, fights a member within four tiles, or prowls near the crowd.
+  It returns to Dionys when that member dies or leaves its reach.
   Hell Gate records the online recipients when Dionys survives the deadline.
   Recovery settles a saved defense without spawning combat actors. The origin
   channel keeps unpaid EXP for eligible characters who return to that channel.
@@ -575,8 +577,9 @@ The server has these systems. The server has authority on each system.
   (2378, 3928), (2372, 3940) and (2378, 3936) — live only while he lives: a
   killed guard returns at once,
   all of them leave the world without loot when Kefra dies, and they return
-  with him at the reset. No source records their stats; their templates copy
-  `Lich_Dragon2` (level 385). Ported from W2PP `MobKilled.cpp`, `GetFunc.cpp`
+  with him at the reset. The Lich Vatama stats copy
+  `Lich_Dragon2` (level 385). Both models are the original mages: faces 364 and
+  365 with weapons 1925 and 1926. Ported from W2PP `MobKilled.cpp`, `GetFunc.cpp`
   and `ProcessSecMinTimer.cpp`; the W2PP item distribution and the global half
   experience while Kefra lives are not ported. The owner-defined rule grants
   **+100% combat EXP to every player while Kefra is defeated**, regardless of
@@ -1358,7 +1361,7 @@ The limits are initial operator values. Do not restrict an account because of a 
 5. Observe the player in the game before any decision.
 6. Record the score, the reasons and your observation in a [case note](staff-operations.md#case-notes).
 
-During the closed beta, record the scores of known people, also with automatic combat and a poor connection.
+During the public beta, record scores from known testers, including sessions with automatic combat and a poor connection.
 Change the limits only from these measurements.
 
 ## Local writer and destination admission

@@ -53,7 +53,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 11 pair of the published 7.48.211 passed these checks. The local test folder has the same pair.
+The Win32 revision 11 pair of the published 7.48.211 passed these checks. The local test folder has the unpublished revision 12 pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -76,7 +76,8 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-The next client patch needs revision 12.
+The source uses client revision 12 (`0x0748000C`) for the next patch. It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
+That patch is not published. Publish it before a server release from this source, because the server minimum is also 12.
 
 The active release has the [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch).
 
@@ -148,6 +149,9 @@ definition on both channels with 1,000,000 HP and zero attack. See the
 ## Launch readiness
 
 Keep the release in beta until these checks have evidence for the selected candidate.
+The owner confirmed that the beta is open to everyone until the switch to the launch server.
+All beta accounts, characters and items will be erased at the official opening.
+The owner set the opening for 2027-01-14 at 19:00, Brasília time. The [schedule](launch-plan.md#opening-schedule) does not waive a check.
 The [launch execution plan](launch-plan.md) owns the order and acceptance of the remaining work.
 
 | Acceptance | Evidence still required |

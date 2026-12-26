@@ -22,7 +22,10 @@ $documents = @(Get-ChildItem -LiteralPath $repoRoot -File -Filter '*.md')
 foreach ($directory in @('DOCS', '.agents', '.claude')) {
     $documents += @(Get-ChildItem -LiteralPath (Join-Path $repoRoot $directory) -File -Recurse -Force -Filter '*.md')
 }
-$documents = @($documents | Sort-Object FullName -Culture en-US)
+# Another session's worktree is a separate checkout with its own check.
+$worktreeRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot '.claude/worktrees/'))
+$documents = @($documents | Where-Object { -not $_.FullName.StartsWith($worktreeRoot, [StringComparison]::OrdinalIgnoreCase) } |
+    Sort-Object FullName -Culture en-US)
 $obsoletePath = '(?i)(?:clientgo748|(?:client-source|source-client|source-server)[/\\]|CLIENTS[/\\]WYD|(?:wyd-go-feature|wyd-dev-knowledge)[/\\])'
 foreach ($directory in @('clientgo748', 'client-source', 'source-client', 'source-server', 'CLIENTS', 'tmproject', 'wydgo748')) {
     if (Test-Path -LiteralPath (Join-Path $repoRoot $directory)) {
@@ -354,7 +357,7 @@ foreach ($entry in @(Get-ChildItem -LiteralPath $dataRoot -Force)) {
 # test or agent output and must be removed or moved under build/.
 # Client crash evidence, the local client ZIP, and the legacy runtime log have
 # explicit names and retention rules in DOCS/agent-environments.md.
-$allowedIgnored = '^(?:references/|build/|RELEASE/|\.codex/|\.venv/|\.claude/settings\.local\.json$' +
+$allowedIgnored = '^(?:references/|build/|RELEASE/|\.codex/|\.venv/|\.claude/settings\.local\.json$|\.claude/worktrees/' +
     '|SOURCE/CLIENT/TMProject748/Dependencies/(?:WebView2|DirectXTex)/' +
     '|SOURCE/CLIENT/client748/serverlist\.local\.bin$' +
     '|SOURCE/CLIENT/client748/(?:WYD\.exe|WYDLauncher\.exe|WYDLauncherLanguage\.dll$|WydCrashReporter\.dll$|\.wyd-install/|prerequisites/(?:vc_redist\.x86\.exe)?$|update\.dat|guilds\.txt|lang\.txt$|SkillData\.csv|screenshot/|dumps/(?:crash-monitor-p\d+\.log|client-crash-[^/]+\.dmp)$|[^/]+\.log$|client-crash-[^/]+\.dmp$)' +

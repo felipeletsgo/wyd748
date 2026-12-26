@@ -34,7 +34,7 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 		if shardCount > 1 && int(m.ID)%shardCount != shard {
 			continue
 		}
-		if m == nil || m.Dead || m.Def == nil || m.SummonerID != 0 || m.GuildWarTower || m.crystalRole != crystalNone {
+		if m == nil || m.Dead || m.Def == nil || m.SummonerID != 0 || m.GuildWarTower || m.isNoatumGate() || m.crystalRole != crystalNone {
 			continue
 		}
 		if m.Def.IsCityGuard() {
@@ -48,9 +48,8 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 			continue
 		}
 		if guardian := w.hellGateMarchTarget(m); guardian != nil {
-			m.TargetID = guardian.ID
 			if allowMovement && !now.Before(m.NextMove) {
-				w.marchHellGateAttacker(m, guardian, now)
+				w.tickHellGateAttacker(m, guardian, now, false)
 			}
 			continue
 		}
@@ -167,7 +166,7 @@ func (w *World) tickActiveMobActions(now time.Time) {
 			}
 			continue
 		}
-		if m.GuildWarTower || m.crystalRole != crystalNone || !w.mobCombatOpenAt(m, now) {
+		if m.GuildWarTower || m.isNoatumGate() || m.crystalRole != crystalNone || !w.mobCombatOpenAt(m, now) {
 			continue
 		}
 		if inst := w.instanceForMob(m); inst != nil && inst.RuneTrack != nil && !w.runeTrackCombatActor(m, now) {
@@ -179,11 +178,13 @@ func (w *World) tickActiveMobActions(now time.Time) {
 		if now.Before(m.NextMove) || now.Before(m.NextAttack) {
 			continue
 		}
-		if guardian := w.hellGateMarchTarget(m); guardian != nil &&
-			chebyshev(m.X, m.Y, guardian.X, guardian.Y) > mobAttackRange {
+		if guardian := w.hellGateMarchTarget(m); guardian != nil {
+			if chebyshev(m.X, m.Y, guardian.X, guardian.Y) > mobAttackRange {
+				w.tickHellGateAttacker(m, guardian, now, true)
+				continue
+			}
+			// A chase after a member can end beside Dionys, the first objective.
 			m.TargetID = guardian.ID
-			w.marchHellGateAttacker(m, guardian, now)
-			continue
 		}
 		if m.Def.IsCityGuard() {
 			w.cityGuardAttack(m, now)

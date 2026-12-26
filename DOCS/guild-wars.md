@@ -745,7 +745,9 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   channel/week filter. A different configured hour applies the reference
   daily override. The world schedules the round in `guild_wars_timezone`.
 - The assault spawns four configured towers and three attackable gate
-  actors. Defeating a gate actor opens its fixture. Defeated actors stay
+  actors. Each gate actor stands in front of its gate, on the attackers' side
+  ([gate classes](bug-register.md#bug-115--noatum-gates)). The fourth gate
+  stays closed for the complete battle. Defeating a gate actor opens its fixture. Defeated actors stay
   gone for the round, including after a restart. Configure the NPC template
   keys and tower positions in
   [npc-roles.json](../SOURCE/SERVER/data/content/npc-roles.json).

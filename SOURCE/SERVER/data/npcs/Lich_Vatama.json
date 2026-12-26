@@ -3,7 +3,7 @@
   "tipo": "monstro",
   "equip": {
     "rosto": {
-      "index": 293
+      "index": 365
     },
     "elmo": {
       "index": 0
@@ -21,7 +21,7 @@
       "index": 0
     },
     "arma": {
-      "index": 0
+      "index": 1926
     },
     "escudo": {
       "index": 0
