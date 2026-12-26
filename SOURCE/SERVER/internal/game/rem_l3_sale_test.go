@@ -20,7 +20,7 @@ func TestRemL3Sale(t *testing.T) {
 		}
 	}
 	// 134 scrolls and potions, three Repliction grades and six unstackable products.
-	if len(listedIDs) != 143 {
+	if len(listedIDs) != 144 {
 		t.Fatalf("got %d products without resale", len(listedIDs))
 	}
 	listed := make(map[int]bool, len(listedIDs))

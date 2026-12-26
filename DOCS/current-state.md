@@ -54,7 +54,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 13 pair of the published 7.48.213 passed these checks. The local test folder has the same pair.
+The Win32 revision 13 pair of the published 7.48.213 passed these checks. The local test folder has the unpublished revision 14 pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -77,7 +77,8 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
+The source has revision 14 (`0x0748000E`) for the next patch. It removes the resale of Repliction D (`4019`).
+Publish that patch before the server release that requires it. Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
 Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.
 

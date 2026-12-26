@@ -147,7 +147,7 @@ On 2026-12-25 the complete Go suite, the PostgreSQL tests of the game package an
 ## Purchase and sale prices
 
 By owner decision on 2026-12-25, an NPC price follows the amount in the stack, and scrolls and potions have no resale.
-Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the same sale price, and revision 13 for the Repliction prices.
+Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the same sale price, revision 13 for the Repliction prices, and revision 14 for the resale of Repliction D.
 
 - The catalog price pays the catalog quantity `EF_AMOUNT`, or one unit without this effect. Five units of feed `2420` cost 3,000 gold.
 - **Purchase:** catalog price × amount ÷ catalog quantity, rounded up. Then apply the skill discount and the city tax.
@@ -156,6 +156,7 @@ Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the 
   The shop slot of these items keeps its catalog price for any amount.
 - By owner decision on 2026-12-26, one unit of Repliction A (`4016`), B (`4017`) or C (`4018`) costs 2,000, 5,000 or 10,000 gold.
   These three grades have no resale. The previous prices were 30,000, 80,000 and 100,000.
+- By owner decision on 2026-12-26, Repliction D (`4019`) has no resale. Its catalog price stays 500,000 gold, and the previous resale was 125,000.
 - Repliction A must stay without resale, because recruit quest 16 gives 100 units to each new character.
 - The unstackable `414`, `3022`, `3448`, `4131`, `4144` and `4148` also have no resale.
 - `zeroResaleMerchantPrice` owns the exclusions, and `shopCatalogPrice` owns the purchase price.

@@ -2,8 +2,8 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.213',
-  feedVersion: 48213,
+  clientVersion: '7.48.214',
+  feedVersion: 48214,
   publishedAt: '2026-12-26' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48213.zip' },
+  patch: { url: '/patch/patch-48214.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,11 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-26', category: 'Client and server', title: 'Client 7.48.214 — Repliction D resale', entries: [
+    'Repliction D no longer has a resale value at NPCs.',
+  ], titlePT: 'Cliente 7.48.214 — venda da Classe D', entriesPT: [
+    'A Classe D não tem mais valor de venda nos NPCs.',
+  ] },
   { date: '2026-12-26', category: 'Client and server', title: 'Client 7.48.213 — Repliction prices, experience and confirmation window', entries: [
     'Shop prices are now 2,000 gold for Repliction A, 5,000 for Repliction B and 10,000 for Repliction C. They have no resale value.',
     'Each monster now gives 350 base experience. We will adjust individual monsters later.',

@@ -5,6 +5,12 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48214 — 2026-12-26
+
+The owner authorized the commit, the push, the patch and the update of the test server.
+Client revision 14 and patch `48214` remove the [resale of Repliction D](../../DOCS/client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices).
+The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
 ### Patch 48213 — 2026-12-26
 
 The owner authorized the commit, the push, the patch and the update of the test server.
