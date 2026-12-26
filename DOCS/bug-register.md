@@ -319,13 +319,13 @@ The setup of 2026-12-24 was correct: the owner received the message.
 Codex and Gemini audited commit `89cb9873e` on 2026-12-25. The [audit record](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch) has each claim and its result.
 All corrections are `MODERNIZACAO_COMPATIVEL` and need no client patch.
 
-| ID | Cause | Correction | Test |
+| BUG | Cause | Correction | Test |
 | --- | --- | --- | --- |
-| BUG-108 | Each page visit without an account keeps one session for 20 minutes. Visitor 129 received status 503. | 1,024 anonymous sessions. The oldest one ends when the service is full. | `TestAnonymousSessionsNeverBlockNewVisitors` |
-| BUG-109 | A request used the account quota before the human verification. Forty requests without a solved challenge were sufficient. | The verification comes first. A network limit comes before it. | `TestUnverifiedLoginKeepsAccountQuota`, `TestUnverifiedStaffLoginKeepsAccountQuota` |
-| BUG-110 | The server read the account again after the password check, but it did not compare the password. | A different password hash refuses the login. A channel transfer keeps its ticket rule. | `TestLoginRefusesPasswordReplacedDuringAdmission` |
-| BUG-111 | PostgreSQL ends the recovery at a missing segment without an error when no time is selected. A download directory could also mix two clusters. | The recovery program refuses both cases. | `test_latest_state_refuses_a_gap`, `test_download_refuses_files_of_another_cluster` |
-| BUG-112 | The limit was 32, with three reserved connections. The services can use 31. | The limit is 48. | Count of the connections in the source |
+| 108 | Each page visit without an account keeps one session for 20 minutes. Visitor 129 received status 503. | 1,024 anonymous sessions. The oldest one ends when the service is full. | `TestAnonymousSessionsNeverBlockNewVisitors` |
+| 109 | A request used the account quota before the human verification. Forty requests without a solved challenge were sufficient. | The verification comes first. A network limit comes before it. | `TestUnverifiedLoginKeepsAccountQuota`, `TestUnverifiedStaffLoginKeepsAccountQuota` |
+| 110 | The server read the account again after the password check, but it did not compare the password. | A different password hash refuses the login. A channel transfer keeps its ticket rule. | `TestLoginRefusesPasswordReplacedDuringAdmission` |
+| 111 | PostgreSQL ends the recovery at a missing segment without an error when no time is selected. A download directory could also mix two clusters. | The recovery program refuses both cases. | `test_latest_state_refuses_a_gap`, `test_download_refuses_files_of_another_cluster` |
+| 112 | The limit was 32, with three reserved connections. The services can use 31. | The limit is 48. | Count of the connections in the source |
 
 ### BUG-107 — One sapphire pack splits into ten
 
