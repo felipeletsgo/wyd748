@@ -18,7 +18,7 @@ func TestL22ShopAndLessonIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix := staffcontent.Build(npcs, nil, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, nil, time.Now())
+	ix := staffcontent.Build(npcs, nil, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, 100, nil, time.Now())
 	sales, lessons, other := 0, 0, 0
 	for _, n := range npcs {
 		if len(n.Vende) == 0 {

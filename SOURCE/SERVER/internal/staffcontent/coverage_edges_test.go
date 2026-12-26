@@ -24,7 +24,7 @@ func TestIndexWarningsMissingLookupsAndZonesCoverage(t *testing.T) {
 		Quests: []model.QuestDef{{ID: -1}},
 	}
 	var drops [model.MaxCarry]int
-	ix := Build(npcs, nil, catalog, invalidQuests, model.QuestZoneFile{}, drops, nil, time.Unix(1_700_000_000, 0))
+	ix := Build(npcs, nil, catalog, invalidQuests, model.QuestZoneFile{}, drops, 100, nil, time.Unix(1_700_000_000, 0))
 
 	foundIssues := map[string]bool{}
 	for _, issue := range ix.Issues {

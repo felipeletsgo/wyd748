@@ -4,6 +4,7 @@ import "fmt"
 
 const (
 	MaxEXPRatePercent       uint32 = 100_000
+	MaxDropRatePercent      uint32 = 10_000
 	MaxPartyEXPBonusPercent uint32 = 100
 	MaxNPCBaseEXPReward     uint32 = 2_500
 
@@ -18,6 +19,7 @@ const (
 type GameplayConfig struct {
 	EXPMinimum           uint32
 	EXPRatePercent       uint32
+	DropRatePercent      uint32
 	PartyEXPBonusPercent uint32
 
 	// Compositor: a chance de sucesso e CompositorBaseChance mais o bonus de
@@ -31,16 +33,29 @@ func DefaultGameplayConfig() GameplayConfig {
 	return GameplayConfig{
 		EXPMinimum:             500,
 		EXPRatePercent:         100,
+		DropRatePercent:        100,
 		PartyEXPBonusPercent:   2,
 		CompositorBaseChance:   10,
 		CompositorRefineChance: [CompositorRefineLevels]uint32{3, 5, 8},
 	}
 }
 
+// DropPercent returns the base drop percentage. An unset value is 100.
+func (c GameplayConfig) DropPercent() int {
+	if c.DropRatePercent == 0 {
+		return 100
+	}
+	return int(c.DropRatePercent)
+}
+
 func (c GameplayConfig) Validate() error {
 	if c.EXPRatePercent > MaxEXPRatePercent {
 		return fmt.Errorf("exp_rate=%d fora do intervalo 0..%d",
 			c.EXPRatePercent, MaxEXPRatePercent)
+	}
+	if c.DropRatePercent < 1 || c.DropRatePercent > MaxDropRatePercent {
+		return fmt.Errorf("drop_rate=%d is outside 1..%d",
+			c.DropRatePercent, MaxDropRatePercent)
 	}
 	if c.PartyEXPBonusPercent > MaxPartyEXPBonusPercent {
 		return fmt.Errorf("party_exp_bonus=%d excede %d",

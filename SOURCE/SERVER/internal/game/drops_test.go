@@ -20,8 +20,8 @@ func TestDropRateForSlotUsesNativeLevelBands(t *testing.T) {
 		wantRate    int
 		guaranteed  bool
 	}{
-		{0, 4, 36, false},   // 4% de 900
-		{0, 15, 45, false},  // 5% de 900
+		{0, 4, 270, false},  // 30% of 900
+		{0, 15, 360, false}, // 40% of 900
 		{0, 65, 891, false}, // 99% de 900
 		{8, 4, 4, false},    // sobrescrita especial
 		{11, 4, 0, true},    // garantido

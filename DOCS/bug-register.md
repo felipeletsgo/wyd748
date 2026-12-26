@@ -139,6 +139,7 @@ in progress. No publication or restart is authorized by this register.
 | BUG-114 | P2 | Attackers of Dionys stand in lines and ignore the players | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Idle attackers](#bug-114--idle-attackers-of-dionys) |
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
+| BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. It is not on the VPS. [Beginner drops](#bug-117--beginner-monster-drops) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -440,6 +441,45 @@ Snow, rain and skills 111 and 113 use the same path. They were not checked in th
 
 **Build environment.** The external crash capture cases fail when a program with a private copy of the user registry starts the build.
 Windows Error Reporting then cannot see the test registration. The complete build passed from an ordinary terminal.
+
+### BUG-117 — Beginner monster drops
+
+On 2026-12-26 the owner reported several items from ten Gremlins, while the drop list shows a small chance for each item.
+
+**Drop list.** It has no hidden difference. The list and the loot use the same rate and the same personal bonus.
+In 200,000 simulated kills, each measured chance agreed with the list. The server configuration had no drop multiplier. The owner then requested [`drop_rate`](server/operations.md#base-drop-rate).
+A Gremlin has eight common items. The list showed 2.78 % for each one, so ten kills gave 2.23 items on average.
+
+**Defect.** `DropRateForSlot` multiplied the one-in-N rate of carry slots 0–23 by 4–8 hundredths below level 60.
+The native 7.59 server uses tenths (`TMSRVIN.c` near line 74862). The rates of the 28 affected spawned monsters were 7 to 8 times too high on average.
+No 7.48 server evidence supports the hundredths.
+
+| Monster level | Before | Correction |
+| --- | --- | --- |
+| Below 10 | 4 % of N | 30 % of N |
+| 10–19 | 5 % | 40 % |
+| 20–29 | 6 % | 50 % |
+| 30–39 | 7 % | 60 % |
+| 40–49 | 8 % | 70 % |
+| 50–59 | 8 % | 80 % |
+| 60 or more | 99 % | 99 %, no change |
+
+**Correction** (`MODERNIZACAO_COMPATIVEL`). Use the native tenths. The client needs no patch.
+Boss tables, fixed quest percentages, slots 8–11 and slots 24–63 did not change.
+
+| Items for each ten kills | Before | After |
+| --- | --- | --- |
+| Gremlin | 2.23 | 0.31 |
+| Lobo, with the fixed 10 % for item 4038 | 2.88 | 1.51 |
+| Troll Insano | 1.23 | 0.20 |
+
+**Evidence.** `AUTOMATED TESTED`: `TestShippedDropListMatchesMeasuredLoot` uses the shipped monsters and rates.
+It compares 200,000 loot plans with the list for each case, also with other `drop_rate` values. It failed before the correction.
+
+**Pending.** Slots 48–55 use 3,000 in `droprate.json`. The 7.59 table has 7,500 for 48–51, 100 for 52–53 and 30,000 for 54–55.
+The owner must decide whether to use those values. They also affect monsters above level 60.
+All other slots of the 308 spawned monsters above that level agree with the 7.59 rates within 1 %, except slots 58–59.
+The 7.59 server applies the high-level adjustment of slots 60–63 to slots 58–59 also, so their items are up to 2.6 times more frequent there.
 
 ### BUG-108 to BUG-112 — Final audit
 

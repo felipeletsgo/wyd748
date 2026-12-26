@@ -138,6 +138,7 @@ channel_peers=2,3
 loadtest_spawn=1162,1700
 loadtest_account_prefix= BotQA`+" "+`
 exp_rate=125
+drop_rate=200
 compositor_refine_8=6
 `)
 	cfg, err := LoadServerConfig(path)
@@ -156,7 +157,7 @@ compositor_refine_8=6
 		cfg.NetworkAdmissionPath != "data/admission-test.json" || cfg.ClientIntegrityPath != "data/integrity-test.json" ||
 		cfg.DebugAddress != "localhost:6060" || len(cfg.ChannelPeers) != 2 || cfg.ChannelPeers[0] != 2 || cfg.ChannelPeers[1] != 3 ||
 		cfg.LoadtestSpawn.X != 1162 || cfg.LoadtestSpawn.Y != 1700 || cfg.LoadtestAccountPrefix != "botqa" ||
-		cfg.Gameplay.EXPRatePercent != 125 || cfg.Gameplay.CompositorRefineChance[1] != 6 {
+		cfg.Gameplay.EXPRatePercent != 125 || cfg.Gameplay.DropRatePercent != 200 || cfg.Gameplay.CompositorRefineChance[1] != 6 {
 		t.Fatalf("configuration keys were not preserved: %+v", cfg)
 	}
 }

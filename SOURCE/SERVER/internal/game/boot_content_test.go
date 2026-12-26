@@ -16,7 +16,7 @@ func TestBootContentChannelOverrides(t *testing.T) {
 	catalog, _ := fairyDustCatalog(t)
 	gen := []model.NPCGener{{Enabled: true, Leader: "Aki", Follower: "Aki"}}
 	build := func(defs []model.NPCDef) *staffcontent.Index {
-		return staffcontent.Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, nil, time.Unix(123, 0))
+		return staffcontent.Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, 100, nil, time.Unix(123, 0))
 	}
 	var ix *staffcontent.Index
 	for _, channel := range []byte{1, 2} {
@@ -86,7 +86,7 @@ func TestBootContentEventDropInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, defs, spawn := w.BootNPCSources()
-	ix := staffcontent.Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, w.dropRates, w.ReservedGenerators(), time.Now())
+	ix := staffcontent.Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, w.dropRates, 100, w.ReservedGenerators(), time.Now())
 	ix.AttachBootChannel(id, defs, spawn, ix)
 	var ids []int
 	for key := range w.items {

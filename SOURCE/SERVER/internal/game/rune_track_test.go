@@ -872,6 +872,13 @@ func TestRuneTrackInstalledTerrainAndCleanup(t *testing.T) {
 						t.Fatalf("Lich King group %d has %d actors, want 9", label, got)
 					}
 				}
+				// The client scales a monster by CON: 2,000 gives twice the base size.
+				for id := range inst.RuneTrack.Generators {
+					if m := w.mobsByID[id]; m != nil && m.Def.Name == "RT_LichKing" &&
+						(m.Def.Score.Con != 2000 || m.HP != 32000) {
+						t.Fatalf("Lich King has CON %d and HP %d, want 2000 and 32000", m.Def.Score.Con, m.HP)
+					}
+				}
 			}
 			for id := range inst.RuneTrack.Generators {
 				m := w.mobsByID[id]

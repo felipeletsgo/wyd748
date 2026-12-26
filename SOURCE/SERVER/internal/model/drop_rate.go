@@ -66,8 +66,9 @@ func LaunchCarryDropIndex(npc *NPCDef, items map[uint16]ItemDef, index uint16) u
 	return index
 }
 
-// DropRateForSlot applies the historical MobKilled.cpp level-band adjustments
-// (MobKilled.cpp:2359+) to a monster carry slot's base rate. A kill drops the
+// DropRateForSlot applies the MobKilled level-band adjustments to a monster
+// carry slot's base rate. The bands below level 60 are tenths, as in the native
+// 7.59 server (TMSRVIN.c near line 74862). A kill drops the
 // slot when guaranteed is true, when rate is zero, or when rand()%rate == 0;
 // the killer's drop bonus is applied afterwards by the World.
 func DropRateForSlot(base [MaxCarry]int, slot int, mobLevel int) (rate int, guaranteed bool) {
@@ -76,15 +77,17 @@ func DropRateForSlot(base [MaxCarry]int, slot int, mobLevel int) (rate int, guar
 		if pos := slot / 8; pos <= 2 {
 			switch {
 			case mobLevel < 10:
-				rate = 4 * rate / 100
+				rate = 3 * rate / 10
 			case mobLevel < 20:
-				rate = 5 * rate / 100
+				rate = 4 * rate / 10
 			case mobLevel < 30:
-				rate = 6 * rate / 100
+				rate = 5 * rate / 10
 			case mobLevel < 40:
-				rate = 7 * rate / 100
+				rate = 6 * rate / 10
+			case mobLevel < 50:
+				rate = 7 * rate / 10
 			case mobLevel < 60:
-				rate = 8 * rate / 100
+				rate = 8 * rate / 10
 			default:
 				rate = 99 * rate / 100
 			}
@@ -116,4 +119,14 @@ func DropRateForSlot(base [MaxCarry]int, slot int, mobLevel int) (rate int, guar
 		rate = 32000
 	}
 	return rate, false
+}
+
+// ScaleDropRate applies a total drop percentage to a one-in-N rate: 100 keeps
+// the rate and 200 makes the drop twice as frequent. A drop on every kill
+// (rate 0 or 1) does not change.
+func ScaleDropRate(rate, percent int) int {
+	if rate <= 1 || percent <= 0 {
+		return rate
+	}
+	return max(1, rate*100/percent)
 }

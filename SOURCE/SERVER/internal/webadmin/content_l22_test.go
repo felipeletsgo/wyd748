@@ -17,7 +17,7 @@ func TestL22ContentHTTP(t *testing.T) {
 		c.Items[i] = model.ItemDef{Index: i, Name: "Test_Ticket"}
 	}
 	build := func() {
-		h.cfg.Content = staffcontent.Build(nil, nil, c, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, nil, time.Unix(99, 0))
+		h.cfg.Content = staffcontent.Build(nil, nil, c, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, 100, nil, time.Unix(99, 0))
 	}
 	build()
 	fetch := func(query string, want int) (int, string) {

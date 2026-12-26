@@ -45,17 +45,10 @@ func (w *World) baseDropBonusFor(p *Player) int {
 	return bonus
 }
 
-// applyDropBonus converts a percentage bonus to a one-in-N rate.
-// Lower rates mean more frequent drops; +10% divides the rate by 1.10.
-func applyDropBonus(rate, bonusPercent int) int {
-	if rate <= 1 || bonusPercent <= 0 {
-		return rate
-	}
-	adjusted := rate * 100 / (100 + bonusPercent)
-	if adjusted < 1 {
-		adjusted = 1
-	}
-	return adjusted
+// totalDropPercent adds the player bonus to the configured drop_rate, as the
+// native server adds DropBonus to g_pDropBonus.
+func (w *World) totalDropPercent(playerBonus int) int {
+	return w.gameplay.DropPercent() + playerBonus
 }
 
 func (w *World) rollMobDrops(p *Player, m *Mob) {
@@ -92,7 +85,7 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 		} else {
 			rate, guaranteed := w.dropRateForSlot(i, lvl)
 			// A fairy can expire between rolls while the equipment bonus stays fixed.
-			rate = applyDropBonus(rate, baseBonus+w.activeFairyBonus(p.Char).dropPercent)
+			rate = model.ScaleDropRate(rate, w.totalDropPercent(baseBonus+w.activeFairyBonus(p.Char).dropPercent))
 			if !guaranteed && rate > 0 && w.intn(rate) != 0 {
 				continue
 			}

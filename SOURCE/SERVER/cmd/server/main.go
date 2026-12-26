@@ -133,8 +133,8 @@ func main() {
 		}
 	}
 	log.Printf("configuration loaded from %s", *configPath)
-	log.Printf("global balance: exp_minimum=%d exp_rate=%d%% party_exp_bonus=%d%%/member",
-		cfg.Gameplay.EXPMinimum, cfg.Gameplay.EXPRatePercent,
+	log.Printf("global balance: exp_minimum=%d exp_rate=%d%% drop_rate=%d%% party_exp_bonus=%d%%/member",
+		cfg.Gameplay.EXPMinimum, cfg.Gameplay.EXPRatePercent, cfg.Gameplay.DropRatePercent,
 		cfg.Gameplay.PartyEXPBonusPercent)
 
 	npcs, err := data.LoadNPCs(*npcPath)
@@ -465,12 +465,12 @@ func main() {
 	feed := &channelFeed{}
 	panelInputs := adminInputs{
 		channels: feed,
-		content:  staffcontent.Build(npcs, geners, catalog, quests, questZones, dropRates, world.ReservedGenerators(), time.Now()),
+		content:  staffcontent.Build(npcs, geners, catalog, quests, questZones, dropRates, cfg.Gameplay.DropPercent(), world.ReservedGenerators(), time.Now()),
 		zones:    staffcontent.NewZones(terrain, append([]model.Teleport(nil), teleports...), questZones, volatiles),
 	}
 	for _, channelWorld := range worlds {
 		channel, definitions, spawned := channelWorld.BootNPCSources()
-		projection := staffcontent.Build(definitions, geners, catalog, quests, questZones, dropRates, channelWorld.ReservedGenerators(), panelInputs.content.BuiltAt)
+		projection := staffcontent.Build(definitions, geners, catalog, quests, questZones, dropRates, cfg.Gameplay.DropPercent(), channelWorld.ReservedGenerators(), panelInputs.content.BuiltAt)
 		panelInputs.content.AttachBootChannel(channel, definitions, spawned, projection)
 	}
 	log.Printf("staff content index: %d unresolved references", len(panelInputs.content.Issues))

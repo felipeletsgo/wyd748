@@ -197,6 +197,14 @@ carry arrays retain empty slot positions and item effects. For example,
 `RT_LichKing` has level 499, defense 5,350, attack 5,600, HP 32,000 and base
 EXP reward 8,500 from the supplied 1,024-byte NPC record. The launch profile
 sets its base reward to 2,500. [Launch experience balance](operations.md#launch-experience-balance)
+
+The owner selected CON 2,000 for `RT_LichKing` on 2026-12-26, because the Liches of the +0 room were too small.
+The supplied NPC record has CON 2,500. The [size policy of 2026-10-22](../../.agents/research/release-history.md#local-follow-up--2026-10-22-monster-con-and-maximum-visual-size) decreased it to 100 with other ordinary monsters.
+This selection replaces that policy only for `RT_LichKing`. `TestProductionMonsterCONPolicy` records the exception.
+The client multiplies the monster size by `0.9 × (1 + CON / 2,000)`, so the scale changes from 0.945 to 1.8.
+CON does not change the HP, attack or defense of a monster. This is an `EXTENSAO_COORDENADA` without a client patch. It is not on the VPS.
+A later import must keep the selected CON and base reward.
+
 The existing JSON key `tipo` and enum value `monstro` are retained as
 established loader/persistence identifiers, not new player-facing text.
 

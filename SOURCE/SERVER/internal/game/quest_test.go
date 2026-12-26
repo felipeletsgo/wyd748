@@ -549,22 +549,22 @@ func TestShopSlotFromClientRecusaRegiaoMorta(t *testing.T) {
 
 // A taxa nativa e invertida (rand()%rate == 0 dropa), entao bonus precisa
 // DIVIDIR o rate. Somar deixaria o drop mais raro -- o oposto do pretendido.
-func TestApplyDropBonusDivideATaxa(t *testing.T) {
-	if got := applyDropBonus(100, 0); got != 100 {
+func TestScaleDropRateDividesTheRate(t *testing.T) {
+	if got := model.ScaleDropRate(100, 100); got != 100 {
 		t.Fatalf("sem bonus a taxa nao muda: %d", got)
 	}
-	if got := applyDropBonus(110, 10); got != 100 {
+	if got := model.ScaleDropRate(110, 110); got != 100 {
 		t.Fatalf("+10%% em 110 deveria dar 100, deu %d", got)
 	}
-	if got := applyDropBonus(180, 80); got != 100 {
+	if got := model.ScaleDropRate(180, 180); got != 100 {
 		t.Fatalf("+80%% em 180 deveria dar 100, deu %d", got)
 	}
 	// Taxa nunca pode zerar (rand.Intn(0) entra em panico).
-	if got := applyDropBonus(2, 1000); got < 1 {
+	if got := model.ScaleDropRate(2, 1100); got < 1 {
 		t.Fatalf("taxa ajustada precisa ser >= 1, deu %d", got)
 	}
 	// Drop garantido (rate <= 1) nao e afetado.
-	if got := applyDropBonus(1, 50); got != 1 {
+	if got := model.ScaleDropRate(1, 150); got != 1 {
 		t.Fatalf("drop garantido nao deveria mudar: %d", got)
 	}
 }

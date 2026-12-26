@@ -25,13 +25,13 @@ func TestDropListBossUsesOwnTableAndSharedAreaReward(t *testing.T) {
 	for _, r := range relations {
 		if r.flags == 2 && r.item == 412 {
 			foundBoss = true
-			if len(r.rates) != 0 || dropListChance(r, 0) != 200_000_000 || dropListChance(r, 100) != 200_000_000 {
+			if len(r.rates) != 0 || dropListChance(r, 100) != 200_000_000 || dropListChance(r, 200) != 200_000_000 {
 				t.Fatal("boss inherited ordinary carry or changed its fixed chance with a player bonus")
 			}
 		}
 		if r.flags == 8 && r.item == 414 {
 			foundArea = true
-			if dropListChance(r, 0) != wire.DropListChanceScale || !strings.Contains(r.nameKey, "boss config") {
+			if dropListChance(r, 100) != wire.DropListChanceScale || !strings.Contains(r.nameKey, "boss config") {
 				t.Fatal("shared area reward lacks its condition or search alias")
 			}
 		}
@@ -143,7 +143,7 @@ func TestQuestCarryPercentMatchesLootAndDropList(t *testing.T) {
 					if row.item == tc.item {
 						found = true
 						if len(row.fixed) != 1 || len(row.rates) != 0 ||
-							dropListChance(row, 100) != uint32(tc.percent)*(wire.DropListChanceScale/100) {
+							dropListChance(row, 200) != uint32(tc.percent)*(wire.DropListChanceScale/100) {
 							t.Fatalf("unexpected quest item chances: %+v", row)
 						}
 					}
@@ -225,16 +225,16 @@ func dropQueryPacket(mode byte, query string, offset uint32) []byte {
 
 func TestDropListProbabilityCombinesRollsAndExactBonus(t *testing.T) {
 	r := dropListRelation{rates: []int{4, 4}}
-	if got := dropListChance(r, 0); got != 437_500_000 {
+	if got := dropListChance(r, 100); got != 437_500_000 {
 		t.Fatalf("two 25%% rolls: %d", got)
 	}
-	if got := dropListChance(r, 100); got != 750_000_000 {
+	if got := dropListChance(r, 200); got != 750_000_000 {
 		t.Fatalf("exact rate 2 with +100%%: %d", got)
 	}
-	if dropListChance(dropListRelation{rates: []int{32000}}, 0) != 31250 {
+	if dropListChance(dropListRelation{rates: []int{32000}}, 100) != 31250 {
 		t.Fatal("rare chance lost precision")
 	}
-	if dropListChance(dropListRelation{rates: []int{0, 32000}}, 0) != wire.DropListChanceScale {
+	if dropListChance(dropListRelation{rates: []int{0, 32000}}, 100) != wire.DropListChanceScale {
 		t.Fatal("guaranteed slot lost")
 	}
 }

@@ -700,6 +700,17 @@ The server has these systems. The server has authority on each system.
   state. Critical transactions share one configurable total deadline across all
   retries. JSON is an explicit development adapter, not an automatic fallback.
 
+## Base drop rate
+
+`MODERNIZACAO_COMPATIVEL`. `drop_rate` in the server configuration is the base drop percentage of ordinary monster items.
+The default is 100. A value of 200 makes these items twice as frequent, and 50 makes them half as frequent. Use 1 to 10,000.
+Restart the server after a change. Put the same value in the file of each channel.
+
+- The player bonus adds to it: `drop_rate=200` and a bonus of +32 % give 232 %. The native server adds its global setting in the same way.
+- The drop list and the staff content index include it. The client needs no patch.
+- It does not change gold, boss tables, global events, [fixed quest percentages](data-layout.md#quest-item-drops-and-trade) or items that drop on every kill.
+- The server rounds each one-in-N rate down. Very frequent items can therefore increase more than the selected percentage.
+
 ## Launch experience balance
 
 `MODERNIZACAO_COMPATIVEL`. The local and VPS templates set `exp_minimum=500`,

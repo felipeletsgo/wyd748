@@ -269,10 +269,11 @@ func (w *World) dropListData(now time.Time) *dropListData {
 	return w.dropListEventIndex
 }
 
-func dropListChance(r dropListRelation, bonus int) uint32 {
+// dropListChance uses the total drop percentage: drop_rate and player bonus.
+func dropListChance(r dropListRelation, percent int) uint32 {
 	miss := 1.0
 	for _, base := range r.rates {
-		rate := applyDropBonus(base, bonus)
+		rate := model.ScaleDropRate(base, percent)
 		if rate <= 1 {
 			return wire.DropListChanceScale
 		}
@@ -372,7 +373,7 @@ func (w *World) onDropListQuery(s *gameNet.Session, pkt []byte) {
 			if q.Mode == wire.DropListItem && r.flags&8 != 0 {
 				name = strings.TrimSuffix(name, " [area]")
 			}
-			rows = append(rows, wire.DropListRow{Item: r.item, Flags: r.flags, Base: dropListChance(r, 0), Current: dropListChance(r, bonus), Monster: r.label(name)})
+			rows = append(rows, wire.DropListRow{Item: r.item, Flags: r.flags, Base: dropListChance(r, w.totalDropPercent(0)), Current: dropListChance(r, w.totalDropPercent(bonus)), Monster: r.label(name)})
 		}
 	}
 	s.Send(wire.DropListResult(q, total, int32(bonus), 0, rows))

@@ -15,7 +15,7 @@ func TestBootReferencesKeepChannelAndAuthoredSlots(t *testing.T) {
 		{Name: "Unused", Tipo: model.TipoMonstro, Score: &model.Score{Level: 20}, Carry: []model.Item{{Index: 420}}},
 	}
 	build := func() *Index {
-		return Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, map[int]string{2: "rune_track"}, time.Unix(100, 0))
+		return Build(defs, gen, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, 100, map[int]string{2: "rune_track"}, time.Unix(100, 0))
 	}
 	ix := build()
 	ix.AttachBootChannel(1, defs, map[string]bool{"Seller": true}, build())

@@ -32,7 +32,7 @@ type SaleRef struct {
 // DropRef names a monster carry slot. FixedPercent overrides the slot rate.
 // For ordinary drops, OneIn is the effective rate the World
 // rolls for this monster (model.DropRateForSlot: level band, special slots
-// and cap) before the killer's drop bonus; each kill drops the slot when
+// and cap) with drop_rate and before the killer's drop bonus; each kill drops the slot when
 // rand()%OneIn == 0. Always marks a slot that drops on every kill (slot 11,
 // or an effective rate of zero). BaseOneIn is the unadjusted droprate.json
 // value.
@@ -147,7 +147,7 @@ func generName(s string) string { return strings.ReplaceAll(s, "_", " ") }
 // World's set of enabled generators skipped before the template check
 // (game.World.ReservedGenerators); nil means none.
 func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, quests model.QuestFile,
-	zones model.QuestZoneFile, dropRates [model.MaxCarry]int, reserved map[int]string, now time.Time) *Index {
+	zones model.QuestZoneFile, dropRates [model.MaxCarry]int, dropPercent int, reserved map[int]string, now time.Time) *Index {
 	ix := &Index{buildID: rand.Text(), BuiltAt: now.UTC(), items: map[uint16]*ItemRefs{}, mobs: map[string]*MobRefs{}, Issues: []Issue{}}
 	item := func(id uint16) *ItemRefs {
 		refs := ix.items[id]
@@ -183,6 +183,7 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 			var always bool
 			if percent == 0 {
 				oneIn, always = model.DropRateForSlot(dropRates, slot, int(mob.Level))
+				oneIn = model.ScaleDropRate(oneIn, dropPercent)
 				always = always || oneIn <= 0
 			}
 			if _, known := catalog.Items[carried.Index]; !known {

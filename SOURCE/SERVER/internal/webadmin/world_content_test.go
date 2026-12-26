@@ -61,7 +61,7 @@ func stage3Handler(t *testing.T) (*Handler, map[string]Staff) {
 	h, entries, _, _ := newTestHandler(t)
 	catalog := model.Catalog{Items: map[uint16]model.ItemDef{400: {Index: 400, Name: "Small_Potion"}}}
 	h.cfg.Content = staffcontent.Build([]model.NPCDef{{Name: "Wolf", Tipo: model.TipoMonstro, Carry: []model.Item{{Index: 400}}}},
-		nil, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, nil, time.Now())
+		nil, catalog, model.QuestFile{}, model.QuestZoneFile{}, [model.MaxCarry]int{}, 100, nil, time.Now())
 	h.cfg.Zones = staffcontent.NewZones(model.TerrainMap{}, []model.Teleport{{SourceX: 100, SourceY: 100, DestX: 1, DestY: 2, Name: "Gate"}},
 		model.QuestZoneFile{}, model.VolatileCatalog{})
 	return h, entries

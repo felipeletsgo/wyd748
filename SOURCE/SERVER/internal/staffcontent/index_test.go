@@ -50,7 +50,7 @@ func loadReal(t *testing.T) (*Index, *Zones) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Build(npcs, geners, catalog, quests, zones, drops, nil, time.Now()), NewZones(terrain, teleports, zones, volatiles)
+	return Build(npcs, geners, catalog, quests, zones, drops, 100, nil, time.Now()), NewZones(terrain, teleports, zones, volatiles)
 }
 
 func TestIndexOverRealData(t *testing.T) {
@@ -111,14 +111,14 @@ func TestIndexReportsUnresolvedReferences(t *testing.T) {
 		{Index: 5, Enabled: true, Leader: "Ghost", Follower: "Wolf"}, {Index: 6, Enabled: true, Leader: "Wolf", Follower: "Wolf"}}
 	var drops [model.MaxCarry]int
 	drops[0] = 1000
-	ix := Build(npcs, geners, catalog, model.QuestFile{}, model.QuestZoneFile{}, drops, map[int]string{5: "item_instance"}, time.Now())
+	ix := Build(npcs, geners, catalog, model.QuestFile{}, model.QuestZoneFile{}, drops, 100, map[int]string{5: "item_instance"}, time.Now())
 	item, ok := ix.Item(400)
 	if !ok || item.Name != "Small Potion" || len(item.DroppedBy) != 2 || len(item.SoldBy) != 1 {
 		t.Fatal(item)
 	}
-	// Level 50 uses the 8% band (1 in 80); level 0 rounds 4% of 1000 to 40.
+	// Level 50 uses 80% of the base rate and level 0 uses 30%.
 	for _, drop := range item.DroppedBy {
-		want := map[string]int{"Wolf": 80, "Pup": 40}[drop.Mob]
+		want := map[string]int{"Wolf": 800, "Pup": 300}[drop.Mob]
 		if drop.OneIn != want || drop.Always || drop.BaseOneIn != 1000 {
 			t.Fatal(drop)
 		}

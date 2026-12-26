@@ -25,10 +25,12 @@ func TestProductionMonsterCONPolicy(t *testing.T) {
 		"HG_CorrSkel": false, "HG_SkelArch": false, "HG_SkelGuard": false,
 		"HG_SkelMage": false, "HG_SkelSpear": false,
 		"RT_HellLich": false, "RT_HellLord": false, "RT_HellLord2": false,
-		"RT_Knight": false, "RT_LichKing": false, "RT_Ranger": false,
+		"RT_Knight": false, "RT_Ranger": false,
 		"RT_Shadow": false, "RT_Shaman": false, "RT_Sulrang": false,
 		"RT_Templar": false,
 	}
+	// The owner selected larger Liches for the Rune Track +0 room on 2026-12-26.
+	selected := map[string]uint32{"RT_LichKing": 2000}
 	seenBosses := 0
 	for _, npc := range npcs {
 		if !npc.IsMonster() || npc.Score == nil {
@@ -37,6 +39,13 @@ func TestProductionMonsterCONPolicy(t *testing.T) {
 		if npc.Name == "Kefra" {
 			if npc.Score.Con != 2500 {
 				t.Errorf("Kefra CON=%d, want 2500", npc.Score.Con)
+			}
+			continue
+		}
+		if want, ok := selected[npc.Name]; ok {
+			delete(selected, npc.Name)
+			if npc.CombatRole != "" || npc.Score.Con != want {
+				t.Errorf("selected monster %q role=%q CON=%d, want no role and %d", npc.Name, npc.CombatRole, npc.Score.Con, want)
 			}
 			continue
 		}
@@ -57,6 +66,9 @@ func TestProductionMonsterCONPolicy(t *testing.T) {
 	}
 	if seenBosses != len(bosses) {
 		t.Errorf("found %d event bosses, want %d", seenBosses, len(bosses))
+	}
+	for name := range selected {
+		t.Errorf("selected monster %q is missing", name)
 	}
 	for name, seen := range corrected {
 		if !seen {

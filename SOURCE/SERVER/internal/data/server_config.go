@@ -341,6 +341,7 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 		},
 		"exp_minimum":         setUint32(&cfg.Gameplay.EXPMinimum),
 		"exp_rate":            setUint32(&cfg.Gameplay.EXPRatePercent),
+		"drop_rate":           setUint32(&cfg.Gameplay.DropRatePercent),
 		"party_exp_bonus":     setUint32(&cfg.Gameplay.PartyEXPBonusPercent),
 		"compositor_base":     setUint32(&cfg.Gameplay.CompositorBaseChance),
 		"compositor_refine_7": setUint32(&cfg.Gameplay.CompositorRefineChance[0]),
