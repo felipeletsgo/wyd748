@@ -3,13 +3,13 @@
 Reviewed on 2026-12-26 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.213 beta
+## Active release 7.48.214 beta
 
-Release `20261226T191506Z` became active at 19:16 UTC on 2026-12-26.
-It uses commit `c68508b8c`, which passed all five GitHub jobs.
-The launcher serves mandatory patch `48213`. Both channels require client
-revision `0x0748000D` or later in this release line. The portal advertises
-7.48.213 in English and Brazilian Portuguese, with the public name WYD-Go.
+Release `20261226T205720Z` became active at 20:58 UTC on 2026-12-26.
+It uses commit `3a48dc328`, which passed all five GitHub jobs.
+The launcher serves mandatory patch `48214`. Both channels require client
+revision `0x0748000E` or later in this release line. The portal advertises
+7.48.214 in English and Brazilian Portuguese, with the public name WYD-Go.
 
 This update kept the test database, at schema v28. It had two accounts and two characters at the activation. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
@@ -18,11 +18,11 @@ The donation page explains that Donate is a donation, by Pix only. A refund or d
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
 The base drop rate is 300 %, selected by the owner. See [`drop_rate`](server/operations.md#base-drop-rate).
 A rollback to `20261226T053923Z` or an earlier release must also [restore the settings without `drop_rate`](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26).
-Releases `20261226T170908Z`, `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+Releases `20261226T191506Z`, `20261226T170908Z`, `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48213--2026-12-26) and the [previous server receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
+The [release receipt](../.agents/research/release-history.md#patch-48214--2026-12-26), the [previous patch receipt](../.agents/research/release-history.md#patch-48213--2026-12-26) and the [drop rate receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
 
 ## Public portal and launcher routes
 
@@ -54,7 +54,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 13 pair of the published 7.48.213 passed these checks. The local test folder has the unpublished revision 14 pair.
+The Win32 revision 14 pair of the published 7.48.214 passed these checks. The local test folder has the same pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -77,8 +77,7 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-The source has revision 14 (`0x0748000E`) for the next patch. It removes the resale of Repliction D (`4019`).
-Publish that patch before the server release that requires it. Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
+Published patch `48214` uses client revision 14 (`0x0748000E`). It removes the resale of Repliction D (`4019`). Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
 Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.
 

@@ -9,7 +9,25 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 The owner authorized the commit, the push, the patch and the update of the test server.
 Client revision 14 and patch `48214` remove the [resale of Repliction D](../../DOCS/client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices).
-The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
+- Release `20261226T205720Z` uses commit `3a48dc328207067c4332fc1e976efa75402ff41c` and Go 1.27.5. It became active at 20:58 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/52004877136) passed in all five jobs before publication.
+- Patch `48214` SHA-256 is `f5f9f47942025eb84cf75c4e3ddf64289bec1108fe851f6db07cbe8aba8ebd15`.
+  It has 12 entries. The public HTTPS download and each entry matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `9f29e9b43804953a00af01b089cc8c4cb78213742e971484c59545540bef3ff7`. The other 11 entries equal those of patch `48213`.
+  The passed WER capture receipt is `7aa0765cf4ac4f1e93c0d5d1cd7b1395`. The WARP gates passed.
+- Release archive SHA-256 is `a62d8b979bff5484fc6d263786760cb4be8d682f155a58fafff4460ecb7e5d6a`.
+  Manifest SHA-256 is `6a420b948081001228be071068c64b4618bf66db2723fc139c50fb97622631de`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48214-a62d8b979bff`, ID `sha256:aa3a6f6bf965f30785d5af1a9beab2b67318ae08494030c9103d05089fae5e2e`.
+  Both channel processes match SHA-256 `781116ecd26c5df300b0659c0bc76c0123ca88c149b29a40c5eeb2ea274adf8e`.
+  The player API matches `61436a09a5ad878945766e0ba2b47bc94eb0dda7243e8dd30b5bc806109f7f8d`.
+- Deployment files and channel settings did not change. Nobody was connected.
+  The database kept two accounts, two characters, two emails and schema v28. A dump is in `/var/backups/wyd-go/before-3a48dc32.dump`.
+- The rollback release is `20261226T191506Z`, which accepts revision 13 and later.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 14, refusal of revision 13 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Patch 48213 — 2026-12-26
 
