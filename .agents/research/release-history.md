@@ -5,6 +5,29 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Server update with the base drop rate — 2026-12-26
+
+The owner authorized a base drop rate of 300 %, the commit, the push and the update of the test server. The client patch stays `48212`.
+The update corrects the [beginner monster drops](../../DOCS/bug-register.md#bug-117--beginner-monster-drops), adds [`drop_rate`](../../DOCS/server/operations.md#base-drop-rate) and enlarges the [Rune Track lichs](../../DOCS/server/rune-track.md).
+
+- Release `20261226T170908Z` uses commit `6c28bb895057fe843098ae82cf02024acea22b9e` and Go 1.27.5. It became active at 17:27 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51979725167) passed in all five jobs before the activation.
+- Release archive SHA-256 is `ff2e8b44866c77b6e170f02a8f4abd4e17b7eb53d85e9a384b4d6b039673ac5b`.
+  Manifest SHA-256 is `a6b382423802197996c66a4462ddc4896fc7b3780f892010d541b2f94f6afb6f`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48212-ff2e8b44866c`, ID `sha256:300a3286ce26baf1c228a44a58f32fccca6177c2bbd1cab24c7b69fe7a37a802`.
+  Both channel processes match SHA-256 `c3a0878d1c23d2e747d7dbe463dd7e828dc4ec781f1358035ef5ea40ce1d9574`.
+  The player API matches `31952c80ffff255935ced9a770349181c26d46a58510f53d0c3e9e80c34b9d89`.
+- Both channels report `drop_rate=300%` and `RT_LichKing` with 2,000 CON, without a staff override.
+- The channel files keep `debug_address`, which the health check needs and `prepare-state.sh` adds. Only the `drop_rate` line is new.
+- Nobody was connected. The database kept one account, one character, one email and schema v28.
+  A dump is in `/var/backups/wyd-go/before-6c28bb89.dump`.
+- The rollback release is `20261226T053923Z`. It refuses the `drop_rate` key.
+  Before a rollback, restore the three files of `/var/backups/wyd-go/config-before-6c28bb89/`.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Gameplay with the new drops and lichs remains pending on the VPS. Payments stay off.
+
 ### Patch 48212 — 2026-12-26
 
 The owner authorized the commit, the push, the patch and the update of the test server.

@@ -5,8 +5,8 @@ launch decisions. Use the owning documents for procedures and defect status.
 
 ## Active release 7.48.212 beta
 
-Release `20261226T053923Z` became active at 05:41 UTC on 2026-12-26.
-It uses commit `96135ba47`, which passed all five GitHub jobs.
+Release `20261226T170908Z` became active at 17:27 UTC on 2026-12-26.
+It uses commit `6c28bb895`, which passed all five GitHub jobs.
 The launcher serves mandatory patch `48212`. Both channels require client
 revision `0x0748000C` or later in this release line. The portal advertises
 7.48.212 in English and Brazilian Portuguese, with the public name WYD-Go.
@@ -16,12 +16,14 @@ The release keeps the email service. One real registration and one real recovery
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
-Releases `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+The base drop rate is 300 %, selected by the owner. See [`drop_rate`](server/operations.md#base-drop-rate).
+A rollback to an earlier release must also [restore the settings without `drop_rate`](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26).
+Releases `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48212--2026-12-26)
-records the artifacts and the verification.
+The [server receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26)
+and the [patch receipt](../.agents/research/release-history.md#patch-48212--2026-12-26) record the artifacts and the verification.
 
 ## Public portal and launcher routes
 

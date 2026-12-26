@@ -139,7 +139,7 @@ in progress. No publication or restart is authorized by this register.
 | BUG-114 | P2 | Attackers of Dionys stand in lines and ignore the players | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Idle attackers](#bug-114--idle-attackers-of-dionys) |
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
-| BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. It is not on the VPS. [Beginner drops](#bug-117--beginner-monster-drops) |
+| BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
 
 ### BUG-082 — Attacks on walking monsters
 

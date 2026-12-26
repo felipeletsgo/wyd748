@@ -202,7 +202,7 @@ The owner selected CON 2,000 for `RT_LichKing` on 2026-12-26, because the Liches
 The supplied NPC record has CON 2,500. The [size policy of 2026-10-22](../../.agents/research/release-history.md#local-follow-up--2026-10-22-monster-con-and-maximum-visual-size) decreased it to 100 with other ordinary monsters.
 This selection replaces that policy only for `RT_LichKing`. `TestProductionMonsterCONPolicy` records the exception.
 The client multiplies the monster size by `0.9 × (1 + CON / 2,000)`, so the scale changes from 0.945 to 1.8.
-CON does not change the HP, attack or defense of a monster. This is an `EXTENSAO_COORDENADA` without a client patch. It is not on the VPS.
+CON does not change the HP, attack or defense of a monster. This is an `EXTENSAO_COORDENADA` without a client patch. It is active on the VPS since 2026-12-26.
 A later import must keep the selected CON and base reward.
 
 The existing JSON key `tipo` and enum value `monstro` are retained as
