@@ -3,24 +3,24 @@
 Reviewed on 2026-12-26 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.211 beta
+## Active release 7.48.212 beta
 
-Release `20261226T042404Z` became active at 04:46 UTC on 2026-12-26.
-It uses commit `6e301772d`, which passed all five GitHub jobs.
-The launcher serves mandatory patch `48211`. Both channels require client
-revision `0x0748000B` or later in this release line. The portal advertises
-7.48.211 in English and Brazilian Portuguese.
+Release `20261226T053923Z` became active at 05:41 UTC on 2026-12-26.
+It uses commit `96135ba47`, which passed all five GitHub jobs.
+The launcher serves mandatory patch `48212`. Both channels require client
+revision `0x0748000C` or later in this release line. The portal advertises
+7.48.212 in English and Brazilian Portuguese, with the public name WYD-Go.
 
 This update kept the test database, at schema v28. It has one account and one character. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
-Releases `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+Releases `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#server-update-for-patch-48211--2026-12-26)
+The [release receipt](../.agents/research/release-history.md#patch-48212--2026-12-26)
 records the artifacts and the verification.
 
 ## Public portal and launcher routes
@@ -53,7 +53,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 11 pair of the published 7.48.211 passed these checks. The local test folder has the unpublished revision 12 pair.
+The Win32 revision 12 pair of the published 7.48.212 passed these checks. The local test folder has the same pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -76,8 +76,8 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-The source uses client revision 12 (`0x0748000C`) for the next patch. It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
-That patch is not published. Publish it before a server release from this source, because the server minimum is also 12.
+Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
+The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.
 
 The active release has the [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch).
 

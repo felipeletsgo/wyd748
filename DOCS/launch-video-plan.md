@@ -16,7 +16,7 @@ No video is published. The files are in the ignored folder `build/promo/`.
 | V3 | Decided on 2026-12-25: Thursday, 2027-01-14 at 19:00, Brasília time. See the [opening schedule](launch-plan.md#opening-schedule). | None |
 | V4 | Narration or screen text only for the presentation | Presentation |
 | V5 | YouTube channel, Facebook groups and forums to use. Instagram is `@wydgo748`, decided on 2026-12-25. | First publication on each open channel |
-| V6 | Name on the portal: `WYD-Go`, decided on 2026-12-25. The change is in source and is not on the VPS. | First publication of the portal link |
+| V6 | Name on the portal: `WYD-Go`, decided on 2026-12-25. The change is on the VPS since 2026-12-26. | None |
 
 ## Message
 
@@ -196,8 +196,8 @@ The owner approved the page format: the complete 4:3 game window on a 1080x1920 
 | I12 | Rune Track +0 | Lich room | 19 s |
 
 The scenes come from a local server with test characters and changed event times. For I3, that server skipped the first rooms and gave Dionys more HP.
-I3 shows the [BUG-114 correction](bug-register.md#bug-114--idle-attackers-of-dionys). Publish I3 after that correction is active on the server.
-In I11, a command of that server opened the gate through the normal breach path. Publish I11 after the [BUG-115 correction](bug-register.md#bug-115--noatum-gates).
+I3 shows the [BUG-114 correction](bug-register.md#bug-114--idle-attackers-of-dionys). That correction is active on the server since 2026-12-26.
+In I11, a command of that server opened the gate through the normal breach path. The [BUG-115 correction](bug-register.md#bug-115--noatum-gates) is active on the server since 2026-12-26.
 The guards of Kefra are not the subject of I6. The Reel does not depend on the [BUG-113 deployment](bug-register.md#bug-113--lich-vatama-model).
 
 ## Publication order
@@ -285,10 +285,9 @@ also sets a minimum and a maximum for the base reward of each monster.
 
 ### Website corrections
 
-The published website refuses new visitors after 128 anonymous sessions in 20 minutes.
-One post in a large group can exceed this limit. The [BUG-108 correction](bug-register.md#bug-108-to-bug-112--final-audit)
-is in source, but not on the VPS on 2026-12-25. The same status applies to BUG-109: a stranger can lock the web sign-in of an account for one hour.
-Publish the portal link only after the deployment of both corrections.
+The corrections of [BUG-108 and BUG-109](bug-register.md#bug-108-to-bug-112--final-audit) are active on the VPS since 2026-12-26.
+A post in a large group no longer uses all website sessions. A stranger can no longer lock the web sign-in of an account.
+The portal link is available for publication.
 
 ### Before each publication
 

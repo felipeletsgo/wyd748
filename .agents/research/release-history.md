@@ -10,7 +10,26 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized the commit, the push, the patch and the update of the test server.
 Client revision 12 and patch `48212` correct the [stream buffer](../../DOCS/bug-register.md#bug-116--stream-buffer).
 The server update corrects the [Noatum gates](../../DOCS/bug-register.md#bug-115--noatum-gates), the [attackers of Dionys](../../DOCS/bug-register.md#bug-114--idle-attackers-of-dionys) and the appearance of Lich Vatama.
-The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
+- Release `20261226T053923Z` uses commit `96135ba476a936ab72646cc2199eed8bf8e4aa35` and Go 1.27.5. It became active at 05:41 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51902002584) passed in all five jobs before publication.
+- Patch `48212` SHA-256 is `5a5d80ca06371fb12c825cf9a54ad9b4cc87811aa77cbd5c1e2bdde15c42360e`.
+  It has 12 entries. The public HTTPS download and each entry matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `aea5a55c878b75f5ecfd5de0c6d0e83b7ca49e77e6b41ad3c079771c36315158`.
+  `WydCrashReporter.dll` did not change. The passed WER capture receipt is `9fbbcd6bf19d417c9d55c6085d5e3942`. The WARP gates passed.
+- Release archive SHA-256 is `420a9ce115360021f9d8e58a896f4e346fb565aeeaeeb29675b00405d73360e4`.
+  Manifest SHA-256 is `85513efe8079c16257db39b52dabe0a758dcf957f1194f24c818a2de06f55607`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48212-420a9ce11536`, ID `sha256:c5fa5d740c8ee520d573ce47c14af0cb78db421d13a601ca1f23e448ab118479`.
+  Both channel processes match SHA-256 `3e1422818349228741a52659a3d2caeeba00a204aa548191ccbc67909a7f8320`.
+  The player API matches `9ee6d997d18c2180c1da0c2697633a52b092b0e3d5974974b18710f2bbfd9b25`.
+- The stored definitions of `NoatumGate` and `Lich_Vatama` match the source in both channels, without a staff override.
+- The first upload stopped at its time limit, and the first preparation refused the incomplete package. The completed upload passed. No service changed before the activation.
+- Nobody was connected. The database kept one account, one character, one email and schema v28.
+  A dump is in `/var/backups/wyd-go/before-96135ba4.dump`. The rollback release is `20261226T042404Z`, which accepts revision 11 and later.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 12, refusal of revision 11 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Server update for patch 48211 — 2026-12-26
 

@@ -135,10 +135,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-110 | P2 | A game login that started before a password change accepts the old password | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
 | BUG-111 | P2 | A recovery of the latest state hides a gap in the WAL | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
 | BUG-112 | P2 | All services together can exceed the PostgreSQL connection limit | Corrected in source on 2026-12-25. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
-| BUG-113 | P3 | A guard of Kefra shows a dragon model | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Lich model](#bug-113--lich-vatama-model) |
-| BUG-114 | P2 | Attackers of Dionys stand in lines and ignore the players | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Idle attackers](#bug-114--idle-attackers-of-dionys) |
-| BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Not on the VPS. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
-| BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. The patch is not published. [Stream buffer](#bug-116--stream-buffer) |
+| BUG-113 | P3 | A guard of Kefra shows a dragon model | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Lich model](#bug-113--lich-vatama-model) |
+| BUG-114 | P2 | Attackers of Dionys stand in lines and ignore the players | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Idle attackers](#bug-114--idle-attackers-of-dionys) |
+| BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
+| BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 
 ### BUG-082 — Attacks on walking monsters
 
@@ -383,7 +383,7 @@ The 7.59 server (`sub_572640`) creates the attackable `Gate` monster only for `E
 
 **Evidence.** `AUTOMATED TESTED`: the tests in `guild_war_noatum_gate_test.go` use the shipped map and gates. Four of them failed before the correction.
 `CLIENT-TESTED` locally with the published 7.48.211 client: normal attacks damaged the gate, it opened, and the attacker walked through it.
-A test command decreased the gate HP before the last attacks. Not on the VPS.
+A test command decreased the gate HP before the last attacks. The correction is active on the VPS since 2026-12-26. It has no gameplay check there.
 
 **Gate strength.** On 2026-12-26 the owner selected 2,000,000 HP, defense 2,000 and resistance 50 to all four elements.
 The native `Gate` file has 32,000 HP and defense 22,000, so almost each hit caused one point of damage.
