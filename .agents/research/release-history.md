@@ -10,7 +10,28 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized the commit, the push, the patch and the update of the test server.
 Client revision 13 and patch `48213` bring the Repliction prices and the [centered confirmation window](../../DOCS/bug-register.md#bug-118--confirmation-window).
 The server update sets [each monster to 350 EXP](../../DOCS/server/operations.md#launch-experience-balance), removes the Hecate Ring from `OrcLord` and removes the resale of the Replictions A, B and C.
-The publication precedes the server activation. Artifact hashes and public checks are pending in this commit.
+
+- Release `20261226T191506Z` uses commit `c68508b8cf1b159e15dd383572020a1f6b9def01` and Go 1.27.5. It became active at 19:16 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51992603346) passed in all five jobs before publication.
+- Patch `48213` SHA-256 is `a7b9b9c9c3abf4c37bcb2fcc03525f36010429be7a7b67e7a7dd53df0f1835cd`.
+  It has 12 entries. The public HTTPS download and each entry matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `106b9f0b34fb1e0913396b118a02198e7ef2edbfb59f890669b043dfa5a5d160`.
+  `WydCrashReporter.dll` did not change. The passed WER capture receipt is `c1e875b96b17429a80dd0d1de16a1ae3`. The WARP gates passed.
+- Release archive SHA-256 is `77f5dc10cd1a184596290486cd900410f10d619e599252b3ef9b77b08c7c6ad2`.
+  Manifest SHA-256 is `fc5afe21574ec55e3e6eeee33a0be2c6bb03fefde9747ec4884064470dd770aa`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48213-77f5dc10cd1a`, ID `sha256:77c07dc03db9fa9e2313b1d557b5243ad5e6fac2594f2f67958d26f788d76bde`.
+  Both channel processes match SHA-256 `9d57c6bfb0a4565ece366c5a1f13ff5a07d3c3c6f19f56b6bc28d63c46281bdc`.
+  The player API matches `8021f5fcc458ffa96e86f560a1e27f22ee84518f81f13558a2f4fcd531aaf61e`.
+- Both channels report `exp_minimum=350`. No stored monster definition has more than 350 EXP, and no definition has a staff override.
+  Service NPCs keep their EXP values, which have no effect on monster hunting. The stored `OrcLord` has no Hecate Ring.
+- Nobody was connected. The database kept two accounts, two characters, two emails and schema v28.
+  A dump is in `/var/backups/wyd-go/before-c68508b8.dump`.
+- The rollback release is `20261226T170908Z`, which accepts revision 12 and later.
+  For the earlier EXP floor, also restore the three files of `/var/backups/wyd-go/config-before-c68508b8/`.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 13, refusal of revision 12 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Server update with the base drop rate — 2026-12-26
 

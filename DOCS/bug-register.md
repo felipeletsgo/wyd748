@@ -140,7 +140,7 @@ in progress. No publication or restart is authorized by this register.
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 | BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
-| BUG-118 | P3 | The texts of the confirmation window start at the left edge | Corrected in source on 2026-12-26 with client revision 13. The patch is not published. [Confirmation window](#bug-118--confirmation-window) |
+| BUG-118 | P3 | The texts of the confirmation window start at the left edge | Corrected on 2026-12-26 with client revision 13. Published in patch 48213. `CLIENT-TESTED` pending. [Confirmation window](#bug-118--confirmation-window) |
 
 ### BUG-082 — Attacks on walking monsters
 

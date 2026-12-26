@@ -3,27 +3,26 @@
 Reviewed on 2026-12-26 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.212 beta
+## Active release 7.48.213 beta
 
-Release `20261226T170908Z` became active at 17:27 UTC on 2026-12-26.
-It uses commit `6c28bb895`, which passed all five GitHub jobs.
-The launcher serves mandatory patch `48212`. Both channels require client
-revision `0x0748000C` or later in this release line. The portal advertises
-7.48.212 in English and Brazilian Portuguese, with the public name WYD-Go.
+Release `20261226T191506Z` became active at 19:16 UTC on 2026-12-26.
+It uses commit `c68508b8c`, which passed all five GitHub jobs.
+The launcher serves mandatory patch `48213`. Both channels require client
+revision `0x0748000D` or later in this release line. The portal advertises
+7.48.213 in English and Brazilian Portuguese, with the public name WYD-Go.
 
-This update kept the test database, at schema v28. It has one account and one character. The daily backup timer is disabled at the owner's request.
+This update kept the test database, at schema v28. It had two accounts and two characters at the activation. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
 The base drop rate is 300 %, selected by the owner. See [`drop_rate`](server/operations.md#base-drop-rate).
-A rollback to an earlier release must also [restore the settings without `drop_rate`](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26).
-Releases `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+A rollback to `20261226T053923Z` or an earlier release must also [restore the settings without `drop_rate`](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26).
+Releases `20261226T170908Z`, `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [server receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26)
-and the [patch receipt](../.agents/research/release-history.md#patch-48212--2026-12-26) record the artifacts and the verification.
+The [release receipt](../.agents/research/release-history.md#patch-48213--2026-12-26) and the [previous server receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
 
 ## Public portal and launcher routes
 
@@ -55,7 +54,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 12 pair of the published 7.48.212 passed these checks. The local test folder has the same pair.
+The Win32 revision 13 pair of the published 7.48.213 passed these checks. The local test folder has the same pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -78,8 +77,8 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-The source has revision 13 (`0x0748000D`) for the next patch, with the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
-Publish that patch before the server release that requires it. Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
+Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
+Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.
 
 The active release has the [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch).
@@ -130,8 +129,8 @@ that priority on a scene retry. In-game acceptance is pending.
 
 ## Launch configuration
 
-Both deployed channels use a 500 EXP floor and a 2,500 base EXP ceiling for
-monster kills. The source sets the floor and each monster to 350 EXP for the next server release. The global rate is 100%, with the existing 2% bonus per nearby
+Both deployed channels use a 350 EXP floor and a 2,500 base EXP ceiling for
+monster kills. Each monster has 350 EXP. The owner will raise monsters individually. The global rate is 100%, with the existing 2% bonus per nearby
 party member. The standard population excludes the Korean preview mobs in Armia
 PvP and loads the test NPCs only with an explicit QA overlay. Ordinary monsters
 and Rune Track and Colosseum enemies drop Oriharukon and Laktorerium scraps in
