@@ -1,12 +1,12 @@
 # Current project state
 
-Reviewed on 2026-12-25 UTC. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-26 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
 ## Active release 7.48.211 beta
 
-Release `20261225T182705Z` became active at 18:28 UTC on 2026-12-25.
-It uses commit `89cb9873e`, which passed all five GitHub jobs.
+Release `20261226T042404Z` became active at 04:46 UTC on 2026-12-26.
+It uses commit `6e301772d`, which passed all five GitHub jobs.
 The launcher serves mandatory patch `48211`. Both channels require client
 revision `0x0748000B` or later in this release line. The portal advertises
 7.48.211 in English and Brazilian Portuguese.
@@ -16,11 +16,11 @@ The release keeps the email service. One real registration and one real recovery
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
-Releases `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+Releases `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48211--2026-12-25)
+The [release receipt](../.agents/research/release-history.md#server-update-for-patch-48211--2026-12-26)
 records the artifacts and the verification.
 
 ## Public portal and launcher routes
@@ -78,8 +78,7 @@ NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#p
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
 The next client patch needs revision 12.
 
-The source has [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch) that are not on the VPS.
-They need a server and deployment update without a client patch.
+The active release has the [corrections of the final audit](../.agents/research/launch-audit-2026-12-22.md#final-audit-before-the-launch).
 
 Published patch `48210` uses client revision 10 (`0x0748000A`). It corrects the
 [interface texts](bug-register.md#bug-105--off-center-interface-texts) and the [Gold Fairy grouping](bug-register.md#bug-106--gold-fairy-drops-in-separate-slots).

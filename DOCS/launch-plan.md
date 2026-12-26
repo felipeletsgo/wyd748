@@ -567,7 +567,7 @@ Container limits on that host total about 4.2 GB. Three other projects share it.
 2. Prefer a host dedicated to WYD. Keep total container limits below physical memory.
 3. Set new CPU, memory and PostgreSQL limits from a measurement on the new host.
 4. Recalculate the connection budget. The pools, listeners, staff panel, audit and payments use up to 31 connections.
-   The source has a limit of 48, and PostgreSQL reserves three of them. The VPS still has 32 until the next deployment update.
+   The limit is 48, and PostgreSQL reserves three of them. The VPS uses this limit since 2026-12-26.
 5. Measure CPU steal, disk latency and player network latency before migration.
    Use the [candidate host measurement](server/public-launch.md#candidate-host-measurement).
 6. Publish a mandatory client patch with the new address in `serverlist.bin`.

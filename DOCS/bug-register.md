@@ -130,11 +130,11 @@ in progress. No publication or restart is authorized by this register.
 | BUG-105 | P3 | Texts of buttons, titles and lists are off-center or leave their area | Published on 2026-12-25 in patch 48210. Checks and owner acceptance are in [Off-center interface texts](#bug-105--off-center-interface-texts) |
 | BUG-106 | P2 | The Gold Fairy leaves essences, potions and Repliction drops in separate slots | Published on 2026-12-25 in patch 48210 and `AUTOMATED TESTED`. [Gold Fairy grouping](#bug-106--gold-fairy-drops-in-separate-slots) |
 | BUG-107 | P1 | One sapphire pack splits into ten packs that pay 100 sapphires | Published on 2026-12-25 in patch 48211 and `AUTOMATED TESTED`. [Sapphire pack](#bug-107--one-sapphire-pack-splits-into-ten) |
-| BUG-108 | P1 | The website refuses new visitors after 128 anonymous sessions in 20 minutes | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
-| BUG-109 | P1 | A stranger can lock the web sign-in of a player or staff account for one hour | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
-| BUG-110 | P2 | A game login that started before a password change accepts the old password | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
-| BUG-111 | P2 | A recovery of the latest state hides a gap in the WAL | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
-| BUG-112 | P2 | All services together can exceed the PostgreSQL connection limit | Corrected in source on 2026-12-25. Not on the VPS. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-108 | P1 | The website refuses new visitors after 128 anonymous sessions in 20 minutes | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-109 | P1 | A stranger can lock the web sign-in of a player or staff account for one hour | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-110 | P2 | A game login that started before a password change accepts the old password | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-111 | P2 | A recovery of the latest state hides a gap in the WAL | Corrected in source on 2026-12-25 and `AUTOMATED TESTED`. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
+| BUG-112 | P2 | All services together can exceed the PostgreSQL connection limit | Corrected in source on 2026-12-25. On the VPS since 2026-12-26. [Final audit](#bug-108-to-bug-112--final-audit) |
 
 ### BUG-082 — Attacks on walking monsters
 

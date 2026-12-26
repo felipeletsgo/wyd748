@@ -5,6 +5,26 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Server update for patch 48211 — 2026-12-26
+
+The owner authorized the commit and the update of the test server with the corrections of the [final audit](launch-audit-2026-12-22.md#final-audit-before-the-launch).
+The client did not change. The database was kept.
+
+- Release `20261226T042404Z` uses commit `6e301772d836fc0390e494872b39560b83b10a89` and Go 1.27.5. It became active at 04:46 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/51895859032) passed in all five jobs before the activation.
+- Release archive SHA-256 is `c1d83be533a431578b106a5b4b00f9ddbe9023298c67ece0b6137afbb26f99a2`. A second build from the same server source gave the same archive.
+  Manifest SHA-256 is `4803b4d30a17fcde4ae3c6498330b5d0031a5458052b930b9b35f79b92be24bd`.
+  All 14,388 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48211-c1d83be533a4`.
+  Both channel processes match SHA-256 `3aa918c5ffbe186fc00e0f570b2fa1a8040b583b9f21770138b1b990787bd2ce`.
+  The player API matches `ca620bcf9398281e27d2a34e47cbbd4aa2835cde7cde67bfaa2fce50adfab3b6`.
+- Three deployment files changed: the backup recovery program, `compose.yaml` and `postgresql.conf`. The database container started again with 48 connections.
+- Nobody was connected. The database kept one account, one character, one email and schema v28.
+  A dump is in `/var/backups/wyd-go/before-6e301772.dump`.
+- Public pages, readiness, the feed, the public patch hash and both game ports passed. `forjago.com` returned 200.
+
+Login, gameplay and the sign-in to the staff panel remain pending on the VPS with this release. Payments, alerts and the Google Drive backup stay off.
+
 ### Patch 48211 — 2026-12-25
 
 The owner authorized the commit, the push, the patch and the update of the test server without a database removal.
