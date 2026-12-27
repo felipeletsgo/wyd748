@@ -149,8 +149,8 @@ Coverage requires matching catalog checksums, gameplay bytes and names for each 
 
 Text hashes use LF line endings.
 
-- SOURCE/CLIENT/client748/ItemList.bin `e7ecca85a9040487db75fb58c60d68f8a435b1ec9e498ef34b40334935d6ed83`
-- SOURCE/SERVER/data/catalog/itemlist.csv `0b4c48a7c98659d99240fdafe05fd09da957004734a891d2999df3b9297aabc6`
+- SOURCE/CLIENT/client748/ItemList.bin `7867520b3f1430a2bfd9c9befa52a17575df4d77a210f6fb46b09f4596080eef`
+- SOURCE/SERVER/data/catalog/itemlist.csv `fb38732630c231f061d98a7fbafd0aabc4df15c5b60a4370f36dd13c68359451`
 - SOURCE/CLIENT/client748/Itemname.bin `acdcd7cc7e06565f5113e411ce502e28df2105d491735a23515bded244c6c8bb`
 - SOURCE/SERVER/data/catalog/Itemname.csv `e93a8ceb600878d8e2f8d9567ce4fac9b258a603e973ab3bd5d1bb29ff9627e0`
 - SOURCE/CLIENT/client748/ItemListWide.csv `48d6e064c20068633a5bf5ad056fb70210eb1c7aa8b828e838c72c37cc3d767f`
@@ -160,10 +160,10 @@ Text hashes use LF line endings.
 - SOURCE/SERVER/data/catalog/SkillData.csv `e62b81e2de62091d1407dfce33f9d54a8e6b7dba2d77ca0ef74188ceeafbd522`
 - SOURCE/CLIENT/TMProject748/internal/core/LegacyDWeaponVisuals.h `1fd3b717f8a49c6f4409eeedd11a53ffb98e8aab4b961738a6125181e064155e`
 - SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp `a13cf616973665cd304dc1ac31be7476e3cfa71d65d3b52294d0df96ee064172`
-- SOURCE/CLIENT/client748/EN/ItemList.bin `1b3ed7766df1000d28e614a80a7965ffdf9269a87acea842031786ec26f59750`
+- SOURCE/CLIENT/client748/EN/ItemList.bin `97cd593129748bafaead8cdb7372867c8dbbc1c2d85dc9be2233759dfcadf861`
 - SOURCE/CLIENT/client748/EN/Itemname.bin `f80d4c0f5e09e00076114a9cfbd0424f69933171262fa23f8fdfc6c7fb0ab431`
-- SOURCE/CLIENT/client748/PT/ItemList.bin `12d035d359dd54025382615553bfd61b86d780ac4ad0a036336ee0ef30e40718`
-- SOURCE/CLIENT/client748/PT/Itemname.bin `c2adcd21a3889a32a94106a48779657b63bdcf84120e5e45c833ff2b8f2549e3`
+- SOURCE/CLIENT/client748/PT/ItemList.bin `3d9152c39305833842d516c8728b0e105624a3adc4a3020d753e10d02cb0641e`
+- SOURCE/CLIENT/client748/PT/Itemname.bin `a9d088ad6dfd39911216f9719d3233306c6eed3d32f71707ae34ff2079b74281`
 
 <!-- Decisions below are maintained by hand and kept on regeneration. -->
 
