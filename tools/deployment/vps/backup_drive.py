@@ -14,6 +14,7 @@ from pathlib import Path
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -23,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from backup_recovery import file_digest, utc_now, write_json
+from backup_recovery import file_digest, stop_capture, utc_now, write_json
 
 
 CREDENTIAL = Path("/etc/wyd-go/drive-backup.json")
@@ -109,6 +110,7 @@ def intact(entry, digest):
 class Drive:
     def __init__(self, settings):
         self.settings, self.access, self.expires = settings, None, 0
+        self.ready = set()  # Folders that this process found outside the trash.
 
     @classmethod
     def load(cls, credential=CREDENTIAL):
@@ -162,6 +164,12 @@ class Drive:
 
     def upload(self, source, name, digest, folder):
         """Return only after Google reports the same content."""
+        # A folder in the trash looks empty. Without this check, each run sends every file again.
+        if folder not in self.ready:
+            _, body = self.call("GET", f"{FILES_URL}/{self.settings['folders'][folder]}", {"fields": "trashed"})
+            if json.loads(body).get("trashed"):
+                raise ValueError(f"The folder {ROOT} is in the trash of Google Drive. Restore it")
+            self.ready.add(folder)
         try:
             stored = self.transfer(source, name, folder)
         except DriveError as error:
@@ -174,9 +182,10 @@ class Drive:
             time.sleep(wait)
             stored = json.loads(self.call("GET", f"{FILES_URL}/{stored['id']}", {"fields": FIELDS})[1])
         if stored.get("trashed"):
+            self.delete(stored)
             raise ValueError(f"The folder {ROOT} is in the trash of Google Drive. Restore it")
         if stored.get("sha256Checksum") != digest or int(stored["size"]) != source.stat().st_size:
-            self.trash(stored)
+            self.delete(stored)
             raise ValueError(f"Google Drive did not confirm the content of {name}")
 
     def transfer(self, source, name, folder):
@@ -248,6 +257,10 @@ class Drive:
     def trash(self, entry):
         # Google removes the file from the trash after 30 days.
         self.call("PATCH", f"{FILES_URL}/{entry['id']}", {"fields": "id"}, {"trashed": True})
+
+    def delete(self, entry):
+        # A rejected upload has no value. In the trash it would use the quota for 30 days.
+        self.call("DELETE", f"{FILES_URL}/{entry['id']}", {})
 
     def folder(self, name, parent=None):
         query = f"name = '{name}' and mimeType = '{FOLDER_TYPE}'"
@@ -481,6 +494,8 @@ def main():
     args = parser.parse_args()
     if args.action == "pull" and args.keep < 1:
         parser.error("Keep one copy or more")
+    if args.action == "scheduled":
+        signal.signal(signal.SIGTERM, stop_capture)
     try:
         {"connect": connect, "scheduled": scheduled, "pull": pull, "unpack": unpack}[args.action](args)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError, tarfile.TarError) as error:

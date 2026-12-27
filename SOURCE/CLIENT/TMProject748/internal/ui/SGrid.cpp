@@ -31,7 +31,7 @@ long long WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item,
         merchant_price_policy::Entry bound{};
         if (scene->m_merchantPricePolicies.Find(merchantID, bound))
         {
-            if (bound.Policy != merchant_price_policy::PolicyStandard) return -1;
+            if (bound.Policy == merchant_price_policy::PolicyHellGateDionys) return -1;
             tax = bound.TaxRate;
         }
         else

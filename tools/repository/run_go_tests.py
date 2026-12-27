@@ -82,6 +82,7 @@ def main():
     print(f'compiled in {time.monotonic() - started:.0f} s', flush=True)
 
     work, results, failed, lock = queue.SimpleQueue(), {}, [], threading.Lock()
+    finished, ran_others = set(), []
     for index, job in enumerate(sorted(jobs, key=lambda job: -job[0])):
         work.put((index, job))
 
@@ -100,8 +101,10 @@ def main():
                                       env=worker_env, stdout=stream, stderr=stream).returncode
             found = read_results(log.read_text(encoding='utf-8', errors='replace')) if package else {}
             with lock:
+                finished.add(index)
                 results.update({f'{package}/{name}': result for name, result in found.items()})
                 if not package:
+                    ran_others.append(True)
                     times['others'] = time.monotonic() - begun
                 if code:
                     failed.append(log.name)
@@ -116,9 +119,10 @@ def main():
     history.write_text(json.dumps(times, indent=0, sort_keys=True))
     missing = sorted(listed - set(results))
     broken = sorted(name for name, (state, _) in results.items() if state == 'FAIL')
+    others_state = 'failed' if 'others.log' in failed else 'passed' if ran_others else 'not run'
     skipped = sum(state == 'SKIP' for state, _ in results.values())
     print(f'{len(results)} of {len(listed)} split tests ran, {skipped} skipped, {len(broken)} failed; '
-          f'{len(others)} other packages {"failed" if "others.log" in failed else "passed"}; '
+          f'{len(others)} other packages {others_state}; '
           f'total {time.monotonic() - started:.0f} s')
     for name, (_, seconds) in sorted(results.items(), key=lambda item: -item[1][1])[:10]:
         print(f'  {seconds:7.1f} s  {name}')
@@ -126,9 +130,12 @@ def main():
         print('FAIL', name)
     if missing:
         print('NOT RUN', *missing)
+    lost = len(jobs) - len(finished)
+    if lost:  # A worker stopped with an exception. Its job has no result.
+        print(f'{lost} jobs did not finish')
     if failed:
         print('Failed logs in', OUTPUT, *sorted(failed))
-    return 1 if failed or missing or broken else 0
+    return 1 if failed or missing or broken or lost else 0
 
 
 if __name__ == '__main__':

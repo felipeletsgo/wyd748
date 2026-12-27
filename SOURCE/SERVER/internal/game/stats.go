@@ -31,6 +31,18 @@ var baseClassHPMP = [4][2]int{
 
 var mortalHPPerLevel = [4]int{3, 1, 1, 2}
 var mortalMPPerLevel = [4]int{1, 3, 2, 1}
+
+// foemaManaPercentPerInt is the maximum MP that a Foema gains for each point of
+// INT, as a percentage. The other classes gain 2 MP (200%).
+var foemaManaPercentPerInt int64 = 100
+
+func manaFromInt(class byte, intel int64) int64 {
+	if class == 1 {
+		return intel * foemaManaPercentPerInt / 100
+	}
+	return intel * 2
+}
+
 var archHPPerLevel = [4]int{4, 1, 1, 2}
 var archMPPerLevel = [4]int{1, 3, 4, 2}
 

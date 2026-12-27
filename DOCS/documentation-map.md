@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 249.
+Markdown documents: 250.
 
 | Document | Type |
 | --- | --- |
@@ -239,6 +239,7 @@ Markdown documents: 249.
 | [DOCS/README.md](<README.md>) | Index |
 | [DOCS/SCORE.md](<SCORE.md>) | Canonical (character-score) |
 | [DOCS/server/boss-data.md](<server/boss-data.md>) | Canonical (server-boss-configuration) |
+| [DOCS/server/combat-penalty-plan.md](<server/combat-penalty-plan.md>) | Canonical (combat-penalties) |
 | [DOCS/server/critical-persistence-plan.md](<server/critical-persistence-plan.md>) | Canonical (persistence-recovery) |
 | [DOCS/server/data-layout.md](<server/data-layout.md>) | Canonical (server-data-layout) |
 | [DOCS/server/drop-item-bonus.md](<server/drop-item-bonus.md>) | Canonical (drop-options) |

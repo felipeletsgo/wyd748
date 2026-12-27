@@ -81,6 +81,8 @@ func TestCriticalEquipmentFairyPausePublishesOnlyAfterAcknowledgement(t *testing
 	for _, resume := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pause", true: "resume"}[resume], func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalCargoFixture(t)
+			w.clock = newFakeClock(w.now())
+			queue.now = w.now
 			seedCriticalEquipment(w, p)
 			w.items[3914] = premiumTestDef(3914, fairySlot)
 			now := w.now()
@@ -101,9 +103,13 @@ func TestCriticalEquipmentFairyPausePublishesOnlyAfterAcknowledgement(t *testing
 			if resume {
 				want.ExpiresUnix += now.Unix() - want.PausedUnix
 				want.PausedUnix = 0
-				if planned.Equip[fairySlot] != want {
+				// The durable copy also records the save instant of an equipped fairy.
+				durable := want
+				durable.PausedUnix = now.Unix()
+				if planned.Equip[fairySlot] != durable {
 					t.Fatal("resume proposal did not preserve the frozen remaining lifetime")
 				}
+				planned.Equip[fairySlot] = want
 			} else {
 				want.PausedUnix = now.Unix()
 				if planned.Inv[8] != want {

@@ -139,7 +139,10 @@ func (h *Handler) publicGuildSnapshot(ctx context.Context) (PublicGuildSnapshot,
 		flight := make(chan struct{})
 		h.guildFlight = flight
 		h.guildMu.Unlock()
-		snapshot, err := h.cfg.Backend.PublicGuilds(ctx)
+		// The result serves every visitor. The visitor that started the query
+		// must not cancel it, or an aborted request would publish a failure.
+		shared, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		snapshot, err := h.cfg.Backend.PublicGuilds(shared)
 		if err == nil {
 			err = validatePublicGuilds(snapshot)
 		}
@@ -147,8 +150,9 @@ func (h *Handler) publicGuildSnapshot(ctx context.Context) (PublicGuildSnapshot,
 		if err != nil {
 			snapshot, ttl = PublicGuildSnapshot{}, 5*time.Second
 		} else {
-			h.pruneRetiredMarks(ctx)
+			h.pruneRetiredMarks(shared)
 		}
+		stop()
 		h.guildMu.Lock()
 		h.guildSnapshot, h.guildError, h.guildAt = snapshot, err, h.now().Add(ttl)
 		h.guildFlight = nil

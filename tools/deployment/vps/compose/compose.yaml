@@ -4,7 +4,7 @@ x-runtime: &runtime
   image: ${WYD_IMAGE:?Set the WYD runtime image}
   restart: unless-stopped
   read_only: true
-  tmpfs: [/tmp:mode=1777]
+  tmpfs: ["/tmp:mode=1777,size=64m"]
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
 
@@ -50,6 +50,8 @@ services:
     restart: &channel-restart on-failure
     command: [-config, /etc/wyd-go/server-ch1.txt]
     env_file: ${WYD_STATE_ROOT}/private/channel1.env
+    # Go frees memory before the container limit stops the process.
+    environment: {GOMEMLIMIT: 640MiB}
     volumes:
       - ${WYD_STATE_ROOT}/config:/etc/wyd-go:ro
       - ${WYD_STATE_ROOT}/guilds:/var/lib/wyd-go-public
@@ -78,6 +80,7 @@ services:
     restart: *channel-restart
     command: [-config, /etc/wyd-go/server-ch2.txt]
     env_file: ${WYD_STATE_ROOT}/private/game.env
+    environment: {GOMEMLIMIT: 640MiB}
     volumes:
       - ${WYD_STATE_ROOT}/config:/etc/wyd-go:ro
       - ${WYD_STATE_ROOT}/channel2:/var/lib/wyd-go
@@ -101,6 +104,7 @@ services:
     env_file: ${WYD_STATE_ROOT}/private/grants.env
     entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, --single-transaction, -f, /player-privileges.sql]
     volumes: [../player-privileges.sql:/player-privileges.sql:ro]
+    mem_limit: 64m
     depends_on:
       channel1: {condition: service_healthy}
       channel2: {condition: service_healthy}
@@ -113,6 +117,7 @@ services:
     command: [-origin, 'https://wyd.forjago.com', -trust-loopback-proxy, -data-dir, data, -guildmark-dir, /var/lib/wyd-go-guildmark]
     user: '10049:10049'
     env_file: ${WYD_STATE_ROOT}/private/player.env
+    environment: {GOMEMLIMIT: 200MiB}
     volumes: ['${WYD_STATE_ROOT}/guildmarks:/var/lib/wyd-go-guildmark']
     depends_on:
       player-grants: {condition: service_completed_successfully}
@@ -134,6 +139,7 @@ services:
     env_file: ${WYD_STATE_ROOT}/private/grants.env
     entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, --single-transaction, -f, /payment-privileges.sql]
     volumes: [../payment-privileges.sql:/payment-privileges.sql:ro]
+    mem_limit: 64m
     depends_on:
       channel1: {condition: service_healthy}
       channel2: {condition: service_healthy}
@@ -148,6 +154,7 @@ services:
     user: '10051:10051'
     # A missing file stops only this service, not the commands for the channels.
     env_file: [{path: '${WYD_STATE_ROOT}/private/payment.env', required: false}]
+    environment: {GOMEMLIMIT: 100MiB}
     volumes:
       - type: bind
         source: ${WYD_STATE_ROOT}/config/payment-packages.json

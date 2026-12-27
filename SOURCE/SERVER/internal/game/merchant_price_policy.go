@@ -19,6 +19,9 @@ func (w *World) merchantPricePolicyForMob(m *Mob) (policy, taxRate byte, ok bool
 	case mobHasTemplate(m, w.npcRoles.HellGateShop):
 		policy = wire.MerchantPricePolicyStandard
 		ok = true
+	case w.isHonorShop(m):
+		policy = wire.MerchantPricePolicyHonor
+		ok = true
 	case m.Def.Score != nil:
 		if _, isShop := shopTypeForMerchant(m.Def.Score.Merchant); isShop {
 			policy = wire.MerchantPricePolicyStandard

@@ -11,8 +11,8 @@ const (
 	combatBonusPointsPerPercent       = 10
 )
 
-// combatAccuracyPercent is the single authoritative hit-chance rule used by
-// physical attacks, offensive skills, mobs and summons. Every attacker starts
+// combatAccuracyPercent is the authoritative hit-chance rule between players,
+// mobs and summons. pvp_balance.go owns the rule between two players. Every attacker starts
 // at 100% accuracy. Only the defender's evasion lowers that chance: 4,000 DEX
 // supplies the full 80% evasion cap. Item/mount/affect bonuses use ten points
 // per percentage point; attacker accuracy bonuses counter that evasion.
@@ -74,22 +74,20 @@ func playerVersusPlayerAccuracy(attacker, defender *model.Char) int {
 	if attacker == nil || defender == nil {
 		return 0
 	}
-	return combatAccuracyPercent(playerDex(defender), playerAccuracyBonusPoints(attacker),
-		playerEvasionBonusPoints(defender),
-		playerHasConcentration(attacker))
+	return pvpAccuracyPercent(defender, pvpEvasionRate(attacker, defender, true))
 }
 
-// offensiveSkillPvPAccuracy adapta a excecao do W2PP para Explosion Bash
-// (22): depois de calcular o parry normal, usa apenas 30% dele. O ID 79 do
-// W2PP nao se aplica: no catalogo 7.48 e um buff. A regra e expressa sobre a
-// chance de erro derivada da regra autoritativa de accuracy/evasion.
+// offensiveSkillPvPAccuracy is the hit chance of a skill. Explosion Bash (22)
+// keeps 30% of the evasion. Native skill 79 is a buff in the 7.48 catalog.
 func offensiveSkillPvPAccuracy(attacker, defender *model.Char, skillIndex int) int {
-	accuracy := playerVersusPlayerAccuracy(attacker, defender)
-	if skillIndex != 22 {
-		return accuracy
+	if attacker == nil || defender == nil {
+		return 0
 	}
-	miss := 100 - accuracy
-	return clampInt(100-miss*30/100, 0, 100)
+	rate := pvpEvasionRate(attacker, defender, false)
+	if skillIndex == 22 {
+		rate = rate * 30 / 100
+	}
+	return pvpAccuracyPercent(defender, rate)
 }
 
 func playerVersusMobAccuracy(attacker *model.Char, defender *model.NPCDef) int {

@@ -319,7 +319,7 @@ See the [batch 3 disposition](../bug-register.md#batch-3-local-review) for evide
   Use server-owned seller previews for the 15 peer slots. Clear previews on closure.
 - Send Kibita and [master quotes](../wire-opcode-catalog.md#master-quotes-v1) on 0xE76 (48 bytes). Consume a matching 0xE77 (36 bytes) once.
   Recheck the NPC, character, price, equipment, inventory and eligibility within 30 seconds.
-- Send the merchant role and tax on 0xE78 (20 bytes). Recompute the sale on the server.
+- Send the merchant role and tax on 0xE78 (20 bytes). Role 2 is the [honor merchant](operations.md#honor-merchant). Recompute the sale on the server.
 - Scope visit termination and owner stop to [shop control v1](../wire-opcode-catalog.md#ghost-shop-control-v1).
   Defer owner stop through the seller write fence. Acknowledge removal after settlement.
 - Freeze the shop honor cutoff on close. Retry rejected writes without adding new intervals.

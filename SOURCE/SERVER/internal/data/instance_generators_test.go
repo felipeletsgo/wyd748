@@ -166,6 +166,7 @@ func TestNightmareDedicatedMonsterDefinitions(t *testing.T) {
 			expected.Carry, expected.Gold = nil, 0
 			expectedScore.MaxHP, expectedScore.CurHP = want, want
 			expectedScore.Attack, expectedScore.MagicAttack, expectedScore.Defense = 1, 1, 1
+			expectedScore.Level = max(expectedScore.Level, instanceMonsterLevel)
 			expected.Score = &expectedScore
 			// Item 2947 has no 7.48 catalog entry; adapted variants keep that slot empty.
 			if expected.Equip.Arma.Index == 2947 {

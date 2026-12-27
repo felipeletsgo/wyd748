@@ -149,12 +149,13 @@ func TestHellGateDedicatedGeneratorDefinitions(t *testing.T) {
 			// The user-selected KR Sand Lich replaces only the Dragon Lich face.
 			want.Equip.Rosto = model.Item{Index: 4088, Eff: [6]byte{43, 7, 0, 0, 0, 0}}
 		}
+		calibrated := *want.Score
+		calibrated.Level = instanceMonsterLevel
 		if dedicated == "HG_Spider" || dedicated == "HG_Lich" {
-			calibrated := *want.Score
 			calibrated.MaxHP = got.Score.MaxHP
 			calibrated.CurHP = got.Score.CurHP
-			want.Score = &calibrated
 		}
+		want.Score = &calibrated
 		if !reflect.DeepEqual(got, launchBalancedFixture(want, got.ExpReward, items.Items)) {
 			t.Errorf("%s changed existing balance, visuals or loot while separating templates", dedicated)
 		}

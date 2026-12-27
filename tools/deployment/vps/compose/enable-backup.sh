@@ -23,7 +23,9 @@ done
 dc() { docker compose --env-file "$environment" -f "$stack" "$@" </dev/null; }
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-grep -qF " $stack $environment ship" "$here/wyd-wal.service" || fail 'use the two paths in wyd-wal.service'
+for unit in wyd-backup wyd-base-backup wyd-wal; do
+    grep -qF " $stack $environment" "$here/$unit.service" || fail "use the two paths in $unit.service"
+done
 
 archiving=$(sed -n 's/^WYD_WAL_ARCHIVE=//p' "$environment")
 if [[ "$archiving" != on ]]; then
@@ -48,12 +50,14 @@ systemctl daemon-reload
 
 recipients=$private/backup-recipients.txt
 if [[ ! -s "$recipients" ]]; then
+    { set +x; } 2>/dev/null
     printf 'Public recovery key (age1...): ' >&2
     # Do not show the value. It can be the private key by mistake.
     IFS= read -rs key || fail 'no value received'
     printf '\n' >&2
     [[ "$key" =~ ^age1[0-9a-z]{58}$ ]] || fail 'the public key starts with age1. Never enter the private key here'
     printf '%s\n' "$key" > "$recipients"
+    unset key
 fi
 if [[ ! -s "$private/drive-backup.json" ]]; then
     python3 -B "$programs/backup_drive.py" --credential "$private/drive-backup.json" connect || fail 'Google Drive is not connected'

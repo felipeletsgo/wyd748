@@ -431,7 +431,7 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 			hpPerLevel, mpPerLevel = archHPPerLevel[class], archMPPerLevel[class]
 		}
 		maxHP += 2*(con-naturalCon) + hpMPLevel*int64(hpPerLevel)
-		maxMP += 2*(intel-naturalInt) + hpMPLevel*int64(mpPerLevel)
+		maxMP += manaFromInt(ch.Class, intel-naturalInt) + hpMPLevel*int64(mpPerLevel)
 		if isCelestialEvolution(ch) {
 			bonusHP, bonusMP := celestialHPMPBonus(class, ch.ArchCrystals)
 			maxHP += bonusHP

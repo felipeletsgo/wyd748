@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -204,6 +205,54 @@ func TestCheckoutNamesADonation(t *testing.T) {
 		}
 		if !slices.Equal(methods, []string{"pix"}) {
 			t.Errorf("%s: payment methods %q", locale, methods)
+		}
+	}
+}
+
+type countingRecorder struct{ events int }
+
+func (r *countingRecorder) Record(context.Context, Event) (bool, error) { r.events++; return true, nil }
+func (*countingRecorder) Ping(context.Context) error                    { return nil }
+
+type slowBody struct{ entered, release chan struct{} }
+
+func (b slowBody) Read([]byte) (int, error) {
+	b.entered <- struct{}{}
+	<-b.release
+	return 0, io.EOF
+}
+
+// Slow strangers must not stop the events of the provider.
+func TestWebhookSlowStrangersDoNotBlockValidEvents(t *testing.T) {
+	recorder := &countingRecorder{}
+	h, err := NewHandler(Config{Origin: "https://example.test", WebhookSecret: testSecret}, recorder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(body io.Reader, signature string) int {
+		r := httptest.NewRequest(http.MethodPost, "https://example.test/api/payment/v1/stripe", body)
+		r.Header.Set("Stripe-Signature", signature)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	slow := slowBody{make(chan struct{}), make(chan struct{})}
+	if code := send(slow, ""); code != 400 {
+		t.Fatalf("unsigned body: %d", code)
+	}
+	done := make(chan int, 8)
+	for range 8 {
+		go func() { done <- send(slow, "t=1,v1=00") }()
+		<-slow.entered
+	}
+	body := `{"id":"evt_1","type":"charge.refunded","data":{"object":{"object":"charge","payment_intent":"pi_1"}}}`
+	if code := send(strings.NewReader(body), sign(body, testSecret, time.Now())); code != 200 || recorder.events != 1 {
+		t.Fatalf("valid event: code=%d recorded=%d", code, recorder.events)
+	}
+	close(slow.release)
+	for range 8 {
+		if code := <-done; code != 400 {
+			t.Fatalf("invalid signature: %d", code)
 		}
 	}
 }

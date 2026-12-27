@@ -333,6 +333,8 @@ type CelestialForm struct {
 	SecondaryLearnedSkill uint32     `json:"secondaryLearnedSkill,omitempty"`
 	ShortSkill            [20]byte   `json:"shortSkill,omitempty"`
 	Affects               [16]Affect `json:"affects,omitempty"`
+	// AffectsPausedUnix is when the character left play; zero while in play.
+	AffectsPausedUnix int64 `json:"affectsPausedUnix,omitempty"`
 }
 
 func (f *CelestialForm) Validate() error {

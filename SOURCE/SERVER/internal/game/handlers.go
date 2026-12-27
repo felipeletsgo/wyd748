@@ -624,6 +624,14 @@ func (w *World) rejectCharacterEntry(p *Player, key string) {
 	}
 }
 
+// refusePreparedEntry returns to selection after the preparation resumed the
+// fairy and the stored form. Their time must not run outside the world.
+func (w *World) refusePreparedEntry(p *Player, key string) {
+	pauseOfflineLifetimes(p.Char, w.now())
+	p.CharSlot, p.Char = -1, nil
+	w.rejectCharacterEntry(p, key)
+}
+
 // publishCharacterEntry runs on World after preparation has committed. Position
 // and client IDs are allocated at publication, not before an asynchronous save:
 // unrelated players may have entered or moved while that save was pending.
@@ -631,8 +639,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	started := time.Now()
 	s, ch := p.Session, p.Char
 	if w.guildKingdomEntryPending(ch) {
-		p.CharSlot, p.Char = -1, nil
-		w.rejectCharacterEntry(p, "_WG_Guild_Kingdom_Change_In_Progress")
+		w.refusePreparedEntry(p, "_WG_Guild_Kingdom_Change_In_Progress")
 		return
 	}
 	// Selection may outlive an offline guild kingdom/rank change. Reconcile
@@ -648,8 +655,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 		landingOK = w.publicPlayerLandingAllowed(p, entryX, entryY)
 	}
 	if !landingOK {
-		p.CharSlot, p.Char = -1, nil
-		w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
+		w.refusePreparedEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
 		return
 	}
 	// Use the lowest free ClientId, matching the native server's connection
@@ -658,18 +664,15 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	// when all 999 slots are occupied.
 	playerID, ok := w.allocPlayerID()
 	if !ok {
-		p.CharSlot = -1
-		p.Char = nil
 		p.InWorld = false
 		p.ID = 0
-		w.rejectCharacterEntry(p, "_WG_World_Full_Please_Try_Again_Later")
+		w.refusePreparedEntry(p, "_WG_World_Full_Please_Try_Again_Later")
 		log.Printf("[#%d] ENTER-WORLD rejected: 999-player limit reached", s.ID)
 		return
 	}
 	if room != nil {
 		if active := w.itemInstanceForPlayer(playerID); active != nil && active != room {
-			p.CharSlot, p.Char = -1, nil
-			w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
+			w.refusePreparedEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
 			return
 		}
 	}
@@ -686,6 +689,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	p.ID = playerID
 	p.InWorld = true
 	p.X, p.Y = entryX, entryY
+	w.resumeStoredForm(ch, w.now())
 	p.NextCPRecovery = w.now().Add(chaosRecoveryInterval)
 	w.playersByID[p.ID] = p
 	if deadline := timedMountDeadline(ch); deadline != 0 && deadline <= w.now().Unix() {
@@ -923,7 +927,7 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 		item     *model.Item
 	}{{st, sp, src}, {dt, dp, dst}} {
 		if target.typ != placeEquip {
-			timedActivated = pauseUnequippedFairy(target.item, activationNow) || timedActivated
+			timedActivated = pauseFairy(target.item, activationNow) || timedActivated
 			continue
 		}
 		activated, err := w.activateTimedItem(target.item, target.pos, activationNow)
@@ -1252,6 +1256,9 @@ func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 		if policyPkt := w.merchantPricePolicyPacket(m); policyPkt != nil {
 			s.Send(policyPkt)
 		}
+		if w.isHonorShop(m) {
+			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Honor_Balance", counterBalance(p, honorCounter))))
+		}
 		if dropped := countShopItems(m.Def.Vende) - countShopItems(display); dropped > 0 {
 			log.Printf("[#%d] shop %q: %d items beyond the client limit of %d",
 				s.ID, m.Def.Name, dropped, clientShopSlots)
@@ -1373,6 +1380,10 @@ func (w *World) onQuotedBuy(s *net.Session, pkt []byte) {
 	if !exists {
 		log.Printf("[#%d] purchase rejected: item %d absent from the server catalog", s.ID, it.Index)
 		s.Send(wire.MessagePanel(w.msg("_WG_Item_Unavailable_Server")))
+		return
+	}
+	if w.isHonorShop(m) {
+		w.buyWithHonor(s, p, pkt, index, it, targetID, sellSlot)
 		return
 	}
 	basePrice := w.merchantPurchasePrice(p.Char, it)
@@ -1554,8 +1565,8 @@ func isScrollOrPotion(itemID int) bool {
 // item sells for its unit price multiplied by its amount.
 func zeroResaleMerchantPrice(itemID int, price uint64) uint64 {
 	switch itemID {
-	// The owner excludes Repliction A to D. The recruit quests give 100 units of 4016.
-	case 4016, 4017, 4018, 4019:
+	// The owner excludes every Repliction grade. The recruit quests give 100 units of 4016.
+	case 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025:
 		return 0
 	// Unstackable goods whose shop amount has no unit price.
 	case 414, 3022, 3448, model.SapphirePack, 4144, 4148:
@@ -2174,6 +2185,9 @@ func (w *World) onChangeCity(s *net.Session, pkt []byte) {
 		s.ID, cityWarZones[city].name, city, p.X, p.Y)
 }
 
+// sysQuitSaveInterval limits the account writes that one player can request.
+const sysQuitSaveInterval = 5 * time.Second
+
 // onSysQuit handles overloaded 0x3AE: MSG_DelayStart and MSG_SysQuit.
 // The 7.48 client sends it on teleport and death (scene loading),
 // not just logout. Do not close ghost shops or cancel trades here.
@@ -2190,9 +2204,16 @@ func (w *World) onSysQuit(s *net.Session) {
 		return
 	}
 	if w.criticalWrites != nil {
+		// The request has no limit in the client contract. The final save at the
+		// disconnection covers what changed since the last write.
+		if now := w.now(); now.Sub(p.sysQuitSavedAt).Abs() < sysQuitSaveInterval {
+			s.Send(wire.SysQuit(p.ID))
+			return
+		}
 		images := criticalPreimages(p)
 		p.Char.X, p.Char.Y = p.X, p.Y
 		err := w.queueCriticalLiveMutation("DelayStart", images, func() {
+			p.sysQuitSavedAt = w.now()
 			if !s.IsClosed() {
 				s.Send(wire.SysQuit(p.ID))
 			}
@@ -2498,11 +2519,15 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		target.LastAttackerID = p.ID
 
 		hit := playerPhysicalHitPlayerWithRNG(p, target, w.weaponCriticalDamage(p), w.intn)
-		var calculated, applied uint32
+		var calculated, applied, shownFlank uint32
 		lethal, frost := false, false
 		if hit.Hit {
-			hit = applyHuntressAirBlade(hit, p.Char, playerDefense(target.Char), airBladeEligible, w.intn)
-			calculated = w.resolvePlayerPvPDamage(p, target, hit.Damage, now)
+			hit = applyHuntressAirBladePvP(hit, p.Char, target.Char, airBladeEligible, w.intn)
+			direct := directPvPDamage(hit.Damage, hit.Flank, -1)
+			calculated = w.resolvePlayerPvPDamage(p, target, balancePvPDamage(p.Char, pvpBasicAttack, direct), now)
+			// The client subtracts the bonus from the total. Reduce both alike,
+			// or a mount or Mana Control could make the displayed number negative.
+			shownFlank = uint32(min(uint64(hit.Flank)*uint64(calculated)/uint64(direct), uint64(calculated)))
 			hp := playerCurHP(target.Char)
 			applied = minU32(calculated, hp)
 			lethal = applied == hp
@@ -2538,7 +2563,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 				}
 				if !miss && hit.Flank > 0 {
 					return playerAttackPacket(p.Char, wire.AttackHitWideFlankResult(p.ID, target.ID, p.X, p.Y, target.X, target.Y,
-						damage, playerMaxHP(target.Char), p.Char.Exp, playerCombatMP(p.Char), hit.visualFlags(), hit.Flank))
+						damage, playerMaxHP(target.Char), p.Char.Exp, playerCombatMP(p.Char), hit.visualFlags(), shownFlank))
 				}
 				flags := hit.visualFlags()
 				if miss {
@@ -2607,7 +2632,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		return
 	}
 	hit = applyHuntressAirBlade(hit, p.Char, effectiveMobDefenseAt(m, now), airBladeEligible, w.intn)
-	dmg := addFlatDamage(hit.Damage, w.equipmentGemBonuses(p.Char).forceDamage)
+	dmg := addFlatDamage(playerDamageToMob(m, hit.Damage, hit.Flank, -1), w.equipmentGemBonuses(p.Char).forceDamage)
 	// Boss shields absorb before applying damage so floating numbers
 	// show actual damage (zero while immune).
 	dmg = w.bossMitigateDamage(m, dmg)
@@ -2797,7 +2822,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 			result.target.Miss = true
 			return result
 		}
-		dmg := addFlatDamage(hit.Damage, w.equipmentGemBonuses(attacker.Char).forceDamage)
+		dmg := addFlatDamage(playerDamageToMob(m, hit.Damage, 0, -1), w.equipmentGemBonuses(attacker.Char).forceDamage)
 		dmg = w.bossMitigateDamage(m, dmg)
 		result.damage, result.target.Damage = dmg, dmg
 		if dmg >= m.HP {
@@ -2827,7 +2852,8 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 		result.target.Miss = true
 		return result
 	}
-	dmg := w.resolvePlayerPvPDamage(attacker, target, hit.Damage, now)
+	dmg := w.resolvePlayerPvPDamage(attacker, target,
+		balancePvPDamage(attacker.Char, pvpBasicAttack, directPvPDamage(hit.Damage, 0, -1)), now)
 	result.damage, result.target.Damage = dmg, dmg
 	hp := playerCurHP(target.Char)
 	result.lethal = dmg >= hp
@@ -2960,7 +2986,8 @@ func (w *World) onDropItem(s *net.Session, pkt []byte) {
 		return
 	}
 	item := *src
-	if w.itemIsAccountBound(item) {
+	// Any player can take a ground item. Use the trade rule here.
+	if w.itemIsImmovable(item) {
 		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Account_Bound_Cannot_Drop")))
 		s.Send(wire.SendItem(p.ID, req.srcType, req.srcPos, item))
 		return

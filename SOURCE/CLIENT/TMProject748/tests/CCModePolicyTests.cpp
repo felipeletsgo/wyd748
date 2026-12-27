@@ -1,4 +1,6 @@
 #include "../internal/application/CCModePolicy.h"
+#include "../internal/application/PotionDelayPolicy.h"
+#include "../internal/application/SkillCastPolicy.h"
 #include "../internal/application/SkillCooldownPolicy.h"
 #include "../internal/application/DamageNumberPolicy.h"
 #include "../internal/application/FieldInteractionPolicy.h"
@@ -13,6 +15,26 @@ int RunCCModePolicyTests(int& checks)
         ++checks;
         if (!condition) { ++failures; std::printf("FAIL CC: %s\n", name); }
     };
+    {
+        potion_delay::Timer potion;
+        check(potion.Ready(0) && potion.Ready(12345), "the first potion has no delay");
+        potion.Start(1000, potion_delay::Interval(500, 0));
+        check(!potion.Ready(1000) && !potion.Ready(1499) && potion.Ready(1500), "HP potion waits 500 ms");
+        potion.Start(1500, potion_delay::Interval(0, 500));
+        check(!potion.Ready(1999) && potion.Ready(2000), "MP potion shares the 500 ms delay");
+        potion.Start(2000, potion_delay::Interval(1000, 1000));
+        check(!potion.Ready(3999) && potion.Ready(4000), "Great Potion waits two seconds");
+        potion.Start(0xFFFFFFF0u, potion_delay::SingleMs);
+        check(!potion.Ready(100) && potion.Ready(500), "potion delay survives tick wraparound");
+        potion.Start(10000, potion_delay::SingleMs);
+        check(!potion.Ready(9915) && !potion.Ready(10499) && potion.Ready(10500), "a clock step back keeps the potion delay");
+        const skill_cast::Pending cast{2, 42, 1, 10000, 7};
+        check(cast.Active(9915, 7) && cast.Active(12999, 7) && !cast.Active(13000, 7), "a clock step back keeps the skill request");
+        check(!potion_delay::Restores(500, 0, 100, 100, 1, 100), "a full HP bar starts no delay");
+        check(!potion_delay::Restores(500, 500, 0, 100, 50, 100), "a dead character starts no delay");
+        check(potion_delay::Restores(500, 0, 99, 100, 100, 100) &&
+            potion_delay::Restores(0, 500, 100, 100, 99, 100), "a used potion starts the delay");
+    }
     check(!cc_mode::OwnsCombat(0) && cc_mode::OwnsCombat(1) && cc_mode::OwnsCombat(2) &&
         !cc_mode::OwnsCombat(3), "auxiliary automation does not own continuous attacks");
     for (int value = 0; value <= 90; value += 10) {

@@ -533,12 +533,12 @@ _WG_Quiz_Reward_Could_Not_Prepared_Contact	Quiz: não foi possível preparar a r
 _WG_Quiz_Correct_But_Inventory_Full_Make	Quiz: correto, mas seu inventário está cheio. Libere espaço antes da próxima pergunta.
 
 # skill_master_reset.go
-_WG_Resetting_Attributes_Requires_Sapphires_Or_Return	Reiniciar atributos exige 30 Safiras ou Return Of Ability.
+_WG_Resetting_Attributes_Requires_Sapphires_Or_Return	Reiniciar atributos exige 30 Safiras ou Retorno de Habilidade.
 _NN_Cant_with_armor	Desequipe primeiro sua armadura e suas armas.
 _WG_Character_Class_Cannot_Reset	A classe deste personagem não pode ser reiniciada.
 _WG_No_Distributed_Points	Não há pontos distribuídos para reiniciar.
 _WG_No_Effect_Space	Não há espaço suficiente para efeitos.
-_WG_Need_Sapphires_Or_Return_Ability	Você precisa de 30 Safiras ou Return Of Ability.
+_WG_Need_Sapphires_Or_Return_Ability	Você precisa de 30 Safiras ou Retorno de Habilidade.
 _WG_Attribute_Reset_Unavailable_Please_Try_Again	A reinicialização de atributos está indisponível. Tente novamente mais tarde.
 _WG_Reset_Material_Could_Not_Consumed	Não foi possível consumir o material de reinicialização.
 _NN_Stat_Initialized	Pontos de atributo reiniciados com sucesso.
@@ -634,6 +634,8 @@ _WG_Killer_Player	jogador
 _WG_Killed_By	!Você foi morto pelo %s %q.
 _WG_Honor_Sender	Honra
 _WG_Honor_Letter	!Você recebeu 1 de honra.
+_WG_Honor_Balance	Sua honra: %d
+_WG_Not_Enough_Honor	Você precisa de %d de honra. Você tem %d.
 
 # Channel transfer
 _WG_Channel_Transfer_Destination	Use srv 1 ou srv 2 para selecionar outro canal disponível.

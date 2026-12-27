@@ -65,7 +65,8 @@ entry points remain reachable for the launch quests and events.
 
 Set the Hell Gate combat mage, protection merchant and public shop template
 keys in `data/content/npc-roles.json`. Set the Tower War template and anchor
-and the Thorn Wall template in the same file. Use `-npc-roles` to select a
+and the Thorn Wall template in the same file. Set the honor merchant and its
+prices there too. Use `-npc-roles` to select a
 different file. Update the Hell Gate encounter references when you replace
 its templates. The server checks role references and the tower anchor at
 startup. Thorn Wall places its template at the validated cast target.

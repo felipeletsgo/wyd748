@@ -132,6 +132,9 @@ func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool,
 				p.Account.Chars[slot].Equip = planned.Account.Chars[slot].Equip
 				p.Account.Chars[slot].Inv = planned.Account.Chars[slot].Inv
 				p.Account.Chars[slot].CapeEmblem = planned.Account.Chars[slot].CapeEmblem
+				if live, proposed := p.Account.Chars[slot].AlternateCelestial, planned.Account.Chars[slot].AlternateCelestial; live != nil && proposed != nil {
+					live.AffectsPausedUnix = proposed.AffectsPausedUnix
+				}
 			}
 			p.Account.Cargo = planned.Account.Cargo
 			return nil

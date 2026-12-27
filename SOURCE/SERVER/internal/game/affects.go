@@ -135,11 +135,18 @@ func activePlayerAffectAt(ch *model.Char, affectType byte, now time.Time) *model
 // Call after other mitigations, once per resolved hit, before applying HP/death.
 // Integer remainders go to HP; use uint64 so wide damage cannot overflow.
 func absorbManaControlDamageAt(ch *model.Char, damage uint32, now time.Time) uint32 {
+	return absorbManaControlShareAt(ch, damage, manaControlPercent, now)
+}
+
+const manaControlPercent = 90
+
+// absorbManaControlShareAt takes the share: direct player damage uses
+// pvpManaControlPercent.
+func absorbManaControlShareAt(ch *model.Char, damage uint32, manaPercent uint64, now time.Time) uint32 {
 	if damage == 0 || ch == nil || playerCurHP(ch) == 0 ||
 		activePlayerAffectAt(ch, 18, now) == nil {
 		return damage
 	}
-	const manaPercent = 90
 	absorbed := minU32(playerCurMP(ch), uint32(uint64(damage)*manaPercent/100))
 	if absorbed > 0 {
 		spendPlayerMP(ch, absorbed)
@@ -1155,7 +1162,7 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 				// The extra points feed the same derived formulas as base
 				// attributes (recalcExtendedPlayer): STR/3 + DEX/8 physical
 				// attack, the class INT share of magic attack (with the current
-				// amplification), 2 HP per CON and 2 MP per INT. DEX adds no
+				// amplification), 2 HP per CON and manaFromInt. DEX adds no
 				// defense. Attack speed (DEX/5) and evasion read the final DEX.
 				physicalAdd := strAdd/3 + dexAdd/8
 				e.Attack = add(e.Attack, physicalAdd)
@@ -1170,7 +1177,7 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 				}
 				e.MagicAttack = add(e.MagicAttack, magicAdd*(100+4*int64(e.MagicAmp))/100*5/4)
 				e.MaxHP = add(e.MaxHP, conAdd*2)
-				e.MaxMP = add(e.MaxMP, intAdd*2)
+				e.MaxMP = add(e.MaxMP, manaFromInt(ch.Class, intAdd))
 			}
 		case affectCourage:
 			// Courage does not modify score. Its fixed bonus belongs to each
@@ -1231,7 +1238,7 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 			magicDelta = int64(2000/3+2000/30) - int64(e.Int/3+e.Int/30)
 		}
 		e.MagicAttack = add(e.MagicAttack, magicDelta*(100+4*int64(e.MagicAmp))/100*5/4)
-		e.MaxMP = add(e.MaxMP, intDelta*2)
+		e.MaxMP = add(e.MaxMP, manaFromInt(ch.Class, intDelta))
 		e.Str, e.Int, e.MaxHP = 2000, 2000, 10000
 	}
 	if e.CurHP > e.MaxHP {
@@ -1452,7 +1459,11 @@ func (w *World) tickPlayerAffects(now time.Time) {
 				damage := uint32(clampInt(a.Level/2+a.Value, 1, maxInt(1, int(currentHP)-1)))
 				// A player's poison deals no PvP damage in a safe cell.
 				if currentHP > 1 && (owner == nil || w.terrain.PvPZone(p.X, p.Y)) {
-					damage = absorbManaControlDamageAt(p.Char, damage, now)
+					share := uint64(manaControlPercent)
+					if owner != nil {
+						share = pvpManaControlPercent
+					}
+					damage = absorbManaControlShareAt(p.Char, damage, share, now)
 					setPlayerCurHP(p.Char, currentHP-damage)
 					hpChanged = true
 					if owner != nil {
@@ -1545,6 +1556,8 @@ func (w *World) tickAreaDamageAffectAt(p *Player, affect *model.Affect, skillInd
 		damage := uint32(clampInt(affect.Level+affect.Value, 1, int(maxScoreValue)))
 		if _, catalogued := w.skills[33]; skillIndex == 37 && catalogued {
 			damage = w.lightningStormTickDamage(p, m, now)
+		} else {
+			damage = playerDamageToMob(m, damage, 0, skillIndex)
 		}
 		damage, applied := w.applyMobEncounterDamage(&reactions, m, p.ID, damage)
 		calculatedByMob[m], appliedByMob[m] = damage, applied
@@ -1603,7 +1616,7 @@ func (w *World) lightningStormTickDamage(p *Player, m *Mob, now time.Time) uint3
 	if couragePvEMobTarget(m) {
 		damage = applyCouragePvEDamageAt(p.Char, max(1, damage), skillUsesMagic(p.Char, thunder), now)
 	}
-	return addFlatDamage(uint32(clampInt(damage, 1, int(maxScoreValue))),
+	return addFlatDamage(playerDamageToMob(m, uint32(clampInt(damage, 1, int(maxScoreValue))), 0, thunder.Index),
 		w.equipmentGemBonuses(p.Char).forceDamage)
 }
 

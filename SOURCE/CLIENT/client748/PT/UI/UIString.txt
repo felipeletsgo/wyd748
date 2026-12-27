@@ -347,3 +347,4 @@
 348	Aproxime-se para interagir.
 349	Sublíder
 350	Criar um item aleatório desta categoria?
+351	Preço: %u Honra

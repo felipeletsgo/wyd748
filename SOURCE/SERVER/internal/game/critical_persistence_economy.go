@@ -55,6 +55,7 @@ var economyReasonByOperation = map[string]model.EconomyReason{
 	"Mystic Land reward":                  model.EconomyReasonWorldEvent,
 	"Hell Gate store purchase":            model.EconomyReasonShopPurchase,
 	"shop sale":                           model.EconomyReasonShopSale,
+	"honor merchant purchase":             model.EconomyReasonShopPurchase,
 	"Bargain sale":                        model.EconomyReasonShopSale,
 	"ghost_shop_honor":                    model.EconomyReasonPlayerShop,
 	"apprentice cape":                     model.EconomyReasonNPCService,

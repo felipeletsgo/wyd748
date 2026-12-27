@@ -338,6 +338,7 @@
       "consume": true,
       "affectType": 30,
       "durationUnits": 75600,
+      "calendarExpiry": true,
       "description": "Pancake 7 days: Courage affect 30 for 7d; fixed bonus on PvE hits only."
     },
     "65": {
@@ -345,6 +346,7 @@
       "consume": true,
       "affectType": 30,
       "durationUnits": 162000,
+      "calendarExpiry": true,
       "description": "Pancake 15 days: Courage affect 30 for 15d; fixed bonus on PvE hits only."
     },
     "66": {
@@ -352,6 +354,7 @@
       "consume": true,
       "affectType": 30,
       "durationUnits": 324000,
+      "calendarExpiry": true,
       "description": "Pancake 30 days: Courage affect 30 for 30d; fixed bonus on PvE hits only."
     },
     "67": {
@@ -834,6 +837,7 @@
       "affectType": 4,
       "affectValue": 10,
       "durationUnits": 75600,
+      "calendarExpiry": true,
       "description": "Sefirah 7 days (damage buff)."
     },
     "3362": {
@@ -842,6 +846,7 @@
       "affectType": 4,
       "affectValue": 10,
       "durationUnits": 162000,
+      "calendarExpiry": true,
       "description": "Sefirah 15 days."
     },
     "3363": {
@@ -850,6 +855,7 @@
       "affectType": 4,
       "affectValue": 10,
       "durationUnits": 324000,
+      "calendarExpiry": true,
       "description": "Sefirah 30 days."
     },
     "3364": {
@@ -858,6 +864,7 @@
       "affectType": 35,
       "affectValue": 10,
       "durationUnits": 75600,
+      "calendarExpiry": true,
       "description": "Health Potion: +10% HP for 7 days."
     },
     "3365": {
@@ -866,6 +873,7 @@
       "affectType": 35,
       "affectValue": 10,
       "durationUnits": 162000,
+      "calendarExpiry": true,
       "description": "Health Potion: +10% HP for 15 days."
     },
     "3366": {
@@ -874,6 +882,7 @@
       "affectType": 35,
       "affectValue": 10,
       "durationUnits": 324000,
+      "calendarExpiry": true,
       "description": "Health Potion: +10% HP for 30 days."
     },
     "3378": {
@@ -883,6 +892,7 @@
       "affectValue": 1,
       "affectLevel": 2000,
       "durationUnits": 324000,
+      "calendarExpiry": true,
       "description": "Wonder Drug of Courage 30 days: same PvE hit bonus as affect 30."
     },
     "3393": {

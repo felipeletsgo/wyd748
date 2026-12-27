@@ -147,7 +147,7 @@ func BenchmarkOptimizationPotionAdmission(b *testing.B) {
 			case "cancellation":
 				p.Char.Affects[0] = model.Affect{Type: affectCancellation, ExpiresAt: w.now().Add(time.Minute)}
 			case "cooldown":
-				p.LastPotion = w.now()
+				p.PotionReadyAt = w.now().Add(potionCooldown)
 			}
 			b.ReportAllocs()
 			b.ResetTimer()

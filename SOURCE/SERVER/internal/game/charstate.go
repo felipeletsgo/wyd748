@@ -42,6 +42,7 @@ func buildCharState(p *Player, now time.Time) *model.CharState {
 		}
 		if count > 0 {
 			state.Affects = make([]model.PersistedAffect, 0, count)
+			state.SavedUnixNano = now.UnixNano()
 		}
 		for _, i := range slots[:count] {
 			a := &p.Char.Affects[i]
@@ -76,16 +77,33 @@ func buildCharState(p *Player, now time.Time) *model.CharState {
 	return state
 }
 
-// applyCharState restores currencies and unexpired affects from absolute expiry.
+// buildAutosaveCharState is the periodic form of buildCharState.
+func buildAutosaveCharState(p *Player, now time.Time) *model.CharState {
+	state := buildCharState(p, now)
+	if state.SavedUnixNano != 0 {
+		state.SavedUnixNano = now.Truncate(autosavePauseStep).UnixNano()
+	}
+	return state
+}
+
+// applyCharState restores currencies and unexpired affects. Ordinary affects
+// resume with the lifetime they had when the state was saved.
 func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time) {
 	if p == nil || p.Char == nil || state == nil {
 		return
+	}
+	var offline time.Duration
+	if state.SavedUnixNano > 0 {
+		offline = max(now.Sub(time.Unix(0, state.SavedUnixNano)), 0)
 	}
 	slot := 0
 	soulSlot := -1
 	for _, pa := range state.Affects {
 		expiry := time.Unix(pa.ExpiresUnix, int64(pa.ExpiresNanos))
 		nextTick := time.Unix(pa.NextTickUnix, int64(pa.NextTickNanos))
+		if !w.calendarBuff(pa.SourceItemIndex) {
+			expiry, nextTick = expiry.Add(offline), nextTick.Add(offline)
+		}
 		if pa.Type == 0 || !expiry.After(now) {
 			continue
 		}
@@ -248,7 +266,7 @@ func (w *World) prepareAccountAndCharStateSave(account *model.Account, uid strin
 	if err := w.syncPersistenceAllowed("account and character state"); err != nil {
 		return nil, err
 	}
-	snapshot := accountPersistenceSnapshot(account)
+	snapshot := w.durableAccount(account)
 	w.stampDirectEconomy(snapshot, uid, economy(model.EconomyReasonSession, "final save"))
 	if transactional, ok := w.store.(playerStateStore); ok {
 		return func() error { return transactional.SavePlayerState(nil, snapshot, uid, state) }, nil
@@ -285,7 +303,7 @@ func (w *World) saveCharStateAsync(p *Player) {
 	if w.criticalPlayerReserved(p) || w.syncPersistenceAllowed("legacy character state autosave") != nil {
 		return
 	}
-	state := buildCharState(p, w.now())
+	state := buildAutosaveCharState(p, w.now())
 	if as, ok := w.store.(asyncCharStateStore); ok {
 		if err := as.SaveCharStateAsync(p.Char.UID, state); err != nil {
 			log.Printf("[#%d] autosave charstate %q failed: %v", p.Session.ID, p.Char.Name, err)

@@ -1119,6 +1119,7 @@ dc up -d --no-deps --pull never --wait database
 ```
 
 After the database starts, remove the container `wyd-restore` and the folder `$work`. They contain decrypted player data.
+Remove the recovery key file from this host. A production host must keep only the public key, or an intruder could read all copies.
 
 The restored roles keep their old passwords. If `private/` has new passwords, set them before starting the channels.
 Use `\password wyd_game`, `\password wyd_player` and `\password wyd_payment` in `psql` as `postgres`.

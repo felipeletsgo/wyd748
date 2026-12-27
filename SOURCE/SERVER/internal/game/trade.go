@@ -604,7 +604,7 @@ func (w *World) saveTradeAccounts(accounts ...*model.Account) error {
 	if err := w.syncPersistenceAllowed("trade accounts"); err != nil {
 		return err
 	}
-	snapshots := accountPersistenceSnapshots(accounts...)
+	snapshots := w.durableAccounts(accounts...)
 	if batch, ok := w.store.(tradeBatchStore); ok {
 		return batch.SaveAccounts(snapshots...)
 	}

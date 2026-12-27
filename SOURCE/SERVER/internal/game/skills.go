@@ -739,7 +739,7 @@ func (w *World) saveCoinArmor(caster, target *Player) error {
 	switch backend := w.store.(type) {
 	case playerStateBatchStore:
 		return backend.SavePlayerStateBatch(nil, target.Char.UID, buildCharState(target, w.now()),
-			accountPersistenceSnapshots(target.Account, caster.Account)...)
+			w.durableAccounts(target.Account, caster.Account)...)
 	case charStateStore, playerStateStore:
 		return errCriticalPersistenceUnsupported
 	default:
@@ -1060,8 +1060,8 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 				// A successful minimum hit can round to zero during the 70% reduction.
 				damageValue = applyCouragePvEDamageAt(p.Char, max(1, damageValue), magicDamage, now)
 			}
-			damageValue = int(addFlatDamage(uint32(clampInt(damageValue, 1, int(maxScoreValue))),
-				w.equipmentGemBonuses(p.Char).forceDamage))
+			hitDamage := playerDamageToMob(target, uint32(clampInt(damageValue, 1, int(maxScoreValue))), 0, skillIndex)
+			damageValue = int(addFlatDamage(hitDamage, w.equipmentGemBonuses(p.Char).forceDamage))
 			perHitCalculated := uint32(clampInt(damageValue, 1, int(maxScoreValue)))
 			calculatedWide := uint64(perHitCalculated) * uint64(hitCount)
 			if calculatedWide > uint64(maxScoreValue) {

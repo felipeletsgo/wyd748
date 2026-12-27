@@ -1761,7 +1761,7 @@ export interface paths {
                             guild: components["schemas"]["PublicGuildProfile"];
                             /**
                              * Format: date-time
-                             * @description Saved guild_state.updated_at
+                             * @description Saved guild_state.updated_at, not a live timestamp
                              */
                             asOf: string;
                             /** @constant */
@@ -3185,21 +3185,21 @@ export interface components {
             name: string;
             /** @enum {integer} */
             kingdom: 0 | 7 | 8;
-            /** @description Guild Fame */
+            /** @description Guild Fame, distinct from character Fame and premium currency */
             fame: number;
             /**
              * Format: date-time
              * @description Saved creation time; zero time means unknown and is not shown
              */
             createdAt: string;
-            /** @description Allied guild name */
+            /** @description Allied guild name, or null */
             ally: string | null;
-            /** @description Declared war target */
+            /** @description Declared war target, not a war history or active-war assertion */
             warTarget: string | null;
             members: {
                 name: string;
                 /**
-                 * @description Member 0
+                 * @description Member 0, officer slots 6-8, leader 9
                  * @enum {integer}
                  */
                 rank: 0 | 6 | 7 | 8 | 9;
@@ -3253,7 +3253,7 @@ export interface components {
                     itemId: number;
                     /** @description Authoritative catalogue name or empty for unknown items */
                     name: string;
-                    /** @description Server-resolved quantity */
+                    /** @description Server-resolved quantity, not mount HP */
                     quantity: number;
                     effects: number[];
                 }[];
@@ -3295,7 +3295,7 @@ export interface components {
         PlayerArchAscension: {
             applicable: boolean;
             requirementsMet: boolean;
-            /** @description Displayed level */
+            /** @description Displayed level, not the internal zero-based score */
             requiredLevel: number;
             checks: {
                 /** @enum {string} */
@@ -3794,7 +3794,7 @@ export interface components {
             /** Format: date-time */
             since: string;
             accounts: string[];
-            /** @description Ground objects */
+            /** @description Ground objects, mobs, guilds or instances; released only by a restart */
             shared: boolean;
             /** @description The exact transaction can be checked. Only account-only fences can release on a final status. */
             checkable: boolean;
@@ -3911,11 +3911,11 @@ export interface components {
             account: string;
             class: number;
             level: number;
-            /** @description Effective live HP from RuntimeScore when present */
+            /** @description Effective live HP from RuntimeScore when present, otherwise base Score */
             hp: number;
             /** @description Effective live maximum HP */
             maxHp: number;
-            /** @description Effective live MP from RuntimeScore when present */
+            /** @description Effective live MP from RuntimeScore when present, otherwise base Score */
             mp: number;
             /** @description Effective live maximum MP */
             maxMp: number;
@@ -3932,7 +3932,7 @@ export interface components {
             version: 1;
             /**
              * Format: date-time
-             * @description Timestamp of this PostgreSQL read
+             * @description Timestamp of this PostgreSQL read, independent from the live World snapshot
              */
             asOf: string;
             account: string;
@@ -3995,7 +3995,7 @@ export interface components {
             version: 1;
             /**
              * Format: date-time
-             * @description Timestamp of process diagnostics
+             * @description Timestamp of process diagnostics, independent from the World snapshot
              */
             asOf: string;
             /** Format: int64 */
@@ -4194,7 +4194,7 @@ export interface components {
             kind: string;
             account: string;
             characterUid: string;
-            /** @description Other account of a transfer */
+            /** @description Other account of a transfer, or ground */
             counterpart: string;
             location: string;
             itemUid: string;
@@ -4219,7 +4219,7 @@ export interface components {
         EconomyTotal: {
             /**
              * Format: date
-             * @description UTC day
+             * @description UTC day, or the first day of a month
              */
             day: string;
             /** @description The sum covers a complete month */

@@ -219,7 +219,9 @@ type criticalPersistencePending struct {
 // Workers only access the store, channels and detached job snapshots. Account
 // fences stay held until the owner has applied a completion and acknowledged it.
 type criticalPersistence struct {
-	store      store.Store
+	store store.Store
+	// now is the actor's clock for the pause instant of durable lifetimes.
+	now        func() time.Time
 	capacity   int
 	lastID     uint64
 	stopping   bool
@@ -255,7 +257,7 @@ func newCriticalPersistence(backend store.Store, workers, capacity int) (*critic
 		return nil, errors.New("critical persistence: invalid store, worker count or capacity")
 	}
 	q := &criticalPersistence{
-		store: backend, capacity: capacity,
+		store: backend, capacity: capacity, now: time.Now,
 		jobs:       make(chan criticalPersistenceJob, capacity),
 		results:    make(chan criticalPersistenceResult, capacity),
 		stopped:    make(chan struct{}),
@@ -481,7 +483,12 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	}
 	sort.Strings(characterKeys)
 	// Cloning happens on the actor before publishing the job to any worker.
-	snapshot := criticalWrite{accounts: accountPersistenceSnapshots(write.accounts...), channelTicket: write.channelTicket}
+	pausedAt := q.now()
+	if background {
+		pausedAt = pausedAt.Truncate(autosavePauseStep)
+	}
+	snapshot := criticalWrite{accounts: pauseDurableLifetimes(accountPersistenceSnapshots(write.accounts...), pausedAt),
+		channelTicket: write.channelTicket}
 	q.stampEconomy(snapshot.accounts, write.economy)
 	if write.donate != nil {
 		snapshot.donate = &criticalDonateWrite{

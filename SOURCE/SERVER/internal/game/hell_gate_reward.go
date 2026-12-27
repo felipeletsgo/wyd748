@@ -593,7 +593,7 @@ func (w *World) commitSyncCharacterDeletionWithInstances(account *model.Account,
 	} else {
 		snapshot = snapshot.Clone()
 	}
-	accSnapshot := accountPersistenceSnapshot(account)
+	accSnapshot := w.durableAccount(account)
 	w.stampDirectEconomy(accSnapshot, uid, economyOf("character deletion"))
 	keyedCommit := false
 	switch backend := w.store.(type) {

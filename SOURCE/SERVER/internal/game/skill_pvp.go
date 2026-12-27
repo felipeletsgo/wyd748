@@ -205,18 +205,10 @@ func (w *World) planPlayerAreaSkill(caster *Player, aura, limit int) *pvpKillMut
 	if !ok {
 		return nil
 	}
-	guildID, allyID := caster.Char.GuildID, uint16(0)
-	if w.guilds != nil {
-		if guild := w.guilds.FindByID(guildID); guild != nil {
-			allyID = guild.Ally
-		}
-	}
 	targets := w.nearbyWorldPlayers(caster.X, caster.Y, radius)
 	targets = slices.DeleteFunc(targets, func(target *Player) bool {
-		targetGuildID := target.Char.GuildID
 		return target == caster || playerCurHP(target.Char) == 0 ||
 			!w.playersShareGameplaySpace(caster, target) || sameSupportGroup(caster, target) ||
-			(targetGuildID != 0 && (targetGuildID == guildID || targetGuildID == allyID)) ||
 			!w.canInitiatePvP(caster, target) ||
 			!w.combatLineOfSight(caster.X, caster.Y, target.X, target.Y)
 	})
@@ -300,7 +292,7 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 	wideHits := make([]wideHit, 0, len(targets)*skillHitCount(skill))
 	killedPlayers := make([]*Player, 0, len(targets))
 	hitCount := skillHitCount(skill)
-	for _, target := range targets {
+	for targetIndex, target := range targets {
 		lethal := false
 		if !combatRollHits(offensiveSkillPvPAccuracy(caster.Char, target.Char, skill.Index), w.intn) {
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID, Miss: true,
@@ -313,14 +305,15 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 		}
 		blocked := hasActiveAffectAt(target.Char, 19, now) // Immunity blocks hostile affects.
 		if directDamage {
-			damageValue := skillPvPFinalDamageForTargetWithRNG(baseDamage, playerDefense(target.Char),
-				skillDamageMastery(caster.Char), target.Char.Class, w.intn)
-
-			damageValue = applySkillResistance(damageValue, skill.InstanceType, playerElementalResists(target.Char), false)
-			perHit := uint32(clampInt(damageValue, 1, int(maxScoreValue)))
+			damageValue := skillFinalDamageWithRNG(baseDamage, playerDefense(target.Char),
+				skillDamageMastery(caster.Char), w.intn)
+			damageValue = skillPvPDamage(caster.Char, target.Char, skill, damageValue, targetIndex)
+			perHit := directPvPDamage(uint32(clampInt(damageValue, 1, int(maxScoreValue))), 0, skill.Index)
+			perHit = balancePvPSkillDamage(caster.Char, skill, perHit)
 			beforeHP := playerCurHP(target.Char)
 			for hit := 0; hit < hitCount && playerCurHP(target.Char) > 0; hit++ {
-				riderHit := w.resolvePlayerPvPDamage(caster, target, perHit, now)
+				riderHit, manaSpent := w.resolvePlayerPvPHit(caster, target, perHit, now)
+				drainManaControlAgain(caster.Char, target.Char, skill.Index, manaSpent, now)
 				hp := playerCurHP(target.Char)
 				lethal = riderHit >= hp
 				wideHits = append(wideHits, wideHit{target: target, damage: riderHit, lethal: lethal})
@@ -460,20 +453,44 @@ func applyHostilePlayerSkillAffects(caster, target *Player, skill model.SkillDef
 	apply(skill.TickType, skill.TickValue)
 }
 
-// skillPvPFinalDamageWithRNG follows W2PP's PvP block: offensive skills use
-// twice the target's AC. W2PP's offensive exception 79 is not part of the
-// 7.48 catalog, where this ID applies a buff.
-func skillPvPFinalDamageWithRNG(baseDamage, defense, mastery int, intn func(int) int) int {
-	return skillPvPFinalDamageForTargetWithRNG(baseDamage, defense, mastery, 0, intn)
+// skillPvPDamage applies the TMSRVIN 7.59 rules for a skill on another player
+// after the common defense roll. The defense counts once.
+//   - Physical skills (type 1) lose 10%, or 25% above level 354. The loss is 26%
+//     on an Arch and 42% on a Celestial.
+//   - Elemental skills lose one quarter of the resistance as a percentage.
+//   - Fire (2) loses 10% and sacred (4) loses 20% for each further target.
+//
+// The cannon has none of these reductions. directPvPDamage runs after this.
+func skillPvPDamage(caster, target *model.Char, skill model.SkillDef, damage, targetIndex int) int {
+	if skill.Index == voiceOfSylphSkill && caster.LearnedSkill&(1<<7) != 0 {
+		damage = int(min(int64(damage)+int64(playerCurHP(target))*20/100, int64(maxScoreValue)))
+	}
+	if skill.Index == cannonSkill {
+		return damage
+	}
+	percent := 100
+	switch skill.InstanceType {
+	case 1:
+		percent -= 10
+		switch level := effectiveScore(target).Level; {
+		case isCelestialEvolution(target):
+			percent -= 32
+		case level > 354 && isArch(target):
+			percent -= 16
+		case level > 354:
+			percent -= 15
+		}
+	case 2, 3, 4, 5:
+		percent -= resistanceForInstance(skill.InstanceType, playerElementalResists(target)) / 4
+	}
+	damage = int(int64(damage) * int64(percent) / 100)
+	switch skill.InstanceType {
+	case 2:
+		damage = int(int64(damage) * int64(max(0, 10-targetIndex)) / 10)
+	case 4:
+		damage = int(int64(damage) * int64(max(0, 10-2*targetIndex)) / 10)
+	}
+	return damage
 }
 
-// Elemental skill resolution doubles player defense and applies the native
-// class-1 target factor after that PvP multiplier.
-func skillPvPFinalDamageForTargetWithRNG(baseDamage, defense, mastery int, targetClass byte,
-	intn func(int) int) int {
-	defense *= 2
-	if targetClass == 1 {
-		defense = defense * 3 / 2
-	}
-	return skillFinalDamageWithRNG(baseDamage, defense, mastery, intn)
-}
+const voiceOfSylphSkill = 50

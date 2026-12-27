@@ -133,7 +133,7 @@ func TestPvPCancellationSidecarPreservesPotionBlockDeadline(t *testing.T) {
 		pvpTestFrame(t, w, target, pkt)
 	}
 	usePotion()
-	if target.Char.Inv[0].Index != 400 || playerCurHP(target.Char) != 500 || !target.LastPotion.IsZero() {
+	if target.Char.Inv[0].Index != 400 || playerCurHP(target.Char) != 500 || !target.PotionReadyAt.IsZero() {
 		t.Fatal("reconnected character used its blocked potion")
 	}
 	clock.Advance(3 * time.Second)

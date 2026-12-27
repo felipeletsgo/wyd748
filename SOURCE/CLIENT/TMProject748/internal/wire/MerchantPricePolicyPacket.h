@@ -17,7 +17,9 @@ namespace merchant_price_policy
 
     constexpr std::uint8_t PolicyStandard = 0;
     constexpr std::uint8_t PolicyHellGateDionys = 1;
-    constexpr std::uint8_t MaxPolicy = PolicyHellGateDionys;
+    // The price words of the shop list hold honor. Sales to the merchant pay gold.
+    constexpr std::uint8_t PolicyHonor = 2;
+    constexpr std::uint8_t MaxPolicy = PolicyHonor;
     constexpr std::uint8_t MaxTaxRate = 100;
     constexpr std::uint16_t MinMerchantID = 1000;
 
@@ -104,6 +106,12 @@ namespace merchant_price_policy
         {
             Entry entry{};
             return Find(merchantID, entry) && entry.Policy == PolicyHellGateDionys;
+        }
+
+        bool IsHonor(unsigned int merchantID) const
+        {
+            Entry entry{};
+            return Find(merchantID, entry) && entry.Policy == PolicyHonor;
         }
 
     private:

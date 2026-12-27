@@ -5,6 +5,13 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48215 — 2026-12-27
+
+The owner authorized the commit, the push, the patch and the update of the test server.
+Client revision 15 and patch `48215` bring the potion delay, the honor prices and the item lists. The server update contains [BUG-119 to BUG-122](../../DOCS/bug-register.md) and the [PvP rules](../../DOCS/server/combat-penalty-plan.md#package-10-pvp-class-balance).
+
+Publication and activation are pending.
+
 ### Patch 48214 — 2026-12-26
 
 The owner authorized the commit, the push, the patch and the update of the test server.

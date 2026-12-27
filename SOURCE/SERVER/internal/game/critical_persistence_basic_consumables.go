@@ -27,11 +27,11 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 		return conflict.busy()
 	}
 	reject := func(message string) error { return &nativeConsumableRejection{message: message} }
-	now, oldPotion := w.now(), p.LastPotion
+	now, oldPotion := w.now(), p.PotionReadyAt
 	var restore potionRestore
 	if rule.Action == "restore" {
 		if activePlayerAffectAt(p.Char, affectCancellation, now) != nil ||
-			!oldPotion.IsZero() && now.Sub(oldPotion) < potionCooldown {
+			!potionReady(oldPotion, now) {
 			return reject("")
 		}
 		restore = potionRestoreFor(p.Char.Inv[slot], def, rule)
@@ -101,7 +101,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 			case "restore":
 				setPlayerCurHP(p.Char, playerCurHP(ch))
 				setPlayerCurMP(p.Char, playerCurMP(ch))
-				p.LastPotion = now
+				p.PotionReadyAt = restore.nextPotionAt(oldPotion, now)
 			case "gold":
 				p.Char.Gold = ch.Gold
 			case "save_position":
@@ -128,7 +128,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 			}
 			resyncUsedItem(p.Session, p, slot)
 		}, true, criticalAccountMutationHooks{check: func() error {
-			if rule.Action == "restore" && p.LastPotion != oldPotion {
+			if rule.Action == "restore" && p.PotionReadyAt != oldPotion {
 				return errCriticalPersistenceIdentity
 			}
 			return nil

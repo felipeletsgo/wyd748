@@ -37,6 +37,9 @@ type VolatileRule struct {
 	AffectValue   int `json:"affectValue,omitempty"`
 	AffectLevel   int `json:"affectLevel,omitempty"`
 	DurationUnits int `json:"durationUnits,omitempty"`
+	// CalendarExpiry keeps a buff's end date while the character is offline, as
+	// native 7/15/30-day items do. Every other buff spends time only in play.
+	CalendarExpiry bool `json:"calendarExpiry,omitempty"`
 	// Affects applies a consumable's complete effect bundle atomically.
 	// The singular fields above remain the compact single-effect form.
 	Affects []VolatileAffect `json:"affects,omitempty"`

@@ -190,6 +190,19 @@ func TestCriticalSysQuitPublishesOnlyAfterPositionCommit(t *testing.T) {
 		t.Fatalf("DelayStart did not publish committed position: char=(%d,%d) want=(%d,%d) packets=%d",
 			p.Char.X, p.Char.Y, wantX, wantY, p.Session.QueuedPacketsForTest()-beforePackets)
 	}
+	// A repeated request gets its answer without another account write.
+	w.clock = newFakeClock(p.sysQuitSavedAt.Add(sysQuitSaveInterval - time.Millisecond))
+	for range 3 {
+		w.onSysQuit(p.Session)
+	}
+	if len(queue.pending) != 0 || p.Session.QueuedPacketsForTest() != beforePackets+4 {
+		t.Fatalf("repeated DelayStart wrote the account: pending=%d packets=%d",
+			len(queue.pending), p.Session.QueuedPacketsForTest()-beforePackets)
+	}
+	w.clock = newFakeClock(p.sysQuitSavedAt.Add(sysQuitSaveInterval))
+	w.onSysQuit(p.Session)
+	awaitCriticalWrite(t, backend.entered)
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
 }
 
 func TestPhysicalAttackHandlerDamagesMobAndTracksAggro(t *testing.T) {

@@ -14,13 +14,13 @@ func TestAreaAffectsUsePvPSkillAndRespectTargetRules(t *testing.T) {
 	catalog := reportTestCatalog(t)
 	terrain := pvpTestTerrain()
 	for _, test := range []struct {
-		name                string
-		class, aura, pulse  int
-		radius              uint16
-		damage, foemaDamage uint32
+		name               string
+		class, aura, pulse int
+		radius             uint16
+		damage             uint32
 	}{
-		{"LightningStorm", 1, 37, 33, 2, 202, 192},
-		{"ElementalStream", 2, 54, 52, 1, 393, 383},
+		{"LightningStorm", 1, 37, 33, 2, 43},
+		{"ElementalStream", 2, 54, 52, 1, 82},
 	} {
 		for targetClass, targetName := range pvpTestClasses {
 			t.Run(test.name+"/"+targetName, func(t *testing.T) {
@@ -75,12 +75,10 @@ func TestAreaAffectsUsePvPSkillAndRespectTargetRules(t *testing.T) {
 				target.Char.RuntimeScore.ResistThunder = 40
 				target.Char.RuntimeScore.ResistFire = 40
 				// At level 10, Thunderbolt and Anger of Gnom start at 225
-				// and 418 damage. Subtract 20 defense (30 for Foema), then
-				// apply the 90% roll and 110% resistance multiplier.
-				expected := test.damage
-				if targetClass == 1 {
-					expected = test.foemaDamage
-				}
+				// and 418 damage. Subtract half of the 20 defense and apply the
+				// 90% roll. Resistance 40 and the physical type both remove 10%.
+				// The division by 4 and the class balance between players are last.
+				expected := balancePvPDamage(caster.Char, pvpMagicSkill, test.damage)
 				hp := playerCurHP(target.Char)
 				mana, cooldown, attackAt := playerCurMP(caster.Char), caster.SkillReady[test.aura], caster.LastAttackAt
 				for _, p := range players {
@@ -158,6 +156,34 @@ func TestAreaAurasSkipPvPPulseWhenSkillDefinitionIsMissing(t *testing.T) {
 						playerCurHP(target.Char), target.LastAttackerID, playerCurMP(caster.Char))
 				}
 			})
+		}
+	}
+}
+
+// An aura hit on a combat summon follows the division of the other direct hits.
+func TestAreaAuraDividesDamageOnCombatSummons(t *testing.T) {
+	skills := reportTestCatalog(t).Skills
+	for name, skill := range map[string]int{"catalog": 37, "fallback": 37, "stream": 54} {
+		damage := map[bool]uint32{}
+		for _, summon := range []bool{false, true} {
+			w, _, attacker, target := bmSummonPvPWorld(t, 2096)
+			w.rng = fixedRNG{}
+			if name == "catalog" {
+				w.skills = skills
+			}
+			target.X, target.Y, target.HP = attacker.X, attacker.Y+1, 1_000_000
+			target.Def.Score.MaxHP = target.HP
+			if !summon {
+				target.SummonerID, target.SummonKind = 0, 0
+				delete(w.summons, target.ID)
+			}
+			w.registerMobSpatial(target)
+			affect := &model.Affect{Type: 22, Level: 4000, ExpiresAt: w.now().Add(time.Minute)}
+			w.tickAreaDamageAffectAt(attacker, affect, skill, w.now())
+			damage[summon] = 1_000_000 - target.HP
+		}
+		if damage[false] < 100 || damage[true] != directPvPDamage(damage[false], 0, skill) {
+			t.Errorf("%s: monster=%d summon=%d", name, damage[false], damage[true])
 		}
 	}
 }

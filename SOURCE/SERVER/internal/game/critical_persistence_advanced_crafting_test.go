@@ -649,7 +649,8 @@ func TestCriticalAdvancedCraftActualWorldRemainsResponsive(t *testing.T) {
 					}
 				}
 				release()
-				deadline := time.Now().Add(2 * time.Second)
+				// Only a safety bound: other test parts can run at the same time.
+				deadline := time.Now().Add(10 * time.Second)
 				for {
 					overview := readCriticalLoopOverview(t, w)
 					if unknown && overview.State == "maintenance" || !unknown && p.Session.QueuedPacketsForTest() >= 3 {

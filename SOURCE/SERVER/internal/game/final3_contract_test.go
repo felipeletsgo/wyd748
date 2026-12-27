@@ -150,7 +150,7 @@ func TestFinal3KibitaPriceAndSnapshot(t *testing.T) {
 }
 
 func TestFinal3MerchantPolicyBands(t *testing.T) {
-	for _, policy := range []byte{0, 1} {
+	for _, policy := range []byte{0, 1, 2} {
 		frame := final3Frame(wire.MerchantPricePolicy(1500, policy, 7))
 		got, ok := wire.ParseMerchantPricePolicy(frame)
 		if !ok || got.MerchantID != 1500 || got.Policy != policy || got.TaxRate != 7 {

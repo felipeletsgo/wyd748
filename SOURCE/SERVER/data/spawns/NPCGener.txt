@@ -2555,6 +2555,24 @@
 	DestRange:	0
 	DestWait:	8
 
+// Mestre_de_Honra | (2138, 2106) -> (2138, 2106) | Honor merchant near Kibita (owner decision 2026-12-27)
+#	[6053]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:	Mestre_de_Honra
+	Follower:	Mestre_de_Honra
+	RouteType:	2
+	StartX:	2138
+	StartY:	2106
+	StartRange:	0
+	StartWait:	0
+	DestX:	2138
+	DestY:	2106
+	DestRange:	0
+	DestWait:	0
+
 // Kibita | (2135, 2106) -> (2135, 2106) | Armia Citizenship registration NPC
 #	[6047]
 	MinuteGenerate:	1

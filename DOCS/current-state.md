@@ -77,6 +77,10 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
+The source has revision 15 (`0x0748000F`) for the next patch. It includes the [500 ms potion delay](server/combat-penalty-plan.md#potion-delay). `Lainy_` sells the Huntress grade C armor for the [grade C price](server/data-layout.md#equipment-prices-in-npc-shops).
+Publish that patch before the server release that requires it. The source also pauses [buffs and equipped fairies offline](bug-register.md#bug-119--offline-lifetimes).
+The source also sets the [instance monsters to level 399](server/data-layout.md#instance-monster-level). This change is not published.
+The source also adds the server [guild attack rule](bug-register.md#bug-120--guild-attack-rule) and the [7.59 damage between players](server/combat-penalty-plan.md#package-9-direct-pvp-damage) and the [PvP class balance](server/combat-penalty-plan.md#package-10-pvp-class-balance). These changes are not published.
 Published patch `48214` uses client revision 14 (`0x0748000E`). It removes the resale of Repliction D (`4019`). Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
 Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.

@@ -43,7 +43,8 @@ const (
 
 // canInitiatePvP is the server PvP authority. Like W2PP GetFunc, both players
 // must stand in a PK cell (AttributeMap 0x40 without 0x01); a modified client
-// cannot attack in a safe area. Guild war arenas are PK cells.
+// cannot attack in a safe area. Guild war arenas are PK cells. A player cannot
+// attack a visible member of its own or allied guild, also in a challenge.
 func (w *World) canInitiatePvP(attacker, target *Player) bool {
 	if w.criticalPlayerReserved(attacker) || w.criticalPlayerReserved(target) {
 		return false
@@ -52,15 +53,44 @@ func (w *World) canInitiatePvP(attacker, target *Player) bool {
 		!w.terrain.PvPZone(attacker.X, attacker.Y) || !w.terrain.PvPZone(target.X, target.Y) {
 		return false
 	}
+	friendly := w.showsFriendlyGuild(attacker, target)
 	if allowed, handled := w.challengePvP(attacker, target); handled {
-		return allowed
+		return allowed && !friendly
 	}
 	if allowed, handled := w.guildWarPvP(attacker, target); handled {
 		return allowed
 	}
 	// Future Kingdom, Castle or Guild War exceptions must be authorized here
 	// explicitly without weakening PK Mode for ordinary combat.
-	return attacker != nil && target != nil && attacker.PKMode
+	return attacker.PKMode && !friendly
+}
+
+// visibleGuildID returns the guild that the other clients receive for p. It is
+// zero while the player hides the guild.
+func visibleGuildID(p *Player) uint16 {
+	if p == nil || p.Char == nil || p.GuildDisable {
+		return 0
+	}
+	return p.Char.GuildID
+}
+
+// showsFriendlyGuild reports that both players show guilds and the target is
+// in the guild of the attacker or in its ally. Hiding the guild on either side
+// permits the attack. Like 7.59, only the declared alliance of the attacker
+// counts.
+func (w *World) showsFriendlyGuild(attacker, target *Player) bool {
+	own, other := visibleGuildID(attacker), visibleGuildID(target)
+	if own == 0 || other == 0 {
+		return false
+	}
+	if own == other {
+		return true
+	}
+	if w.guilds == nil {
+		return false
+	}
+	guild := w.guilds.FindByID(own)
+	return guild != nil && guild.Ally == other
 }
 
 func couragePvEMobTarget(m *Mob) bool {
@@ -191,11 +221,45 @@ type physicalHitResult struct {
 	Critical bool
 }
 
-// resolvePlayerPvPDamage follows the item modifier order in TMSRVIN 0x519CA0.
-func (w *World) resolvePlayerPvPDamage(attacker, target *Player, damage uint32, now time.Time) uint32 {
-	damage = uint32(w.absorbMountDamage(target, int(damage)))
+const cannonSkill = 97
+
+// directPvPDamage applies the TMSRVIN 7.59 reduction to a direct player hit on
+// another player or on a combat summon: one quarter, or one half for the
+// cannon. The Air Blade bonus is not reduced. A hit that lands deals at least 1.
+// Apply it before the mount, gem, equipment and Mana Control modifiers.
+func directPvPDamage(damage, airBlade uint32, skillIndex int) uint32 {
 	if damage == 0 {
 		return 0
+	}
+	divisor := uint32(4)
+	if skillIndex == cannonSkill {
+		divisor = 2
+	}
+	airBlade = min(airBlade, damage)
+	return max(1, (damage-airBlade)/divisor+airBlade)
+}
+
+// playerDamageToMob reduces a direct player hit when the target is a combat
+// summon. Its defense is not doubled. Damage on monsters does not change.
+func playerDamageToMob(m *Mob, damage, airBlade uint32, skillIndex int) uint32 {
+	if !isCombatSummon(m) {
+		return damage
+	}
+	return directPvPDamage(damage, airBlade, skillIndex)
+}
+
+// resolvePlayerPvPDamage follows the item modifier order in TMSRVIN 0x519CA0.
+func (w *World) resolvePlayerPvPDamage(attacker, target *Player, damage uint32, now time.Time) uint32 {
+	rider, _ := w.resolvePlayerPvPHit(attacker, target, damage, now)
+	return rider
+}
+
+// resolvePlayerPvPHit also returns the MP that Mana Control spent. The MP before
+// the hit cannot give it: a mount death can change the MP of the rider.
+func (w *World) resolvePlayerPvPHit(attacker, target *Player, damage uint32, now time.Time) (rider, manaSpent uint32) {
+	damage = uint32(w.absorbMountDamage(target, int(damage)))
+	if damage == 0 {
+		return 0, 0
 	}
 	damage = addFlatDamage(damage, w.equipmentGemBonuses(attacker.Char).forceDamage)
 	damage = absorbFlatDamage(damage, w.playerFlatDamageAbsorb(target.Char))
@@ -203,7 +267,9 @@ func (w *World) resolvePlayerPvPDamage(attacker, target *Player, damage uint32, 
 	defense := w.equipmentPvPAbility(target.Char, "EF_LWORDGUILD")
 	result := int64(damage) * int64(1000+attack) / 1000
 	result = result * int64(1000-min(defense, 1000)) / 1000
-	return absorbManaControlDamageAt(target.Char, extendedValue(result), now)
+	total := extendedValue(result)
+	rider = absorbManaControlShareAt(target.Char, total, pvpManaControlPercent, now)
+	return rider, total - rider
 }
 
 func (r physicalHitResult) visualFlags() byte {
@@ -238,6 +304,36 @@ func applyHuntressAirBlade(hit physicalHitResult, ch *model.Char, targetDefense 
 	if score == nil {
 		return hit
 	}
+	return addHuntressAirBlade(hit, huntressAirBladeBonus(score, targetDefense, intn))
+}
+
+// applyHuntressAirBladePvP uses the TMSRVIN 7.59 bonus on another player: half
+// of the mean of attack and mastery, with 250 more for the finisher and 150 more
+// for a Celestial. An Arch target takes two thirds and a Celestial target one third.
+// directPvPDamage does not reduce this bonus.
+func applyHuntressAirBladePvP(hit physicalHitResult, ch, target *model.Char, eligible bool,
+	intn func(int) int) physicalHitResult {
+	if !eligible || !hit.Hit || ch == nil || ch.Class != 3 ||
+		ch.LearnedSkill&huntressAirBladeBit == 0 || intn == nil || intn(4) != 0 {
+		return hit
+	}
+	bonus := (int64(playerMastery(ch, 3)) + int64(playerAttack(ch))) / 2
+	if ch.LearnedSkill&(1<<23) != 0 {
+		bonus += 250
+	}
+	if isCelestialEvolution(ch) {
+		bonus += 150
+	}
+	switch {
+	case isArch(target):
+		bonus = 2 * bonus / 3
+	case isCelestialEvolution(target):
+		bonus /= 3
+	}
+	return addHuntressAirBlade(hit, int(min(bonus/2, int64(maxScoreValue))))
+}
+
+func huntressAirBladeBonus(score *model.Score, targetDefense int, intn func(int) int) int {
 	source := uint64(score.Mastery[3]) + uint64(score.Str)
 	if source > uint64(maxScoreValue) {
 		source = uint64(maxScoreValue)
@@ -249,7 +345,10 @@ func applyHuntressAirBlade(hit physicalHitResult, ch *model.Char, targetDefense 
 	if bonus < 60 {
 		bonus = 60
 	}
-	bonus = clampInt(bonus, 0, int(maxScoreValue))
+	return clampInt(bonus, 0, int(maxScoreValue))
+}
+
+func addHuntressAirBlade(hit physicalHitResult, bonus int) physicalHitResult {
 	hit.Flank = uint32(bonus)
 	repeats := uint64(1)
 	if hit.Double {
@@ -340,8 +439,9 @@ func (w *World) playerHitsMob(atk *Player, m *Mob) uint32 {
 	return playerPhysicalHitMobAt(atk, m, w.weaponCriticalDamage(atk), w.intn, w.now()).Damage
 }
 
-// playerHitsPlayer uses PvE's server-owned hit/critical progression with the
-// target character's authoritative defense and evasion.
+// playerHitsPlayer uses PvE's server-owned hit/critical progression with twice
+// the target character's authoritative defense, and its evasion (TMSRVIN 7.59).
+// directPvPDamage then reduces the result.
 func playerHitsPlayerWithRNG(atk, target *Player, intn func(int) int) uint32 {
 	return playerPhysicalHitPlayerWithRNG(atk, target, 0, intn).Damage
 }
@@ -356,9 +456,9 @@ func playerPhysicalHitPlayerWithRNG(atk, target *Player, criticalDamage int, int
 	}
 	attack := playerAttack(atk.Char)
 	if critical {
-		attack = (130 + intn(2)*10 + criticalDamage) * attack / 100
+		attack = (130 + intn(3)*10 + criticalDamage) * attack / 100
 	}
-	dam := hitDamageWithRNG(attack, playerDefense(target.Char), skillDamageMastery(atk.Char), intn)
+	dam := hitDamageWithRNG(attack, 2*playerDefense(target.Char), skillDamageMastery(atk.Char), intn)
 	if double {
 		dam *= 2
 	}
@@ -374,9 +474,9 @@ func playerPhysicalFollowupHitPlayerWithRNG(atk, target *Player, double, critica
 	}
 	attack := playerAttack(atk.Char)
 	if critical {
-		attack = (130 + intn(2)*10 + criticalDamage) * attack / 100
+		attack = (130 + intn(3)*10 + criticalDamage) * attack / 100
 	}
-	dam := hitDamageWithRNG(attack, playerDefense(target.Char), skillDamageMastery(atk.Char), intn)
+	dam := hitDamageWithRNG(attack, 2*playerDefense(target.Char), skillDamageMastery(atk.Char), intn)
 	if double {
 		dam *= 2
 	}

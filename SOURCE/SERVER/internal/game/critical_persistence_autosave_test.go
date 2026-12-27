@@ -9,6 +9,7 @@ import (
 
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
+	"wydgo/internal/store"
 )
 
 // These adapters deliberately lack the atomic form. Admission must reject
@@ -44,6 +45,7 @@ func (s *criticalAutosaveLoopStore) SaveAccount(account *model.Account) error {
 func criticalAutosaveFixture(t *testing.T, slot int) (*World, *Player, *batchGameStore, *criticalTestStore, *criticalPersistence, func()) {
 	t.Helper()
 	w, p, other, fallback, backend, queue, release := criticalTradeFixture(t, slot, 0, "a")
+	w.clock = newFakeClock(w.now()) // saved states record their instant
 	p.Trade, other.Trade, other.InWorld = nil, nil, false
 	p.SpecialCoins = map[string]uint32{"token": 19, "zero": 0}
 	p.Char.Affects[0] = model.Affect{Type: 7, Value: 31, SourceItemUID: "buff-item", ExpiresAt: w.now().Add(time.Hour)}
@@ -103,7 +105,7 @@ func TestCriticalAutosaveDetachedAtomicSnapshotAndFreshNextSave(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, slot)
 			now := w.now()
 			before, want := accountStateSnapshot(p.Account), accountPersistenceSnapshot(p.Account)
-			state := buildCharState(p, now)
+			state := buildAutosaveCharState(p, now)
 			account, character := p.Account, p.Char
 			runCriticalAutosaveSlice(w, p, now)
 			write := awaitCriticalWrite(t, backend.entered)
@@ -154,7 +156,7 @@ func TestCriticalAutosaveDetachedAtomicSnapshotAndFreshNextSave(t *testing.T) {
 			runCriticalAutosaveSlice(w, p, now)
 			fresh := awaitCriticalWrite(t, backend.entered)
 			if !reflect.DeepEqual(fresh.accounts[0], accountPersistenceSnapshot(p.Account)) ||
-				!reflect.DeepEqual(fresh.character.state, buildCharState(p, now)) {
+				!reflect.DeepEqual(fresh.character.state, buildAutosaveCharState(p, now)) {
 				t.Fatal("next autosave reused the previous snapshot")
 			}
 			awaitReadyCriticalResults(t, queue, 1)
@@ -169,7 +171,7 @@ func TestCriticalAutosaveDetachedAtomicSnapshotAndFreshNextSave(t *testing.T) {
 func TestCriticalCharStateSaveUsesAtomicAccountSnapshot(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
 	now := w.now()
-	state := buildCharState(p, now)
+	state := buildAutosaveCharState(p, now)
 	w.saveCharStateAsync(p)
 	write := awaitCriticalWrite(t, backend.entered)
 	if write.character == nil || write.character.uid != p.Char.UID || !reflect.DeepEqual(write.character.state, state) ||
@@ -580,5 +582,20 @@ func TestAutosaveRetryDelayIsBounded(t *testing.T) {
 		if got := autoSaveRetryDelay(rejections); got != want {
 			t.Fatalf("delay(%d) = %s, want %s", rejections, got, want)
 		}
+	}
+}
+
+// A lost lease never returns. The session must not keep playing without saves.
+func TestCriticalAutosaveLostLeaseClosesTheSession(t *testing.T) {
+	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
+	release()
+	backend.failure = errors.Join(store.ErrAccountLeaseFenced, criticalCertifiedRejection(t))
+	runCriticalAutosaveSlice(w, p, w.now())
+	awaitCriticalWrite(t, backend.entered)
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	if !p.Session.IsClosed() || w.shuttingDown || p.PersistencePoisoned || w.criticalPlayerReserved(p) || fallback.saves != 0 {
+		t.Fatalf("closed=%t maintenance=%t poisoned=%t reserved=%t saves=%d", p.Session.IsClosed(), w.shuttingDown,
+			p.PersistencePoisoned, w.criticalPlayerReserved(p), fallback.saves)
 	}
 }

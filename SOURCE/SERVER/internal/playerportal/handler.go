@@ -494,9 +494,6 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		}
 		registry = emailRegistration{Backend: h.cfg.Backend, registrar: registrar, email: email}
 	}
-	if !h.durableLimit(w, r, "registration", c.Username) {
-		return
-	}
 	// At most one registration may occupy the two shared password-work slots;
 	// registration never consumes the login endpoint's global hash quota.
 	select {
@@ -520,6 +517,11 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		} else {
 			failure(w, 503, "Human verification unavailable; please try again later")
 		}
+		return
+	}
+	// The durable quota has a global limit. Only verified requests use it.
+	// Otherwise a stranger could stop all registrations without a challenge.
+	if !h.durableLimit(w, r, "registration", c.Username) {
 		return
 	}
 	select {

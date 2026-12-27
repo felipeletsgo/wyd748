@@ -94,6 +94,7 @@ func TestPoisonDeadlineFormatsThroughPostgresExpiry(t *testing.T) {
 			if target.SpecialCoins["fame"] != 7 {
 				t.Fatal("loading the affect lost its character's sidecar balance")
 			}
+			start = start.Add(time.Second) // the time offline does not spend the poison
 			queue := newCriticalTestQueue(t, pg, 1, 2)
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
 			initialHP := playerCurHP(target.Char)

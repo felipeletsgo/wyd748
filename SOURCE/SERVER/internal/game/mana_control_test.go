@@ -174,34 +174,36 @@ func TestManaControlCombatPaths(t *testing.T) {
 			w.onSkillAttack(attacker, skillCastRequest{Skill: index, TargetID: target.ID})
 		}
 	}
+	const pve = uint32(manaControlPercent)
+	pvp := uint32(pvpManaControlPercent)
 	for _, tc := range []struct {
-		name string
-		hits uint32
-		hit  func(*World, *Player, *Player, *Mob)
+		name        string
+		hits, share uint32
+		hit         func(*World, *Player, *Player, *Mob)
 	}{
-		{"physical PvP", 1, func(w *World, a, p *Player, _ *Mob) {
+		{"physical PvP", 1, pvp, func(w *World, a, p *Player, _ *Mob) {
 			w.onAttack(a.Session, physicalAttackPacket(1000, p.ID, p.X, p.Y))
 		}},
-		{"Iron Spear secondary PvP", 1, func(w *World, a, p *Player, m *Mob) {
+		{"Iron Spear secondary PvP", 1, pvp, func(w *World, a, p *Player, m *Mob) {
 			w.onAttack(a.Session, physicalAttackTwoPacket(1000, m.ID, m.X, m.Y, p.ID))
 		}},
-		{"magic PvP", 1, skillCast(24, 1)},
-		{"multi-hit PvP", 3, skillCast(95, 3)},
-		{"mob physical", 1, func(w *World, _ *Player, p *Player, m *Mob) {
+		{"magic PvP", 1, pvp, skillCast(24, 1)},
+		{"multi-hit PvP", 3, pvp, skillCast(95, 3)},
+		{"mob physical", 1, pve, func(w *World, _ *Player, p *Player, m *Mob) {
 			w.mobAttackPlayer(m, p, w.now())
 		}},
-		{"boss magic", 1, func(w *World, _ *Player, p *Player, m *Mob) {
+		{"boss magic", 1, pve, func(w *World, _ *Player, p *Player, m *Mob) {
 			w.skills = map[int]model.SkillDef{24: {Index: 24, InstanceType: 2, InstanceValue: 100}}
 			w.bossCastSkill(&BossRuntime{Profile: &BossProfile{ID: "mana-test"}}, m,
 				BossActionDef{SkillID: 24, CastRange: 6}, BossEvent{SourceID: p.ID})
 		}},
-		{"summon PvP", 1, func(w *World, a, p *Player, m *Mob) {
+		{"summon PvP", 1, pvp, func(w *World, a, p *Player, m *Mob) {
 			m.SummonerID, m.SummonRange = a.ID, 2
 			w.summons[m.ID] = m
 			a.CombatTargetID = p.ID
 			w.tickSummonCombat(w.now())
 		}},
-		{"poison", 1, func(w *World, _ *Player, p *Player, _ *Mob) {
+		{"poison", 1, pve, func(w *World, _ *Player, p *Player, _ *Mob) {
 			p.Char.Affects[1] = model.Affect{Type: 20, Value: 100, ExpiresAt: w.now().Add(time.Minute)}
 			w.tickPlayerAffects(w.now())
 		}},
@@ -215,7 +217,7 @@ func TestManaControlCombatPaths(t *testing.T) {
 				t.Fatalf("invalid baseline: HP damage=%d MP spent=%d", damage, beforeMP-playerCurMP(p.Char))
 			}
 			// Identical deterministic hits; round independently for each hit.
-			absorbed := (damage / tc.hits * 90 / 100) * tc.hits
+			absorbed := (damage / tc.hits * tc.share / 100) * tc.hits
 			for _, available := range []uint32{beforeMP, absorbed / 2, 0} {
 				w, attacker, target, mob := manaControlCombatFixture(t, true)
 				setPlayerCurMP(target.Char, available)

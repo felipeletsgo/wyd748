@@ -172,6 +172,8 @@ func TestLoadVolatilesRejectsAmbiguousOrInvalidBuffs(t *testing.T) {
 		`{"default":{"action":"generic"},"rules":{"1":{"action":"buff","affectType":2,"durationUnits":10,"affects":[{"skillId":43,"durationUnits":10}]}}}`,
 		`{"default":{"action":"generic"},"rules":{"1":{"action":"buff","affects":[{"skillId":999,"durationUnits":10}]}}}`,
 		`{"default":{"action":"generic"},"rules":{"1":{"action":"buff","affects":[{"type":2,"skillId":43,"durationUnits":10}]}}}`,
+		`{"default":{"action":"generic"},"rules":{"1":{"action":"generic","calendarExpiry":true}}}`,
+		`{"default":{"action":"generic"},"rules":{"1":{"action":"buff","affectType":2,"durationUnits":10,"accumulate":true,"maxDurationUnits":20,"calendarExpiry":true}}}`,
 	}
 	for _, body := range bodies {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
@@ -656,5 +658,45 @@ func TestVolatileInstancesReferenceExistingHostileNPCs(t *testing.T) {
 	}
 	for itemID, rule := range volatiles.Items {
 		check(fmt.Sprintf("item %d", itemID), rule)
+	}
+}
+
+// Buffs sold by the week keep their end date offline. Every shorter buff spends
+// its time only in play.
+func TestShippedWeekLongBuffsKeepTheirEndDate(t *testing.T) {
+	content, err := LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := LoadVolatilesWithInstances("../../data/content/volatiles.json",
+		"../../data/content/instances.json", "../../data/spawns/instances", content.Items, content.Skills)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const week = 7 * 24 * 60 * 60 / 8
+	count := 0
+	check := func(where string, rule model.VolatileRule) {
+		if rule.Action != "buff" {
+			return
+		}
+		longest := rule.DurationUnits
+		for _, affect := range rule.Affects {
+			longest = max(longest, affect.DurationUnits)
+		}
+		if rule.CalendarExpiry != (longest >= week) {
+			t.Errorf("%s lasts %d units with calendarExpiry=%v", where, longest, rule.CalendarExpiry)
+		}
+		if rule.CalendarExpiry {
+			count++
+		}
+	}
+	for code, rule := range catalog.Rules {
+		check(fmt.Sprintf("rule %d", code), rule)
+	}
+	for item, rule := range catalog.Items {
+		check(fmt.Sprintf("item %d", item), rule)
+	}
+	if count != 10 {
+		t.Fatalf("%d calendar buffs, want 10", count)
 	}
 }

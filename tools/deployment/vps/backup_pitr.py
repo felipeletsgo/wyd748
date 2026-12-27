@@ -280,9 +280,11 @@ def expire(args):
     store = args.directory / active
     remote = clusters(args.drive)
     listed = {file for file, _ in remote.get(active, [])}
+    # After a long stop, this host can hold files that no recovery inside the remote window can use.
+    unused = set(outside(os.listdir(store), args.days))
     # Google Drive can show a new file late. Ignore the last hour.
     lost = [file for file in stored(os.listdir(store))
-            if file not in listed and (store / file).stat().st_mtime < time.time() - 3600]
+            if file not in listed and file not in unused and (store / file).stat().st_mtime < time.time() - 3600]
     for file in sorted(lost):
         args.drive.upload(store / file, f"{active}.{file}", digest_of(file), "wal")
     if lost:
@@ -309,8 +311,9 @@ def daily(args):
     with exclusive(args.directory, ".base.lock", wait=False):
         if (args.status / "pitr-base.json").exists():
             try:
-                with exclusive(args.directory):
-                    expire(args)
+                # Do not hold the lock of the shipment here. Google Drive can be slow, and each new
+                # segment must leave this host. A shipment never uses the files that this step removes.
+                expire(args)
             except FAILURES as error:
                 problem = error  # A new base is more important. Report this failure at the end.
         # Another shipment of WAL can continue during the base backup.

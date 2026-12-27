@@ -258,3 +258,27 @@ func TestGuildMark41CleanupWithDelayedExport(t *testing.T) {
 		t.Fatal("dissolved file")
 	}
 }
+
+// A request that will be refused must not wait for the lock of the marks.
+func TestGuildMarkDeleteChecksLeadershipBeforeTheLock(t *testing.T) {
+	h, b := testHandler(t)
+	cookie, auth := guildMarkTestSession(t, h, b, t.TempDir())
+	g := b.guildSnapshot.Guilds[0]
+	for i := range b.guildSnapshot.Guilds[0].Members {
+		b.guildSnapshot.Guilds[0].Members[i].Rank = 0
+	}
+	h.markMu.Lock()
+	defer h.markMu.Unlock()
+	done := make(chan int, 1)
+	go func() {
+		done <- request(h, "POST", "/api/player/v1/guild/mark/delete", fmt.Sprintf(`{"target":%q}`, markTarget(g)), cookie, auth.CSRF).Code
+	}()
+	select {
+	case code := <-done:
+		if code != 403 {
+			t.Fatalf("got %d, want 403", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refusal waited for the lock")
+	}
+}

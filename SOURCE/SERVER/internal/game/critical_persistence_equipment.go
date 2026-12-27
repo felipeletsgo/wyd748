@@ -37,7 +37,7 @@ func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint
 		item     *model.Item
 	}{{st, sp, plannedSrc}, {dt, dp, plannedDst}} {
 		if target.typ != placeEquip {
-			pauseUnequippedFairy(target.item, now)
+			pauseFairy(target.item, now)
 		}
 		if target.typ == placeEquip {
 			activated, err := w.activateTimedItem(target.item, target.pos, now)

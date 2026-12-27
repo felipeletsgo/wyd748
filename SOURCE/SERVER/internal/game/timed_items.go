@@ -73,10 +73,12 @@ func (w *World) activateTimedItem(item *model.Item, slot byte, now time.Time) (b
 			return false, errors.New("invalid timed item metadata")
 		}
 		if isFairyIndex(item.Index) && item.PausedUnix != 0 {
-			if item.PausedUnix < item.ActivatedUnix || item.PausedUnix >= item.ExpiresUnix || now.Unix() < item.PausedUnix {
+			if item.PausedUnix < item.ActivatedUnix || item.PausedUnix >= item.ExpiresUnix {
 				return false, errors.New("invalid paused fairy metadata")
 			}
-			item.ExpiresUnix += now.Unix() - item.PausedUnix
+			// Every logout pauses the equipped fairy, so a clock that steps back
+			// must not refuse the character. It only adds no offline time.
+			item.ExpiresUnix += max(now.Unix()-item.PausedUnix, 0)
 			item.PausedUnix = 0
 			return true, nil
 		}
@@ -104,15 +106,19 @@ func (w *World) activateTimedItem(item *model.Item, slot byte, now time.Time) (b
 	return true, nil
 }
 
-// Fairies spend lifetime only while equipped. This server-only timestamp
+// Fairies spend lifetime only while equipped in play. This server-only timestamp
 // follows the UID through inventory, Cargo, trade and relogin; premium mounts
 // and costumes retain their absolute-deadline contract.
-func pauseUnequippedFairy(item *model.Item, now time.Time) bool {
-	if item == nil || !isFairyIndex(item.Index) || item.PausedUnix != 0 ||
-		item.ActivatedUnix <= 0 || item.ExpiresUnix <= now.Unix() || now.Unix() < item.ActivatedUnix {
+func pauseFairy(item *model.Item, now time.Time) bool {
+	if item == nil || !isFairyIndex(item.Index) || item.PausedUnix != 0 || item.ActivatedUnix <= 0 {
 		return false
 	}
-	item.PausedUnix = now.Unix()
+	// An autosave rounds now down, possibly to before a first activation.
+	paused := max(now.Unix(), item.ActivatedUnix)
+	if item.ExpiresUnix <= paused {
+		return false
+	}
+	item.PausedUnix = paused
 	return true
 }
 
@@ -262,14 +268,17 @@ func (w *World) planTimedEquipmentForEnter(p *Player, now time.Time) (bool, erro
 		for slot := range ch.Equip {
 			changed = w.clearTimedItemRefinement(&ch.Equip[slot]) || changed
 		}
+		if ch != p.Char {
+			changed = pauseOfflineLifetimes(ch, now) || changed
+		}
 		for slot := range ch.Inv {
 			changed = w.clearTimedItemRefinement(&ch.Inv[slot]) || changed
-			changed = pauseUnequippedFairy(&ch.Inv[slot], now) || changed
+			changed = pauseFairy(&ch.Inv[slot], now) || changed
 		}
 	}
 	for slot := range p.Account.Cargo {
 		changed = w.clearTimedItemRefinement(&p.Account.Cargo[slot]) || changed
-		changed = pauseUnequippedFairy(&p.Account.Cargo[slot], now) || changed
+		changed = pauseFairy(&p.Account.Cargo[slot], now) || changed
 	}
 	// Costumes equipped in slot 13 by older builds move to the costume slot
 	// before activation, persisted with the same entry write.

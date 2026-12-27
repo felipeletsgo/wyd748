@@ -1,6 +1,8 @@
 #pragma once
 #include <cstring>
 
+#include "SceneCountdown.h"
+
 namespace skill_cast {
 constexpr unsigned short DecisionOpcode = 0x7F50;
 constexpr unsigned short RequestV1 = 0xC501;
@@ -41,7 +43,7 @@ struct Pending {
 
     bool Active(unsigned now, unsigned long long connection) const
     {
-        return target && generation == connection && now - started < 3000u;
+        return target && generation == connection && scene_countdown::Elapsed(now, started) < 3000u;
     }
 
     // Return the skill only for a fresh, accepted decision. A matching

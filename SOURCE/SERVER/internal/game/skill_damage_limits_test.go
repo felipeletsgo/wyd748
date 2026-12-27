@@ -45,7 +45,7 @@ func TestAcceptedMagicScoreDoesNotOverflow(t *testing.T) {
 				if got := skillFinalDamageWithRNG(base, defense, 0, rng); got != cap {
 					t.Errorf("PvE damage = %d (base %d), want %d", got, base, cap)
 				}
-				if got := skillPvPFinalDamageForTargetWithRNG(base, cap, 0, 1, rng); got != cap {
+				if got := skillFinalDamageWithRNG(base, cap, 0, rng); got != cap {
 					t.Errorf("PvP damage = %d (base %d), want %d", got, base, cap)
 				}
 			}
@@ -66,8 +66,8 @@ func TestSkillBaseRetainsDefenseHeadroom(t *testing.T) {
 	base := w.baseSkillDamage(ch, skill)
 	const defense = 1_000_000_000
 	wantBase := (int64(model.MaxScoreValue) + 3) * 5 / 4
-	want := (wantBase - defense*3/2) * 90 / 100
-	if got := skillPvPFinalDamageForTargetWithRNG(base, defense, 0, 1, func(int) int { return 0 }); int64(got) != want {
+	want := (wantBase - defense/2) * 90 / 100
+	if got := skillFinalDamageWithRNG(base, defense, 0, func(int) int { return 0 }); int64(got) != want {
 		t.Fatalf("PvP damage = %d (base %d), want %d", got, base, want)
 	}
 }

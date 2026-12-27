@@ -172,6 +172,7 @@
     <ClInclude Include="internal\wire\ItemSoldContract.h" />
     <ClInclude Include="internal\wire\PlayerChallengeContract.h" />
     <ClInclude Include="internal\application\CCModePolicy.h" />
+    <ClInclude Include="internal\application\PotionDelayPolicy.h" />
     <ClInclude Include="internal\application\DamageNumberPolicy.h" />
     <ClInclude Include="internal\application\FieldInteractionPolicy.h" />
     <ClInclude Include="internal\application\NativeVolatileRoutes.h" />

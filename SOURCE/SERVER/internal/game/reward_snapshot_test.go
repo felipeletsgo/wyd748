@@ -49,6 +49,9 @@ func TestSnapshotWorkerEffectCounts(t *testing.T) {
 			t.Fatalf("count %d, slice %d/%d", n, len(state.Affects), cap(state.Affects))
 		}
 		want := &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"token": 9}}
+		if n > 0 {
+			want.SavedUnixNano = now.UnixNano()
+		}
 		for i := range n {
 			want.Affects = append(want.Affects, model.PersistedAffect{Type: byte(i + 1), ExpiresUnix: now.Unix() + int64(i+1), ExpiresNanos: 123456789, FinalTickAtExpiry: true, NextTickUnix: now.Unix() + 1, NextTickNanos: 123456789})
 		}

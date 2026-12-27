@@ -123,7 +123,7 @@ func (w *World) prepareAccountSave(account *model.Account) (func() error, error)
 	if err := w.syncPersistenceAllowed("account"); err != nil {
 		return nil, err
 	}
-	snapshot := accountPersistenceSnapshot(account)
+	snapshot := w.durableAccount(account)
 	w.stampDirectEconomy(snapshot, "", economy(model.EconomyReasonSession, "account save"))
 	return func() error { return w.store.SaveAccount(snapshot) }, nil
 }
@@ -144,6 +144,7 @@ func (w *World) saveAccountAsync(account *model.Account) error {
 		return err
 	}
 	snapshot := accountPersistenceSnapshot(account)
+	pauseDurableLifetimes([]*model.Account{snapshot}, w.now().Truncate(autosavePauseStep))
 	if as, ok := w.store.(asyncSaveStore); ok {
 		return as.SaveAccountAsync(snapshot)
 	}
@@ -176,6 +177,7 @@ type Player struct {
 	// Consecutive certified autosave rejections and the next eligible slice.
 	autoSaveRejections uint8
 	autoSaveRetryAt    time.Time
+	sysQuitSavedAt     time.Time // last write that the client requested
 	// persistenceRetryAt delays timer-driven writes after a certified rejection.
 	persistenceRetryAt time.Time
 	// Keep the visible expiry separate from a reserved account snapshot.
@@ -236,7 +238,7 @@ type Player struct {
 	pendingComposition  bool
 	pendingGamble       bool
 	DeadAt              time.Time
-	LastPotion          time.Time
+	PotionReadyAt       time.Time
 	LastPremiumFirework time.Time
 	SkillReady          map[int]time.Time
 	NextRegen           time.Time

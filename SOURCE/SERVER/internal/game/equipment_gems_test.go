@@ -11,6 +11,12 @@ import (
 
 func TestPvPCatalogEquipmentSwapAppliesRefinementAndAncientBonuses(t *testing.T) {
 	fixture := newPvPCatalogFixture(t)
+	// The class balance can reduce a hit below the absorption under test.
+	balance := pvpDamagePercent
+	t.Cleanup(func() { pvpDamagePercent = balance })
+	for class := range pvpDamagePercent {
+		pvpDamagePercent[class] = [pvpDamageKinds]int64{100, 100, 100}
+	}
 	for _, gear := range []struct {
 		name                         string
 		class, skillID               int

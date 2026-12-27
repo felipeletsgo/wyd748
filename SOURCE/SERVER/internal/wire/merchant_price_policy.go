@@ -12,9 +12,11 @@ const (
 
 	MerchantPricePolicyStandard       byte = 0
 	MerchantPricePolicyHellGateDionys byte = 1
-	MerchantPricePolicyMax            byte = MerchantPricePolicyHellGateDionys
-	MerchantPricePolicyMaxTaxRate     byte = 100
-	MerchantPricePolicyMinMerchantID       = 1000
+	// The price words of the shop list hold honor. Sales to the merchant pay gold.
+	MerchantPricePolicyHonor         byte = 2
+	MerchantPricePolicyMax           byte = MerchantPricePolicyHonor
+	MerchantPricePolicyMaxTaxRate    byte = 100
+	MerchantPricePolicyMinMerchantID      = 1000
 )
 
 type MerchantPricePolicyState struct {

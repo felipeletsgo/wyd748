@@ -46,7 +46,7 @@ func TestPvPCancellationBlocksCatalogPotionsUntilExpiry(t *testing.T) {
 			clock.Advance(8*time.Second - time.Millisecond)
 			use()
 			if huntress.Char.Inv[0].Index != itemID || playerCurHP(huntress.Char) != 500 ||
-				playerCurMP(huntress.Char) != 500 || !huntress.LastPotion.IsZero() {
+				playerCurMP(huntress.Char) != 500 || !huntress.PotionReadyAt.IsZero() {
 				t.Fatal("blocked potion changed inventory, resources or cooldown")
 			}
 			clock.Advance(time.Millisecond)
@@ -57,7 +57,7 @@ func TestPvPCancellationBlocksCatalogPotionsUntilExpiry(t *testing.T) {
 				wantHP, wantMP = 500, 550
 			}
 			if huntress.Char.Inv[0].Index != 0 || playerCurHP(huntress.Char) != wantHP ||
-				playerCurMP(huntress.Char) != wantMP || huntress.LastPotion.IsZero() {
+				playerCurMP(huntress.Char) != wantMP || huntress.PotionReadyAt.IsZero() {
 				t.Fatalf("potion after expiry: slot=%d HP=%d MP=%d", huntress.Char.Inv[0].Index,
 					playerCurHP(huntress.Char), playerCurMP(huntress.Char))
 			}

@@ -120,7 +120,7 @@ func TestTwoChannelsWithBlockedSealGift(t *testing.T) {
 		p.Char.Affects[slot] = model.Affect{Type: byte(slot + 1), ExpiresAt: now.Add(time.Hour + time.Duration(slot)), FinalTickAtExpiry: true, NextTick: now.Add(time.Second + time.Duration(slot))}
 	}
 	p.SpecialCoins = map[string]uint32{"token": 29}
-	want := buildCharState(p, now)
+	want := buildAutosaveCharState(p, now)
 	if err = two.queueAccountAutoSave(p, now); err != nil {
 		t.Fatal(err)
 	}

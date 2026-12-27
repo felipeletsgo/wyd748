@@ -637,6 +637,8 @@ _WG_Killer_Player	player
 _WG_Killed_By	!You were killed by %s %q.
 _WG_Honor_Sender	Honor
 _WG_Honor_Letter	!You received 1 honor.
+_WG_Honor_Balance	Your honor: %d
+_WG_Not_Enough_Honor	You need %d honor. You have %d.
 
 # Channel transfer
 _WG_Channel_Transfer_Destination	Use srv 1 or srv 2 to select another available channel.

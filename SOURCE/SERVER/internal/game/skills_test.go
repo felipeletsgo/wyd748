@@ -162,23 +162,16 @@ func TestPvPWideHitPreservesCalculatedOverkill(t *testing.T) {
 func TestOffensiveSkillPvPAccuracyReducesParryFor22(t *testing.T) {
 	attacker := &model.Char{Score: testScore(model.Score{})}
 	defender := &model.Char{Score: testScore(model.Score{Dex: 2_000})}
-	if got := playerVersusPlayerAccuracy(attacker, defender); got != 60 {
-		t.Fatalf("accuracy base=%d, quer 60", got)
+	if got := playerVersusPlayerAccuracy(attacker, defender); got != 35 {
+		t.Fatalf("accuracy base=%d, quer 35", got)
 	}
 	for _, skillIndex := range []int{22} {
-		if got := offensiveSkillPvPAccuracy(attacker, defender, skillIndex); got != 88 {
-			t.Fatalf("skill %d accuracy=%d, quer 88", skillIndex, got)
+		if got := offensiveSkillPvPAccuracy(attacker, defender, skillIndex); got != 80 {
+			t.Fatalf("skill %d accuracy=%d, quer 80", skillIndex, got)
 		}
 	}
-	if got := offensiveSkillPvPAccuracy(attacker, defender, 78); got != 60 {
-		t.Fatalf("skill comum accuracy=%d, quer 60", got)
-	}
-}
-
-func TestSkillPvPUsesDoubleDefense(t *testing.T) {
-	zero := func(int) int { return 0 }
-	if got := skillPvPFinalDamageWithRNG(1_000, 100, 0, zero); got != 810 {
-		t.Fatalf("skill PvP comum=%d, quer 810", got)
+	if got := offensiveSkillPvPAccuracy(attacker, defender, 78); got != 35 {
+		t.Fatalf("skill comum accuracy=%d, quer 35", got)
 	}
 }
 

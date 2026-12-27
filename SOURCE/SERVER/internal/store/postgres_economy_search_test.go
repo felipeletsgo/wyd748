@@ -85,3 +85,24 @@ func TestListEconomyEventsFollowsASplit(t *testing.T) {
 		}
 	}
 }
+
+// All events of one write have the same time. A range must keep each of them.
+func TestListEconomyEventsKeepsEventsWithOneTime(t *testing.T) {
+	st, ctx := economyStore(t)
+	owner, peer := economyAccounts(t, st)
+	item := owner.Chars[0].Inv[0]
+	owner.Chars[0].Inv[0], peer.Chars[0].Inv[1] = model.Item{}, item
+	economyContext(model.EconomyReasonTrade, "player trade", owner, peer)
+	if err := st.SaveCriticalAccounts(owner, peer); err != nil {
+		t.Fatal(err)
+	}
+	var total, tied int
+	if err := st.pool.QueryRow(ctx, `SELECT count(*), count(*) - count(DISTINCT created_at) FROM game_events`).Scan(&total, &tied); err != nil || tied == 0 {
+		t.Fatalf("the fixture needs events with one time: tied=%d err=%v", tied, err)
+	}
+	now := time.Now()
+	page, err := st.ListEconomyEvents(ctx, control.EconomyQuery{From: now.Add(-time.Hour), To: now.Add(time.Hour), Limit: 100})
+	if err != nil || len(page.Entries) != total {
+		t.Fatalf("the range has %d of %d events: %v", len(page.Entries), total, err)
+	}
+}

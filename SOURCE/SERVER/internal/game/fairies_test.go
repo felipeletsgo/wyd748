@@ -147,6 +147,8 @@ func TestFairyFlashUsesEquippedFairyAndCommitsBothSlots(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalCargoFixture(t)
+			w.clock = newFakeClock(w.now())
+			queue.now = w.now
 			if tc.storeReject {
 				backend.failure = criticalCertifiedRejection(t)
 			}
@@ -178,7 +180,9 @@ func TestFairyFlashUsesEquippedFairyAndCommitsBothSlots(t *testing.T) {
 			wantFairy.Index = tc.want
 			consumeOne(&wantFlash)
 			proposed := write.accounts[0].Chars[p.CharSlot]
-			if proposed.Equip[fairySlot] != wantFairy || proposed.Inv[0] != wantFlash {
+			durableFairy := wantFairy
+			durableFairy.PausedUnix = w.now().Unix()
+			if proposed.Equip[fairySlot] != durableFairy || proposed.Inv[0] != wantFlash {
 				t.Fatalf("unexpected durable upgrade: fairy=%+v flash=%+v", proposed.Equip[fairySlot], proposed.Inv[0])
 			}
 			w.onUseItem(p.Session, packet)

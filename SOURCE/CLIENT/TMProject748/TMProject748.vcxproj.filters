@@ -1436,6 +1436,9 @@
     <ClInclude Include="internal\application\CCModePolicy.h">
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
+    <ClInclude Include="internal\application\PotionDelayPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
     <ClInclude Include="internal\application\DamageNumberPolicy.h">
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>

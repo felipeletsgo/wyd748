@@ -102,6 +102,7 @@ func TestOfficialCrystalCommitsWeaponAndAffectTogetherPostgres(t *testing.T) {
 	if !returning.InWorld {
 		t.Fatal("fresh entry failed")
 	}
+	wantExpiry = wantExpiry.Add(32 * time.Second) // the time offline does not spend the buff
 	affect := activePlayerAffectAt(returning.Char, 9, fresh.now())
 	if affect == nil || affect.Level != 200 || !affect.ExpiresAt.Equal(wantExpiry) ||
 		activePlayerAffectAt(returning.Char, 23, fresh.now()) != nil || returning.SpecialCoins[fameCounter] != 9 {

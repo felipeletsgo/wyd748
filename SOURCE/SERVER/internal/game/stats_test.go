@@ -274,3 +274,23 @@ func TestDexterityFollows759Score(t *testing.T) {
 		t.Fatalf("DEX 100000 added %d physical attack, want %d", got, want)
 	}
 }
+
+// A Foema gains 1 MP for each INT point. The other classes gain 2.
+func TestManaFromIntForEachClass(t *testing.T) {
+	for class, want := range [4]uint32{200, 100, 200, 200} {
+		maxMP := func(points uint32) uint32 {
+			stats := baseClassStats[class]
+			ch := model.Char{Class: byte(class), Score: &model.Score{
+				Version: model.ScoreVersion, Level: 50, NativeBaseStats: true,
+				MaxHP: uint32(baseClassHPMP[class][0]), MaxMP: uint32(baseClassHPMP[class][1]),
+				Str: uint32(stats[0]), Int: uint32(stats[1]) + points,
+				Dex: uint32(stats[2]), Con: uint32(stats[3]),
+			}}
+			(&World{}).recalcPlayer(&ch)
+			return playerMaxMP(&ch)
+		}
+		if got := maxMP(100) - maxMP(0); got != want {
+			t.Errorf("class %d: 100 INT gives %d MP, want %d", class, got, want)
+		}
+	}
+}

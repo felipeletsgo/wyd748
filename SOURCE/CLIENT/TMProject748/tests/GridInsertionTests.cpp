@@ -3,6 +3,7 @@
 #include "../internal/ui/NativeSaleQuote.h"
 #include "../internal/ui/HuntressMerchantQuote.h"
 #include "../internal/ui/ServerSaleQuote.h"
+#include "../internal/wire/MerchantPricePolicyPacket.h"
 #include "../internal/wire/QuotedSalePacket.h"
 #include "../internal/wire/CapsuleInfoContract.h"
 #include "../internal/core/NativeSalePrice.h"
@@ -115,11 +116,26 @@ int RunGridInsertionTests(int& checks)
     check(ReadGridSource("SGridTooltip.cpp").find("WYD748_MerchantSalePrice(") != std::string::npos &&
         source.find("server_sale_quote::Calculate(") != std::string::npos,
         "merchant tooltip uses server policy instead of the historical native quote");
-    check(source_contract::Before(source, "bound.Policy != merchant_price_policy::PolicyStandard",
+    check(source_contract::Before(source, "bound.Policy == merchant_price_policy::PolicyHellGateDionys",
         "server_sale_quote::Calculate(") && source.find("if (total < 0) return false;") != std::string::npos,
         "craft-only merchant policies cannot display or send a sale quote");
     check(itemSource.find("m_GCObj.n3DObjIndex = grid_item_presentation::IconMesh(") != std::string::npos,
         "production grid constructor applies the cape mesh mapping before item scaling");
+    {
+        merchant_price_policy::Packet honor{};
+        honor.Header.Size = sizeof(honor);
+        honor.Header.Type = merchant_price_policy::Opcode;
+        honor.Header.ID = merchant_price_policy::FieldSceneID;
+        honor.ContractVersion = merchant_price_policy::Version;
+        honor.MerchantID = 1500;
+        honor.Policy = merchant_price_policy::PolicyHonor;
+        merchant_price_policy::ClientRegistry registry;
+        check(registry.Apply(&honor, sizeof(honor)) && registry.IsHonor(1500) && !registry.IsHonor(1501) &&
+            !registry.IsDionys(1500), "the honor policy binds only its merchant");
+        honor.Policy = 3;
+        check(!registry.Apply(&honor, sizeof(honor)) && registry.IsHonor(1500),
+            "an unknown merchant policy keeps the bound policy");
+    }
     unsigned int prices[27]{};
     for (int slot = 0; slot < 27; ++slot) {
         prices[slot] = 100000003u + slot;

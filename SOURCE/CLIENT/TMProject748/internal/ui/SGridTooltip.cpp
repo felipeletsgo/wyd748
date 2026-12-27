@@ -65,7 +65,9 @@ void FormatShopPrice(const TMFieldScene& scene, const SGridControlItem& item,
 		return;
 	}
 	const auto* price = merchant_quote::Total(scene.m_shopQuote, slot, scene.m_shopPrices);
-	if (price)
+	if (price && scene.m_merchantPricePolicies.IsHonor(scene.m_sShopTarget))
+		sprintf_s(text, ui_text::RowOr(g_UIString, ui_text::kHonorPrice, "Price: %u Honor"), *price);
+	else if (price)
 		coin_input::FormatGold(text, g_pMessageStringTable[57], *price);
 	else
 		text[0] = '\0';

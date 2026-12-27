@@ -274,18 +274,22 @@ func TestPvPConcentrationPassiveChangesLiveSkillOutcome(t *testing.T) {
 					if !learned {
 						caster.Char.LearnedSkill &^= 1 << (47 - 24)
 					}
-					target.Char.Score.Dex = 4000
 					w.recalcPlayer(target.Char)
-					target.Char.RuntimeScore.Dex = 4000
+					target.Char.RuntimeScore.Dex = 1000
 					before := playerCurHP(target.Char)
-					w.rng = &pvpScriptedRolls{20}
+					// The roll fails without Concentration and passes with its 10%.
+					roll := offensiveSkillPvPAccuracy(caster.Char, target.Char, 24)
+					if learned {
+						roll -= 10
+					}
+					w.rng = &pvpScriptedRolls{roll}
 					if !pvpTestCast(t, w, caster, target, 24) {
 						t.Fatal("Magic Arrow was rejected")
 					}
 					hit := playerCurHP(target.Char) < before
 					if hit != learned {
 						t.Fatalf("hit=%v with Concentration=%v, PvP chance=%d",
-							hit, learned, playerVersusPlayerAccuracy(caster.Char, target.Char))
+							hit, learned, offensiveSkillPvPAccuracy(caster.Char, target.Char, 24))
 					}
 				})
 			}
@@ -452,13 +456,18 @@ func TestPvPDodgeChangesIncomingHitAcrossClasses(t *testing.T) {
 	for attackerClass, attackerName := range pvpTestClasses {
 		t.Run(attackerName, func(t *testing.T) {
 			var damage [2]uint32
+			var roll int
 			for i, dodge := range []bool{false, true} {
 				w, attacker, huntress, _ := fixture.duel(attackerClass, 3)
 				if dodge && !pvpTestCast(t, w, huntress, huntress, 89) {
 					t.Fatal("Huntress Dodge was rejected")
 				}
+				huntress.Char.RuntimeScore.Dex = 1500
 				before := playerCurHP(huntress.Char)
-				w.rng = &pvpScriptedRolls{0, 80}
+				if !dodge {
+					roll = playerVersusPlayerAccuracy(attacker.Char, huntress.Char) - 1
+				}
+				w.rng = &pvpScriptedRolls{0, roll}
 				if !pvpTestSwing(t, w, attacker, huntress) {
 					t.Fatal("physical PvP action was rejected")
 				}
@@ -493,8 +502,10 @@ func TestPvPIronSpearRepeatsDoubleCriticalForSecondaryAcrossClassPairs(t *testin
 					t.Fatalf("expected double critical on both players, got primary=%+v secondary=%+v",
 						primaryHit, secondaryHit)
 				}
-				wantPrimary := w.resolvePlayerPvPDamage(huntress, primary, uint32(primaryHit.Damage), w.now())
-				wantSecondary := w.resolvePlayerPvPDamage(huntress, secondary, uint32(secondaryHit.Damage), w.now())
+				wantPrimary := w.resolvePlayerPvPDamage(huntress, primary,
+					balancePvPDamage(huntress.Char, pvpBasicAttack, directPvPDamage(primaryHit.Damage, 0, -1)), w.now())
+				wantSecondary := w.resolvePlayerPvPDamage(huntress, secondary,
+					balancePvPDamage(huntress.Char, pvpBasicAttack, directPvPDamage(secondaryHit.Damage, 0, -1)), w.now())
 				beforePrimary, beforeSecondary := playerCurHP(primary.Char), playerCurHP(secondary.Char)
 				pvpTestFrame(t, w, huntress, physicalAttackTwoPacket(0, primary.ID,
 					primary.X, primary.Y, secondary.ID))
@@ -861,12 +872,10 @@ func TestPvPRapidHitAppliesAllSixHitsAgainstEveryClass(t *testing.T) {
 			huntress.Char.RuntimeScore.Attack = 1000
 			target.Char.RuntimeScore.Defense = 100
 			target.Char.RuntimeScore.ResistFire = 40
-			// Subtract 100 defense (150 for Foema), then apply the 90% roll
-			// and 110% fire multiplier. The per-hit results are 891 and 841.
-			want := uint32(5346)
-			if targetClass == 1 {
-				want = 5046
-			}
+			// Subtract half of the 100 defense, apply the 90% roll and remove
+			// 25% for a physical skill at level 400. The division by 4 leaves 160
+			// for each hit before the class balance.
+			want := 6 * balancePvPSkillDamage(huntress.Char, skill, 160)
 			before := playerCurHP(target.Char)
 			if !pvpTestCast(t, w, huntress, target, 95) {
 				t.Fatal("Rapid Hit was rejected")
@@ -915,9 +924,10 @@ func TestPvPCriticalAndDoublePhysicalDamageAcrossClassPairs(t *testing.T) {
 				score.AttackRun = score.AttackRun&0x0F | 0xF0
 				score.Critical = 1000
 				target.Char.RuntimeScore.Defense = 200
-				// The critical roll gives 1300 attack. Subtract 100 defense,
-				// apply the 99% roll, then double the resulting 1188 damage.
-				const wantDamage = 2376
+				// The critical roll gives 1300 attack. Subtract the full 200
+				// defense, apply the 99% roll, double 1089, then divide by 4.
+				// The class balance is last.
+				wantDamage := balancePvPDamage(attacker.Char, pvpBasicAttack, 544)
 				before := playerCurHP(target.Char)
 				if !pvpTestSwing(t, w, attacker, target) {
 					t.Fatal("PvP physical packet was rejected")
@@ -1054,18 +1064,13 @@ func TestPvPHolyJudgementSacrificeDamageAcrossVictimClasses(t *testing.T) {
 			name := "without Bless Revival"
 			// Base damage is (10 + 100 + 199 + 200) * 5/4 = 636.
 			// Bless Revival raises the base to 699 (branch finisher) and
-			// the HP contribution from 3000 to 3300. Subtract 200 defense
-			// (300 for Foema), then apply the 90% roll and 110% sacred multiplier.
-			wantDamage := uint32(3401)
-			if targetClass == 1 {
-				wantDamage = 3302
-			}
+			// the HP contribution from 3000 to 3300. Subtract half of the 200
+			// defense, apply the 90% roll and remove 10% for 40 resistance.
+			// The division by 4 and the class balance between players are last.
+			wantDamage := uint32(715)
 			if blessRevival {
 				name = "with Bless Revival"
-				wantDamage = 3760
-				if targetClass == 1 {
-					wantDamage = 3661
-				}
+				wantDamage = 789
 			}
 			t.Run(fmt.Sprintf("%s/%s", targetName, name), func(t *testing.T) {
 				w, caster, target, _ := fixture.duel(1, targetClass)
@@ -1088,6 +1093,7 @@ func TestPvPHolyJudgementSacrificeDamageAcrossVictimClasses(t *testing.T) {
 				if got := playerCurHP(caster.Char); got != 2000 {
 					t.Fatalf("caster HP after sacrifice=%d, want 2000", got)
 				}
+				wantDamage := balancePvPSkillDamage(caster.Char, w.skills[30], wantDamage)
 				if got := beforeTargetHP - playerCurHP(target.Char); got != wantDamage {
 					t.Fatalf("target HP loss=%d, want calculated PvP damage %d", got, wantDamage)
 				}

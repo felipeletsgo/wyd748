@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.214',
-  feedVersion: 48214,
-  publishedAt: '2026-12-26' as string | null,
+  clientVersion: '7.48.215',
+  feedVersion: 48215,
+  publishedAt: '2026-12-27' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48214.zip' },
+  patch: { url: '/patch/patch-48215.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,29 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-27', category: 'Client and server', title: 'Client 7.48.215 — PvP balance, honor shop and buffs', entries: [
+    'Fights between players last longer. The damage uses a new calculation, and each class has its own balance.',
+    'Between players, Mana Control moves 80% of the damage to MP. A Foema now gets 1 maximum MP for each INT point.',
+    'HP and MP potions now have a 500 ms delay, also in C.C mode and with the Q key. The Great Potion has a 2-second delay.',
+    'The Master of Honor is now in Armia, near Kibita. He sells for the honor that a ghost shop gives: 1 point for each 10 minutes.',
+    'Buffs, food, experience boxes and equipped fairies no longer lose time while you are offline. Items of 7, 15 and 30 days keep their end date.',
+    'You cannot attack a member of your guild or of your allied guild while both of you show the guild. Area skills follow this rule too.',
+    'Instance monsters are now level 399.',
+    'Lainy now sells the grade C armor of the Huntress.',
+    'Repliction, Oriharucon powder and the hatch accelerator can now be traded. No Repliction has a resale value.',
+    'Items that cannot be traded can no longer be dropped on the ground.',
+  ], titlePT: 'Cliente 7.48.215 — equilíbrio do PvP, loja de honra e buffs', entriesPT: [
+    'As lutas entre jogadores duram mais. O dano usa um cálculo novo e cada classe tem seu próprio equilíbrio.',
+    'Entre jogadores, o Controle de Mana passa 80% do dano para o MP. A Foema agora ganha 1 de MP máximo por ponto de INT.',
+    'As poções de HP e MP agora têm intervalo de 500 ms, também no modo C.C e na tecla Q. A Great Potion tem intervalo de 2 segundos.',
+    'O Mestre de Honra agora fica em Armia, perto da Kibita. Ele vende pela honra que a loja fantasma dá: 1 ponto a cada 10 minutos.',
+    'Buffs, comidas, baús de experiência e fadas equipadas não perdem mais tempo com você offline. Itens de 7, 15 e 30 dias mantêm a data de término.',
+    'Não dá para atacar um membro da sua guild ou da guild aliada enquanto os dois mostram a guild. As magias em área também seguem essa regra.',
+    'Os monstros das instâncias agora são de nível 399.',
+    'A Lainy agora vende o set de classe C da Huntress.',
+    'As Classes, a Poeira de Oriharucon e o Acelerador de Nascimento agora podem ser trocados. Nenhuma Classe tem valor de revenda.',
+    'Itens que não podem ser trocados não podem mais ser jogados no chão.',
+  ] },
   { date: '2026-12-26', category: 'Client and server', title: 'Client 7.48.214 — Repliction D resale', entries: [
     'Repliction D no longer has a resale value at NPCs.',
   ], titlePT: 'Cliente 7.48.214 — venda da Classe D', entriesPT: [

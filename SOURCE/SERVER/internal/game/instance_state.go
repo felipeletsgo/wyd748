@@ -364,7 +364,7 @@ func (w *World) saveAccountsAndInstanceState(accounts ...*model.Account) error {
 	if ok {
 		snapshot = w.persistedChannelInstances(snapshot)
 		if err := store.SaveGameStateWithInstanceState(nil, snapshot,
-			accountPersistenceSnapshots(accounts...)...); err != nil {
+			w.durableAccounts(accounts...)...); err != nil {
 			return err
 		}
 		w.committedChannelInstances(snapshot)

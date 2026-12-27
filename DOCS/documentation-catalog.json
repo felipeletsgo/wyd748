@@ -15,6 +15,7 @@
     { "topic": "client-resource-compatibility", "path": "client/resource-compatibility-matrix.md" },
     { "topic": "client-source-organization", "path": "client/tmproject-source-organization-plan.md" },
     { "topic": "combat-control", "path": "client/combat-control.md" },
+    { "topic": "combat-penalties", "path": "server/combat-penalty-plan.md" },
     { "topic": "cube-admission-and-questions", "path": "protocol/instance-question.md" },
     { "topic": "data-consistency", "path": "protocol/data-consistency.md" },
     { "topic": "drop-options", "path": "server/drop-item-bonus.md" },

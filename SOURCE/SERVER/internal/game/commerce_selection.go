@@ -83,6 +83,11 @@ func (w *World) buildShopQuote(p *Player, m *Mob, items []model.Item, kind uint3
 			binary.LittleEndian.PutUint32(packet[244+i*4:], q.prices[i])
 			continue
 		}
+		if w.isHonorShop(m) {
+			q.prices[i] = w.npcRoles.HonorShop.Prices[it.Index]
+			binary.LittleEndian.PutUint32(packet[244+i*4:], q.prices[i])
+			continue
+		}
 		if _, ok := w.items[it.Index]; ok && it.Index != 0 && kind != wire.ShopPremium && m.Def.Score.Merchant != skillMasterMerchant {
 			price, _, _, _ := w.cityPriceForNPC(m, w.merchantPurchasePrice(p.Char, it))
 			q.prices[i] = uint32(min(price, uint64(0xffffffff)))

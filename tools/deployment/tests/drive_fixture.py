@@ -86,7 +86,7 @@ class GoogleDrive:
                         return self.refuse(*action)
                     self.respond(address.path, query, body, action)
 
-            do_GET = do_POST = do_PUT = do_PATCH = handle_request
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_request
 
             def respond(self, path, query, body, action):
                 if action == "drop":
@@ -156,6 +156,9 @@ class GoogleDrive:
                 return known
 
             def one(self, entry, query, body, action):
+                if self.command == "DELETE":
+                    del google.files[entry["id"]]
+                    return self.reply(204)
                 if self.command == "PATCH":
                     entry.update(json.loads(body))
                 if query.get("alt") != "media":

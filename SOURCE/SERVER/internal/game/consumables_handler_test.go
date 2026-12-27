@@ -500,9 +500,9 @@ func TestOnUseItemRestoreGoldTeleportAndPositionActions(t *testing.T) {
 		w, p, _ := useItemWorld(model.VolatileRule{Action: "restore", Consume: true, HP: 100})
 		setPlayerCurHP(p.Char, 500)
 		w.onUseItem(p.Session, useItemPacket(0, 0))
-		if playerCurHP(p.Char) != 600 || p.Char.Inv[0].Index != 0 || p.LastPotion.IsZero() {
+		if playerCurHP(p.Char) != 600 || p.Char.Inv[0].Index != 0 || p.PotionReadyAt.IsZero() {
 			t.Fatalf("restore: hp=%d item=%d last=%v",
-				playerCurHP(p.Char), p.Char.Inv[0].Index, p.LastPotion)
+				playerCurHP(p.Char), p.Char.Inv[0].Index, p.PotionReadyAt)
 		}
 	})
 
@@ -512,7 +512,7 @@ func TestOnUseItemRestoreGoldTeleportAndPositionActions(t *testing.T) {
 		setPlayerCurHP(p.Char, 500)
 		p.Char.Affects[0] = model.Affect{Type: affectCancellation, ExpiresAt: w.now().Add(time.Minute)}
 		w.onUseItem(p.Session, useItemPacket(0, 0))
-		if playerCurHP(p.Char) != 500 || p.Char.Inv[0].Index != 100 || !p.LastPotion.IsZero() {
+		if playerCurHP(p.Char) != 500 || p.Char.Inv[0].Index != 100 || !p.PotionReadyAt.IsZero() {
 			t.Fatalf("Cancellation allowed a potion: hp=%d item=%d", playerCurHP(p.Char), p.Char.Inv[0].Index)
 		}
 	})
@@ -531,9 +531,9 @@ func TestOnUseItemRestoreGoldTeleportAndPositionActions(t *testing.T) {
 		st.err = errors.New("database unavailable")
 		beforePackets := p.Session.QueuedPacketsForTest()
 		w.onUseItem(p.Session, useItemPacket(0, 0))
-		if playerCurHP(p.Char) != 500 || p.Char.Inv[0].Index != 100 || !p.LastPotion.IsZero() {
+		if playerCurHP(p.Char) != 500 || p.Char.Inv[0].Index != 100 || !p.PotionReadyAt.IsZero() {
 			t.Fatalf("incomplete potion rollback: hp=%d item=%d last=%v",
-				playerCurHP(p.Char), p.Char.Inv[0].Index, p.LastPotion)
+				playerCurHP(p.Char), p.Char.Inv[0].Index, p.PotionReadyAt)
 		}
 		if got := p.Session.QueuedPacketsForTest(); got != beforePackets+1 {
 			t.Fatalf("potion rollback did not republish the slot: %d -> %d", beforePackets, got)
@@ -1439,7 +1439,7 @@ func TestOnUseItemRejectsInvalidStateAndCooldown(t *testing.T) {
 		t.Fatal("invalid packet consumed the item")
 	}
 
-	p.LastPotion = time.Now()
+	p.PotionReadyAt = time.Now().Add(potionCooldown)
 	beforePackets := p.Session.QueuedPacketsForTest()
 	w.onUseItem(p.Session, useItemPacket(0, 0))
 	if p.Char.Inv[0].Index != 100 || playerCurHP(p.Char) != 500 {
@@ -1450,7 +1450,7 @@ func TestOnUseItemRejectsInvalidStateAndCooldown(t *testing.T) {
 	}
 
 	delete(w.items, 100)
-	p.LastPotion = time.Time{}
+	p.PotionReadyAt = time.Time{}
 	beforePackets = p.Session.QueuedPacketsForTest()
 	w.onUseItem(p.Session, useItemPacket(0, 0))
 	if p.Char.Inv[0].Index != 100 {

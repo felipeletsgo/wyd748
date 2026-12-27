@@ -106,8 +106,8 @@ func TestPlayerAndMobAccuracyUseTheirEffectiveScores(t *testing.T) {
 	if got := playerVersusPlayerAccuracy(attacker, defender); got != 35 {
 		t.Fatalf("concentrated PvP accuracy = %d, want 35", got)
 	}
-	if got := offensiveSkillPvPAccuracy(attacker, defender, 22); got != 81 {
-		t.Fatalf("Explosion Bash accuracy = %d, want 81", got)
+	if got := offensiveSkillPvPAccuracy(attacker, defender, 22); got != 80 {
+		t.Fatalf("Explosion Bash accuracy = %d, want 80", got)
 	}
 	if got := offensiveSkillPvPAccuracy(attacker, defender, 21); got != 35 {
 		t.Fatalf("ordinary skill accuracy = %d, want 35", got)

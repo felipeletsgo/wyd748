@@ -84,6 +84,8 @@ func TestHellGateInstalledTicketPublishesAttackableEntry(t *testing.T) {
 func TestInstalledNPCRolesBindConfiguredTemplates(t *testing.T) {
 	w, rule := installedHellGate(t)
 	w.volatiles.Instances = map[string]model.VolatileInstance{"hell-gate": *rule.Instance}
+	catalog, _ := fairyDustCatalog(t)
+	w.items = catalog.Items
 	if err := w.validateNPCRoles(); err != nil {
 		t.Fatal(err)
 	}

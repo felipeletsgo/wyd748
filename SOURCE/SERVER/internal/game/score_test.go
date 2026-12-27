@@ -99,7 +99,7 @@ func TestExtendedAttributesUpdateDerivedResources(t *testing.T) {
 	}
 	w := &World{}
 	w.recalcPlayer(ch)
-	if playerInt(ch) != 115 || playerMagicAttack(ch) != 301 || playerMaxMP(ch) != 1_465 {
+	if playerInt(ch) != 115 || playerMagicAttack(ch) != 301 || playerMaxMP(ch) != 1_365 {
 		t.Fatalf("INT nao seguiu formula 7.59/MP wide: stats=%+v runtime=%+v",
 			*ch.Score, *ch.RuntimeScore)
 	}

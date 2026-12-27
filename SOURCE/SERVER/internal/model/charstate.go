@@ -5,10 +5,14 @@ package model
 // the JSON adapter uses charstate/<UID>.json. Active buffs and counters can
 // therefore survive reconnects.
 //
-// A sidecar preserves the strict account JSON contract: affects have absolute
-// expiry times and are transient state rather than part of the account record.
+// A sidecar preserves the strict account JSON contract: affects are transient
+// state rather than part of the account record.
 type CharState struct {
 	Version int `json:"version"`
+	// SavedUnixNano is the instant this copy was taken. Ordinary affects spend
+	// no time offline: entry moves their expiry by the time since this instant.
+	// Zero denotes an older record, whose expiry stays absolute.
+	SavedUnixNano int64 `json:"savedUnixNano,omitempty"`
 	// Affects contains active buffs/debuffs with absolute expiry in Unix seconds.
 	// Loading discards expired entries and restores the remaining lifetime.
 	Affects []PersistedAffect `json:"affects,omitempty"`

@@ -39,9 +39,10 @@ func (s *PostgresStore) ListEconomyEvents(ctx context.Context, q control.Economy
 	if q.ItemUID == "" && q.Account == "" {
 		// The time index gives the id limits. Without them, the scan reads all
 		// events outside the range. created_at is the start of the write, so two
-		// writes can have the opposite order of id. The margin covers them.
-		where = append(where, `id >= (SELECT id FROM game_events WHERE created_at >= $1 - interval '10 minutes' ORDER BY created_at LIMIT 1)
-			AND id <= (SELECT id FROM game_events WHERE created_at < $2 + interval '10 minutes' ORDER BY created_at DESC LIMIT 1)`)
+		// writes can have the opposite order of id. The margin covers them. All
+		// events of one write have the same time, so the id selects the last one.
+		where = append(where, `id >= (SELECT id FROM game_events WHERE created_at >= $1 - interval '10 minutes' ORDER BY created_at, id LIMIT 1)
+			AND id <= (SELECT id FROM game_events WHERE created_at < $2 + interval '10 minutes' ORDER BY created_at DESC, id DESC LIMIT 1)`)
 	}
 	if q.Before != 0 {
 		add("id < ?", q.Before)

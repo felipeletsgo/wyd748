@@ -188,3 +188,31 @@ func TestPublicGuildInvalidSnapshots(t *testing.T) {
 		})
 	}
 }
+
+func TestPublicGuildAbortedVisitorDoesNotPublishAFailure(t *testing.T) {
+	h, b := testHandler(t)
+	b.guildSnapshot = publicGuildFixture()
+	release := make(chan struct{})
+	b.guildWait = release
+	aborted, abort := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { _, err := h.publicGuildSnapshot(aborted); done <- err }()
+	for deadline := time.Now().Add(time.Second); ; time.Sleep(time.Millisecond) {
+		b.mu.Lock()
+		started := b.guildCalls == 1
+		b.mu.Unlock()
+		if started {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("snapshot did not start")
+		}
+	}
+	abort()
+	time.Sleep(20 * time.Millisecond) // a query with the visitor context ends here
+	close(release)
+	<-done
+	if s, err := h.publicGuildSnapshot(context.Background()); err != nil || len(s.Guilds) != 2 {
+		t.Fatalf("the next visitor got the aborted result: %v", err)
+	}
+}

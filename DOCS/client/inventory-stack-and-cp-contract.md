@@ -157,6 +157,9 @@ Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the 
 - By owner decision on 2026-12-26, one unit of Repliction A (`4016`), B (`4017`) or C (`4018`) costs 2,000, 5,000 or 10,000 gold.
   These three grades have no resale. The previous prices were 30,000, 80,000 and 100,000.
 - By owner decision on 2026-12-26, Repliction D (`4019`) has no resale. Its catalog price stays 500,000 gold, and the previous resale was 125,000.
+- By owner decision on 2026-12-27, no Repliction (`4016`–`4025`) has a resale. Premium E (`4025`) was the only one left, at 75 gold.
+- By owner decision on 2026-12-27, all Repliction grades (`4016`–`4025`), the Oriharucon powder (`412`) and the hatch accelerator (`3438`)
+  can be traded, sold in a personal shop and dropped. The native catalog blocked `412`, `3438` and `4016`–`4024` with effect 111. The server and the three client item lists changed together. The client needs revision 15.
 - Repliction A must stay without resale, because recruit quest 16 gives 100 units to each new character.
 - The unstackable `414`, `3022`, `3448`, `4131`, `4144` and `4148` also have no resale.
 - `zeroResaleMerchantPrice` owns the exclusions, and `shopCatalogPrice` owns the purchase price.

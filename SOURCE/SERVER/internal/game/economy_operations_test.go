@@ -55,6 +55,7 @@ var economyOperations = map[string]economyCover{
 	"Hell Gate store purchase":            {"queueHellStorePurchase", "hell store", ""},
 	"shop sale":                           {"submitCriticalShopItem", "npc sell", ""},
 	"merchant purchase":                   {"submitCriticalShopItem", "npc buy", ""},
+	"honor merchant purchase":             {"commitHonorPurchase", "", "TestHonorShopChargesHonorForTheInstalledStock"},
 	"Bargain sale":                        {"commitBargainSale", "", "TestBargainSaleSettlesItemGoldAndManaTogether"},
 	"ghost_shop_honor":                    {"tickGhostShopHonor", "", "TestGhostShopHonorCriticalCommitAndRetry"},
 	"apprentice cape":                     {"handleApprenticeCape", "", "TestApprenticeCapeExchangeSettlement"},

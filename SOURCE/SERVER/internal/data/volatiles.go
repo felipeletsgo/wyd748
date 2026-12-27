@@ -386,6 +386,9 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 				return rule, fmt.Errorf("data: %s summon_contract has template incomplete", where)
 			}
 		}
+		if rule.CalendarExpiry && (rule.Action != "buff" || rule.Accumulate) {
+			return rule, fmt.Errorf("data: %s calendarExpiry requires a buff that does not accumulate", where)
+		}
 		if rule.Action == "buff" {
 			hasSingle := rule.AffectType > 0
 			hasPackage := len(rule.Affects) > 0

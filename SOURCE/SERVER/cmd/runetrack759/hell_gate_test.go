@@ -14,7 +14,7 @@ import (
 
 var hellGateFixturePairs = [][2]string{
 	{"Skeleton_", "HG_CorrSkel"}, {"SkeletonArcher", "HG_SkelArch"},
-	{"SkeletonMage", "HG_SkelMage"}, {"Guer_Caveira", "Guer_Caveira"},
+	{"SkeletonMage", "HG_SkelMage"}, {"Guer_Caveira", "HG_SkelWar"},
 	{"SpearSkeleton", "HG_SkelSpear"}, {"EsqGuerreiro", "HG_SkelGuard"},
 }
 

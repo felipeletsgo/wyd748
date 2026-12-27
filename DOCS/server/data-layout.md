@@ -162,6 +162,20 @@ test service NPCs. The file contains the 50 groups moved from the main
 population and the seven existing equipment shops. The launch profile leaves the
 overlay off. `NPCGenerVisualQA.txt` remains available for dedicated visual tests.
 
+## Instance monster level
+
+The owner set the instance monsters to level 399 on 2026-12-26. Classification: `EXTENSAO_COORDENADA`.
+The rule covers Water, Nightmare, Magic Chamber, Cube, Hell Gate, Rune Track, Colosseum and the quest zones.
+Monsters that already had a higher level keep it. NPCs in these areas do not change.
+Only `score.level` changes. HP, attack, defense, EXP and drop lists do not change.
+Level selects the band of the drop slot rate and the gold rate, so some rare slots change by hundredths of a percent.
+The level has two other effects. A hatchling mount gets experience from each of these monsters, also in the beginner quest zones.
+The gold chance of Bragi, Heimdall, Valdor and Vidar changes from 1/3 to 1/19, and of `Orc_Guerreiro@` from 1/10 to 1/19.
+
+Use a dedicated template for an instance monster. `HG_SkelWar` is the Hell Gate copy of `Guer_Caveira`, and the dungeon monster keeps level 110.
+`TestInstanceMonstersReachTheOwnerLevel` checks the level and rejects templates shared with the open world.
+The historical importer writes the source levels. Set the level again after an import.
+
 ## Public portal routes
 
 Use world/teleports.ini for the public routes. Keep each source in its marked 4 by 4 block.
@@ -183,8 +197,8 @@ See the [local audit record](../bug-register.md#economy-review-december-2026).
 
 ## Equipment prices in NPC shops
 
-`MODERNIZACAO_COMPATIVEL`. The 13 equipment shops in the launch population
-offer 135 distinct weapons, shields and armor pieces. Use `EF_ITEMLEVEL`
+`MODERNIZACAO_COMPATIVEL`. The 14 equipment shops in the launch population
+offer 145 distinct weapons, shields and armor pieces. Use `EF_ITEMLEVEL`
 to select the base price for these items. Set grade A (1) to 5,000 gold,
 grade B (2) to 15,000 and grade C (3) to 40,000. Keep the price in column
 six of `catalog/itemlist.csv` and offset 128 of each client item record.
@@ -192,6 +206,7 @@ Apply the same price to the base, EN and PT catalogs.
 
 The shop uses the item ID, so the price applies to every copy of the item.
 City taxes and merchant skills still modify purchase prices.
+`Smith__`, `Rapein_`, `Arnod_` and `Lainy_` sell the grade C armor of TransKnight, Foema, BeastMaster and Huntress.
 Exclude test shops, nonmerchant inventories and items available only as rewards.
 
 ## Guard summon letters
@@ -303,8 +318,14 @@ the party percentage. The owner specified the sharing rule.
 `MODERNIZACAO_COMPATIVEL`. Set `accountBound` on a `rewards.items` entry in
 `content/quests.json`. The server uses the existing `EF_NOTRADE` effect (111).
 Premium horses use their catalog binding. Other rewards carry the effect
-on the item instance. Ordinary catalog trade restrictions keep their existing
-sale and drop rules.
+on the item instance.
+
+An item with effect 111 in the catalog cannot be traded, listed in a personal
+shop, or dropped on the ground. The owner added the drop rule on 2026-12-27.
+The player can still sell it to an NPC or delete it. Monster loot of these
+items keeps the normal ground and pickup rules. The Repliction grades, `412` and
+`3438` are free of effect 111 by [owner decision](../client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices).
+
 Split stacks retain the effect. Identical stacks merge only when their bindings match.
 
 Players can use, equip, and keep bound items in their account's shared Cargo.
@@ -331,7 +352,7 @@ item UIDs, binding and lifetimes stay with the original items.
 ```
 
 Both timers start at first equip. The horse uses an absolute deadline.
-The fairy timer pauses when unequipped. A Flash upgrade preserves its binding
+The fairy timer runs only while the fairy is equipped and the character is in the world. A Flash upgrade preserves its binding
 and remaining time. The normal fairy keeps its catalog duration.
 The public portal submits empty Cargo. Its PostgreSQL registration trigger
 creates the same items with database-generated identities. Apply the current
@@ -346,6 +367,20 @@ Other account registration paths populate the Cargo in Go.
 character, stack splits, fairies, trade, sale, drop, and PostgreSQL reload.
 Evidence is under `build/immovable-items/`.
 **CLIENT-TESTED.** Pending for the configured rewards and notices in game.
+
+### Offline lifetimes
+
+A buff spends its time only while its character is in the world. This includes skill buffs, potions, food, experience boxes, transformations and debuffs.
+An equipped fairy follows the same rule. A character that waits in the selection screen is offline.
+
+Set `calendarExpiry` in `data/content/volatiles.json` for a buff that keeps its end date. The 7, 15 and 30-day items use it: 3358–3366 and 3378.
+The loader refuses it for another action and for a buff that accumulates.
+Premium mounts, costumes and access passes also keep their dates.
+
+The live state uses absolute deadlines. Each saved copy records the instant of the save, and entry moves the deadlines by the time offline.
+The autosave rounds this instant down to one minute, so an idle character does not cause a write every three seconds.
+After a crash, a character can recover at most that minute and the time since the last save.
+A character state from an older release has no instant and keeps its absolute expiry. Read the [rollback rule](operations.md#equipment-and-effect-deadlines) before activation.
 
 ## Consumers outside the game server
 

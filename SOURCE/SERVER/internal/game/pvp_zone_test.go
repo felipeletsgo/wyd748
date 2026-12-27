@@ -96,13 +96,14 @@ func TestEquipmentPvPRatesApplyToAttackAndSkillBeforeManaControl(t *testing.T) {
 				if skill {
 					skillDef := w.skills[0]
 					base := w.baseSkillDamage(attacker.Char, skillDef)
-					value := skillPvPFinalDamageForTargetWithRNG(base, playerDefense(target.Char),
-						skillDamageMastery(attacker.Char), target.Char.Class, w.intn)
-					hit = uint32(applySkillResistance(value, skillDef.InstanceType, playerElementalResists(target.Char), false))
+					value := skillFinalDamageWithRNG(base, playerDefense(target.Char), skillDamageMastery(attacker.Char), w.intn)
+					value = skillPvPDamage(attacker.Char, target.Char, skillDef, value, 0)
+					hit = balancePvPSkillDamage(attacker.Char, skillDef, directPvPDamage(uint32(value), 0, skillDef.Index))
 					w.onSkillAttack(attacker, skillCastRequest{Skill: 0, TargetID: target.ID, Motion: 5})
 				} else {
 					copy := *attacker
-					hit = playerPhysicalHitPlayerWithRNG(&copy, target, 0, w.intn).Damage
+					hit = balancePvPDamage(attacker.Char, pvpBasicAttack,
+						directPvPDamage(playerPhysicalHitPlayerWithRNG(&copy, target, 0, w.intn).Damage, 0, -1))
 					w.onAttack(attacker.Session, physicalAttackPacket(1000, target.ID, target.X, target.Y))
 				}
 				rider := hit * 75 / 100
@@ -113,7 +114,7 @@ func TestEquipmentPvPRatesApplyToAttackAndSkillBeforeManaControl(t *testing.T) {
 				if equipped {
 					hit = (hit * 1042 / 1000) * 976 / 1000
 				}
-				mpSpent := hit * 90 / 100
+				mpSpent := hit * uint32(pvpManaControlPercent) / 100
 				if hp, mp := playerCurHP(target.Char), playerCurMP(target.Char); hp != 10_000-hit+mpSpent || mp != 10_000-mpSpent {
 					t.Fatalf("hit=%d, remaining HP/MP=%d/%d, want %d/%d", hit, hp, mp, 10_000-hit+mpSpent, 10_000-mpSpent)
 				}

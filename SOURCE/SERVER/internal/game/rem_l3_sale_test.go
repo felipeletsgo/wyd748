@@ -19,8 +19,8 @@ func TestRemL3Sale(t *testing.T) {
 			listedIDs = append(listedIDs, id)
 		}
 	}
-	// 134 scrolls and potions, three Repliction grades and six unstackable products.
-	if len(listedIDs) != 144 {
+	// 134 scrolls and potions, ten Repliction grades and six unstackable products.
+	if len(listedIDs) != 150 {
 		t.Fatalf("got %d products without resale", len(listedIDs))
 	}
 	listed := make(map[int]bool, len(listedIDs))

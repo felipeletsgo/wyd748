@@ -212,12 +212,12 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 		{
 			m_pHelpList[3]->AddItem(new SListBoxItem((char*)" ", 0xFFFFFFFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 
-			sprintf(szMsg, g_pMessageStringTable[226], pMsg->MobName);
+			snprintf(szMsg, sizeof(szMsg), g_pMessageStringTable[226], pMsg->MobName);
 			char szTime[128]{};
-			sprintf(szTime, "%s [%02d:%02d:%02d]", szMsg, sysTime.wHour, sysTime.wMinute, sysTime.wSecond);
+			snprintf(szTime, sizeof(szTime), "%s [%02d:%02d:%02d]", szMsg, sysTime.wHour, sysTime.wMinute, sysTime.wSecond);
 			m_pHelpList[3]->AddItem(new SListBoxItem(szTime, 0xFFFFFFFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 
-			sprintf(szMsg, "%s", &pMsg->String[1]);
+			snprintf(szMsg, sizeof(szMsg), "%s", &pMsg->String[1]);
 			m_pHelpList[3]->AddItem(new SListBoxItem(szMsg, 0xFFFFFFCC, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 		}
 

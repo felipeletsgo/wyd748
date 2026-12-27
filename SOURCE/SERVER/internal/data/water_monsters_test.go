@@ -68,6 +68,7 @@ func TestWaterDedicatedMonsterDefinitions(t *testing.T) {
 			expected.Carry, expected.Gold = nil, 0
 			score.MaxHP, score.CurHP = want, want
 			score.Attack, score.MagicAttack, score.Defense = 1, 1, 1
+			score.Level = max(score.Level, instanceMonsterLevel)
 			expected.Score = &score
 			if !reflect.DeepEqual(&expected, monster) {
 				t.Fatalf("incorrect Water balance, drops or preserved appearance: %+v", monster)

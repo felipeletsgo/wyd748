@@ -188,11 +188,11 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 				memcpy(slotName, g_pObjectManager->m_stSelCharData.MobName[pReqTransper->Slot], 16);
 				const char* previousName = m_pHuman[pReqTransper->Slot]
 					? m_pHuman[pReqTransper->Slot]->m_szName : slotName;
-				sprintf(szCharName, g_pMessageStringTable[201], previousName);
+				snprintf(szCharName, sizeof(szCharName), g_pMessageStringTable[201], previousName);
 			}
 			else
 			{
-				sprintf(szCharName, g_pMessageStringTable[201], renamed);
+				snprintf(szCharName, sizeof(szCharName), g_pMessageStringTable[201], renamed);
 				m_pEditRename->SetText((char*)"");
 			}
 

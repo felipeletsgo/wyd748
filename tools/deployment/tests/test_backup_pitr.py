@@ -169,12 +169,12 @@ class ShipmentTests(unittest.TestCase):
         twice = stored_name(pitr.segment_name(1, 9))
         for _ in range(2):
             self.args.drive.upload(store / twice, f"77.{twice}", pitr.digest_of(twice), "wal")
-        # The first run uploads each other old file again, because Google Drive has none.
+        # The first run uploads each other file that a recovery can use, because Google Drive has none.
         with contextlib.redirect_stdout(io.StringIO()) as output:
             pitr.expire(self.args)
             pitr.expire(self.args)
         self.assertEqual(output.getvalue().count("files again"), 1)
-        self.assertIn(f"Uploaded {len(names) - 1} files again", output.getvalue())
+        self.assertIn(f"Uploaded {len(names) - 4} files again", output.getvalue())
         self.assertEqual(set(names) - self.remote(), {bases[0], *(pitr.segment_name(1, index) for index in (9, 10, 19))})
         file, _ = pitr.select([entry[0] for entry in pitr.clusters(self.args.drive)["77"]], now - timedelta(days=7))
         self.assertTrue(file.startswith(bases[1]))

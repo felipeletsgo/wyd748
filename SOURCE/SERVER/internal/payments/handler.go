@@ -36,7 +36,8 @@ func NewHandler(cfg Config, store Recorder) (http.Handler, error) {
 		w.WriteHeader(code)
 		_, _ = io.WriteString(w, body+"\n")
 	}
-	slots := make(chan struct{}, 8)
+	slots := make(chan struct{}, 8)    // valid events in the database
+	readers := make(chan struct{}, 32) // bodies in memory, at most 32 MB
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { answer(w, 200, `{"version":1,"status":"ok"}`) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -54,9 +55,14 @@ func NewHandler(cfg Config, store Recorder) (http.Handler, error) {
 			answer(w, 404, `{"error":"Webhook not configured"}`)
 			return
 		}
+		if r.Header.Get("Stripe-Signature") == "" {
+			answer(w, 400, `{"error":"Invalid event"}`)
+			return
+		}
+		// A slow stranger must not hold a slot of the database.
 		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
+		case readers <- struct{}{}:
+			defer func() { <-readers }()
 		default:
 			answer(w, 503, `{"error":"Service busy"}`)
 			return
@@ -70,6 +76,13 @@ func NewHandler(cfg Config, store Recorder) (http.Handler, error) {
 		if err != nil {
 			slog.Warn("payment webhook refused", "reason", err.Error())
 			answer(w, 400, `{"error":"Invalid event"}`)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			answer(w, 503, `{"error":"Service busy"}`)
 			return
 		}
 		// The provider sends the event again after an answer that is not 2xx.

@@ -44,8 +44,8 @@ func TestClientBuildAdmissionContract(t *testing.T) {
 }
 
 func TestClientBuildReleaseLine(t *testing.T) {
-	if ClientProtocolVersion != 748 || CurrentClientBuild != 0x0748000E {
-		t.Fatalf("protocol=%d identity=0x%08X, want protocol 748 and patch 48214", ClientProtocolVersion, CurrentClientBuild)
+	if ClientProtocolVersion != 748 || CurrentClientBuild != 0x0748000F {
+		t.Fatalf("protocol=%d identity=0x%08X, want protocol 748 and patch 48215", ClientProtocolVersion, CurrentClientBuild)
 	}
 }
 

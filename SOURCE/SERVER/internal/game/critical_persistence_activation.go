@@ -46,6 +46,7 @@ func (w *World) startCriticalPersistence() error {
 	if err != nil {
 		return fmt.Errorf("critical persistence: %w", err)
 	}
+	queue.now = w.now
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	w.criticalWrites.activeWorld = w
 	if w.guildVersioning && w.cluster == nil {

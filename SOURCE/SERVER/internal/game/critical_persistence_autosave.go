@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 )
 
 // Repeated certified rejections back off per account, up to this delay. The
@@ -36,7 +37,7 @@ func (w *World) queueAccountAutoSave(p *Player, now time.Time) error {
 	}
 	write := criticalWrite{accounts: []*model.Account{p.Account}, economy: economy(model.EconomyReasonSession, "autosave")}
 	if _, atomic := w.criticalWrites.queue.store.(playerStateStore); atomic {
-		write.character = &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, now)}
+		write.character = &criticalCharacterState{uid: p.Char.UID, state: buildAutosaveCharState(p, now)}
 	} else if _, sidecar := w.criticalWrites.queue.store.(charStateStore); sidecar {
 		return errCriticalPersistenceUnsupported
 	} else if _, sidecar := w.criticalWrites.queue.store.(asyncCharStateStore); sidecar {
@@ -53,6 +54,14 @@ func (w *World) queueAccountAutoSave(p *Player, now time.Time) error {
 			// The write carried a detached snapshot and never changed live RAM.
 			// Keep the session and current state; release only this operation.
 			// A later slice submits a fresh snapshot, never this rejected one.
+			if store.IsAccountLeaseLost(result.err) {
+				// The account plays in another session or channel. This session
+				// can never save again. Its final save discards the state.
+				log.Printf("CRITICAL: [#%d] autosave for %q lost its account lease; closing this session: %v",
+					p.Session.ID, p.Account.Name, result.err)
+				p.Session.Close()
+				return nil
+			}
 			if p.autoSaveRejections < ^uint8(0) {
 				p.autoSaveRejections++
 			}

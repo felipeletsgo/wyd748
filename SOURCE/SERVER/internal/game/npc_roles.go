@@ -24,6 +24,7 @@ type NPCRoles struct {
 	NoatumTowers      []warNPCSpawn `json:"noatumTowers"`
 	NoatumGate        string        `json:"noatumGate"`
 	ThornWall         string        `json:"thornWall"`
+	HonorShop         honorShopRole `json:"honorShop"`
 }
 
 func LoadNPCRoles(path string) (NPCRoles, error) {
@@ -68,6 +69,9 @@ func (w *World) validateNPCRoles() error {
 			return fmt.Errorf("%s and %s reference the same template %q", other, role.field, role.template)
 		}
 		seen[role.template] = role.field
+	}
+	if err := w.npcRoles.HonorShop.validate(w); err != nil {
+		return err
 	}
 	for _, instance := range w.volatiles.Instances {
 		hell := instance.HellGate

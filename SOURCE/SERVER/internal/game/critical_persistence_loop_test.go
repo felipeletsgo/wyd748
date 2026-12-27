@@ -66,6 +66,9 @@ func readCriticalLoopOverview(t *testing.T, w *World) control.Overview {
 	for {
 		result, err := w.Overview(ctx, control.Query{})
 		if err == nil {
+			// Callers poll in a loop. On one CPU, that loop and the World can keep the
+			// persistence worker without CPU time for seconds.
+			time.Sleep(time.Millisecond)
 			return result
 		}
 		if !errors.Is(err, control.ErrBusy) {

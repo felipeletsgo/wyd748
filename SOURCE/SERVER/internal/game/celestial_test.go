@@ -833,7 +833,7 @@ func TestCelestialSoulFeedsDerivedStats(t *testing.T) {
 	w.applyExtendedAffectStats(ch)
 	e := effectiveScore(ch)
 	wantMagic := base.MagicAttack + uint32((1200/3+1200/30)*(100+4*int64(base.MagicAmp))/100*5/4)
-	if e.Int != base.Int+1200 || e.MagicAttack != wantMagic || e.MaxMP != base.MaxMP+2400 {
+	if e.Int != base.Int+1200 || e.MagicAttack != wantMagic || e.MaxMP != base.MaxMP+1200 {
 		t.Fatalf("INT soul: INT=%d magic=%d (want %d) MP=%d", e.Int, e.MagicAttack, wantMagic, e.MaxMP)
 	}
 

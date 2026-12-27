@@ -79,7 +79,7 @@ class ClientTests(DriveTests):
         self.google.faults = [("PUT", "/session/", "damage")]
         with self.assertRaisesRegex(ValueError, "did not confirm the content"):
             client.upload(path, "copy", digest, "wal")
-        self.assertFalse(self.google.content())
+        self.assertNotIn("copy", [entry["name"] for entry in self.google.files.values()])
         self.google.faults = [("PUT", "/session/", "stall")] * 20
         with self.assertRaisesRegex(ValueError, "does not accept"):
             client.upload(path, "copy", digest, "wal")
@@ -88,8 +88,14 @@ class ClientTests(DriveTests):
             client.upload(path, "copy", digest, "wal")
         self.assertFalse(self.google.faults)
         next(entry for entry in self.google.files.values() if entry["name"] == drive.ROOT)["trashed"] = True
+        sent = len(self.google.sessions)
+        with self.assertRaisesRegex(ValueError, "in the trash"):
+            drive.Drive(client.settings).upload(path, "copy", digest, "wal")
+        self.assertEqual(len(self.google.sessions), sent, "the data must not leave this host again")
+        # The owner moved the folder to the trash after the first check of this process.
         with self.assertRaisesRegex(ValueError, "in the trash"):
             client.upload(path, "copy", digest, "wal")
+        self.assertNotIn("copy", [entry["name"] for entry in self.google.files.values()])
 
     def test_temporary_failures_have_a_limit(self):
         client = self.google.client()

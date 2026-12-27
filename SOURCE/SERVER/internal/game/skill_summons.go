@@ -625,7 +625,7 @@ func (w *World) tickSummonCombat(now time.Time) {
 		}
 		damage := summonPvPDamage(hit.Damage)
 		damage = uint32(w.absorbMountDamage(target.user, int(damage)))
-		damage = absorbManaControlDamageAt(target.user.Char, damage, now)
+		damage = absorbManaControlShareAt(target.user.Char, damage, pvpManaControlPercent, now)
 		w.cancelTrade(target.user, "character was attacked")
 		currentHP := playerCurHP(target.user.Char)
 		target.user.LastAttackerID = owner.ID

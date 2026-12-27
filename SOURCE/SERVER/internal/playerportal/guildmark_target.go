@@ -204,10 +204,11 @@ func (h *Handler) commitMark(w http.ResponseWriter, r *http.Request, target stri
 		return
 	}
 	var bmp []byte
+	// Refuse other accounts before the lock, which stops the mark downloads.
+	if _, ok := h.guildMarkLeader(w, r, uint16(id), target); !ok {
+		return
+	}
 	if image != nil {
-		if _, ok := h.guildMarkLeader(w, r, uint16(id), target); !ok {
-			return
-		}
 		if !h.allow(fmt.Sprintf("guildmark:%d", id), 6) {
 			failure(w, 429, "Please wait before changing the mark again")
 			return

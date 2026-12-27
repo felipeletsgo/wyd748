@@ -60,6 +60,7 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 		}
 	}
 	p.InWorld = false
+	pauseOfflineLifetimes(p.Char, w.now())
 	resetCharacterRuntime(p)
 }
 
@@ -148,7 +149,7 @@ func resetCharacterRuntime(p *Player) {
 
 	// Cooldowns and timers.
 	p.SkillReady = nil
-	p.LastPotion = time.Time{}
+	p.PotionReadyAt = time.Time{}
 	p.LastPremiumFirework = time.Time{}
 	p.LastCraft = time.Time{}
 	p.LastDropList = time.Time{}

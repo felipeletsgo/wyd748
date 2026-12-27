@@ -69,14 +69,18 @@ func TestTradeRefusesNativeNoTradeItemsFromCatalog(t *testing.T) {
 	}
 	w := &World{items: catalog.Items}
 	var items [maxTradeItems]model.Item
-	for _, index := range []uint16{3980, 4016, 4106} { // timed horse, Repliction, quest crystal
+	for _, index := range []uint16{3980, 4080, 4106} { // timed horse, emblem, quest crystal
 		items[0] = model.Item{Index: index}
 		if err := w.validateTradableItems(items); err == nil || err.Error() != "This item cannot be traded." {
 			t.Errorf("item %d: expected the non-tradable refusal, got %v", index, err)
 		}
 	}
-	items[0] = model.Item{Index: 1101} // ordinary armor stays tradable
-	if err := w.validateTradableItems(items); err != nil {
-		t.Fatalf("tradable item was refused: %v", err)
+	// Ordinary armor, scraps and, by owner decision, Oriharucon powder, the hatch accelerator
+	// and all Repliction grades are tradable.
+	for _, index := range []uint16{1101, 412, 413, 419, 420, 3438, 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025} {
+		items[0] = model.Item{Index: index}
+		if err := w.validateTradableItems(items); err != nil {
+			t.Errorf("tradable item %d was refused: %v", index, err)
+		}
 	}
 }

@@ -20,6 +20,7 @@
 #include "TMHuman.h"
 #include "Structures.h"
 #include "../../application/SlotItemConfirmation.h"
+#include "../../application/PotionDelayPolicy.h"
 #include "../../application/FieldChatSubmitPolicy.h"
 #include <optional>
 #include <string>
@@ -203,6 +204,7 @@ public:
 	void UpdateWeatherEffects();
 	void UpdateBerialAura(unsigned int now);
 	int LoadMsgText(SListBox* pListBox, const char* szFileName);
+	void StartPotionDelay(STRUCT_ITEM* item, unsigned int now);
 	char UseHPotion();
 	char UseMPotion();
 	void UsePPotion();
@@ -642,6 +644,7 @@ public:
 	unsigned int m_dwGetItemTime{};
 	std::optional<unsigned int> m_lastDropTime{};
 	unsigned int m_dwUseItemTime{};
+	potion_delay::Timer m_potionDelay{};
 	unsigned int m_dwNPCClickTime{};
 	unsigned int m_ownerAffectReceivedAt{};
 	GuardTimers m_guardTimers{};

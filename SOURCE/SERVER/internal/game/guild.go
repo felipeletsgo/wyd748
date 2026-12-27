@@ -41,7 +41,7 @@ func (w *World) saveGuildState(accounts ...*model.Account) error {
 	}
 	warsBefore, channelsBefore := w.guilds.Wars.Clone(), maps.Clone(w.guilds.ChannelWars)
 	w.pruneGuildWarReferences()
-	err := gs.SaveGameState(w.guilds, accountPersistenceSnapshots(accounts...)...)
+	err := gs.SaveGameState(w.guilds, w.durableAccounts(accounts...)...)
 	if err != nil {
 		w.guilds.Wars, w.guilds.ChannelWars = warsBefore, channelsBefore
 	}

@@ -140,6 +140,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 | BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
+| BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Publication pending. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
+| BUG-122 | P2 | Players receive honor but no shop accepts it. The honor merchant sold for gold | Corrected locally. The merchant charges honor near Kibita. Publication and an in-game test are pending. [Honor merchant](#bug-122--honor-merchant) |
+| BUG-121 | P2 | External audit of 2026-12-27: 27 confirmed findings in the server, portal, backup, deployment and client | Corrected in source on 2026-12-27 and `AUTOMATED TESTED`. Publication and `CLIENT-TESTED` pending. [Audit](#bug-121--external-audit) |
+| BUG-120 | P2 | The server accepts attacks, also area hits, on visible members of the same or allied guild | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Publication pending. `CLIENT-TESTED` pending. [Guild attack rule](#bug-120--guild-attack-rule) |
 | BUG-118 | P3 | The texts of the confirmation window start at the left edge | Corrected on 2026-12-26 with client revision 13. Published in patch 48213. `CLIENT-TESTED` pending. [Confirmation window](#bug-118--confirmation-window) |
 
 ### BUG-082 — Attacks on walking monsters
@@ -442,6 +446,128 @@ Snow, rain and skills 111 and 113 use the same path. They were not checked in th
 
 **Build environment.** The external crash capture cases fail when a program with a private copy of the user registry starts the build.
 Windows Error Reporting then cannot see the test registration. The complete build passed from an ordinary terminal.
+
+### BUG-122 — Honor merchant
+
+A ghost shop gives its owner one honor point for each ten minutes. `/balance` shows it, but nothing spends it.
+`Mestre_de_Honra` is a normal gold merchant in the data. The 7.59 files place it at (2125, 2115) with the same six goods. No honor price exists in the available sources.
+
+A test bought each native good with 2,000,000 gold and 500 honor. The honor did not change.
+
+| Item | Gold charged |
+| --- | --- |
+| `4144` Experience Box, two units, bound | 0 |
+| `3314` Roast Chicken, two units, bound | 25,000 |
+| `3986` Shire, 30 days | 40,000 |
+| `3379` mount feed, bound | 25,000 |
+| `3336` Return of Ability, bound | 1,000,000 |
+| `3438` hatch accelerator, bound | 5,000 |
+
+**Correction (`EXTENSAO_COORDENADA`).** The merchant stands at (2138, 2106), three cells from Kibita, and charges honor only.
+The owner selected the prices on 2026-12-27. [Honor merchant](server/operations.md#honor-merchant) has the list and the rules.
+Item `3379` has no name and feeds no mount in 7.48. The owner removed feed from the stock.
+The hatch accelerator is not bound, because the owner made it tradable.
+
+**Evidence.** `honor_shop_test.go` covers each price, the single write of item and honor, a repeated request, seven rejections and an uncertain save. `TestHonorPurchasePostgres` reads the saved item and balance again. The client policy and price row are `AUTOMATED TESTED`. **CLIENT-TESTED.** Pending.
+
+### BUG-121 — External audit
+
+The owner supplied an audit from Gemini on 2026-12-27. Each finding was compared with the source, the native 7.59 server and the documents.
+
+**Confirmed and corrected** (`MODERNIZACAO_COMPATIVEL`).
+
+| ID | Defect | Correction |
+| --- | --- | --- |
+| A1 | A PvP equipment test expected the values before the class balance | The test sets the balance to 100% |
+| A2 | The generated portal catalog was older than the item list | Generate it again. The source needs no change |
+| B1 | A mount that died in a hit changed the MP drained by the elemental BeastMaster | Count only the MP that Mana Control spent |
+| B2 | An aura on a combat summon did not use the division by 4 | Divide as for the other direct hits |
+| B4 | The PvP evasion read the clock more than one time. An effect that ended between two reads gave a mixed result | Use one instant |
+| B6 | A refused character entry left the fairy active outside the world | Pause it again |
+| B7 | A backward correction of the client clock ended the potion delay and a pending skill | Count it as zero elapsed time |
+| B9 | A dead character started the potion delay in the client | Check the HP first |
+| C1 | A player could put a catalog no-trade item (effect 111) on the ground. Any other player could take it | Refuse the drop from the inventory and the Cargo (owner rule) |
+| C2 | Each `0x3AE` request wrote the account | One write in 5 seconds. The final save covers the rest |
+| D1 | A visitor who closed the page could publish a five-second failure of the guild list | Separate the shared query from the visitor |
+| D2 | A session that lost its account lease continued without saves | Close it at the refused autosave |
+| D3 | A registration used the global quota before the human verification | Verify first |
+| D4 | Unsigned or slow requests could hold all places of the payment webhook | Verify the signature before the database place |
+| D5 | A refused removal of a guild mark waited for the lock of the marks | Check the leader first |
+| E1 | The Go services had no memory target, and `/tmp`, the privilege steps and the backup units had no limit | Add the limits |
+| E2 | The page policy blocked Cloudflare Web Analytics | Allow its two addresses on the standard pages |
+| E3 | A test runner job that stopped with an exception could show as passed | Report it as failed |
+| E8 | With the backup folder in the trash, each run sent the files again. Rejected copies used the quota for 30 days | Check the folder first and delete rejected copies |
+| E9 | The daily cleaning held the lock of the WAL shipment and sent expired files again | Clean without that lock and skip these files |
+| E10–E12 | The backup setup could show the key in a trace and checked one unit. A dump had no time limit or clean stop. The guide left the private key on a promoted host | Correct the script, the unit, the program and the guide |
+| F1, F2 | A time range could lose events of one write. Fourteen API descriptions were cut at a comma | Sort by time and ID. Quote the descriptions |
+| G1, G3 | Two client messages used unbounded text copies | Use bounded copies |
+
+**Not defects.**
+
+| ID | Reason |
+| --- | --- |
+| A3 | `config.txt` holds local settings and never enters a commit |
+| B3 | A hit of 1 can become 0 with a guild war modifier. The native server has no minimum there (`N:54302`) |
+| B5 | It is a result of the level 399 rule of the owner. See [instance monster level](server/data-layout.md#instance-monster-level) |
+| B8 | An expired item can have the history reason `session`. The balance and the item history stay correct |
+| B10, B11 | No wrong result exists |
+| C3 | The 10-minute login limit, the connection limits and the packet limit already apply |
+| C4 | The World always empties its queue. The wait slows only that client |
+| E4, E5, E7 | The restart of the relay, the order of the migrations and the temporary files are intentional |
+| E6 | `recover.py` returns to a release whose privileges already exist |
+| F3, F4, F5 | The cut can repeat safely. One account cannot reach the page limit |
+| G2 | The constructor always creates the effect container |
+| H | These are open launch steps |
+
+The native server blocks effect 111 only in a trade and in a personal shop (`N:63088`, `N:63446`). C1 was first recorded as native behavior.
+On 2026-12-27 the owner refused this path between accounts. The sale to an NPC stays possible, because no other player receives the item.
+
+The old 200 ms guard for the use of items can also end early after a clock correction. The server checks each use, so it stays.
+
+**Evidence.** `AUTOMATED TESTED`. The new tests for B1, B2, B6, C1, C2 and D1 to D5 failed with the correction removed.
+The F1 test also passes without the correction, because a small table returns the rows in order. B4 has no test of its own.
+The limits of E1 and the backup changes were not run on the VPS. The portal tests that need their own database run in CI. **CLIENT-TESTED.** Pending.
+
+### BUG-120 — Guild attack rule
+
+The client refuses an attack on a player that shows the same guild. The server did not repeat this check, so a modified client could skip it.
+On 2026-12-26 the owner requested the same block on the server, and asked about area skills that reach an ally.
+The client checks only the selected target. The server selects the other targets of an area skill, so these skills hurt guild members and allies.
+
+**Rule** (`MODERNIZACAO_COMPATIVEL`). A player cannot attack a visible member of its own guild or of the guild that its guild declared as ally.
+The attack is possible when one of the two players hides the guild. Only the alliance of the attacker counts, as in 7.59. The party protection does not change.
+
+**Correction.** `canInitiatePvP` compares the guild that the other clients receive, not the membership.
+It covers basic attacks, skills, area hits, auras, summons and attacks on summons. It also applies in a player challenge.
+The city, tower and castle wars keep their own rules. In a war area, hiding the guild does not allow an attack on a member.
+An existing poison continues when a player shows the guild again.
+
+**Evidence.** The new tests failed before the change for two visible members.
+Without the rule, an area skill on an enemy also hurt a guild member and an ally near the target. Server 7.59 has the same rule for one guild (`N:53915`, `N:54112`). It protects the ally only from offensive skills.
+[guild_pvp_rule_test.go](../SOURCE/SERVER/internal/game/guild_pvp_rule_test.go) covers each side visible and hidden, different guilds, no guild, the allied guild, area skills, the aura and the challenge.
+**CLIENT-TESTED.** Pending.
+
+### BUG-119 — Offline lifetimes
+
+On 2026-12-26 the owner reported that buffs lose time while the player is offline, and requested the native rule.
+The character state stored an absolute expiry, so the clock continued after logout. An equipped fairy also stored a date and paused only in the inventory.
+
+**Native evidence.** The supplied 7.59 server (`TMSRVIN.c`) stores the remaining eight-second units of each affect.
+
+- `sub_575830` and `sub_575FE0` write the units. The periodic tick near line 69487 decrements them only for a character in the world.
+- Logout (`sub_56B390`) and entry (line 66448) copy the affect table without a time adjustment.
+- A value of 4,000,000 or more encodes a start date and a period of 7, 15 or 30 days. The tick compares it with the calendar.
+- Item 3378 uses 6,000,000 (30 days). Items 3379–3381 use 4,000,000 to 6,000,000.
+- The equipped fairy decrements its own day, hour and minute in the same tick.
+
+This server rejects the Health Potions (3364–3366), and no pancake rule was found (3358–3360). The owner selected the calendar rule for both.
+The server has no rule for the Sefirah Potions (3361–3363). They have the same 7, 15 and 30-day periods, so they use the calendar rule too.
+The DBSRV storage step was not examined. No 7.48 server evidence exists.
+
+**Correction** (`PARIDADE_NATIVA` with server 7.59). See [offline lifetimes](server/data-layout.md#offline-lifetimes). The change does not need a client patch.
+
+**Evidence.** `AUTOMATED TESTED`: an absence keeps skill buffs, potions, poison ticks, the stored Celestial form and the fairy, and it spends the calendar items.
+A PostgreSQL test covers the return to selection, a disconnect, a crash after an autosave and a server shutdown. One hundred relogs do not add time. **CLIENT-TESTED.** Pending.
 
 ### BUG-118 — Confirmation window
 
@@ -7381,6 +7507,9 @@ Logs are in `build/temporary/client-build/helper-mounted88-2026-12-02/`.
   cover physical, magical, multi-hit, boss, summon and poison damage.
 - Owner decision (2026-10-20): current Blood Foema behavior is correct; no
   correction or additional reproduction is requested for this report.
+- Owner decision (2026-12-26): between players the share is 80%, and a Foema
+  gains 1 MP for each INT point. Refer to the
+  [PvP class balance](server/combat-penalty-plan.md#package-10-pvp-class-balance).
 - Reopen only for a new concrete counterexample with the exact skill/affect,
   MP, HP, attacker and damage type.
 - Acceptance: observed HP/MP changes and displayed damage match the established
@@ -7903,7 +8032,8 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
   native 7.48 verification; no cooldown change was made.
 - Earring +10: the current server source uses a 16% success chance. The +11
   chance remains unverified and must not be treated as a native value.
-- Mana Control: the owner keeps the 90% MP absorption rule.
+- Mana Control: the owner keeps the 90% MP absorption rule. On 2026-12-26 the owner approved
+  a separate share for player damage: 80%. Refer to the [PvP class balance](server/combat-penalty-plan.md#package-10-pvp-class-balance). Monsters keep 90%.
 - Lightning Storm (37): each 8-second tick now hits as a Thunderbolt (33) cast
   by the owner (W2PP ProcessAffect Type 22), instead of the bare affect value
   (about 300). Test: `TestLightningStormTickHitsAsThunderbolt`.

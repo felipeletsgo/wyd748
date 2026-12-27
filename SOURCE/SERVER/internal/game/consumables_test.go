@@ -267,8 +267,8 @@ func TestApplyPotionUsesServerCatalogAndClamps(t *testing.T) {
 	def := model.ItemDef{StaticEffects: []model.StaticEffect{
 		{Name: "EF_VOLATILE", Value: 1}, {Name: "EF_HP", Value: 50}, {Name: "EF_MP", Value: 50},
 	}}
-	hp, mp := applyRestore(&ch, model.Item{Index: 400}, def,
-		model.VolatileRule{ValueSource: "item_effects"})
+	hp, mp := potionRestoreFor(model.Item{Index: 400}, def,
+		model.VolatileRule{ValueSource: "item_effects"}).apply(&ch)
 	if hp != 20 || mp != 50 || playerCurHP(&ch) != 100 || playerCurMP(&ch) != 70 {
 		t.Fatalf("resultado da pocao incorreto: hp=%d mp=%d score=%+v", hp, mp, effectiveScore(&ch))
 	}
@@ -279,8 +279,8 @@ func TestApplyPotionReportsEffectiveRestore(t *testing.T) {
 	def := model.ItemDef{StaticEffects: []model.StaticEffect{
 		{Name: "EF_VOLATILE", Value: 1}, {Name: "EF_HP", Value: 50}, {Name: "EF_MP", Value: 50},
 	}}
-	hp, mp := applyRestore(&ch, model.Item{Index: 400}, def,
-		model.VolatileRule{ValueSource: "item_effects"})
+	hp, mp := potionRestoreFor(model.Item{Index: 400}, def,
+		model.VolatileRule{ValueSource: "item_effects"}).apply(&ch)
 	if hp != 10 || mp != 0 {
 		t.Fatalf("ganho efetivo incorreto: hp=%d mp=%d", hp, mp)
 	}

@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"wydgo/internal/authlimit"
 )
 
 type verifierFunc func(context.Context, string, string) error
@@ -234,5 +236,30 @@ func TestRegistrationVerificationConcurrencyLeavesLoginCapacity(t *testing.T) {
 	}
 	if len(h.registrationSlots) != 0 {
 		t.Fatal("verification slot leaked")
+	}
+}
+
+func TestRegistrationQuotaCountsOnlyVerifiedRequests(t *testing.T) {
+	h, _ := testHandler(t)
+	charged := 0
+	h.cfg.AuthenticationLimiter = limiterFunc(func(context.Context, []authlimit.Limit) (time.Duration, error) {
+		charged++
+		return 0, nil
+	})
+	accept := false
+	h.cfg.RegistrationVerifier = verifierFunc(func(context.Context, string, string) error {
+		if accept {
+			return nil
+		}
+		return errVerificationRejected
+	})
+	c, csrf := bootstrap(t, h)
+	body := `{"username":"Player1","password":"secret123","passwordConfirmation":"secret123","turnstileToken":"test-token"}`
+	if w := request(h, "POST", "/api/player/v1/accounts", body, c, csrf); w.Code != 403 || charged != 0 {
+		t.Fatalf("code=%d charged=%d, want 403 and no quota", w.Code, charged)
+	}
+	accept = true
+	if w := request(h, "POST", "/api/player/v1/accounts", body, c, csrf); w.Code != 201 || charged != 1 {
+		t.Fatalf("code=%d charged=%d, want 201 and one charge", w.Code, charged)
 	}
 }

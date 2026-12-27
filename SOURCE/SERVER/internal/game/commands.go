@@ -480,9 +480,7 @@ func (w *World) sendParryMatchup(s *net.Session, p *Player, targetName string) {
 		return
 	}
 	accuracy := playerVersusPlayerAccuracy(p.Char, target.Char)
-	evasion := combatEvasionPercent(playerDex(p.Char), playerEvasionBonusPoints(p.Char),
-		playerAccuracyBonusPoints(target.Char),
-		playerHasConcentration(target.Char))
+	evasion := 100 - playerVersusPlayerAccuracy(target.Char, p.Char)
 	s.Send(wire.MessagePanel(w.msg("_WG_Accuracy_D_Evasion_D_Against_S", accuracy, evasion, target.Char.Name)))
 }
 

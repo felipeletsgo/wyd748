@@ -75,6 +75,18 @@ COMMIT;
 Resolve unexpected state shapes and verify that the selected reader can load the database copy.
 A positive fractional count requires a compatible reader or a verified conversion before rollback.
 
+The [offline lifetimes](data-layout.md#offline-lifetimes) add `savedUnixNano` to `character_states.payload`, and `affectsPausedUnix` to a stored Celestial form in the account payload.
+A reader from release `20261226T205720Z` or older refuses both fields. Before that rollback, stop the writers and remove them, or restore the backup of the update.
+Rehearse this conversion on an authorized copy first. After it, the absolute expiry applies again.
+
+```sql
+UPDATE character_states SET payload = payload - 'savedUnixNano' WHERE payload ? 'savedUnixNano';
+UPDATE accounts SET payload = jsonb_set(payload, '{chars}', (
+  SELECT jsonb_agg(c #- '{alternateCelestial,affectsPausedUnix}' ORDER BY i)
+  FROM jsonb_array_elements(payload->'chars') WITH ORDINALITY AS e(c, i)))
+WHERE jsonb_path_exists(payload, '$.chars[*].alternateCelestial.affectsPausedUnix');
+```
+
 ### Scene and landing admission
 
 Reserve at least one quarter of the normal output queue for required traffic.
@@ -377,7 +389,10 @@ The server has these systems. The server has authority on each system.
 - **Combat** — The server calculates melee and range attacks, PvE and PvP,
   physical and magic damage, resistances, buffs, debuffs, regeneration, death,
   resurrection, and a collision-safe recall. The server does all these
-  calculations. Players, mobs and summons start at 100% accuracy and 0%
+  calculations. Attacks between two players use the
+  [PvP class balance](combat-penalty-plan.md#package-10-pvp-class-balance).
+  The accuracy rule that follows applies to mobs and summons, and to players that fight them.
+  These combatants start at 100% accuracy and 0%
   evasion. Defender DEX builds up to 80% evasion at 4,000 points and directly
   lowers the attacker's accuracy, which never falls below 20%; Concentration
   adds 15 accuracy percentage points and raises that floor to 35%. Physical actions use
@@ -538,6 +553,8 @@ The server has these systems. The server has authority on each system.
   124 codes are explicitly classified. The
   3443 Spirit's Seal keeps the 0x2CD query and requires [v1 selection](../wire-opcode-catalog.md#commerce-selection-v1) before extraction. Item 3455 remains no-direct-use because WYD 7.48 does not accept it
   in PutoutSeal.
+  The source fixes the [potion delay](combat-penalty-plan.md#potion-delay): 500 ms, or 2 seconds for
+  the Great Potion.
 - **Character counters** — A character has named counters, such as Kefra
   entries and fame points. They live in `character_states`, keyed by character
   UID, not account name. A quest can require, spend, or grant them. A counter
@@ -614,6 +631,7 @@ The server has these systems. The server has authority on each system.
   does the sale. The owner stays free to move and to play. Each listing earns
   one honor point per ten minutes from its own opening time. Closing a listing
   ends its schedule. The letter is sent after the honor point is saved.
+  The [honor merchant](#honor-merchant) accepts these points.
 - **Ascension (Arch)** — A Mortal of level 371 or higher can become an Arch.
   The chain has three steps: the class skill master makes the Sefirot from
   eight Sephira stones, the Black Oracle forges the Eternal Stone, and the king
@@ -699,6 +717,28 @@ The server has these systems. The server has authority on each system.
   server confirms it to the client. A failed commit restores the previous game
   state. Critical transactions share one configurable total deadline across all
   retries. JSON is an explicit development adapter, not an automatic fallback.
+
+## Honor merchant
+
+Classification: `EXTENSAO_COORDENADA`.
+
+`Mestre_de_Honra` stands at (2138, 2106) in Armia. He charges the honor that a ghost shop gives and no gold.
+No city tax and no trade discount apply. An open ghost shop gives one point for each ten minutes, 144 points for each full day.
+
+| Item | Honor |
+| --- | --- |
+| `4144` Experience Box, two units, bound | 60 |
+| `3314` Roast Chicken, two units, bound | 20 |
+| `3986` Shire, 30 days | 300 |
+| `3336` Return of Ability, bound | 50 |
+| `3438` hatch accelerator, tradable | 300 |
+
+- Set the prices in `honorShop.prices` of `data/content/npc-roles.json`. Set the stock in `data/npcs/Mestre_de_Honra.json`.
+- Give each stock item a price. The server refuses the sale of an item without a price.
+- Startup rejects a price of zero, a price above 1,000,000 and an unknown item.
+- The server saves the item and the honor debit in one transaction.
+- The shop list sends honor in its price words. Policy 2 of `0xE78` tells the client to show "Honor".
+- The merchant shows the balance when the shop opens and after each purchase. `/balance` also shows it.
 
 ## Base drop rate
 

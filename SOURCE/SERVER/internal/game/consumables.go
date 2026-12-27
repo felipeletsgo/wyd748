@@ -13,7 +13,14 @@ import (
 const (
 	effectAmount     = 61
 	maxCharacterGold = model.MaxGoldBalance
-	potionCooldown   = 100 * time.Millisecond
+
+	// One potion delays the next one for HP and MP. A potion that restores both
+	// (Great Potion) waits longer, so it gives the same recovery per second.
+	// The client uses the same values in PotionDelayPolicy.h.
+	potionCooldown     = 500 * time.Millisecond
+	fullPotionCooldown = 2 * time.Second
+	// potionEarlyLimit accepts a packet that the network delivers early.
+	potionEarlyLimit = 100 * time.Millisecond
 
 	buffAlreadyActiveMessage = "This item cannot be used because the buff is already active."
 	buffRejectedMessage      = "This buff cannot be applied right now."
@@ -93,6 +100,27 @@ func potionRestoreFor(item model.Item, def model.ItemDef, rule model.VolatileRul
 	return potionRestore{hp: rule.HP, mp: rule.MP}
 }
 
+func (r potionRestore) cooldown() time.Duration {
+	if r.hp > 0 && r.mp > 0 {
+		return fullPotionCooldown
+	}
+	return potionCooldown
+}
+
+// potionReady reports if the next potion can be used.
+func potionReady(readyAt, now time.Time) bool {
+	return !now.Before(readyAt.Add(-potionEarlyLimit))
+}
+
+// nextPotionAt starts the delay at the due time of an early packet, so early
+// packets cannot raise the average rate.
+func (r potionRestore) nextPotionAt(readyAt, now time.Time) time.Time {
+	if readyAt.After(now) {
+		now = readyAt
+	}
+	return now.Add(r.cooldown())
+}
+
 func (r potionRestore) canRestore(ch *model.Char) bool {
 	score := effectiveScore(ch)
 	return r.hp > 0 && uint32(r.hp) != 0 && score.CurHP < score.MaxHP ||
@@ -107,10 +135,6 @@ func (r potionRestore) apply(ch *model.Char) (hp, mp uint32) {
 		mp = restorePlayerMP(ch, uint32(r.mp))
 	}
 	return hp, mp
-}
-
-func applyRestore(ch *model.Char, item model.Item, def model.ItemDef, rule model.VolatileRule) (hp, mp uint32) {
-	return potionRestoreFor(item, def, rule).apply(ch)
 }
 
 // resyncUsedItem publishes the authoritative result of an item-use intent.
@@ -513,14 +537,15 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 			return
 		}
-		if !p.LastPotion.IsZero() && now.Sub(p.LastPotion) < potionCooldown {
+		if !potionReady(p.PotionReadyAt, now) {
 			// The client anticipates use visually; resend the authoritative slot.
 			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 			return
 		}
 		snapshot := cloneCharacterState(p.Char)
-		oldLastPotion := p.LastPotion
-		hp, mp := applyRestore(p.Char, *item, def, rule)
+		oldPotionReadyAt := p.PotionReadyAt
+		restore := potionRestoreFor(*item, def, rule)
+		hp, mp := restore.apply(p.Char)
 		if hp == 0 && mp == 0 {
 			// The client may automatically repeat stack use. When both resources
 			// are full, restore the slot without consuming a unit or recording
@@ -531,14 +556,14 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		if rule.Consume {
 			consumeOne(item)
 		}
-		p.LastPotion = now
+		p.PotionReadyAt = restore.nextPotionAt(p.PotionReadyAt, now)
 		// A potion changes both the stack and the authoritative current
 		// resource. Persist before acknowledging the use; otherwise a forced
 		// disconnect between SendItem and autosave can duplicate the unit or
 		// roll the resource back independently of the inventory.
 		if err := w.saveAccount(p.Account); err != nil {
 			*p.Char = snapshot
-			p.LastPotion = oldLastPotion
+			p.PotionReadyAt = oldPotionReadyAt
 			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 			log.Printf("[#%d] failed to save potion item=%d: %v", s.ID, item.Index, err)
 			return

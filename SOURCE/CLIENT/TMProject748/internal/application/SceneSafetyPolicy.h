@@ -227,6 +227,7 @@ constexpr int kRuneDonationCaption = 347;
 constexpr int kMoveCloserToInteract = 348;
 constexpr int kGuildSubLeader = 349;
 constexpr int kDionysCraftPrompt = 350;
+constexpr int kHonorPrice = 351;
 }
 
 namespace character_name

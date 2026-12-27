@@ -381,12 +381,13 @@ class ClientLocalesTests(unittest.TestCase):
         # Row 231 remains reserved.
         self.assertEqual(set(pt), locales.UI_STRING_IDS)
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 351):
+        for index in range(267, 352):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
             self.assertEqual(locales.format_tokens(rows[329]), [b'%s'])
             self.assertEqual(locales.format_tokens(rows[339]), [b'%u'])
+            self.assertEqual(locales.format_tokens(rows[351]), [b'%u'])
         self.assertEqual(en[273].decode("cp1252"), "Base chance")
         self.assertEqual(en[274].decode("cp1252"), "With bonus")
         self.assertEqual(pt[273].decode("cp1252"), "Chance base")
@@ -402,7 +403,7 @@ class ClientLocalesTests(unittest.TestCase):
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 351):
+        for index in range(267, 352):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):

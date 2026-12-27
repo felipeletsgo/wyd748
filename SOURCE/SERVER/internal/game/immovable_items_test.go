@@ -134,6 +134,20 @@ func TestImmovableItemLeavesNoSaleOrDropMutation(t *testing.T) {
 		}
 	}
 
+	// The catalog marker blocks a trade. A drop would give the item to any player.
+	for _, place := range []byte{placeInv, placeStorage} {
+		w, p, fallback, backend, queue, _ := criticalDropFixture(t, place, 0)
+		source := playerSlotOf(p, place, 0)
+		w.items = map[uint16]model.ItemDef{source.Index: {Index: source.Index,
+			StaticEffects: []model.StaticEffect{{Name: premiumTimedMarker, Value: 1}}}}
+		before := *source
+		w.onDropItem(p.Session, criticalDropRequest(place, 0))
+		if *source != before || len(w.groundItems) != 0 || len(queue.pending) != 0 ||
+			len(backend.entered) != 0 || fallback.saves != 0 {
+			t.Fatalf("a catalog-marked item reached the ground from place %d", place)
+		}
+	}
+
 	w, p, st := saleIngressWorld(t)
 	item := model.Item{Index: 400, Eff: [6]byte{model.EffectNoTrade, 1}}
 	p.Char.Inv[5] = item

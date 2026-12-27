@@ -10,5 +10,9 @@
     { "template": "TowerOfThor", "x": 1106, "y": 1718 }
   ],
   "noatumGate": "NoatumGate",
-  "thornWall": "Vinha"
+  "thornWall": "Vinha",
+  "honorShop": {
+    "template": "Mestre_de_Honra",
+    "prices": { "4144": 60, "3314": 20, "3986": 300, "3336": 50, "3438": 300 }
+  }
 }

@@ -18,7 +18,7 @@ func runHellGate(source, output string) error {
 	manifest := map[string]string{}
 	for _, pair := range [][2]string{
 		{"Skeleton_", "HG_CorrSkel"}, {"SkeletonArcher", "HG_SkelArch"},
-		{"SkeletonMage", "HG_SkelMage"}, {"Guer_Caveira", "Guer_Caveira"},
+		{"SkeletonMage", "HG_SkelMage"}, {"Guer_Caveira", "HG_SkelWar"},
 		{"SpearSkeleton", "HG_SkelSpear"}, {"EsqGuerreiro", "HG_SkelGuard"},
 	} {
 		b, err := os.ReadFile(filepath.Join(source, "npc", pair[0]))

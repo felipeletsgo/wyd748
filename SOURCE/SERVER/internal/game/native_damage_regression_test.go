@@ -102,14 +102,3 @@ func TestMobPhysicalHitMobUsesNativeDamagePath(t *testing.T) {
 		t.Fatalf("monster physical damage still uses raw attack-defense/2 arithmetic: %d", got)
 	}
 }
-
-func TestPlayerElementalSkillAppliesClassOneDefenseMultiplier(t *testing.T) {
-	regular := skillPvPFinalDamageForTargetWithRNG(1_000, 100, 0, 0, nativeDamageZeroRNG)
-	classOne := skillPvPFinalDamageForTargetWithRNG(1_000, 100, 0, 1, nativeDamageZeroRNG)
-	if regular != 810 {
-		t.Fatalf("regular PvP elemental damage=%d, want 810", regular)
-	}
-	if classOne != 765 {
-		t.Fatalf("class-1 PvP elemental damage=%d, want 765", classOne)
-	}
-}

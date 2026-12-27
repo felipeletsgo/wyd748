@@ -2251,7 +2251,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1806,
@@ -2259,7 +2259,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1810,
@@ -2325,7 +2325,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1868,
@@ -2333,7 +2333,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1880,
@@ -2399,7 +2399,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1882,
@@ -2407,7 +2407,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1866,
@@ -2473,7 +2473,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1820,
@@ -2481,7 +2481,7 @@
                 "range": 4
               },
               {
-                "npc": "Guer_Caveira",
+                "npc": "HG_SkelWar",
                 "count": 4,
                 "formation759": 1,
                 "x": 1810,
@@ -2666,7 +2666,7 @@
               "range": 4
             },
             {
-              "npc": "Guer_Caveira",
+              "npc": "HG_SkelWar",
               "count": 10,
               "formation759": 1,
               "x": 1880,

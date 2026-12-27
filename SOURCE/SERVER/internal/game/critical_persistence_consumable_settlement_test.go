@@ -266,7 +266,7 @@ func TestCriticalRestoreCancellation(t *testing.T) {
 				case "expired":
 					p.Char.Affects[0] = model.Affect{Type: affectCancellation, ExpiresAt: w.now().Add(-time.Second)}
 				}
-				before, cooldown := accountStateSnapshot(p.Account), p.LastPotion
+				before, cooldown := accountStateSnapshot(p.Account), p.PotionReadyAt
 				hp, mp := playerCurHP(p.Char), playerCurMP(p.Char)
 				packets := p.Session.QueuedPacketsForTest()
 				w.onUseItem(p.Session, packet)
@@ -275,7 +275,7 @@ func TestCriticalRestoreCancellation(t *testing.T) {
 					w.onUseItem(p.Session, packet)
 					w.onUseItem(p.Session, packet)
 					if len(q.pending) != 0 || w.criticalPlayerReserved(p) ||
-						!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.LastPotion != cooldown {
+						!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.PotionReadyAt != cooldown {
 						t.Fatal("Cancellation admitted a potion or changed account state or cooldown")
 					}
 					if p.Session.QueuedPacketsForTest() != packets+3 {
@@ -287,14 +287,14 @@ func TestCriticalRestoreCancellation(t *testing.T) {
 					if playerCurHP(prepared) != hp+uint32(rule.HP) || playerCurMP(prepared) != mp+uint32(rule.MP) || prepared.Inv[0].Index != 0 {
 						t.Fatal("inactive Cancellation changed the durable potion result")
 					}
-					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.LastPotion != cooldown {
+					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.PotionReadyAt != cooldown {
 						t.Fatal("potion changed actor state before durable acknowledgement")
 					}
 					release()
 					awaitReadyCriticalResults(t, q, 1)
 					w.processCriticalCompletions(1)
 					if playerCurHP(p.Char) != hp+uint32(rule.HP) || playerCurMP(p.Char) != mp+uint32(rule.MP) ||
-						p.Char.Inv[0].Index != 0 || p.LastPotion != w.now() || len(q.pending) != 0 || w.criticalPlayerReserved(p) {
+						p.Char.Inv[0].Index != 0 || p.PotionReadyAt != w.now().Add(potionRestore{rule.HP, rule.MP}.cooldown()) || len(q.pending) != 0 || w.criticalPlayerReserved(p) {
 						t.Fatal("committed potion lost its result, consumption, cooldown or reservation cleanup")
 					}
 				}
@@ -314,24 +314,24 @@ func TestCriticalRestoreFullResourcesAndCooldownResync(t *testing.T) {
 	for _, reason := range []string{"full", "cooldown"} {
 		if reason == "cooldown" {
 			setPlayerCurHP(p.Char, playerMaxHP(p.Char)/2)
-			p.LastPotion = w.now().Add(-potionCooldown + time.Millisecond)
+			p.PotionReadyAt = w.now().Add(potionEarlyLimit + time.Millisecond)
 		}
-		before, cooldown := accountStateSnapshot(p.Account), p.LastPotion
+		before, cooldown := accountStateSnapshot(p.Account), p.PotionReadyAt
 		packets := p.Session.QueuedPacketsForTest()
 		w.onUseItem(p.Session, packet)
-		if len(q.pending) != 0 || p.LastPotion != cooldown ||
+		if len(q.pending) != 0 || p.PotionReadyAt != cooldown ||
 			p.Session.QueuedPacketsForTest() != packets+1 ||
 			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
 			t.Fatalf("%s refusal submitted, mutated or failed to resync the slot", reason)
 		}
 	}
-	p.LastPotion = w.now().Add(-potionCooldown)
+	p.PotionReadyAt = w.now().Add(potionEarlyLimit)
 	w.onUseItem(p.Session, packet)
 	_ = awaitCriticalWrite(t, base.entered)
 	release()
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
-	if p.LastPotion != w.now() || p.Char.Inv[0].Index != 0 {
+	if !p.PotionReadyAt.After(w.now().Add(potionCooldown)) || p.Char.Inv[0].Index != 0 {
 		t.Fatal("potion at the exact cooldown limit did not settle")
 	}
 }
@@ -400,7 +400,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 					w.tickTrades(w.now().Add(time.Hour))
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
 						!maps.Equal(p.SpecialCoins, coins) || !maps.Equal(peer.SpecialCoins, peerCoins) || p.Trade != trade || peer.Trade != peerTrade ||
-						!p.LastPotion.IsZero() || p.EggIncubationUID != eggUID || p.NextEggIncubationTick != eggTick ||
+						!p.PotionReadyAt.IsZero() || p.EggIncubationUID != eggUID || p.NextEggIncubationTick != eggTick ||
 						len(base.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
 						t.Fatalf("%s consumable changed or published retained state", phase)
 					}
@@ -422,7 +422,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 					if proposal.character != nil && !reflect.DeepEqual(buildCharState(p, w.now()), proposal.character.state) {
 						t.Fatal("installed sidecar differs from the committed currency, affects or quest state")
 					}
-					if operation == "restore" && p.LastPotion != w.now() {
+					if operation == "restore" && p.PotionReadyAt.Before(w.now().Add(potionCooldown)) {
 						t.Fatal("committed potion did not install its cooldown")
 					}
 					if operation == "incubation" || operation == "incubation-failure" {
@@ -433,7 +433,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 				} else {
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
 						!maps.Equal(p.SpecialCoins, coins) || !maps.Equal(peer.SpecialCoins, peerCoins) || p.Trade != trade || peer.Trade != peerTrade ||
-						!p.LastPotion.IsZero() || p.EggIncubationUID != eggUID || p.NextEggIncubationTick != eggTick {
+						!p.PotionReadyAt.IsZero() || p.EggIncubationUID != eggUID || p.NextEggIncubationTick != eggTick {
 						t.Fatal("failed consumable installed an unverified effect or released trade state")
 					}
 					if outcome == "rejection" {

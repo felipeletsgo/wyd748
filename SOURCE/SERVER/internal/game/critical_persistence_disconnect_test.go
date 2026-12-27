@@ -17,6 +17,7 @@ func TestCriticalDisconnectAtomicSnapshotAndOwnershipUntilAcknowledgement(t *tes
 	queue := newCriticalTestQueue(t, atomic, 1, 1)
 	t.Cleanup(release)
 	w, p, fallback := criticalLifecycleTestWorld(t, queue)
+	w.clock = newFakeClock(w.now()) // saved states record their instant
 	p.SpecialCoins = map[string]uint32{"token": 9}
 	p.Char.Affects[0] = model.Affect{Type: 1, Value: 7, ExpiresAt: w.now().Add(time.Hour)}
 	expected := buildCharState(p, w.now())

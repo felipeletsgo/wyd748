@@ -619,6 +619,15 @@ int TMFieldScene::GetItemFromGround(unsigned int dwServerTime, bool prioritizePi
 	return 1;
 }
 
+void TMFieldScene::StartPotionDelay(STRUCT_ITEM* item, unsigned int now)
+{
+	const int hp = BASE_GetItemAbility(item, EF_HP);
+	const int mp = BASE_GetItemAbility(item, EF_MP);
+	const auto& score = g_pObjectManager->m_stMobData.CurrentScore;
+	if (potion_delay::Restores(hp, mp, score.CurHP, score.MaxHP, score.CurMP, score.MaxMP))
+		m_potionDelay.Start(now, potion_delay::Interval(hp, mp));
+}
+
 char TMFieldScene::UseHPotion()
 {
 	SGridControl* pGridInv = m_pGridInv;
@@ -664,6 +673,8 @@ char TMFieldScene::UseHPotion()
 
 	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
 		return 0;
+	if (!m_potionDelay.Ready(dwServerTime))
+		return 0;
 
 	int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
@@ -684,6 +695,7 @@ char TMFieldScene::UseHPotion()
 	stUseItem.GridY = (int)vec.y;
 	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 	m_dwUseItemTime = dwServerTime;
+	StartPotionDelay(pItem->m_pItem, dwServerTime);
 
 	// Inventory and stack counts change only through server snapshots.
 
@@ -735,6 +747,8 @@ char TMFieldScene::UseMPotion()
 
 	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
 		return 0;
+	if (!m_potionDelay.Ready(dwServerTime))
+		return 0;
 
 	int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
@@ -754,6 +768,7 @@ char TMFieldScene::UseMPotion()
 	stUseItem.GridY = (int)vec.y;
 	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 	m_dwUseItemTime = dwServerTime;
+	StartPotionDelay(pItem->m_pItem, dwServerTime);
 
 	// Inventory and stack counts change only through server snapshots.
 
@@ -1037,6 +1052,8 @@ bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 		return false;
 
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
+	if (nType == potion_delay::PotionVolatile && !m_potionDelay.Ready(dwServerTime))
+		return false;
 
 	if (!m_dwUseItemTime || (dwServerTime - m_dwUseItemTime) >= 200)
 	{
@@ -1070,6 +1087,8 @@ bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 
 		m_dwUseItemTime = dwServerTime;
+		if (nType == potion_delay::PotionVolatile)
+			StartPotionDelay(pItem->m_pItem, dwServerTime);
 
 		// Inventory and stack counts change only through server snapshots.
 

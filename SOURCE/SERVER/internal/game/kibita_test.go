@@ -148,8 +148,8 @@ func TestKibitaLacExpiresAndReloads(t *testing.T) {
 	state := st.state
 	fresh := &Player{Char: &model.Char{Score: &model.Score{Str: 151, Int: 253}}}
 	w.applyCharState(fresh, state, w.now().Add(30*time.Minute))
-	if restored := activePlayerAffectAt(fresh.Char, 29, w.now().Add(30*time.Minute)); restored == nil || !restored.ExpiresAt.Equal(a.ExpiresAt) {
-		t.Fatal("relogin lost or extended the absolute expiry")
+	if restored := activePlayerAffectAt(fresh.Char, 29, w.now().Add(30*time.Minute)); restored == nil || !restored.ExpiresAt.Equal(a.ExpiresAt.Add(30*time.Minute)) {
+		t.Fatal("relogin changed the remaining time")
 	}
 	w.clock.(*fakeClock).Advance(time.Hour)
 	w.tickPlayerAffects(w.now())
@@ -157,9 +157,9 @@ func TestKibitaLacExpiresAndReloads(t *testing.T) {
 		t.Fatal("expiration did not restore the normal attributes")
 	}
 	fresh.Char.Affects = [16]model.Affect{}
-	w.applyCharState(fresh, state, w.now())
+	w.applyCharState(fresh, buildCharState(p, w.now()), w.now())
 	if activePlayerAffectAt(fresh.Char, 29, w.now()) != nil {
-		t.Fatal("expired sidecar resurrected Soul")
+		t.Fatal("a state saved after the expiry resurrected Soul")
 	}
 }
 
