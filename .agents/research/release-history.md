@@ -10,7 +10,27 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized the commit, the push, the patch and the update of the test server.
 Client revision 15 and patch `48215` bring the potion delay, the honor prices and the item lists. The server update contains [BUG-119 to BUG-122](../../DOCS/bug-register.md) and the [PvP rules](../../DOCS/server/combat-penalty-plan.md#package-10-pvp-class-balance).
 
-Publication and activation are pending.
+- Release `20261227T090215Z` uses commit `0086387c3464407c03f3b71560365697b6799d49` and Go 1.27.5. It became active at 09:03 UTC.
+  The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/52082395140) passed in all five jobs before publication.
+  The first commit, `d8b2a8457`, failed the repository validation because the item data report was old. The second commit refreshed it.
+- Patch `48215` SHA-256 is `37f79bb2d576da8893fab313f9ec30fd1391b0350386d45d516114fae0285020`.
+  It has 15 entries: the 12 paths of patch `48214` and the three `UIString.txt` files. The public HTTPS download and each entry matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `4cd5652fbb6aaf9c492451cc9a5f068a8147fc3c021633d476a24302e1d02fac`.
+  The passed WER capture receipt is `b12878bc6065418090d0aeb9e12b0252`. The WARP gates passed.
+- Release archive SHA-256 is `350d211cf2e6ce057e771c8a33e3f5b30b8a14af67bcf9f4bd60c4d3297a06d5`.
+  Manifest SHA-256 is `b371057084cbc92fb2b4c6f03f981b768b66b52c72827c28ec7a5edd1bc80934`.
+  All 14,389 files matched after extraction. The image files passed hash verification.
+- The image is `wyd:48215-350d211cf2e6`. Both channel processes match SHA-256 `6444e9cdc56b17c104a13c6228d2c96ffbae14f5ae0530f9c68fc671aa61745d`.
+  The player API matches `f30d5d6641a126753a5d5844d3443d74d327a3b212fa1940ffc45d57fc625e8b`.
+- Eight deployment files changed: the Compose file, two backup programs, `enable-backup.sh`, three backup units and the site file.
+  The memory targets are active in both channels and the player API. Caddy loaded the new page policy after validation. The backup timers stay off.
+- Both channels store the honor merchant with the five goods and no feed, and `HG_SkelWar` with level 399.
+- Nobody was connected. The database kept two accounts, two characters, two emails and schema v28. A dump is in `/var/backups/wyd-go/before-0086387c.dump`.
+- The rollback release is `20261226T205720Z`, which accepts revision 14 and later. First remove the [offline lifetime fields](../../DOCS/server/operations.md#equipment-and-effect-deadlines).
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Gemini and Codex refused the independent review: one has no quota and the other has no active plan. The honor merchant still needs that review.
+Launcher installation, login with revision 15, refusal of revision 14, gameplay and the Cloudflare report remain pending on the VPS. Payments stay off.
 
 ### Patch 48214 — 2026-12-26
 

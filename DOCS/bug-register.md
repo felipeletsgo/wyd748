@@ -140,10 +140,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-115 | P1 | Players cannot attack the gates of the Noatum castle | Corrected in source on 2026-12-25, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Active on the VPS since 2026-12-26. The owner selected the gate strength on 2026-12-26. [Noatum gates](#bug-115--noatum-gates) |
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 | BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
-| BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Publication pending. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
-| BUG-122 | P2 | Players receive honor but no shop accepts it. The honor merchant sold for gold | Corrected locally. The merchant charges honor near Kibita. Publication and an in-game test are pending. [Honor merchant](#bug-122--honor-merchant) |
-| BUG-121 | P2 | External audit of 2026-12-27: 27 confirmed findings in the server, portal, backup, deployment and client | Corrected in source on 2026-12-27 and `AUTOMATED TESTED`. Publication and `CLIENT-TESTED` pending. [Audit](#bug-121--external-audit) |
-| BUG-120 | P2 | The server accepts attacks, also area hits, on visible members of the same or allied guild | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Publication pending. `CLIENT-TESTED` pending. [Guild attack rule](#bug-120--guild-attack-rule) |
+| BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
+| BUG-122 | P2 | Players receive honor but no shop accepts it. The honor merchant sold for gold | Corrected and `AUTOMATED TESTED`. The merchant charges honor near Kibita. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Honor merchant](#bug-122--honor-merchant) |
+| BUG-121 | P2 | External audit of 2026-12-27: 27 confirmed findings in the server, portal, backup, deployment and client | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. The backup timers stay off. `CLIENT-TESTED` pending. [Audit](#bug-121--external-audit) |
+| BUG-120 | P2 | The server accepts attacks, also area hits, on visible members of the same or allied guild | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Guild attack rule](#bug-120--guild-attack-rule) |
 | BUG-118 | P3 | The texts of the confirmation window start at the left edge | Corrected on 2026-12-26 with client revision 13. Published in patch 48213. `CLIENT-TESTED` pending. [Confirmation window](#bug-118--confirmation-window) |
 
 ### BUG-082 — Attacks on walking monsters
@@ -526,7 +526,7 @@ The old 200 ms guard for the use of items can also end early after a clock corre
 
 **Evidence.** `AUTOMATED TESTED`. The new tests for B1, B2, B6, C1, C2 and D1 to D5 failed with the correction removed.
 The F1 test also passes without the correction, because a small table returns the rows in order. B4 has no test of its own.
-The limits of E1 and the backup changes were not run on the VPS. The portal tests that need their own database run in CI. **CLIENT-TESTED.** Pending.
+The memory targets of E1 and the page policy of E2 are active on the VPS. The backup changes were installed as files but did not run there. The portal tests that need their own database run in CI. **CLIENT-TESTED.** Pending.
 
 ### BUG-120 — Guild attack rule
 

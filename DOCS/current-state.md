@@ -1,15 +1,15 @@
 # Current project state
 
-Reviewed on 2026-12-26 UTC. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-27 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.214 beta
+## Active release 7.48.215 beta
 
-Release `20261226T205720Z` became active at 20:58 UTC on 2026-12-26.
-It uses commit `3a48dc328`, which passed all five GitHub jobs.
-The launcher serves mandatory patch `48214`. Both channels require client
-revision `0x0748000E` or later in this release line. The portal advertises
-7.48.214 in English and Brazilian Portuguese, with the public name WYD-Go.
+Release `20261227T090215Z` became active at 09:03 UTC on 2026-12-27.
+It uses commit `0086387c3`, which passed all five GitHub jobs.
+The launcher serves mandatory patch `48215`. Both channels require client
+revision `0x0748000F` or later in this release line. The portal advertises
+7.48.215 in English and Brazilian Portuguese, with the public name WYD-Go.
 
 This update kept the test database, at schema v28. It had two accounts and two characters at the activation. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
@@ -18,11 +18,12 @@ The donation page explains that Donate is a donation, by Pix only. A refund or d
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
 The base drop rate is 300 %, selected by the owner. See [`drop_rate`](server/operations.md#base-drop-rate).
 A rollback to `20261226T053923Z` or an earlier release must also [restore the settings without `drop_rate`](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26).
-Releases `20261226T191506Z`, `20261226T170908Z`, `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
+A rollback to `20261226T205720Z` or an earlier release must also remove the [offline lifetime fields](server/operations.md#equipment-and-effect-deadlines).
+Releases `20261226T205720Z`, `20261226T191506Z`, `20261226T170908Z`, `20261226T053923Z`, `20261226T042404Z`, `20261225T182705Z`, `20261225T064356Z`, `20261225T044815Z` and `20261224T215043Z` also use schema v28.
 Releases `20261224T033152Z` and `20261222T025344Z` and their images remain on the VPS. They need schema v27 and v22, so a rollback also needs a new empty database.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48214--2026-12-26), the [previous patch receipt](../.agents/research/release-history.md#patch-48213--2026-12-26) and the [drop rate receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
+The [release receipt](../.agents/research/release-history.md#patch-48215--2026-12-27), the [previous patch receipt](../.agents/research/release-history.md#patch-48214--2026-12-26) and the [drop rate receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
 
 ## Public portal and launcher routes
 
@@ -54,7 +55,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 14 pair of the published 7.48.214 passed these checks. The local test folder has the same pair.
+The Win32 revision 15 pair of the published 7.48.215 passed these checks. The local test folder has the same pair.
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -77,10 +78,10 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
-The source has revision 15 (`0x0748000F`) for the next patch. It includes the [500 ms potion delay](server/combat-penalty-plan.md#potion-delay). `Lainy_` sells the Huntress grade C armor for the [grade C price](server/data-layout.md#equipment-prices-in-npc-shops).
-Publish that patch before the server release that requires it. The source also pauses [buffs and equipped fairies offline](bug-register.md#bug-119--offline-lifetimes).
-The source also sets the [instance monsters to level 399](server/data-layout.md#instance-monster-level). This change is not published.
-The source also adds the server [guild attack rule](bug-register.md#bug-120--guild-attack-rule) and the [7.59 damage between players](server/combat-penalty-plan.md#package-9-direct-pvp-damage) and the [PvP class balance](server/combat-penalty-plan.md#package-10-pvp-class-balance). These changes are not published.
+Published patch `48215` uses client revision 15 (`0x0748000F`). It includes the [500 ms potion delay](server/combat-penalty-plan.md#potion-delay). `Lainy_` sells the Huntress grade C armor for the [grade C price](server/data-layout.md#equipment-prices-in-npc-shops).
+The active server also pauses [buffs and equipped fairies offline](bug-register.md#bug-119--offline-lifetimes).
+It sets the [instance monsters to level 399](server/data-layout.md#instance-monster-level).
+It has the [honor merchant](server/operations.md#honor-merchant), the server [guild attack rule](bug-register.md#bug-120--guild-attack-rule) and the [7.59 damage between players](server/combat-penalty-plan.md#package-9-direct-pvp-damage) and the [PvP class balance](server/combat-penalty-plan.md#package-10-pvp-class-balance).
 Published patch `48214` uses client revision 14 (`0x0748000E`). It removes the resale of Repliction D (`4019`). Published patch `48213` uses client revision 13 (`0x0748000D`). It has the Repliction prices and the [centered confirmation window](bug-register.md#bug-118--confirmation-window).
 Published patch `48212` uses client revision 12 (`0x0748000C`). It has the [stream buffer correction](bug-register.md#bug-116--stream-buffer).
 The active server also has the [Noatum gate](bug-register.md#bug-115--noatum-gates), [Hell Gate](bug-register.md#bug-114--idle-attackers-of-dionys) and [Lich Vatama](bug-register.md#bug-113--lich-vatama-model) corrections.

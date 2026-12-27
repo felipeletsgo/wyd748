@@ -133,7 +133,7 @@ Evidence: `N:52012`.
 
 ## Package 6: guild attack rule
 
-Done in source on 2026-12-26. See [BUG-120](../bug-register.md#bug-120--guild-attack-rule) for the rule and its evidence.
+Done on 2026-12-26 and active since release `20261227T090215Z`. See [BUG-120](../bug-register.md#bug-120--guild-attack-rule) for the rule and its evidence.
 
 The rule also protects the allied guild. The owner asked about area skills that reach an ally near the target.
 
@@ -156,7 +156,7 @@ Evidence: `N:55223`.
 
 ## Package 9: direct PvP damage
 
-Done in source on 2026-12-26. The owner selected the 7.59 calculation, for longer and balanced fights.
+Done on 2026-12-26 and active since release `20261227T090215Z`. The owner selected the 7.59 calculation, for longer and balanced fights.
 Classification: `MODERNIZACAO_COMPATIVEL`. No client patch is necessary. `AUTOMATED TESTED`. `CLIENT-TESTED` pending.
 
 | Step | Rule | Evidence |
@@ -190,7 +190,7 @@ Tests: [pvp_damage_test.go](../../SOURCE/SERVER/internal/game/pvp_damage_test.go
 
 ## Package 10: PvP class balance
 
-Done in source on 2026-12-26. The owner approved changes to Mana Control and to the strength of each class.
+Done on 2026-12-26 and active since release `20261227T090215Z`. The owner approved changes to Mana Control and to the strength of each class.
 Classification: `MODERNIZACAO_COMPATIVEL`. The potion delay needs client revision 15. `AUTOMATED TESTED`. `CLIENT-TESTED` pending.
 
 Owner target: Huntress beats black Foema. Physical TransKnight and BeastMaster beat Huntress. No class is the strongest or the weakest.
