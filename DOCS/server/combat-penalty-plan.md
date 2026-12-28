@@ -191,7 +191,7 @@ Tests: [pvp_damage_test.go](../../SOURCE/SERVER/internal/game/pvp_damage_test.go
 ## Package 10: PvP class balance
 
 Done on 2026-12-26 and active since release `20261227T090215Z`. The owner approved changes to Mana Control and to the strength of each class.
-The magic TransKnight values of 2026-12-28 are local and not published: the release has 68% and 31%.
+The magic TransKnight values of 2026-12-28 are active since release `20261228T052320Z`. The previous values were 68% and 31%.
 Classification: `MODERNIZACAO_COMPATIVEL`. The potion delay needs client revision 15. `AUTOMATED TESTED`. `CLIENT-TESTED` pending.
 
 Owner target: Huntress beats black Foema. Physical TransKnight and BeastMaster beat Huntress. No class is the strongest or the weakest.

@@ -9,7 +9,25 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 The owner authorized the commit, the push, the patch, the update of the test server and four test accounts.
 Client revision 16 and patch `48216` bring [BUG-123 to BUG-127](../../DOCS/bug-register.md) and the [guild board](../../DOCS/protocol/guild-board.md).
-The receipt values follow after the publication.
+
+- Release `20261228T052320Z` uses commit `89a339c9f162fa8bbd4763791a34f350ac3c1d01` and Go 1.27.5. It became active at 05:24 UTC.
+  The [server validation](https://github.com/felipeletsgo/wyd748/actions/runs/52227887665) of this commit passed before publication. Its client job failed: two client tests compared lines and did not accept CRLF.
+  Commit `fae314dc4` changes only that test file. The other four jobs passed on it [before publication](https://github.com/felipeletsgo/wyd748/actions/runs/52228814875).
+- Patch `48216` SHA-256 is `5badb4168914a08dddc1136368877b8502ec171bc3fcda285706db8ce4667e71`.
+  It has 33 entries: the client pair and 31 changed assets. The public HTTPS download and each entry matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `bf6289dbccd0a34b32465793ff0773647d15019dedac5c6e2324ff68b19cfffb`.
+  The passed WER capture receipt is `971bd579fd6b43d4b22803348a12e5da`. The WARP gates passed.
+- Release archive SHA-256 is `ffc3032978287d823709b6049b564a6a314ba97a102c868b198295cd0bf3ebcb`.
+  Manifest SHA-256 is `e719276d7101376f0d61cacf94d3856492a365d6249f4eee2fc389897f3c56f6`.
+- The image is `wyd:48216-ffc303297828`. Both channel processes match SHA-256 `348a955ef2412fb3c134394a69adedb57025dd4231d3b08f4187e42edefccf60`.
+  The player API matches `cd22c52af7c91644b0d6b83c634871c1cef760c6e9ade80643df0d585643a6f7`.
+- All 14,389 files matched after extraction. No deployment file changed. Nobody was connected. The database kept its accounts and schema v28. A dump is in `/var/backups/wyd-go/before-89a339c9.dump`.
+- The rollback release is `20261227T090215Z`, which accepts revision 15 and later.
+- After the activation, the owner-requested test accounts were created: four accounts with 16 level 400 characters.
+  They have free points and an unlearned eighth skill. Delete these accounts before the launch.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 16, refusal of revision 15 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Patch 48215 — 2026-12-27
 
