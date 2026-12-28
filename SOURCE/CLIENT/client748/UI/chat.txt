@@ -1,0 +1,31 @@
+FFFFFF Use the chat
+33FFFF Enter
+AAFFAA Open the chat line and send the message.
+33FFFF Up / Down
+AAFFAA Browse previously entered messages.
+33FFFF PageUp / PageDown
+AAFFAA Scroll the visible message list or chat.
+33FFFF +
+AAFFAA Resize the chat (4 sizes available).
+FFFFFF
+FFFFFF Chat
+33FFFF /name <message>
+AAFFAA Send a private message to an online player.
+33FFFF /name
+AAFFAA Show information and status for an online player.
+33FFFF /name ! <message>
+AAFFAA Send a letter to the player's Help > Message tab.
+33FFFF = <message>
+AAFFAA Party chat.
+33FFFF - <message>
+AAFFAA Guild chat.
+33FFFF -- <message>
+AAFFAA Global chat across channels.
+33FFFF @ <message>
+AAFFAA Chat for your current channel.
+33FFFF @@ <message>
+AAFFAA Citizenship chat across channels.
+33FFFF * <message>
+AAFFAA Show a local overhead message for ten seconds.
+33FFFF /spk <message>
+AAFFAA Announce a message; consumes one Magic Trumpet (Shout).

@@ -61,6 +61,7 @@
 #include "MerchantPricePolicyPacket.h"
 #include "DropListPacket.h"
 #include "PartyManagerPacket.h"
+#include "GuildBoardPacket.h"
 #include "../application/ports/PacketDispatch.h"
 #include <cstring>
 
@@ -95,6 +96,7 @@ namespace received_packet
         case merchant_price_policy::Opcode: return sizeof(merchant_price_policy::Packet);
         case drop_list::ResultOpcode: return sizeof(drop_list::Result);
         case party_manager::StateOpcode: return sizeof(party_manager::State);
+        case guild_board::StateOpcode: return sizeof(guild_board::State);
         case MSG_ReqTransper_Opcode: return sizeof(MSG_ReqTransper);
         case MSG_SendItem_Opcode: return kSendItemPacketSize;
         case MSG_CNFGetItem_Opcode: return kPickupConfirmationPacketSize;
@@ -232,6 +234,12 @@ namespace received_packet
         {
             party_manager::State state{};
             return packet.opcode == header.Type && party_manager::Parse(packet.data, packet.size, state);
+        }
+
+        if (header.Type == guild_board::StateOpcode || packet.opcode == guild_board::StateOpcode)
+        {
+            guild_board::State state{};
+            return packet.opcode == header.Type && guild_board::Parse(packet.data, packet.size, state);
         }
 
         // Attacks have native prefixes and variable-size coordinated extensions.

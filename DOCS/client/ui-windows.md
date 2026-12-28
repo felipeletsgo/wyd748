@@ -210,13 +210,13 @@ C.C./consumable ownership.
 | Minus | `OnKeyDash` cycles automatic skill selection only while autoattack is enabled. |
 | Q/W/E; V; F11 | Potion, mount feed and recall-item handlers are bound. F11 searches the native 9x7 Carry grid for volatile effect 11. Actual inventory/server results are unverified. |
 | C/I/S; P; M | Character, inventory, skills, party and minimap handlers are present. |
-| A / D | Release 7.48.101 keeps A for C.C. and assigns D to the owner-requested [drop search](../protocol/drop-list.md). C.C. controls remain available in their panel. |
+| A / D | A has no function since client revision 16, by owner selection: one key press could turn off a configured C.C. The C.C. panel button stays. D opens the owner-requested [drop search](../protocol/drop-list.md). |
 | R, T, N, Tab | Run, autoattack, name display, and camera handlers are present. |
 | Grave | No grave-character PK binding found; `OnKeyPK` currently accepts K/k. |
 | Plus | `OnKeyPlus` resizes chat. Its down-arrow scale correction is described in the [UI2 scrollbar record](port-748.md#ui2-vertical-scrollbar-2026-10-13). |
 | PageUp/PageDown | Corrected from native `FUN_00454763` and visibility getter `FUN_0040c0f0`: scroll the message list when its panel is visible, otherwise chat; scroll only a visible list with a scrollbar. Focused editable controls keep priority. Real-client execution pending. |
 | Up/Down while editing | Editable-text history events are connected to field chat history. |
-| F | Invokes the existing equipped-item consumable shortcut, not the Helper's guild-chat action. Do not overwrite that recorded native flow. |
+| F | Opens the [guild board](../protocol/guild-board.md) since client revision 16. The native flow needs item `446` and a guild medal, which this server does not use. |
 | H/Z/X; Enter | Help, skill-page switching, quests and chat handlers are present. |
 | Right bracket | Auto Run now consumes its flag in `FrameMove`, projects camera X/Z by maximum speed times 1.5, and uses the existing route/packet path. Bounds, blocked cells, death, AirMove, movement locks and modal/shop guards prevent invalid requests. The original map restrictions remain. |
 | Apostrophe | Sends `guildoff` or `guildon` from the last acknowledged state. The 16-byte `0x3A4` response updates both the keyboard state and control 299, where present. This is not recruitment, guild departure, or PK mode. |
@@ -227,9 +227,9 @@ Alternate keyboard mode now loads the executable's accelerator resource and
 extracts `LOWORD(WM_COMMAND)` correctly. Native resource 176 proves Ctrl for
 letters, numbers and numpad, Ctrl+Shift for assignment, and Alt for ASCII
 punctuation. The source retains its Ctrl-punctuation aliases in mode 1.
-Q/W/E and F dispatch were restored without changing their native alive gates.
+Q/W/E dispatch was restored without changing the native alive gates.
 Native edit focus preserves cut/copy/paste and suppresses gameplay dispatch.
-Mode 0 retains A for C.C.; D now opens the coordinated drop-search window.
+D opens the coordinated drop-search window in both modes.
 Native A/D/Home accelerator no-ops are not advertised or installed.
 
 The server now consumes exact lowercase `guildon`/`guildoff` tokens from
@@ -250,6 +250,10 @@ the stale F-key artwork; the two mouse diagrams, resource IDs and navigation
 are retained. No image binary was modified. Text rows keep their six-digit
 color prefixes. Blank instructions and recipe placeholders were removed,
 not replaced with invented economic rules.
+Update of 2026-12-27: `FieldScene2.bin` now has list 868, which it lacked.
+The chat tab loads `UI/chat.txt` into the same list. See
+[BUG-125](../bug-register.md#bug-125--selection-hall-help-and-character-size).
+`Help02.wyt` has corrected key drawings. `interface.txt` lists F for the guild board and does not list A.
 
 The October 18 candidate passed 3,282,308 architecture checks, 281 socket
 checks, 198 crash-capture checks and 56 launcher checks. Release/x86 build

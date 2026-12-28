@@ -183,6 +183,7 @@ private:
     void FinishLabelVisibility(TMFieldScene& scene, bool targetMob);
 	bool UsesAirMoveMountVisual() const;
 	float MountVisualScale() const;
+	void ApplyMountScale();
 	void ClearMountFlames();
 	void UpdateMountFlame(int index, const TMVector3& position);
 	TMEffectBillBoard* m_mountFlames[7]{};

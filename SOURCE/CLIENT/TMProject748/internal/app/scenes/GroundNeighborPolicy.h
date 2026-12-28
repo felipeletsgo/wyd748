@@ -1,6 +1,6 @@
 #pragma once
 
-// The scene keeps only two terrain fields: the current one and one neighbor.
+// The scene uses only two terrain fields: the current one and one neighbor.
 // Near a field corner the player is close to a horizontal and a vertical
 // border at once; attaching one neighbor replaces the other, so asking for
 // both every frame reloaded the two fields alternately on every frame. The
@@ -50,6 +50,49 @@ inline bool ShouldAttach(const Need& want, const Need& other)
     // Both missing: attach only the nearer border this frame (ties go to the
     // horizontal axis, which the caller evaluates first).
     return want.distance <= other.distance;
+}
+
+// The field view is longer than the distance to the nearest border, but only one
+// neighbor is attached. The scene shows the other near fields as a background:
+// they are drawn, but terrain queries, collision and the minimap ignore them.
+constexpr int kBackgroundFields = 3;
+constexpr float kBackgroundReach = 64.0f; // half a field: one side per axis
+constexpr float kBackgroundKeep = 72.0f;  // prevents reloads at the field center
+
+// Distance (tiles) from (x, y) in the current field to the field at (sideX, sideY).
+constexpr float FieldDistance(float x, float y, int sideX, int sideY)
+{
+    const float alongX = sideX < 0 ? x : sideX > 0 ? 128.0f - x : 0.0f;
+    const float alongY = sideY < 0 ? y : sideY > 0 ? 128.0f - y : 0.0f;
+    return alongX > alongY ? alongX : alongY;
+}
+
+constexpr bool InBackground(float distance, bool shown)
+{
+    return shown ? distance <= kBackgroundKeep : distance < kBackgroundReach;
+}
+
+// Selects the slot for a field at `wanted` tiles. A negative distance marks an empty
+// slot. A shown field gives way only when the new one is clearly nearer. Without the
+// margin, one step across the field center would exchange the fields of both sides.
+inline int BackgroundSlot(const float (&shown)[kBackgroundFields], float wanted)
+{
+    int farthest = 0;
+    for (int i = 0; i < kBackgroundFields; ++i)
+    {
+        if (shown[i] < 0.0f)
+            return i;
+        if (shown[i] > shown[farthest])
+            farthest = i;
+    }
+    return wanted + kCornerMargin <= shown[farthest] ? farthest : -1;
+}
+
+// A diagonal field needs both adjacent fields. Without one of them, its cut side
+// is visible in the air above the end of the map.
+constexpr bool ShowsDiagonal(bool besideShown, bool aboveShown, bool openRoute)
+{
+    return besideShown && aboveShown && openRoute;
 }
 
 } // namespace ground_neighbor

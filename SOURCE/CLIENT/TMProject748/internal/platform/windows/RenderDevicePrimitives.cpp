@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "NativeInventoryLighting.h"
 #include "../../ui/NativeInventoryGlow.h"
+#include "../../ui/InventoryProjection.h"
 // RenderDevice split by responsibility; device lifecycle stays in RenderDevice.cpp.
 #include "TextureManager.h"
 #include "MeshManager.h"
@@ -813,9 +814,10 @@ void RenderDevice::RenderGeomControl(GeomControl* ipControl)
 				TMMesh* pMesh = g_pMeshManager->GetCommonMeshData(ipControl->n3DObjIndex, 0, 3_min);
 				// Port the exact WYD 7.48 control renderer from Ghidra
 				// FUN_0042E8A1: classic UI keeps scale 1, UI mode 2 compensates
-				// only by the width ratio. The imported 7.59 resize and 0.9 factors
+				// by the height ratio. The imported 7.59 resize and 0.9 factors
 				// enlarged legacy 3D item meshes and moved them outside their cells.
-				float fScale = g_UIVer == 2 ? RenderDevice::m_fUIScaleX / RenderDevice::m_fWidthRatio : 1.0f;
+				float fScale = g_UIVer == 2 ? inventory_projection::MeshScale(
+					RenderDevice::m_fUIScaleX, RenderDevice::m_fHeightRatio) : 1.0f;
 				if (ipControl->dwBGColor == -1)
 					fScale = fScale * 0.80000001f;
 
@@ -851,7 +853,8 @@ void RenderDevice::RenderGeomControl(GeomControl* ipControl)
 			else
 			{
 				static const unsigned int dwColor[3] = { 0xFFFF4400, 0xFF3366FF, 0xFF00FF00 };
-				const float fScale = RenderDevice::m_fUIScaleX / RenderDevice::m_fWidthRatio;
+				const float fScale = inventory_projection::MeshScale(
+					RenderDevice::m_fUIScaleX, RenderDevice::m_fHeightRatio);
 				TMMesh* pMesh = g_pMeshManager->GetCommonMeshData(ipControl->n3DObjIndex, 1, 3_min);
 				if (pMesh && pMesh->m_sizeVertex == sizeof(RDLVERTEX))
 				{

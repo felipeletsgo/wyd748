@@ -324,6 +324,33 @@ void CheckSkyDepth(FrameRenderer11& renderer, HWND window, RenderDevice& owner, 
     drawGround();
     drawSky();
     Expect(sample() == skyFirst, "Sky fills only the background in either draw order");
+
+    // The login scene uses the native dome depth: the nearer dome hides the ground behind it.
+    const auto drawDome = [&] {
+        renderer.DrawSky(sky, identity, -1, 0xff808080u, owner, FrameRenderer11::SkyDepth::Dome);
+    };
+    RequireOk(renderer.BeginFrame(window, Black), "Begin dome before terrain frame");
+    drawDome();
+    drawGround();
+    const auto domeFirst = sample();
+    RequireOk(renderer.BeginFrame(window, Black), "Begin dome after terrain frame");
+    drawGround();
+    drawDome();
+    Expect(Pixel(domeFirst, Width / 2, Height / 2) == skyCenter && sample() == domeFirst,
+        "The login sky hides the ground beyond the dome in either draw order");
+    const auto withHorizon = [&](float cameraHeight) {
+        owner.m_matView._42 = -cameraHeight;
+        owner.m_matProj._42 = cameraHeight;
+        RequireOk(renderer.BeginFrame(window, Black), "Begin horizon frame");
+        renderer.DrawSky(sky, identity, -1, 0xff808080u, owner, FrameRenderer11::SkyDepth::Background, 0xff2060a0u);
+        const auto center = Pixel(sample(), Width / 2, Height / 2);
+        owner.m_matView._42 = owner.m_matProj._42 = 0;
+        return center & 0xffffffu;
+    };
+    Expect(withHorizon(5.0f) == 0x2060a0u, "The sky below the camera has the horizon color");
+    Expect(withHorizon(-5.0f) == (skyCenter & 0xffffffu), "The sky above the horizon keeps its texture");
+    const auto blended = withHorizon(-1.75f);
+    Expect(blended != 0x2060a0u && blended != (skyCenter & 0xffffffu), "The sky blends into the horizon color");
     std::puts("FrameRenderer11 distant terrain and sky depth PASS");
 }
 

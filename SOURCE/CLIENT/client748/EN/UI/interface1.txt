@@ -3,7 +3,7 @@ FFFFFF Assign hovered skill: Shift+1-0
 FFFFFF Adjust skill usage in Auto Attack Mode
 FFFFFF Use a health potion
 FFFFFF Use a mana potion
-FFFFFF Use a Kapa potion
+FFFFFF Use a courage tonic (Medicine or Wonder Drug)
 FFFFFF Feed your mount
 FFFFFF Use a Recall Scroll
 FFFFFF Show ground-item names

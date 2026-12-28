@@ -860,7 +860,11 @@ void TMScene::ReleaseFieldSlot(int slot)
 	}
 	if (m_pGround == ground)
 		m_pGround = nullptr;
+	StoreField(ground, objects);
+}
 
+void TMScene::StoreField(TMGround* ground, TMObjectContainer* objects)
+{
 	int capacity = g_ClientSettings.fieldCache;
 	if (capacity > field_cache::kMaxEntries)
 		capacity = field_cache::kMaxEntries;
@@ -896,6 +900,23 @@ void TMScene::ReleaseFieldSlot(int slot)
 
 bool TMScene::TakeCachedField(int x, int y, TMGround*& ground, TMObjectContainer*& objects)
 {
+	for (int i = 0; i < ground_neighbor::kBackgroundFields; ++i)
+	{
+		auto& entry = m_backgroundFields[i];
+		if (!m_backgroundUsed[i] || entry.x != x || entry.y != y)
+			continue;
+		ground = entry.ground;
+		objects = entry.objects;
+		entry = {};
+		m_backgroundUsed[i] = false;
+		if (!ground)
+			break;
+		objects->SetFloatEffectContainer(nullptr);
+		objects->Unlink();
+		ground->Unlink();
+		return true;
+	}
+
 	const int index = field_cache::Find(m_fieldCache, field_cache::kMaxEntries, x, y);
 	if (index < 0)
 		return false;
@@ -904,6 +925,178 @@ bool TMScene::TakeCachedField(int x, int y, TMGround*& ground, TMObjectContainer
 	objects = entry.objects;
 	entry = {};
 	return true;
+}
+
+TMGround* TMScene::ShownField(int x, int y) const
+{
+	for (TMGround* ground : m_pGroundList)
+		if (ground && ground->m_vecOffsetIndex.x == x && ground->m_vecOffsetIndex.y == y)
+			return ground;
+	for (int i = 0; i < ground_neighbor::kBackgroundFields; ++i)
+		if (m_backgroundUsed[i] && m_backgroundFields[i].ground && m_backgroundFields[i].x == x && m_backgroundFields[i].y == y)
+			return m_backgroundFields[i].ground;
+	return nullptr;
+}
+
+void TMScene::ReleaseBackgroundField(int index)
+{
+	auto entry = m_backgroundFields[index];
+	m_backgroundFields[index] = {};
+	m_backgroundUsed[index] = false;
+	if (entry.ground)
+		StoreField(entry.ground, entry.objects);
+}
+
+bool TMScene::LoadBackgroundField(int index, int x, int y)
+{
+	TMGround* ground = nullptr;
+	TMObjectContainer* objects = nullptr;
+	// The loaders change the dungeon class and read the terrain color through the
+	// active ground. Restore both; this field never becomes the active one here.
+	const struct RestoreActiveField
+	{
+		TMScene& scene;
+		TMGround* active = scene.m_pGround;
+		int dungeon = RenderDevice::m_bDungeon;
+		~RestoreActiveField() { scene.m_pGround = active; RenderDevice::m_bDungeon = dungeon; }
+	} restoreActiveField{ *this };
+
+	auto& entry = m_backgroundFields[index];
+	if (!TakeCachedField(x, y, ground, objects))
+	{
+		char terrain[32]{};
+		char scenery[32]{};
+		sprintf_s(terrain, "Env\\Field%02d%02d.trn", x, y);
+		sprintf_s(scenery, "Env\\Field%02d%02d.dat", x, y);
+		ground = new TMGround();
+		bool loaded = ground->LoadTileMap(terrain) &&
+			ground->m_vecOffsetIndex.x == x && ground->m_vecOffsetIndex.y == y;
+		if (loaded)
+		{
+			m_pGround = ground;
+			objects = new TMObjectContainer(ground);
+			loaded = objects->Load(scenery) != 0;
+		}
+		if (!loaded)
+		{
+			LOG_WRITELOG("Background Field Not Loaded : %s\r\n", terrain);
+			SAFE_DELETE(objects);
+			SAFE_DELETE(ground);
+		}
+	}
+	entry.x = x;
+	entry.y = y;
+	m_backgroundUsed[index] = true;
+	if (ground && !terrain_region::HasOpenSky(ground->m_bDungeon))
+	{
+		StoreField(ground, objects);
+		ground = nullptr;
+	}
+	if (!ground)
+		return false;
+
+	entry.ground = ground;
+	entry.objects = objects;
+	m_pGroundObjectContainer->AddChild(objects);
+	m_pGroundObjectContainer->AddChild(ground);
+	objects->SetFloatEffectContainer(m_pEffectContainer);
+	return true;
+}
+
+void TMScene::UpdateBackgroundFields()
+{
+	if (m_bCriticalError == 1 || !m_pGround || !m_pMyHuman)
+		return;
+
+	const auto* camera = g_pObjectManager ? g_pObjectManager->m_pCamera : nullptr;
+	const bool outdoors = terrain_region::HasOpenSky(m_pGround->m_bDungeon) && camera && !camera->m_bInWater;
+	const int fieldX = m_pGround->m_vecOffsetIndex.x;
+	const int fieldY = m_pGround->m_vecOffsetIndex.y;
+	const float x = m_pMyHuman->m_vecPosition.x - m_pGround->m_vecOffset.x;
+	const float y = m_pMyHuman->m_vecPosition.y - m_pGround->m_vecOffset.y;
+	const auto needed = [&](int sideX, int sideY, bool shown) {
+		return outdoors && sideX >= -1 && sideX <= 1 && sideY >= -1 && sideY <= 1 &&
+			ground_neighbor::InBackground(ground_neighbor::FieldDistance(x, y, sideX, sideY), shown);
+	};
+
+	bool changed = false;
+	for (int i = 0; i < ground_neighbor::kBackgroundFields; ++i)
+	{
+		if (m_backgroundUsed[i] && !needed(m_backgroundFields[i].x - fieldX, m_backgroundFields[i].y - fieldY, true))
+			ReleaseBackgroundField(i);
+	}
+
+	// A closed side has no visible passage. A diagonal field also needs both sides.
+	const auto opens = [](const TMGround* ground, int sideX, int sideY) {
+		return ground && (sideX < 0 ? ground->m_cLeftEnable : sideX > 0 ? ground->m_cRightEnable :
+			sideY < 0 ? ground->m_cUpEnable : ground->m_cDownEnable) == 1;
+	};
+	const int nearX = x < 64.0f ? -1 : 1;
+	const int nearY = y < 64.0f ? -1 : 1;
+	const int sides[3][2]{ { nearX, 0 }, { 0, nearY }, { nearX, nearY } };
+	for (const auto& side : sides)
+	{
+		const int targetX = fieldX + side[0];
+		const int targetY = fieldY + side[1];
+		if (!needed(side[0], side[1], false) || ShownField(targetX, targetY))
+			continue;
+		const bool diagonal = side[0] && side[1];
+		const auto* beside = ShownField(targetX, fieldY);
+		const auto* above = ShownField(fieldX, targetY);
+		if (!(diagonal ? ground_neighbor::ShowsDiagonal(beside != nullptr, above != nullptr,
+				opens(beside, 0, side[1]) || opens(above, side[0], 0))
+			: opens(m_pGround, side[0], side[1])))
+			continue;
+
+		float shown[ground_neighbor::kBackgroundFields];
+		bool rejected = false;
+		for (int i = 0; i < ground_neighbor::kBackgroundFields; ++i)
+		{
+			const auto& entry = m_backgroundFields[i];
+			rejected = rejected || (m_backgroundUsed[i] && entry.x == targetX && entry.y == targetY);
+			shown[i] = m_backgroundUsed[i] ?
+				ground_neighbor::FieldDistance(x, y, entry.x - fieldX, entry.y - fieldY) : -1.0f;
+		}
+		const int slot = ground_neighbor::BackgroundSlot(shown,
+			ground_neighbor::FieldDistance(x, y, side[0], side[1]));
+		if (rejected || slot < 0)
+			continue;
+		if (m_backgroundUsed[slot])
+			ReleaseBackgroundField(slot);
+		// Load one field per frame to keep the pause short.
+		changed = LoadBackgroundField(slot, targetX, targetY);
+		if (changed)
+			g_pTextureManager->ReleaseNotUsingTexture();
+		break;
+	}
+
+	// After a field change, a kept field can be a diagonal without both sides.
+	for (int i = 0; !changed && i < ground_neighbor::kBackgroundFields; ++i)
+	{
+		const auto& entry = m_backgroundFields[i];
+		if (m_backgroundUsed[i] && entry.x != fieldX && entry.y != fieldY &&
+			!(ShownField(entry.x, fieldY) && ShownField(fieldX, entry.y)))
+			ReleaseBackgroundField(i);
+	}
+
+	// Fields join at one shared row or column. Close the seams of new pairs.
+	if (!changed && m_backgroundPair[0] == m_pGroundList[0] && m_backgroundPair[1] == m_pGroundList[1])
+		return;
+	m_backgroundPair[0] = m_pGroundList[0];
+	m_backgroundPair[1] = m_pGroundList[1];
+	for (int column = fieldX - 1; column <= fieldX + 1; ++column)
+	{
+		for (int row = fieldY - 1; row <= fieldY + 1; ++row)
+		{
+			auto* ground = ShownField(column, row);
+			if (!ground)
+				continue;
+			if (auto* right = ShownField(column + 1, row))
+				ground->ShareBorder(*right);
+			if (auto* down = ShownField(column, row + 1))
+				ground->ShareBorder(*down);
+		}
+	}
 }
 
 void TMScene::ClearFieldCache()

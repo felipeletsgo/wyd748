@@ -1,6 +1,7 @@
 #include "pch.h"
 // NewApp split by responsibility; application lifecycle stays in NewApp.cpp.
 #include "EventTranslator.h"
+#include "CameraInput.h"
 #include "RenderDevice.h"
 #include "DirShow.h"
 #include "ObjectManager.h"
@@ -132,7 +133,8 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	case WM_CHAR:
 	case WM_IME_CHAR:
 	{
-		if (m_pEventTranslator != nullptr && !m_pEventTranslator->m_bCtrl && wParam != 0)
+		if (m_pEventTranslator != nullptr && AcceptsTypedCharacter(m_pEventTranslator->m_bCtrl != 0,
+			GetKeyState(VK_MENU) < 0, static_cast<unsigned int>(wParam)))
 		{
 			// The Unicode window supplies UTF-16. Commit only exact Windows-1252 bytes.
 			const wchar_t character = static_cast<wchar_t>(wParam);
@@ -404,32 +406,24 @@ ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam, bool wasDown)
 	WORD sVal2 = GetKeyState(VK_SHIFT);
 	m_pEventTranslator->m_bShift = (int)sVal2 >> 8 > 0;
 
-	if (g_nKeyType == 1 && GetFocus() == m_hWnd && wParam != VK_CONTROL &&
+	// AltGr reports Ctrl and Alt. It types a character and is not a shortcut.
+	if (g_nKeyType == 1 && GetFocus() == m_hWnd && wParam != VK_CONTROL && GetKeyState(VK_MENU) >= 0 &&
 		g_pCurrentScene != nullptr && m_pEventTranslator->m_bCtrl != 0)
 	{
-		if (wParam == VK_OEM_MINUS || wParam == VK_SUBTRACT)
+		// The keyboard layout owns the punctuation keys: ABNT2 and US differ.
+		int command = 0;
+		switch (MapVirtualKeyW(wParam, MAPVK_VK_TO_CHAR) & 0xFFFF)
 		{
-			g_pCurrentScene->OnAccel(40048);
-			return ExtractedFlow::Break;
+		case L'-': command = 40048; break;
+		case L'=':
+		case L'+': command = 40047; break;
+		case L'[': command = 40027; break;
+		case L']': command = 40028; break;
+		case L'\'': command = 40029; break;
 		}
-		else if (wParam == VK_OEM_PLUS || wParam == VK_ADD)
+		if (command)
 		{
-			g_pCurrentScene->OnAccel(40047);
-			return ExtractedFlow::Break;
-		}
-		else if (wParam == VK_OEM_4)
-		{
-			g_pCurrentScene->OnAccel(40027);
-			return ExtractedFlow::Break;
-		}
-		else if (wParam == VK_OEM_6)
-		{
-			g_pCurrentScene->OnAccel(40028);
-			return ExtractedFlow::Break;
-		}
-		else if (wParam == VK_OEM_7)
-		{
-			g_pCurrentScene->OnAccel(40029);
+			g_pCurrentScene->OnAccel(command);
 			return ExtractedFlow::Break;
 		}
 	}

@@ -895,6 +895,8 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 		}
 		if (ground_neighbor::ShouldAttach(needY, needX))
 			GroundNewAttach(dirY);
+		if (m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+			UpdateBackgroundFields();
 	}
 
 	return 1;

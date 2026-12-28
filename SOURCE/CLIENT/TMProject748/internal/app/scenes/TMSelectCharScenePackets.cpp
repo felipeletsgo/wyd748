@@ -218,7 +218,6 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 
 			m_pControlContainer->FindControl(1282)->SetVisible(0);
 
-			m_pBtnDelete->SetVisible(0);
 			m_pNewCharPanel->SetVisible(1);
 
 			m_pControlContainer->FindControl(4613)->SetEnable(1);

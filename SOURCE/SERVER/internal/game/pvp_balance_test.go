@@ -111,7 +111,8 @@ func TestPvPBalanceTable(t *testing.T) {
 	if pvpManaControlPercent > manaControlPercent {
 		t.Error("Mana Control must not absorb more from players than from monsters")
 	}
-	if pvpExplosionBashPercent < 25 || pvpExplosionBashPercent > 100 {
+	// The bash adds all current MP, so it stays below the common magic value.
+	if pvpExplosionBashPercent < 15 || pvpExplosionBashPercent > pvpDamagePercent[0][pvpMagicSkill] || pvpExplosionBashPercent > 100 {
 		t.Errorf("Explosion Bash percentage=%d", pvpExplosionBashPercent)
 	}
 	knight, huntress := &model.Char{Class: 0}, &model.Char{Class: 3}

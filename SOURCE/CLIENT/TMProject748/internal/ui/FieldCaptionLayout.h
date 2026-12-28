@@ -17,7 +17,7 @@ struct Band {
 // rectangles. Reserve actual text/value space, not the artwork's notch width.
 inline bool IsBoundedCaption(unsigned int parent, unsigned int control)
 {
-    if (parent == 0x7F410000u || parent == 0x7F431000u)
+    if (parent == 0x7F410000u || parent == 0x7F431000u || parent == 0x7F432000u)
         return true;
     if (parent == 513 && control >= 5768 && control <= 5785)
         return true;

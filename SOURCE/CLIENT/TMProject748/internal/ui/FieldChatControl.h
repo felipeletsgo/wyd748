@@ -4,6 +4,33 @@
 
 namespace field_chat
 {
+// Tells when the chat list needs an empty row. Any new row restarts the wait.
+class IdleRow
+{
+public:
+    static constexpr unsigned int Interval = 10000;
+
+    bool Due(const void* newestRow, unsigned int now)
+    {
+        if (!m_started || newestRow != m_newestRow)
+        {
+            m_started = true;
+            m_newestRow = newestRow;
+            m_since = now;
+            return false;
+        }
+        if (now - m_since <= Interval)
+            return false;
+        m_since = now;
+        return true;
+    }
+
+private:
+    const void* m_newestRow = nullptr;
+    unsigned int m_since = 0;
+    bool m_started = false;
+};
+
 // A synchronous borrowed view, not a container or a new UI owner. Never retain
 // controls, callbacks or selections beyond the current control event.
 template <typename Button>

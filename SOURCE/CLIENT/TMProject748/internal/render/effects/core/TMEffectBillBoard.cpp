@@ -79,7 +79,10 @@ int TMEffectBillBoard::IsVisible()
 		const auto* camera = g_pObjectManager ? g_pObjectManager->m_pCamera : nullptr;
 		if (!camera)
 			return m_bVisible = 1;
-		return m_bVisible = m_vecPosition.DistanceFrom({camera->m_cameraPos.x, 0.0f, camera->m_cameraPos.z}) <= 45.0f;
+		// The moon and the stars keep a camera offset in m_vecPosition; only the
+		// matrix has the place where they are drawn.
+		TMVector3 position{m_matEffect._41, m_matEffect._42, m_matEffect._43};
+		return m_bVisible = position.DistanceFrom({camera->m_cameraPos.x, 0.0f, camera->m_cameraPos.z}) <= 45.0f;
 	}
 	if (!m_bShow)
 		return m_bVisible = 0;

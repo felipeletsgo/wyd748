@@ -487,6 +487,13 @@ int main()
                 ntohs(address.sin_port), 0, networkMessage);
             check(connected != 0 && GetTickCount() - started < 1000,
                 "ConnectServer returns without waiting for TCP completion");
+            // Two actions inside one round trip must not wait for the first
+            // acknowledgement. Winsock enables Nagle on every new socket.
+            BOOL noDelay = FALSE;
+            int noDelaySize = sizeof(noDelay);
+            check(connected && getsockopt(connected, IPPROTO_TCP, TCP_NODELAY,
+                reinterpret_cast<char*>(&noDelay), &noDelaySize) == 0 && noDelay,
+                "game connection sends small packets without the Nagle delay");
             const bool pending = socket.Connecting;
             socket.SendQueue[0] = 0x12;
             socket.SendQueue[1] = 0x34;

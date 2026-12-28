@@ -198,6 +198,8 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return wire.DropListQuerySize, true
 	case wire.OpPartyManagerRequest:
 		return wire.PartyManagerReqSize, true
+	case wire.OpGuildBoardRequest:
+		return wire.GuildBoardReqSize, true
 	case wire.OpQuizAnswer:
 		return wire.QuizAnswerSize, true
 	case wire.OpPremiumBuy:

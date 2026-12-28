@@ -629,6 +629,8 @@ rejection. The server's slot update owns inventory changes.
 | `0x7F42` | Server to client | 716 | [Drop list result](protocol/drop-list.md#wire-v1) |
 | `0x7F43` | Client to server | 60 | [Party Manager request](protocol/party-manager.md) |
 | `0x7F44` | Server to client | 580 | [Party Manager state](protocol/party-manager.md) |
+| `0x7F4B` | Client to server | 44 | [Guild board request](protocol/guild-board.md) |
+| `0x7F4C` | Server to client | 368 | [Guild board state](protocol/guild-board.md) |
 
 ## Migration rules
 

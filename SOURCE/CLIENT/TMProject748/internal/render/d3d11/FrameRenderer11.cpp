@@ -10,11 +10,13 @@
 #include "CMesh.h"
 #include "TMSkinMesh.h"
 #include "TMCamera.h"
+#include "TerrainQueryPolicy.h"
 #include "TMHuman.h"
 #include "TMGlobal.h"
 #include "ClientSettings.h"
 #include "NativeInventoryLighting.h"
 #include "../mesh/ApprenticeMantleTint.h"
+#include "../mesh/RefinedMaterial.h"
 #include "../mesh/DyePixelShader.h"
 #include "../mesh/NativeMountGlow.h"
 #include "../mesh/RefinementGlowTexture.h"
@@ -137,7 +139,9 @@ struct MeshOverlay {
 constexpr int DyePalettes[] = {275, 288, 301, 314, 327, 340, 353, 366, 425, 392};
 constexpr int LegendaryOverlayBases[] = {153, 166, 246, 260};
 
-MeshOverlay SelectSkinOverlay(const CMesh& mesh, bool compatibilityShading, char alpha)
+// Native 7.48 has two glow combinations. Owner selection: use the plain one on
+// every adapter. It keeps the glow color; the doubled base turns it white.
+MeshOverlay SelectSkinOverlay(const CMesh& mesh)
 {
     using Overlay = WorldMeshStyle::Overlay;
     const int level = mesh.m_sMultiType;
@@ -152,28 +156,24 @@ MeshOverlay SelectSkinOverlay(const CMesh& mesh, bool compatibilityShading, char
         return {mask, mask + grade - 1, palette, Overlay::Dye};
     }
     if (kind == 4)
-        return {179 + grade, -1, -1, Overlay::Modulate, compatibilityShading ? 1.0f : 2.0f};
-    const Overlay op = compatibilityShading ? Overlay::Add :
-        alpha == 'C' ? Overlay::AddBaseByOverlayAlpha : Overlay::SmoothAdd;
+        return {179 + grade, -1, -1, Overlay::Modulate};
     if (kind >= 5 && kind <= 8)
-        return {LegendaryOverlayBases[kind - 5] + grade, -1, -1, op};
-    const float gain = !compatibilityShading && level >= 7 ? 2.0f : 1.0f;
+        return {LegendaryOverlayBases[kind - 5] + grade, -1, -1, Overlay::Add};
     if (kind >= 9 && kind <= 12)
-        return {refinement_glow::TextureBase(kind) + grade, -1, -1, op, gain};
-    const int texture = compatibilityShading ? level + 233 :
-        mesh.m_bMount ? native_mount_glow::TextureIndex(level) : level >= 13 ? 456 : level + 233;
-    return {texture, -1, -1, op, gain};
+        return {refinement_glow::TextureBase(kind) + grade, -1, -1, Overlay::Add};
+    const int texture = !mesh.m_bMount && level >= 13 ? 456 : native_mount_glow::TextureIndex(level);
+    return {texture, -1, -1, Overlay::Add};
 }
 
-MeshOverlay SelectInventoryOverlay(int grade, short legend, char alpha, bool basicBlend, bool oldHardware)
+MeshOverlay SelectInventoryOverlay(int grade, short legend)
 {
     using Overlay = WorldMeshStyle::Overlay;
     if (grade <= 0 && (legend < 4 || legend > 8))
         return {};
     if (legend == 4)
-        return {179 + grade, -1, -1, Overlay::Modulate, basicBlend ? 1.0f : 2.0f};
+        return {179 + grade, -1, -1, Overlay::Modulate};
     if (legend >= 5 && legend <= 8)
-        return {LegendaryOverlayBases[legend - 5] + grade, -1, -1, basicBlend ? Overlay::Add : Overlay::SmoothAdd};
+        return {LegendaryOverlayBases[legend - 5] + grade, -1, -1, Overlay::Add};
     if (legend >= 116 && legend <= 125) {
         const int palette = DyePalettes[legend - 116];
         const int mask = legend == 124 ? 314 : palette;
@@ -181,11 +181,9 @@ MeshOverlay SelectInventoryOverlay(int grade, short legend, char alpha, bool bas
     }
 
     const bool refined = legend >= 9 && legend <= 12;
-    const bool useAdd = refined ? basicBlend : oldHardware;
     const int texture = refined ? refinement_glow::TextureBase(legend) + grade :
-        native_mount_glow::InventoryTextureIndex(grade, oldHardware);
-    const auto op = useAdd ? Overlay::Add : alpha == 'C' ? Overlay::AddBaseByOverlayAlpha : Overlay::SmoothAdd;
-    return {texture, -1, -1, op, !useAdd && grade >= 7 ? 2.0f : 1.0f};
+        native_mount_glow::TextureIndex(grade);
+    return {texture, -1, -1, Overlay::Add};
 }
 }
 
@@ -687,7 +685,7 @@ void FrameRenderer11::DrawWater(const std::vector<RDLVERTEX2>& vertices, const s
 }
 
 void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transitionTexture, std::uint32_t tint,
-    const RenderDevice& reference)
+    const RenderDevice& reference, SkyDepth depth, std::optional<std::uint32_t> horizon)
 {
     if (!active_ || FAILED(drawResult_) || !reference.m_pTextureManager) return;
     const auto& viewport = reference.m_viewport;
@@ -700,10 +698,12 @@ void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transiti
     XMFLOAT4X4 transform;
     XMStoreFloat4x4(&transform, Matrix(world) * Matrix(reference.m_matView) * Matrix(reference.m_matProj));
     // Keep the dome at the far plane while preserving its projected shape.
-    transform._13 = transform._14;
-    transform._23 = transform._24;
-    transform._33 = transform._34;
-    transform._43 = transform._44;
+    if (depth == SkyDepth::Background) {
+        transform._13 = transform._14;
+        transform._23 = transform._24;
+        transform._33 = transform._34;
+        transform._43 = transform._44;
+    }
     WorldMeshStyle style;
     style.surface.cull = Cull::CounterClockwise;
     style.textureAlphaOnly = true;
@@ -714,12 +714,24 @@ void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transiti
     style.replaceVertexColor = true;
     const auto rgb = Rgb(tint);
     style.vertexColor = {rgb.x, rgb.y, rgb.z, (tint >> 24) / 255.0f};
+    if (horizon) {
+        // Join the dome to the fogged ground: from the camera height down the sky has
+        // the horizon color, and it returns to its texture 3.5 units above. The fog
+        // measures a height here. The offset keeps the value positive.
+        constexpr float offset = 1000.0f, blendHeight = 3.5f;
+        const float cameraHeight = XMVectorGetY(XMMatrixInverse(nullptr, Matrix(reference.m_matView)).r[3]);
+        auto& fog = style.surface.fog;
+        fog.color = Rgb(*horizon);
+        fog.viewDepth = {-world._12, -world._22, -world._32, offset + cameraHeight - world._42};
+        fog.start = offset - blendHeight;
+        fog.end = offset;
+    }
     const auto& state = reference.m_dwRenderStateList;
     if (state[D3DRS_ALPHATESTENABLE] == TRUE && state[D3DRS_ALPHAFUNC] == D3DCMP_GREATEREQUAL)
         style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
     const auto blend = state[D3DRS_ALPHABLENDENABLE] != TRUE ? Blend::Opaque :
         state[D3DRS_SRCBLEND] == D3DBLEND_SRCALPHA ? Blend::Alpha : Blend::Premultiplied;
-    PassState pass{blend, Depth::Read, Sampling::LinearWrap};
+    PassState pass{blend, depth == SkyDepth::Dome ? Depth::Write : Depth::Read, Sampling::LinearWrap};
     auto& textures = *reference.m_pTextureManager;
     if (transitionTexture >= 0)
         pass.overlay = MeshTexture(transitionTexture, true, 5000, textures);
@@ -835,6 +847,12 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
     style.surface.lighting = SurfaceLighting(worldView, material, reference, mesh.m_dwFVF == msa_load::ColorFvf);
     if (reference.m_bFog)
         style.surface.fog = SurfaceFog(style.objectToView, reference);
+    // Under water, the ground behind the scenery stays, so the scenery stays too.
+    auto* scene = g_pCurrentScene;
+    const auto* camera = g_pObjectManager ? g_pObjectManager->m_pCamera : nullptr;
+    if (scene && scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+        terrain_region::HasOpenSky(RenderDevice::m_bDungeon) && !(camera && camera->m_bInWater))
+        style.surface.fog.vanish = 0.3f;
     style.surface.anisotropy = reference.m_worldAnisotropy;
     const DWORD cull = reverseCull ? D3DCULL_CCW : reference.m_dwRenderStateList[D3DRS_CULLMODE];
     style.surface.cull = legacy_draw_state11::CullMode(cull);
@@ -898,7 +916,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
     const bool compatibility = reference.m_bIntel || reference.m_bG400;
     const int grade = (std::min)(attachment.m_sMultiType, static_cast<short>(12));
     const auto& state = reference.m_dwRenderStateList;
-    auto overlay = SelectSkinOverlay(attachment, compatibility, alpha);
+    auto overlay = SelectSkinOverlay(attachment);
     style.textureAlphaOnly = true;
     if (special)
     {
@@ -998,9 +1016,8 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
     }
     PassState pass{ankh ? Blend::Additive : Blend::Premultiplied, Depth::Disabled, Sampling::LinearWrap};
     const char alpha = mesh.TextureAlpha(textures);
-    const bool basicBlend = reference.m_bIntel || reference.m_bG400;
-    const bool oldHardware = basicBlend || reference.m_bTNT;
-    auto overlay = SelectInventoryOverlay(grade, legend, alpha, basicBlend, oldHardware);
+    const bool oldHardware = reference.m_bIntel || reference.m_bG400 || reference.m_bTNT;
+    auto overlay = SelectInventoryOverlay(grade, legend);
     if (overlay.op == Overlay::Dye) {
         if (hasSecondUv) {
             pass.overlay = MeshTexture(overlay.texture, true, 5000, textures);
@@ -1069,9 +1086,11 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     style.minAlpha = drawState.MinAlpha(alpha);
     if (reference.m_bFog)
     {
-        style.surface.fog.color = Rgb(reference.SceneFog().color);
-        style.surface.fog.start = reference.m_fFogStart;
-        style.surface.fog.end = reference.m_fFogEnd * (skin.m_nBoneAniIndex == 61 ? 1.4f : 1.0f);
+        // As in 7.48, characters and the ground below them have the same fog range.
+        const auto& fog = reference.SceneFog();
+        style.surface.fog.color = Rgb(fog.color);
+        style.surface.fog.start = fog.start;
+        style.surface.fog.end = fog.end * (skin.m_nBoneAniIndex == 61 ? 1.4f : 1.0f);
     }
     style.surface.anisotropy = reference.m_worldAnisotropy;
 
@@ -1092,6 +1111,8 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
         material.Diffuse.b = (std::min)(material.Diffuse.b, 0.1f);
         material.Diffuse.a = 0.89f;
     }
+    else if (skin.m_cEnableMultiTex == 1)
+        refined_material::Attenuate(material, mesh.m_sMultiType, mesh.m_sLegendType);
     style.surface.lighting.ambientAndEmissive = {
         0.25f * material.Ambient.r + material.Emissive.r,
         0.25f * material.Ambient.g + material.Emissive.g,
@@ -1099,8 +1120,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
         material.Ambient.a + material.Emissive.a};
     style.surface.lighting.materialDiffuse = {
         material.Diffuse.r, material.Diffuse.g, material.Diffuse.b, material.Diffuse.a};
-    const bool compatibilityShading = reference.m_bIntel || reference.m_bG400;
-    const auto overlay = SelectSkinOverlay(mesh, compatibilityShading, alpha);
+    const auto overlay = SelectSkinOverlay(mesh);
     style.overlay = overlay.op;
     style.colorScale = overlay.gain;
 
@@ -1126,7 +1146,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
             pass.dyeSheen = pass.dyePalette = nullptr;
         }
     }
-    if (pass.overlay && (alpha != 'C' || compatibilityShading))
+    if (pass.overlay && (alpha != 'C' || overlay.op == WorldMeshStyle::Overlay::Add))
         style.textureAlphaOnly = true;
     if (FAILED(drawResult_)) return;
     const auto& viewport = reference.m_viewport;

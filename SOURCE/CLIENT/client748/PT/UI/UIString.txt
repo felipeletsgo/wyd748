@@ -348,3 +348,30 @@
 349	Sublíder
 350	Criar um item aleatório desta categoria?
 351	Preço: %u Honra
+352	Guilda
+353	Você não está em uma guilda.
+354	%u membros, %u online
+355	Reino: %s   Fama: %u
+356	Aliada: %s
+357	Guerra: %s
+358	Nenhuma
+359	Cargo
+360	Último acesso
+361	Membro
+362	Promover
+363	Rebaixar
+364	Desfazer aliança
+365	Cancelar guerra
+366	há %u min
+367	há %u h
+368	há %u d
+369	Sem registro
+370	Expulsar %s da guilda?
+371	Sair da guilda %s?
+372	Desfazer a aliança com %s?
+373	Cancelar a guerra contra %s?
+374	Seu cargo na guilda não permite isso.
+375	A guilda mudou. Selecione o membro novamente.
+376	Neutro
+377	O servidor não respondeu. Atualize a lista.
+378	Personagem

@@ -408,6 +408,33 @@ void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     }
     std::puts("Incomplete skin dye fallback alpha reference PASS");
 
+    {
+        auto foggedStyle = style;
+        foggedStyle.minAlpha = 0;
+        foggedStyle.surface.fog = {{0, 0, 1}, {0, 0, 0, 0}, 10, 20};
+        const auto sample = [&](float depth, float vanish) {
+            foggedStyle.surface.fog.viewDepth = {0, 0, 0, depth};
+            foggedStyle.surface.fog.vanish = vanish;
+            screen.Begin(ClearColor);
+            Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, green.Get(), front,
+                Side, Side, pass, foggedStyle), "Draw fogged scenery");
+            const auto result = screen.Read();
+            int covered = 0;
+            for (int y = 100; y < 120; ++y)
+                for (int x = 70; x < 90; ++x) covered += result[Side * y + x] != Background;
+            return covered;
+        };
+        Check(sample(20.0f, 0) == 400 && sample(25.0f, 0) == 400,
+            "Without the outdoor rule, fogged scenery stays opaque");
+        Check(sample(15.0f, 0.3f) == 400 && sample(17.0f, 0.3f) == 400,
+            "Near scenery must not dissolve");
+        const int half = sample(18.5f, 0.3f);
+        Check(half > 140 && half < 260, "Scenery must dissolve gradually before the fog end");
+        Check(sample(20.0f, 0.3f) == 0 && sample(25.0f, 0.3f) == 0,
+            "Scenery past the fog must leave the sky visible");
+    }
+    std::puts("Outdoor scenery dissolves before the fog end PASS");
+
     XMFLOAT4X4 treeTransform, nextTransform;
     XMStoreFloat4x4(&treeTransform, XMMatrixTranslation(-0.5f, 0, 0.5f));
     XMStoreFloat4x4(&nextTransform, XMMatrixTranslation(0.5f, 0, 0.5f));

@@ -126,6 +126,12 @@ int TMObjectContainer::Load(const char* szFileName)
 
 	const auto addEffect = [&](TreeNode* effect, unsigned int key)
 	{
+		// The selection camera sees the whole hall. Do not hide its torches by cell.
+		if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_SELCHAR)
+		{
+			m_pGroundEffectContainer->AddChild(effect);
+			return;
+		}
 		addToCell(m_pGroundEffectContainer, effectCells, effect, key);
 	};
 
@@ -761,6 +767,8 @@ int TMObjectContainer::Load(const char* szFileName)
 			float range = 4.0f;
 			if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
 			{
+				// WYD.exe 7.48 (0x543BAC): range 5, and 7 for the light behind the curtain.
+				range = 5.0f;
 				const auto index = TMLight::m_selectionLightCount++;
 				if (index < 2)
 				{
@@ -776,7 +784,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				}
 				else if (index == 4)
 				{
-					range = 5.0f;
+					range = 7.0f;
 				}
 			}
 

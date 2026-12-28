@@ -4,8 +4,10 @@
 #include "../internal/ui/NativeInventoryGlow.h"
 #include "../internal/render/mesh/RefinementGlowTexture.h"
 #include "../internal/render/mesh/NativeMountGlow.h"
+#include "../internal/render/mesh/RefinedMaterial.h"
 #include "../internal/game/entities/WeaponPoseRefresh.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -256,16 +258,30 @@ int RunNativeRefinementPresentationTests(int& checks)
     for (int grade = 0; grade <= 12; ++grade)
         check(native_mount_glow::TextureIndex(grade) == mountTextures[grade],
             "native mount refinement texture lookup");
-    for (int grade = 0; grade < 13; ++grade)
-    {
-        check(native_mount_glow::InventoryTextureIndex(grade, false) == mountTextures[grade],
-            "native inventory shares the grade streak table");
-        check(native_mount_glow::InventoryTextureIndex(grade, true) == 233 + grade,
-            "native inventory legacy hardware retains linear textures");
-    }
     check(native_mount_glow::TextureIndex(-1) == 121 &&
         native_mount_glow::TextureIndex(13) == 121 &&
         native_mount_glow::TextureIndex(15) == 121, "native mount overflow fallback");
+    struct Color { float r, g, b, a; };
+    struct Material { Color Diffuse, Ambient, Specular, Emissive; };
+    const auto close = [](float value, float expected) { return std::fabs(value - expected) < 0.0001f; };
+    constexpr Material plain{{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {0.3f, 0.3f, 0.3f, 0}};
+    auto refined = plain;
+    refined_material::Attenuate(refined, 0, 0);
+    check(refined.Diffuse.r == 1 && refined.Ambient.b == 1, "an unrefined skin keeps its material");
+    refined_material::Attenuate(refined, 6, 0);
+    check(close(refined.Diffuse.r, 0.33333f) && close(refined.Diffuse.b, 0.26316f) &&
+        close(refined.Ambient.g, 0.29412f) && refined.Emissive.r == 0.3f,
+        "refinement 1 to 6 darkens the base metal");
+    refined = plain;
+    refined_material::Attenuate(refined, 11, 0);
+    check(close(refined.Diffuse.r, 0.08333f) && close(refined.Diffuse.b, 0.05482f) &&
+        close(refined.Ambient.r, 0.06410f) && refined.Diffuse.a == 1,
+        "refinement 7 and above darkens the base metal again");
+    refined = plain;
+    refined_material::Attenuate(refined, 9, 4);
+    check(close(refined.Diffuse.r, 0.16667f) && close(refined.Ambient.r, 0.16667f),
+        "legend 4 uses its own step below refinement 10");
+
     check(native_mount_glow::TextureIndex(7) != native_mount_glow::TextureIndex(12),
         "level 70 and level 120 cannot request the same texture");
 

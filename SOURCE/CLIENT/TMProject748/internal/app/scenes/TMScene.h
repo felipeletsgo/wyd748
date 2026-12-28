@@ -1,5 +1,6 @@
 #pragma once
 #include "ExtractedFlow.h"
+#include "GroundNeighborPolicy.h"
 #include "../../application/SceneCountdown.h"
 
 #include <cstdio>
@@ -156,9 +157,21 @@ public:
     // Moves the field of a ground slot to the cache, or deletes it when the
     // cache is disabled. The remaining slot's neighbor links are cleared.
     void ReleaseFieldSlot(int slot);
+    // Detaches a field from the scene and moves it to the cache.
+    void StoreField(TMGround* ground, TMObjectContainer* objects);
     // Takes the cached field (x, y); returns false when it is not cached.
     bool TakeCachedField(int x, int y, TMGround*& ground, TMObjectContainer*& objects);
     void ClearFieldCache();
+
+    // Near fields that are only drawn (GroundNeighborPolicy.h). A field that cannot
+    // be shown keeps its position with a null ground, so it is not loaded again.
+    field_cache::Entry<TMGround, TMObjectContainer> m_backgroundFields[ground_neighbor::kBackgroundFields]{};
+    bool m_backgroundUsed[ground_neighbor::kBackgroundFields]{};
+    TMGround* m_backgroundPair[2]{}; // ground slots at the last border update
+    void UpdateBackgroundFields();
+    void ReleaseBackgroundField(int index);
+    bool LoadBackgroundField(int index, int x, int y);
+    TMGround* ShownField(int x, int y) const;
 
 private:
 	// Helpers extracted from TMScene::OnMessagePanelPacket.

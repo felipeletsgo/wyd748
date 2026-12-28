@@ -18,6 +18,7 @@ struct Row {
 inline constexpr Row ServerSelection[]{
     {5635, 0, 9, 143, 14, Align::Center},     // Server column.
     {5636, 143, 9, 156, 14, Align::Center},   // Channel column.
+    {65876, 0, 4, 215, 16, Align::Center},     // Login title.
 };
 
 inline constexpr Row CharacterSelection[]{

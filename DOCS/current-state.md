@@ -55,7 +55,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 15 pair of the published 7.48.215 passed these checks. The local test folder has the same pair.
+The Win32 revision 15 pair of the published 7.48.215 passed these checks. The local test folder has an unpublished revision 16 pair with the [wide item icons](bug-register.md#bug-123--wide-item-icons) and the [native presentation corrections](bug-register.md#bug-124--native-presentation-differences). It also has the [guild board](protocol/guild-board.md), the new day sky and the [Help and shortcut corrections](bug-register.md#bug-125--selection-hall-help-and-character-size). It sends [small packets without delay](bug-register.md#bug-127--delayed-client-packets).
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.

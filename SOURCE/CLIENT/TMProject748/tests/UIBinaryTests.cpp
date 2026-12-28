@@ -512,6 +512,13 @@ int RunUIBinaryTests(int& checks)
         const bool inlineCaptions = WYD748_IsLegacyRCFile(fixture.string().c_str());
         validate(bytes, inlineCaptions, true);
         check(!inlineCaptions, "Scene2 fixture uses indexed captions");
+        if (std::strcmp(name, "FieldScene2.bin") == 0) {
+            // List 868 holds the first Help tab and the chat tab. It stops above the page buttons.
+            const int help[]{6, 868, 864, -2, 100, 17, 14, 51, 470, 295, 0, 2, 0, 2};
+            const auto* raw = reinterpret_cast<const unsigned char*>(help);
+            check(std::search(bytes.begin(), bytes.end(), raw, raw + sizeof(help)) != bytes.end(),
+                "the field layout ships the Help guide list");
+        }
         if (inlineCaptions)
             continue;
         std::size_t offset = 0;

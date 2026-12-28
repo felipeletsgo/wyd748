@@ -726,6 +726,10 @@ void TestSourceContracts(int& checks, int& failures)
         billboardUpdate.find("constautofElapsed=static_cast<float>(timespent);") != std::string::npos &&
         source_contract::InOrder(billboardUpdate.find(scaleUpdate), billboardUpdate.rfind(scaleUpdate)),
         "B15#06 an ordinary billboard shares age across its expiry, cycle, fade and both scale paths");
+    const auto billboardVisible = source_contract::Method(billboards, "int TMEffectBillBoard::IsVisible()");
+    check(billboardVisible.find("m_matEffect._41, m_matEffect._42, m_matEffect._43") != std::string::npos &&
+        billboardVisible.find("m_vecPosition.DistanceFrom") == std::string::npos,
+        "the moon and the stars are tested where they are drawn, not at their camera offset");
     const auto billboardSpin = source_contract::Method(billboardFrame, "if (m_nParticleType == 14)");
     check(billboardSpin.find("WydMatrixRotationAxis(") != std::string::npos &&
         billboardUpdate.find("WydMatrixRotationAxis(") == billboardUpdate.rfind("WydMatrixRotationAxis("),

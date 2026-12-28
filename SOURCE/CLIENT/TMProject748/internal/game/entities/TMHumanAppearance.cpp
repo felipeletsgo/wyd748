@@ -1571,11 +1571,10 @@ void TMHuman::SetCharHeight(float fCon)
         return;
     }
 
-    // Character CON is combat state, not a visual scale input. Keep the same
-    // appearance for the owner, observers, and character selection.
+    // The owner, observers, and character selection use the same CON rule.
     if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
     {
-        m_fScale = 0.89999998f;
+        m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, fCon);
         return;
     }
 

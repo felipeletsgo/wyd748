@@ -35,6 +35,7 @@
     { "topic": "opcode-inventory", "path": "wire-opcode-catalog.md" },
     { "topic": "opcode-native-comparison", "path": "protocol/opcode-compatibility-matrix.md" },
     { "topic": "party-manager", "path": "protocol/party-manager.md" },
+    { "topic": "guild-board", "path": "protocol/guild-board.md" },
     { "topic": "persistence-recovery", "path": "server/critical-persistence-plan.md" },
     { "topic": "donate-payments", "path": "protocol/donate-payments.md" },
     { "topic": "premium-shop", "path": "protocol/premium-shop.md" },

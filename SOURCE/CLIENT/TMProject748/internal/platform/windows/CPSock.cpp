@@ -150,6 +150,13 @@ unsigned int CPSock::ConnectServer(char* HostAddr, int Port, int ip, int WSA)
 		return 0;
 	}
 
+	// Each game packet is a complete small action. Nagle would hold the next
+	// one until the server acknowledges the previous one, up to one round trip.
+	// A refusal only keeps that delay, so the connection continues.
+	const BOOL noDelay = TRUE;
+	setsockopt(tSock, IPPROTO_TCP, TCP_NODELAY,
+		reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+
 	local_sin.sin_family = AF_INET;
 	local_sin.sin_addr.S_un.S_addr = ip;
 	local_sin.sin_port = 0;

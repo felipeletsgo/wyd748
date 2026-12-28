@@ -42,6 +42,41 @@ int RunReceivedPacketDispatchSessionAndPartyTests(int& checks)
     manager.Roster[0].Name[16] = 'x';
     check(!received_packet::CanDispatch(managerView), "party member name must terminate");
 
+    guild_board::State board{};
+    board.Header.Size = sizeof(board);
+    board.Header.Type = guild_board::StateOpcode;
+    board.Header.ID = 0x7530;
+    board.Protocol = guild_board::Version;
+    board.ID = 9;
+    board.Guild = 4;
+    board.Rank = guild_board::LeaderRank;
+    board.Total = board.Count = 1;
+    std::memcpy(board.Name, "Alpha", 6);
+    std::memcpy(board.Rows[0].Name, "Leader", 7);
+    board.Rows[0].Rank = guild_board::LeaderRank;
+    board.Rows[0].LoginAge = guild_board::LoginUnknown;
+    const auto* boardBytes = reinterpret_cast<const char*>(&board);
+    const PacketView boardView{guild_board::StateOpcode, boardBytes, sizeof(board)};
+    guild_board::State decodedBoard{};
+    check(received_packet::CanDispatch(boardView) && guild_board::Parse(boardBytes, sizeof(board), decodedBoard) &&
+        decodedBoard.Rows[0].LoginAge == guild_board::LoginUnknown && !std::strcmp(decodedBoard.Name, "Alpha"),
+        "guild board state delivers the roster");
+    check(!received_packet::CanDispatch({guild_board::StateOpcode, boardBytes, sizeof(board) - 1}) &&
+        !received_packet::CanDispatch({0x37D, boardBytes, sizeof(board)}), "guild board state rejects incorrect framing");
+    const auto rejected = [&](auto edit) {
+        const auto saved = board;
+        edit(board);
+        const bool refused = !received_packet::CanDispatch(boardView);
+        board = saved;
+        return refused;
+    };
+    check(rejected([](auto& s) { s.Rows[1].Rank = 6; }) && rejected([](auto& s) { s.Rows[0].Name[16] = 'x'; }) &&
+        rejected([](auto& s) { s.Rows[0].Rank = 3; }) && rejected([](auto& s) { s.Rows[0].Online = 2; }) &&
+        rejected([](auto& s) { s.Name[12] = 'x'; }) && rejected([](auto& s) { s.Guild = 0; }) &&
+        rejected([](auto& s) { s.Offset = 12; }) && rejected([](auto& s) { s.Count = 13; }),
+        "guild board state rejects unbounded names, ranks and pages");
+    check(received_packet::CanDispatch(boardView), "guild board fixture stays valid");
+
     std::array<char, 129> whisper{};
     whisper[0] = static_cast<char>(128);
     whisper[4] = 0x34; whisper[5] = 3;

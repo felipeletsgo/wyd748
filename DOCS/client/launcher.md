@@ -1037,7 +1037,8 @@ path strings, the game source, tools and tests: the unimported `D3D8.dll` +
 a no-op), empty `extraitem.bin`, eight `Env/*.map` files, stray copies under
 `mesh/` and `UI/` (AttributeMap, ItemList, SkillData, cdata, Field*.dat, texture
 lists, a `MeshTextureList` backup), unused text lists, camera paths other than
-`CreCamAction`, `SelCamAction1-3` and `DemoCamAction4`, the never-entered demo
+`CreCamAction`, `SelCamAction1-3` and `DemoCamAction4` (revision 16 restores
+`DemoCamAction2` and `DemoCamAction3` for the login scenes), the never-entered demo
 and ending scenes, `TimeTable.bin`, `TOTOGame.csv` and `cursor3.cur` (cursors
 are embedded). Build-only inputs live in `tools/client-assets/inputs/`.
 

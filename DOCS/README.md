@@ -32,6 +32,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Check Kibita's Mortal Soul exchanges and official server evidence | [Kibita Mortal Soul](server/kibita-soul.md) |
 | Search monster and item drops inside the client | [In-game drop search](protocol/drop-list.md) |
 | Find and manage parties inside the client | [Party manager](protocol/party-manager.md) |
+| Show and manage the guild inside the client | [Guild board](protocol/guild-board.md) |
 | Check how monster drops roll refinement and additional options | [Monster drop item options](server/drop-item-bonus.md) |
 | Understand native server functions or logic | [REA server research index](<../references/decompilacao server/dlls/rea-analysis/README.md>) |
 | Compare the supplied server 7.59 decompilation with current Go systems | [Server 7.59 map and gap analysis](<../references/decompilacao server/dlls/rea-analysis/maps/server-759-gap-analysis.md>) |

@@ -9,6 +9,7 @@
 #include "TMSun.h"
 #include "TMObject.h"
 #include "TMObjectContainer.h"
+#include "TerrainQueryPolicy.h"
 #include "TMLight.h"
 #include "../../d3d11/FrameRenderer11.h"
 
@@ -16,6 +17,16 @@ namespace {
 TMMesh* LoadSkyMesh(unsigned int index)
 {
     return g_pMeshManager->GetCommonMeshData(index, 1, 3_min);
+}
+
+// The ground clamp can move the camera after FrameMove, so the final camera
+// position places the stars and the moon at their fixed distance.
+void RenderAtCamera(TMEffectBillBoard& element, const TMVector3& camera)
+{
+    element.m_matEffect._41 = camera.x + element.m_vecPosition.x;
+    element.m_matEffect._42 = camera.y + element.m_vecPosition.y;
+    element.m_matEffect._43 = camera.z + element.m_vecPosition.z;
+    element.Render();
 }
 
 bool ShowsStarsAndMoon(int state, int baseTexture, int nextTexture)
@@ -53,31 +64,24 @@ TMSky::TMSky()
     m_nState = 0;
     m_dwChangeTime = 2000;
 
-    // Sky and fog colors per sky state come from Env/Lighting.txt.
-    for (int state = 0; state < 4; ++state)
-    {
-        m_dwR[state] = g_LightingProfile.sky[state][0];
-        m_dwG[state] = g_LightingProfile.sky[state][1];
-        m_dwB[state] = g_LightingProfile.sky[state][2];
-    }
-
     unsigned int dwColortemp[5]{ 0xFFFFFFFF, 0xFF8888AA, 0xFFFF9955, 0xFFFFFFAA, 0xFFAAFFAA };
-    for (int i = 0; i < 20; ++i)
+    // The project draws more, larger and brighter stars than 7.48 (20, scale 0.1, alpha 0.3).
+    for (int i = 0; i < StarCount; ++i)
     {
         m_ebStars[i].m_nTextureIndex = 56;
         m_ebStars[i].m_dwLifeTime = 0;
-        m_ebStars[i].m_vecScale.x = 0.1f;
-        m_ebStars[i].m_vecScale.y = 0.1f;
-        m_ebStars[i].m_vecScale.z = 0.1f;
+        const float size = i % 10 == 0 ? 0.36f : i % 3 == 0 ? 0.26f : 0.18f;
+        m_ebStars[i].m_vecScale = TMVector3(size, size, size);
         m_ebStars[i].m_vecPosition.x = (float)(rand() % 12000 - 6000) * 0.003f;
         m_ebStars[i].m_vecPosition.z = (float)(rand() % 12000 - 6000) * 0.003f;
 
-        m_ebStars[i].m_vecPosition.y = (0.5f -
-            (sqrtf((m_ebStars[i].m_vecPosition.x * m_ebStars[i].m_vecPosition.x) + (m_ebStars[i].m_vecPosition.z * m_ebStars[i].m_vecPosition.z)) / 50.0f) 
-            * 20.0f);
+        // WYD.exe 7.48 (0x547BBB): the whole difference is scaled, so stars stay above the camera.
+        const float distance = sqrtf(m_ebStars[i].m_vecPosition.x * m_ebStars[i].m_vecPosition.x +
+            m_ebStars[i].m_vecPosition.z * m_ebStars[i].m_vecPosition.z);
+        m_ebStars[i].m_vecPosition.y = (0.5f - distance / 50.0f) * 20.0f;
 
         m_ebStars[i].SetColor(dwColortemp[i % 5]);
-        m_ebStars[i].m_fBaseAlpha = 0.03f;
+        m_ebStars[i].m_fBaseAlpha = 0.7f;
 
         if (i % 2)
             m_ebStars[i].m_nFade = 0;
@@ -118,7 +122,7 @@ int TMSky::Render()
     if (g_bHideBackground)
         return 0;
 
-    if ((RenderDevice::m_bDungeon == 0 || RenderDevice::m_bDungeon == 3 || RenderDevice::m_bDungeon == 4) && 
+    if (terrain_region::HasOpenSky(RenderDevice::m_bDungeon) &&
         g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELCHAR)
     {
        TMCamera* pCam = g_pObjectManager->m_pCamera;
@@ -138,15 +142,25 @@ int TMSky::Render()
        TMMesh* pMesh = LoadSkyMesh(m_dwObjType);
        if (pMesh == nullptr)
            return 0;
+       // The login scene keeps the native dome depth (0x547E8A). It covers the far ground,
+       // which has only the fog color and shows as a dark band. The field draws past the dome.
+       using SkyDepth = FrameRenderer11::SkyDepth;
+       const auto depth = g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER
+           ? SkyDepth::Dome : SkyDepth::Background;
+       // The clear color is the fog color of the field. The dome has a darker lower rim,
+       // which would show as a band where the ground ends.
+       std::optional<std::uint32_t> horizon;
+       if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && !pCam->m_bInWater)
+           horizon = g_pDevice->m_dwClearColor;
        if (auto* renderer = g_pDevice->NativeFrame())
-           renderer->DrawSky(*pMesh, mat, m_nState / 10 ? m_nTextureIndex : -1, skyTint_, *g_pDevice);
+           renderer->DrawSky(*pMesh, mat, m_nState / 10 ? m_nTextureIndex : -1, skyTint_, *g_pDevice, depth, horizon);
 
        if (ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex))
        {
-           for (int i = 0; i < 20; ++i)
-               m_ebStars[i].Render();
-           m_ebMoon[0].Render();
-           m_ebMoon[1].Render();
+           for (auto& star : m_ebStars)
+               RenderAtCamera(star, vecCam);
+           for (auto& moon : m_ebMoon)
+               RenderAtCamera(moon, vecCam);
        }
     }
     else
@@ -221,6 +235,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
             g_pDevice->m_colorBackLight.g = 0.6f;
             g_pDevice->m_colorBackLight.b = 0.6f;
             g_pDevice->m_colorLight.a = 1.0f;
+            g_pDevice->m_dwClearColor = 0;
         }
         else if (cellX >= 28 && cellX <= 30 && cellY >= 27 && cellY <= 28)
         {
@@ -307,12 +322,9 @@ int TMSky::FrameMove(unsigned int dwServerTime)
         g_pDevice->m_colorBackLight.r = g_LightingProfile.fill.r;
         g_pDevice->m_colorBackLight.g = g_LightingProfile.fill.g;
         g_pDevice->m_colorBackLight.b = g_LightingProfile.fill.b;
-        if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER)
-        {
-            g_pDevice->m_fFogStart = TMSky::FogList[9][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[9][1];
-        }
-        else if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
+        // The native client (0x548CC2) sets row 9 for the login scene, but the next
+        // tests continue to the open-field profile, which replaces it.
+        if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
         {
             g_pDevice->m_fFogStart = TMSky::FogList[11][0];
             g_pDevice->m_fFogEnd = TMSky::FogList[11][1];
@@ -339,7 +351,8 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                 g_pDevice->m_colorBackLight.b = 0.6f;
                 g_pDevice->m_colorLight.a = 1.0f;
                 m_fScale = 0.89f;
-                g_ClipFar = 90.0f;
+                // The native limit (90) is shorter than this fog at the field zoom.
+                g_ClipFar = camera_zoom::OutdoorFarClip;
                 g_pDevice->m_dwClearColor = 0xFFFFFFFF;
                 if (((int)vec.x >> 7 == 29 || (int)vec.x >> 7 == 30) &&
                     (int)vec.y >> 7 == 22 && g_pCurrentScene->m_pSun != nullptr)
@@ -357,7 +370,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                     if ((int)g_pDevice->m_fFogEnd == 24)
                         g_pDevice->m_fFogEnd = 24.0f;
                     else
-                        g_pDevice->m_fFogEnd = 24.0f - ((24.0f - g_pDevice->m_fFogEnd) * 0.89f);
+                        g_pDevice->m_fFogEnd = 24.0f - ((24.0f - g_pDevice->m_fFogEnd) * 0.9f);
                 }
                 else if ((int)g_pDevice->m_fFogEnd == 34)
                 {
@@ -365,7 +378,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                 }
                 else
                 {
-                    g_pDevice->m_fFogEnd = 34.0f - ((34.0f - g_pDevice->m_fFogEnd) * 0.89f);
+                    g_pDevice->m_fFogEnd = 34.0f - ((34.0f - g_pDevice->m_fFogEnd) * 0.9f);
                 }
 
                 if (!RenderDevice::m_bDungeon && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
@@ -415,12 +428,15 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                 const int from = SkyStateIndex(pMesh->m_nTextureIndex[0]);
                 const int to = SkyStateIndex(m_nTextureIndex);
                 const float fKeep = 1.0f - fProgress;
-                unsigned int dwR = static_cast<unsigned int>((unsigned char)((float)m_dwR[from] * fKeep) +
-                    (float)((float)m_dwR[to] * fProgress));
-                unsigned int dwG = static_cast<unsigned int>((unsigned char)((float)m_dwG[from] * fKeep) +
-                    (float)((float)m_dwG[to] * fProgress));
-                unsigned int dwB = static_cast<unsigned int>((unsigned char)((float)m_dwB[from] * fKeep) +
-                    (float)((float)m_dwB[to] * fProgress));
+                const auto& fogFrom = FogColor(from);
+                const auto& fogTo = FogColor(to);
+                const auto blend = [&](int channel) {
+                    return static_cast<unsigned int>((unsigned char)((float)fogFrom[channel] * fKeep) +
+                        (float)fogTo[channel] * fProgress);
+                };
+                const unsigned int dwR = blend(0);
+                const unsigned int dwG = blend(1);
+                const unsigned int dwB = blend(2);
 
                 g_pDevice->m_dwClearColor = dwB | (dwG << 8) | (dwR << 16);
 
@@ -455,62 +471,27 @@ int TMSky::FrameMove(unsigned int dwServerTime)
             g_pDevice->m_dwClearColor = 0xFF222222;
     }
 
-    if (m_nState != 0 && m_nState != 2 && m_nState != 12)
-    {
-        for (int i = 0; i < 2; ++i)
-        {
-            TMObjectContainer* pContainer = g_pCurrentScene->m_pObjectContainerList[i];
-            if (pContainer != nullptr)
-            {
-                int nLightIndex = pContainer->m_nLightIndex;
-                for (int j = 0; j < nLightIndex; ++j)
-                    pContainer->m_pLightContainer[j]->m_bEnable = 1;
-            }
-        }
-    }
-    else
-    {
-        for (int i = 0; i < 2; ++i)
-        {
-            TMObjectContainer* pContainer = g_pCurrentScene->m_pObjectContainerList[i];
-            if (pContainer != nullptr)
-            {
-                int nLightIndex = pContainer->m_nLightIndex;
-                for (int j = 0; j < nLightIndex; ++j)
-                    pContainer->m_pLightContainer[j]->m_bEnable = 0;
-            }
-        }
-    }
+    const int lightsOn = m_nState != 0 && m_nState != 2 && m_nState != 12 ? 1 : 0;
+    const auto setLights = [lightsOn](TMObjectContainer* container) {
+        if (!container)
+            return;
+        for (int i = 0; i < container->m_nLightIndex; ++i)
+            container->m_pLightContainer[i]->m_bEnable = lightsOn;
+    };
+    for (auto* container : g_pCurrentScene->m_pObjectContainerList)
+        setLights(container);
+    for (const auto& field : g_pCurrentScene->m_backgroundFields)
+        setLights(field.objects);
 
     skyTint_ = dwAlpha;
 
     if (ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex))
     {
-        TMVector3 vecTemp; 
-        TMVector3 vecCam = g_pObjectManager->m_pCamera->GetCameraPos();
-        for (int m = 0; m < 20; ++m)
-        {
-            vecTemp = m_ebStars[m].m_vecPosition;
-            m_ebStars[m].m_vecPosition.x = m_ebStars[m].m_vecPosition.x + vecCam.x;
-            m_ebStars[m].m_vecPosition.y = m_ebStars[m].m_vecPosition.y + vecCam.y;
-            m_ebStars[m].m_vecPosition.z = m_ebStars[m].m_vecPosition.z + vecCam.z;
-            m_ebStars[m].FrameMove(dwServerTime);
-            m_ebStars[m].m_vecPosition = vecTemp;
-        }
-
-        vecTemp = m_ebMoon[0].m_vecPosition;
-        m_ebMoon[0].m_vecPosition.x = m_ebMoon[0].m_vecPosition.x + vecCam.x;
-        m_ebMoon[0].m_vecPosition.y = m_ebMoon[0].m_vecPosition.y + vecCam.y;
-        m_ebMoon[0].m_vecPosition.z = m_ebMoon[0].m_vecPosition.z + vecCam.z;
-        m_ebMoon[0].FrameMove(dwServerTime);
-        m_ebMoon[0].m_vecPosition = vecTemp;
-
-        vecTemp = m_ebMoon[1].m_vecPosition;
-        m_ebMoon[1].m_vecPosition.x = m_ebMoon[1].m_vecPosition.x + vecCam.x;
-        m_ebMoon[1].m_vecPosition.y = m_ebMoon[1].m_vecPosition.y + vecCam.y;
-        m_ebMoon[1].m_vecPosition.z = m_ebMoon[1].m_vecPosition.z + vecCam.z;
-        m_ebMoon[1].FrameMove(dwServerTime);
-        m_ebMoon[1].m_vecPosition = vecTemp;
+        // Positions stay camera offsets here; Render adds the final camera.
+        for (auto& star : m_ebStars)
+            star.FrameMove(dwServerTime);
+        for (auto& moon : m_ebMoon)
+            moon.FrameMove(dwServerTime);
     }
     if (g_pObjectManager->m_pCamera->m_fSightLength > 10.0f)
     {
@@ -530,6 +511,12 @@ WydColorValue TMSky::SunLight(int state)
     return { sun.r, sun.g, sun.b, sunAlpha[state] };
 }
 
+const unsigned int (&TMSky::FogColor(int state))[3]
+{
+    const bool field = g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD;
+    return (field ? g_LightingProfile.horizon : g_LightingProfile.sky)[state];
+}
+
 void TMSky::SetWeatherState(int nState)
 {
     TMMesh* pMesh = LoadSkyMesh(m_dwObjType);
@@ -541,11 +528,8 @@ void TMSky::SetWeatherState(int nState)
                 m_ebMoon[0].SetColor(0xFFFFFFFF);
             //This code is extrem confuse, the compiler did some optimization that make the code weird
             pMesh->m_nTextureIndex[0] = nState + 67;
-            const int state = SkyStateIndex(pMesh->m_nTextureIndex[0]);
-            unsigned int dwR = static_cast<unsigned char>(m_dwR[state]);
-            unsigned int dwG = static_cast<unsigned char>(m_dwG[state]);
-            unsigned int dwB = static_cast<unsigned char>(m_dwB[state]);
-            g_pDevice->m_dwClearColor = dwB | (dwG << 8) | (dwR << 16);
+            const auto& fog = FogColor(SkyStateIndex(pMesh->m_nTextureIndex[0]));
+            g_pDevice->m_dwClearColor = fog[2] | (fog[1] << 8) | (fog[0] << 16);
         }
         else if (nState / 10 == 1)
         {

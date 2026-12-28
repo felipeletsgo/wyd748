@@ -24,7 +24,7 @@ func TestSameCellPlayerMoveRecomputesMobActivation(t *testing.T) {
 
 	m := &Mob{
 		ID: 1000,
-		X:  31,
+		X:  mobActivationRange + 11,
 		Y:  8,
 		Def: &model.NPCDef{
 			Tipo: model.TipoMonstro,
@@ -36,26 +36,26 @@ func TestSameCellPlayerMoveRecomputesMobActivation(t *testing.T) {
 	}
 	w.registerMobSpatial(m)
 	if m.Awake {
-		t.Fatal("mob acordou com jogador ainda a 31 tiles")
+		t.Fatal("mob woke outside the activation range")
 	}
 
 	// Both moves stay in the same spatial cell and cross the exact wake edge.
 	p.X = 10
 	w.updatePlayerSpatial(p)
 	if m.Awake {
-		t.Fatal("mob woke at 21 tiles")
+		t.Fatal("mob woke one tile outside the activation range")
 	}
 	p.X = 11
 	w.updatePlayerSpatial(p)
 	if !m.Awake {
-		t.Fatal("same-cell movement did not wake a mob at 20 tiles")
+		t.Fatal("same-cell movement did not wake a mob at the activation range")
 	}
 	if w.activeMobs[m.ID] != m {
 		t.Fatal("mob acordado nao entrou no indice activeMobs")
 	}
 	w.tickMobCombat(w.now(), 0, 1, true)
 	if !m.Awake || m.TargetID != 0 || !m.NextAttack.IsZero() {
-		t.Fatal("mob should stay awake without acquiring or attacking a player at 20 tiles")
+		t.Fatal("mob should stay awake without acquiring or attacking a distant player")
 	}
 
 	p.X = 10
@@ -195,12 +195,12 @@ func TestCrossCellPlayerMoveRecomputesOldAndNewMobNeighborhoods(t *testing.T) {
 	}
 
 	oldSide := newMob(1000, 0)
-	newSide := newMob(1001, 48)
+	newSide := newMob(1001, 15+mobActivationRange+9)
 	if !oldSide.Awake || newSide.Awake {
 		t.Fatalf("precondicao invalida: old=%v new=%v", oldSide.Awake, newSide.Awake)
 	}
 
-	p.X = 32
+	p.X = mobActivationRange + 4
 	w.updatePlayerSpatial(p)
 	if oldSide.Awake {
 		t.Fatal("mob do bairro antigo permaneceu acordado depois da troca de celula")

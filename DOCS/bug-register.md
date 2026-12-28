@@ -141,6 +141,11 @@ in progress. No publication or restart is authorized by this register.
 | BUG-116 | P2 | The client can become slow after a visit to a large water area | Corrected in source on 2026-12-26 with client revision 12, `AUTOMATED TESTED` and `CLIENT-TESTED` locally. Published in patch `48212` on 2026-12-26. [Stream buffer](#bug-116--stream-buffer) |
 | BUG-117 | P2 | Monsters below level 60 drop approximately eight times more items than the native server | Corrected in source on 2026-12-26 and `AUTOMATED TESTED`. Active on the VPS since 2026-12-26. [Beginner drops](#bug-117--beginner-monster-drops) |
 | BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
+| BUG-123 | P1 | Item icons leave their inventory, equipment and shop cells at resolutions wider than 4:3 | Corrected in source for client revision 16. `AUTOMATED TESTED` and checked in the local client at eight resolutions. Not published. [Wide item icons](#bug-123--wide-item-icons) |
+| BUG-124 | P2 | Parts of the client picture and the sky differ from the native 7.48 client | Corrected in source for client revision 16. Not published. [Native presentation differences](#bug-124--native-presentation-differences) |
+| BUG-127 | P2 | A second action inside one round trip can wait for the acknowledgement of the first | Corrected in source for client revision 16. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Delayed client packets](#bug-127--delayed-client-packets) |
+| BUG-126 | P2 | Monsters stand still at the edge of the view until the player comes closer | Corrected in source and `AUTOMATED TESTED`. Not active on the server. `CLIENT-TESTED` pending. [Visible monsters asleep](#bug-126--visible-monsters-asleep) |
+| BUG-125 | P2 | The character selection hall, the login lances and the character size differ from 7.48. Two Help pages are empty | Corrected in source for client revision 16. Not published. [Selection hall, Help and character size](#bug-125--selection-hall-help-and-character-size) |
 | BUG-122 | P2 | Players receive honor but no shop accepts it. The honor merchant sold for gold | Corrected and `AUTOMATED TESTED`. The merchant charges honor near Kibita. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Honor merchant](#bug-122--honor-merchant) |
 | BUG-121 | P2 | External audit of 2026-12-27: 27 confirmed findings in the server, portal, backup, deployment and client | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. The backup timers stay off. `CLIENT-TESTED` pending. [Audit](#bug-121--external-audit) |
 | BUG-120 | P2 | The server accepts attacks, also area hits, on visible members of the same or allied guild | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Guild attack rule](#bug-120--guild-attack-rule) |
@@ -446,6 +451,171 @@ Snow, rain and skills 111 and 113 use the same path. They were not checked in th
 
 **Build environment.** The external crash capture cases fail when a program with a private copy of the user registry starts the build.
 Windows Error Reporting then cannot see the test registration. The complete build passed from an ordinary terminal.
+
+### BUG-123 — Wide item icons
+
+The local test of 7.48.215 on 2026-12-27 showed small item icons away from their cells at 1280x720 and 1600x900. The 1280x960 view was correct.
+
+**Cause.** `TMMesh::RenderForUI` used the native camera width 6.68 at every resolution. The UI camera shows more width on a wide viewport: 8.9 units at 16:9.
+Each icon moved toward the screen center by 25%. The icon size also used the width ratio, but the camera scales meshes with the viewport height.
+
+**Correction (`MODERNIZACAO_COMPATIVEL`).** `InventoryProjection.h` calculates the width from the aspect ratio above 4:3. The icon size uses the ratio that limits the layout.
+The native constants 6.68 and 6.26 stay for 4:3 and 5:4. Native 7.48 has no wider resolution.
+
+**Evidence.** `UiGridSafetyTests` compares each icon position with the real camera at 12 resolutions and checks the size. The old formula is off by up to 199 pixels at 1600x900.
+The original 7.48 client and the local client show the same icon positions at 800x600.
+The local client also shows correct cells in the honor shop and for a carried item at 1280x720. **CLIENT-TESTED** locally at eight resolutions; owner acceptance is pending.
+
+**Comparison with the original client.** On 2026-12-27 `WYDoriginal.exe` (SHA-256 `b545ea10...`, April 2007) ran at 800x600 beside the local client.
+It used the native assets of commit `b53d9f7da` and a server build of commit `86ccb850a`. This result replaces the first list, which used the March 2007 Portuguese package.
+
+The live control dump matched about 498 controls in position and size. Thirty-one screens were compared in pictures. Panels and slots match.
+The minimap over the equipment window, the leg armor icon `1662` and the absent `EXP` label are native. [BUG-124](#bug-124--native-presentation-differences) corrects the main differences. These stay open:
+
+| Subject | Original | Local client | Evidence |
+| --- | --- | --- | --- |
+| Help, first page | Illustrated keys | Text guide with the current keys ([BUG-125](#bug-125--selection-hall-help-and-character-size)) | Live picture |
+| Character selection | Create always visible | Create hides without a free slot, by owner selection | `TMSelectCharScene.cpp` |
+| `P` key | Party side window | Help window, party tab | Live picture |
+| Buttons | 1 px right and 1 px up from the resource | Resource position | About 162 buttons |
+| Mount bar overlay `12805` | y 60, height 8 | y 57, height 14 | Control dump |
+| C.C buttons `318`, `319` | Two buttons above the skill bar | One button above the experience bar | Hidden in `TMFieldSceneUI.cpp` |
+
+Not compared: Quiz, Jackpot, a party with members, the death prompt and message boxes. The Guild Board was compared only when forced open.
+
+### BUG-124 — Native presentation differences
+
+The side-by-side comparison of 2026-12-27 found these differences. All corrections are `PARIDADE_NATIVA`, for client revision 16.
+
+| Subject | Native behavior | Correction |
+| --- | --- | --- |
+| Camera | Vertical field of 50.4 degrees (`0x42CE20`); the client used 45 | `RenderDevice::m_fFOVY` is `0.28` |
+| Refined armor | `FUN_004C3A1B` divides diffuse and ambient light by 3, 3.4 and 3.8, and again by 4, 4.4 and 4.8 from +7 | `RefinedMaterial.h`; dyed armor keeps its approved look |
+| Refined armor glow | One texture table for armor and mounts (`0x5BAA04`) | `NativeMountGlow.h` serves both |
+| Refined glow blend | An Intel adapter (`0x2A3A0`, set at `0x427395`) selects a single base plus the glow. Other adapters double the base from +7 | Owner selection: the single base on every adapter, for armor, weapons and icons |
+| Chat | An empty row enters 10 seconds after the last row (`0x47D084`) | `field_chat::IdleRow` |
+| Speech balloon | `name: text` (`FUN_00504748`) | `TMHuman::SetChatMessage` |
+| Login window | Shows its title | The client no longer hides control `5632` |
+| Mount HP | `0 0` without a mount | `UpdateMountHealthUI` |
+| Notices `332`, `875`, `878` | Above the right end of the HUD (`FUN_00441C62`, `FUN_004428AC`) | `PositionCompatNotices` |
+| Login background | Three scenes with actors | [Login scenes](client/port-748.md#login-scenes) |
+| Login sky | Day of the month modulo 4 selects the weather; the client always used clouds | `g_nSelServerWeather` |
+| Field sky | Server time selects day, sunset and night (`0x47B66D`); the client only had day and rain | `weather_presentation::SkyHour` in `WeatherPresentation.h` |
+| Moon and stars | Drawn at a fixed distance from the camera | `TMSky::Render` places them from the final camera. The visibility check uses the drawn position. A wrong parenthesis put every star below the horizon (`0x547BBB`), and their minimum brightness was 0.03, not 0.3 (`0x547C25`) |
+| Sun light | Table at `0x5BE038` | `Env/Lighting.txt` and `LightingProfile.h` hold the native values |
+
+The first comparison said that the native chat fills from the bottom. That was wrong: both lists fill from the top, and the empty rows move the old lines.
+
+The keypad emotes were also checked. Keys 0 to 9 play in revision 16, and 9 and 0 play again to stand up.
+The native client did not play them in this test, so their native appearance is not compared.
+
+**Evidence.** Client unit tests and WARP gates are `AUTOMATED TESTED`. Sky, armor, chat, balloon, mount HP and login scenes are `CLIENT-TESTED` on 2026-12-27, beside the native client.
+
+### BUG-125 — Selection hall, Help and character size
+
+The owner reported these differences on 2026-12-27, after the side-by-side comparison. The corrections are for client revision 16.
+
+| Subject | Cause | Correction | Class |
+| --- | --- | --- | --- |
+| Delete button without text | The client hid the text until a selection. The button panel stayed visible | The text stays visible. A click needs a selected character | `PARIDADE_NATIVA` |
+| Two missing torches | The hall loader put each effect in a map cell. The camera cell hid two of them | `TMObjectContainer` adds hall effects without a cell | `PARIDADE_NATIVA` |
+| Grey banner tops | The hall wall has open windows. The client cleared the picture with a fixed table of colors, not with the sky color | `RenderDevice::Lock` clears with `m_dwClearColor` (`0x42D865`), in every scene | `PARIDADE_NATIVA` |
+| Weak hall lights | Range 4, and 5 for the fifth light | Range 5, and 7 for the fifth light (`0x543BAC`) | `PARIDADE_NATIVA` |
+| Small characters | The client used the fixed scale 0.9 | `monster_visual_scale::ForPlayer`: `0.9 * (1 + CON / 4000)`, with a limit of 500 CON (`0x5277A7`) | `PARIDADE_NATIVA` |
+| Login lances | The names of the two weapon fields, and of speed and motion, were reversed in the actor record. The first correction changed only the stance (`0x4AC3E6`). The model stayed in the wrong hand (`0x4ABD68`) | `LoginScenePolicy.h` names offset 16 `right` and offset 20 `left`. `CreateDemoActors` uses the names for the model and the stance | `PARIDADE_NATIVA` |
+| Dense login fog | The login scene used fog row 9 (19 to 30) and the field offset for the camera distance. The fog covered the trees and the far ground. The native client replaces row 9 with row 7 (16 to 34, `0x548CC2`, `0x548F27`) and adds no offset (`0x42E4FC`). A memory read gave 21 to 39 in the native scene and 27 to 32 in the client | `TMSky::FrameMove` uses the open-field profile. `RenderDeviceState.cpp` keeps the range in the login scene. The field keeps its extended view | `PARIDADE_NATIVA` |
+| Dark band at the login horizon | The sky dome was drawn behind all scenery. The ground beyond the dome has only the fog color, and it showed as a flat dark band with a hard edge. With the same camera in both clients, the band was 16 rows high at 800 x 600. Without the ground, both clients gave the same colors | `TMSky::Render` gives the dome its native depth in the login scene (`0x547E8A`), so the sky hides that ground. The field keeps the sky behind its extended view | `PARIDADE_NATIVA` |
+| Dark band at the field horizon | The field view is longer than the native view, but the fog kept the native sky color. Far hills showed as a flat dark band in day, rain, sunset and night | `Lighting.txt` has one `Horizon` color per sky state. The field fog and its transition use it. Ground past the fog end is not drawn. The snow field uses the outdoor far clip | `MODERNIZACAO_COMPATIVEL` |
+| Pale shapes and dark sky rim | A ship or tower past the fog showed as a flat pale shape on the sky. Where the ground ended, the darker lower rim of the sky dome showed as a band | `TexturedDraw11.cpp` dissolves far scenery before the fog end. `DrawSky` blends the dome into the fog color near the horizon | `MODERNIZACAO_COMPATIVEL` |
+| Characters hazier than the ground | The skin pass used the fog range without the field offset (45 to 83 instead of 59 to 90) | `FrameRenderer11.cpp` uses the scene fog range for skins | `MODERNIZACAO_COMPATIVEL` |
+| Hills cut in a straight line | The scene loaded the current map block and one neighbor. The longer view shows more blocks near a corner | `TMScene::UpdateBackgroundFields` also draws the other near blocks. See [Outdoor draw distance](client/port-748.md#outdoor-draw-distance-2026-12-10) | `MODERNIZACAO_COMPATIVEL` |
+| Empty Help pages | `FieldScene2.bin` had no list `868`, so both guides had no control | The layout has the list. The first tab shows `interface.txt` and the chat tab shows `chat.txt`, in EN and PT | `MODERNIZACAO_COMPATIVEL` |
+| Faint stars | Native look: 20 stars, scale 0.1 | Owner request: 120 stars, scale 0.18 to 0.36 and minimum brightness 0.7 | `MODERNIZACAO_COMPATIVEL` |
+| Key E without effect | The key looked for `EF_VOLATILE` 230. The WYD-Go catalog gives the courage tonics (`646`, `647`) the shared code 67. The HUD counter had the same cause | `native_score_hud::IsCourageTonic` selects the items by index | `MODERNIZACAO_COMPATIVEL` |
+| Key F without effect | F opens the native guild board with item `446` and an equipped guild medal. The server has neither function | F opens the coordinated [guild board](protocol/guild-board.md) | `EXTENSAO_COORDENADA` |
+| Key A changes the C.C. | One key press starts or stops the configured C.C. | Owner selection: A has no function. The panel button stays | `MODERNIZACAO_COMPATIVEL` |
+| Status labels overlap | The Auto Run label was wider than its fixed column in PT | The column grows to the left with the text | `MODERNIZACAO_COMPATIVEL` |
+| Plain day sky | Native texture: 1024 x 256 with stretched clouds | Owner request: a new 2048 x 1024 `Mesh/sky01.wys`. `tools/client-assets/generate_day_sky.go` draws it | `MODERNIZACAO_COMPATIVEL` |
+| Wrong keys in the Help pictures | `Help02.wyt` showed D for Party, A for Minimap and `~` for PK | The pictures show P, M and K | `MODERNIZACAO_COMPATIVEL` |
+| Keyboard mode 1 | Ctrl with punctuation used US key codes, and Ctrl+D had no command | The client reads the character from the keyboard layout. Ctrl+D (`40114`) opens the drop list | `MODERNIZACAO_COMPATIVEL` |
+
+The Create button is not a defect. It hides only when the four slots have characters, and the owner accepts this.
+The native Help also has no list `868`. Its first page shows drawn keys that include F1 to F10, which this client does not use for skills.
+
+**Evidence.** `AUTOMATED TESTED`, 2026-12-27: the client build with its tests, 36 locale tests, the Go suite, the PostgreSQL suites and the guild board race checks pass.
+
+`CLIENT-TESTED` on the local test server, 2026-12-27, in PT and EN:
+
+- The guild board as leader, sub-leader, member and character without a guild. Promote, kick, leave and cancel war reached the database.
+- The day sky in six directions, without a seam at the texture edge.
+- Keys F, T, `-`, N, `]`, Q, W, E and the skill numbers. Key A has no effect.
+- `Ctrl`+right click to unequip, and `Shift`+left click to divide a stack.
+
+**Not tested in the game.** The guild mark with the apostrophe key needs a guild emblem. The warehouse clicks, `Shift` with a number, the arrows and keyboard mode 1 have automated tests only.
+
+**Independent review.** Antigravity (Gemini Neon, high effort) read the pending changes on 2026-12-27. Each finding was compared with the source.
+
+| Finding | Result |
+| --- | --- |
+| An indoor map (cell 31, 31) kept the clear color of the previous map | Defect of this patch. The cell sets black |
+| A CON change did not change the drawn size of a mounted player | Defect of this patch. `UpdateScore` also scales the mount |
+| `AltGr` in keyboard mode 1 typed a character and started a shortcut | Defect of this patch on ABNT2. The shortcut needs Ctrl without Alt |
+| The login snow never appeared | Defect. The scene did not set the second activation bit |
+| Item icons were 6.7% larger than their cells at 1280 x 1024 | Older defect. The mesh scale uses only the height ratio |
+| A late guild board answer reached a player after a relog to the same slot, or after the player left the guild | Defect of this patch. Each read has its own identity, and the answer checks the guild and the rank again |
+| Leave reported success when a write of the successor blocked it | Defect of this patch. The board reports busy |
+| A sub-leader can remove a sub-leader of a lower rank | Not a defect. The native `DoDeprivate` rule and the chat command do the same. The board document was wrong |
+
+The new tests cover each correction and are `AUTOMATED TESTED`. The corrections are not `CLIENT-TESTED`, unless a later line says it.
+
+**Second review.** On 2026-12-28 Antigravity read the changes made after the first review. It gave three findings. The source confirmed all three.
+
+| Finding | Result |
+| --- | --- |
+| The `AltGr` correction stopped the shortcut, but the window still discarded the character, such as `/` on a compact ABNT2 keyboard | Older defect. `AcceptsTypedCharacter` accepts a printable character with Ctrl and Alt |
+| One step across the center of a map block released and loaded two background blocks | Defect of this patch. `BackgroundSlot` needs a margin of 4 tiles |
+| Far scenery dissolved with the camera under water, where the ground behind it stays | Defect of this patch. The dissolve needs the camera above water |
+
+The client build and its tests pass (`AUTOMATED TESTED`). In the snow field, the previous build exchanged two blocks at each crossing of the center.
+The corrected build keeps them (`CLIENT-TESTED`, 2026-12-28). `AltGr` and the camera under water have automated tests only.
+
+`CLIENT-TESTED`, 2026-12-27, beside the native client in the three login scenes: the riders hold each weapon in the native hand, and the distant tree is visible through the fog.
+With the camera held at the same point, the colors of the login horizon differ from the native client by 2 or less of 255, from the sky to the first fogged ground.
+Snow became visible in the castle scene with its flags set by hand. The activation by date has automated tests only.
+
+### BUG-126 — Visible monsters asleep
+
+The owner reported on 2026-12-27 that monsters stand still before they wake.
+
+**Cause.** The server sends a monster to players at 32 tiles, but woke it at 20. The native view of 16 tiles fits inside 20.
+The larger view of this server does not. Between 21 and 32 tiles, a monster without another player near it was visible and asleep.
+
+**Correction (`MODERNIZACAO_COMPATIVEL`).** The wake range is the view distance plus 4 tiles, now 36. The code calculates it from the view window.
+Acquisition stays at 4 tiles, retention at 7 and the leash at 16. [World behavior](server/operations.md#systems)
+
+**Limits.** Patrol legs start every two seconds. A player who runs or teleports into view can see a short stop.
+Monsters also stop at route points, and monsters without a route do not move.
+
+**Evidence.** `mob_view_activation_test.go` failed before the correction and passes after it. It checks each tile of an approach and a departure in six directions, and a patrol at 32 tiles without aggro.
+Two older tests used positions for the 20-tile range. They now calculate them from the wake range. The Go suite and vet pass, with the PostgreSQL tests skipped.
+The owner declined a load measurement for this change. The active area around one player grows about 3.2 times. **CLIENT-TESTED.** Pending.
+
+### BUG-127 — Delayed client packets
+
+A review of the network transport on 2026-12-27 found this delay. No player reported it.
+
+**Cause.** `CPSock::ConnectServer` kept the Winsock default, which enables the Nagle algorithm. Winsock then holds a small packet while an earlier one has no acknowledgement.
+A second action, such as a skill after a step, could wait up to one round trip. The owner's connection measured 250 ms on 2026-11-01.
+The Go server does not have this delay, because Go sets `TCP_NODELAY` on each connection.
+
+**Correction (`MODERNIZACAO_COMPATIVEL`).** The client sets `TCP_NODELAY` before it connects. Both connection paths, login and channel change, use this function.
+The bytes, their order and the encryption do not change. If Windows refuses the option, the connection continues with the old delay.
+
+**Limits.** This does not reduce the ping or the effect of packet loss. The gain on a real connection is not measured.
+
+**Evidence.** `SocketReceiveTests` reads the option from a real connection. It failed before the correction (`build/tcp-nodelay/before-fix.log`, `7A04FE7D2F60`).
+After it, 296 socket checks and the complete Release build passed, with the crash capture and WARP gates (`passing-build.log`, `635624657579`).
+The local test folder has that client, SHA-256 `F082EF0CE508`. **CLIENT-TESTED.** Pending.
 
 ### BUG-122 — Honor merchant
 
@@ -10286,6 +10456,8 @@ records build provenance, server activation, and the owner decision.
 
 ### B09#17. Overhead chat assumes a name label and unbounded text
 
+- **Name label restored in revision 16.** [BUG-124](#bug-124--native-presentation-differences)
+  puts the character name before the text. An absent label uses the actor name.
 - **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard the
   input text, chat control, and timer. Measure the text actually assigned
   to the chat control. Copy up to 255 bytes and terminate the string.
@@ -13060,7 +13232,8 @@ passed for B10#17 and B09#25–29. In-game acceptance remains pending.
   checks, both WARP gates, the Go suite, and the server build passed.
 - **CLIENT-TESTED pending.** Repeat the reported view at maximum zoom.
   Walk toward each sector edge, pan across the seam, and check the terrain
-  and scenery. Observe patrol at 20 tiles and sleep at 21 in the same space.
+  and scenery. [BUG-126](#bug-126--visible-monsters-asleep) replaces the
+  20-tile wake range and its field check.
 
 The December 10 QA screenshot still shows an abrupt distant edge outdoors.
 Extend fog, the terrain window and sector preload together. Recheck the Armia
@@ -13835,6 +14008,8 @@ Results and captures are under `build/temporary/client-build/visual-pickup-merge
 
 ### B01#15. Server selection walks an inactive demo actor list
 
+- **Superseded in revision 16.** [BUG-124](#bug-124--native-presentation-differences)
+  restores the three native login scenes with checked records.
 - **Confirmed, removed locally.** The actor file opens were commented out.
   Their file pointer stayed null. The active initializer always selected
   `Field1616` and its east neighbor. Remove the empty actor pipeline and

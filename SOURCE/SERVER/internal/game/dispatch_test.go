@@ -19,6 +19,7 @@ func TestWorldDispatchRoutesEveryGameplayOpcode(t *testing.T) {
 		{wire.OpCharacterLogout, 12},
 		{wire.OpDropListQuery, wire.DropListQuerySize},
 		{wire.OpPartyManagerRequest, wire.PartyManagerReqSize},
+		{wire.OpGuildBoardRequest, wire.GuildBoardReqSize},
 		{wire.OpSwapItem, 20},
 		{wire.OpDeposit, 16},
 		{wire.OpWithdraw, 16},

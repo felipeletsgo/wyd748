@@ -452,6 +452,10 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(updateMount.find("if (UsesAirMoveMountVisual())") != std::string::npos &&
         source_contract::InOrder(flightMount.find("ESCENE_TYPE::ESCENE_FIELD"), flightMount.find("->m_bAirMove")),
         "A15-13 UpdateMount tests owner and scene type before reading m_bAirMove");
+    check(updateMount.find("ApplyMountScale();") != std::string::npos &&
+        source_contract::MaskCpp(source_contract::Method(
+            ReadClientSource("internal/game/entities/TMHuman.cpp"), "void TMHuman::UpdateScore()")).find("ApplyMountScale();") != std::string::npos,
+        "a CON change updates the size of a mounted player");
     check(source_contract::Before(updateMount, "if (m_pSkinMesh)", "m_pSkinMesh->SetVecMantua(") &&
         source_contract::Before(updateMount, "m_pSkinMesh->SetVecMantua(", "m_pMount->RestoreDeviceObjects()"),
         "B09#09 mount setup guards the rider cape placement and restores the mount afterward");
@@ -492,9 +496,9 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     const auto chat = source_contract::MaskCpp(source_contract::Method(ui,
         "void TMHuman::SetChatMessage(const char* szString)"));
     check(source_contract::Before(chat, "!szString || !m_pChatMsg || !g_pTimerManager", "m_dwStartChatMsgTime =") &&
-        source_contract::Before(chat, "bounded_text::Copy(temp, szString, sizeof(temp) - 1)", "m_pChatMsg->SetText(temp, 0)") &&
-        !Contains(chat, "m_pNameLabel") && !Contains(chat, "sprintf_s"),
-        "B09#17 overhead chat accepts bounded text without the name label");
+        source_contract::Before(chat, "m_pNameLabel ? m_pNameLabel->GetText() : nullptr", "name = m_szName;") &&
+        source_contract::Before(chat, "_snprintf_s(temp, _TRUNCATE,", "m_pChatMsg->SetText(temp, 0)"),
+        "B09#17 overhead chat bounds its text and does not need the name label");
     const auto physicalCombat = ReadClientSource("internal/game/entities/TMHumanCombat.cpp");
     const auto moveAttack = source_contract::Method(physicalCombat, "void TMHuman::MoveAttack(TMHuman* pTarget)");
     const auto autoAttack = source_contract::Method(physicalCombat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)");

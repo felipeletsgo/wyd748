@@ -1278,7 +1278,11 @@ void TMHuman::SetChatMessage(const char* szString)
         return;
 
     char temp[256]{};
-    bounded_text::Copy(temp, szString, sizeof(temp) - 1);
+    // Native FUN_00504748 puts the name of the label before the message.
+    const char* name = m_pNameLabel ? m_pNameLabel->GetText() : nullptr;
+    if (!name || !name[0])
+        name = m_szName;
+    _snprintf_s(temp, _TRUNCATE, "%s: %s", name, szString);
     m_dwStartChatMsgTime = g_pTimerManager->GetServerTime();
     m_pChatMsg->SetText(temp, 0);
 

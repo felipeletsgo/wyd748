@@ -249,13 +249,15 @@ The settings loader reads complete lines. It ignores records longer than
 - Cold object builds measured 43-84 ms (`#load` lines). Revisit timings and
   the working-set cost per cached field are still to be measured in play.
 
-### 3. Lighting and sky colors - implemented, tuning pending
+### 3. Lighting and sky colors - implemented
 
 `Env/Lighting.txt` (`LightingProfile.h`) holds the open-field sun color per
 sky state (day, rain, sunset, night), the fill light, the world ambient
 (`D3DRS_AMBIENT`, previously a fixed `0x33FFFFFF`) and the sky/fog colors.
-The shipped file equals the previous values (`LightingProfileTests`), so the
-look is unchanged until the values are tuned with the user. Dungeon presets
+From client revision 16, the sun colors equal the native table at `0x5BE038`
+(`LightingProfileTests`). The `HorizonDay`, `HorizonRain`, `HorizonSunset` and
+`HorizonNight` keys set the field fog color. The login scene keeps the sky
+colors. Dungeon presets
 and per-map fog distances stay in `TMSky`.
 
 ### 4. Anisotropic filtering - implemented

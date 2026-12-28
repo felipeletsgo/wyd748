@@ -1,4 +1,5 @@
 #include "SourceMethod.h"
+#include "../internal/core/CameraInput.h"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -53,7 +54,7 @@ int RunFieldShortcutContractTests(int& checks)
             std::to_string(40104 + digit) + ", VIRTKEY, CONTROL, NOINVERT") != std::string::npos,
             "native Ctrl numpad entry is installed");
     }
-    for (const auto entry : {"\"Q\", 40096", "\"W\", 40101", "\"E\", 40088", "\"F\", 40089"})
+    for (const auto entry : {"\"Q\", 40096", "\"W\", 40101", "\"E\", 40088", "\"F\", 40089", "\"D\", 40114"})
         check(resource.find(std::string(entry) + ", VIRTKEY, CONTROL, NOINVERT") != std::string::npos,
             "potion and consumable accelerators are installed");
     for (const auto entry : {"\"'\", 40029", "\"]\", 40028", "\"+\", 40047", "\"-\", 40048"})
@@ -66,6 +67,15 @@ int RunFieldShortcutContractTests(int& checks)
     const auto window = read("NewAppWindow.cpp");
     check(window.find("int msg = LOWORD(wParam)") != std::string::npos,
         "accelerator high word is not mistaken for the command ID");
+    check(window.find("wParam != VK_CONTROL && GetKeyState(VK_MENU) >= 0") != std::string::npos,
+        "AltGr does not start a shortcut");
+    const auto typed = window.find("case WM_IME_CHAR:");
+    check(source_contract::InOrder(typed, window.find("AcceptsTypedCharacter(m_pEventTranslator->m_bCtrl != 0", typed)) &&
+        AcceptsTypedCharacter(false, false, 'a') && AcceptsTypedCharacter(false, false, '\b') &&
+        AcceptsTypedCharacter(true, true, '/') && AcceptsTypedCharacter(true, true, 0xBA) &&
+        !AcceptsTypedCharacter(true, false, 'a') && !AcceptsTypedCharacter(true, true, 1) &&
+        !AcceptsTypedCharacter(false, false, 0),
+        "AltGr types a character");
     const auto input = read("TMFieldSceneInput.cpp");
     const auto accel = source_contract::Method(input, "int TMFieldScene::OnAccel(int nMsg)");
     check(!accel.empty() && source_contract::InOrder(accel.find("g_nKeyType != 1"), accel.find("switch (nMsg)")),
@@ -73,8 +83,8 @@ int RunFieldShortcutContractTests(int& checks)
     for (const auto entry : {"OnKeyHPotion('q', 0)", "OnKeyMPotion('w', 0)", "OnKeyPPotion('e', 0)"})
         check(source_contract::InOrder(accel.find("CurrentScore.CurHP > 0"), accel.find(entry)),
             "potion accelerator retains the native alive gate");
-    check(source_contract::InOrder(accel.find("OnKeyAuto('f', 0)"), accel.find("CurrentScore.CurHP > 0")),
-        "F consumable retains its original dispatch position");
+    check(source_contract::InOrder(accel.find("OnKeyGuildBoard('f', 0)"), accel.find("CurrentScore.CurHP > 0")),
+        "F opens the guild board without the native alive gate");
     const auto keyDown = source_contract::Method(input, "int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)");
     const auto f11 = source_contract::From(keyDown, "if (iKeyCode == VK_F11)");
     check(source_contract::Before(f11, "if (!item || !item->m_pItem || BASE_GetItemAbility(item->m_pItem, EF_VOLATILE) != 11)",

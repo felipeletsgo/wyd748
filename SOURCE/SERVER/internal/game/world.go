@@ -232,6 +232,9 @@ type Player struct {
 	CityWarUntil        time.Time
 	LastDropList        time.Time
 	lastPartyManagerID  uint32
+	lastGuildBoardID    uint32
+	nextGuildBoard      time.Time
+	guildBoardRead      *wire.GuildBoardRequest
 	nextPartyManager    time.Time
 	nextPartyPassword   time.Time
 	LastCraft           time.Time
@@ -2835,6 +2838,8 @@ func (w *World) handle(cmd command) {
 		w.onDropListQuery(cmd.s, cmd.pkt)
 	case wire.OpPartyManagerRequest:
 		w.onPartyManagerRequest(cmd.s, cmd.pkt)
+	case wire.OpGuildBoardRequest:
+		w.onGuildBoardRequest(cmd.s, cmd.pkt)
 	case wire.OpQuotedSellItem:
 		w.onQuotedSellItem(cmd.s, cmd.pkt)
 	case wire.OpApplyBonus:

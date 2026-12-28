@@ -87,10 +87,25 @@ int RunWeatherParticlesTests(int& checks)
         "particle clocks handle first ticks, long pauses and unsigned wrap");
     check(OwnsSnowSound(0.05f) && !OwnsSnowSound(0.1f),
         "only the base snow layer owns the shared ambient sound");
-    check(SkyTransition(1, 0) == 11 && SkyTransition(2, 11) == -1 &&
-        SkyTransition(0, 1) == 10 && SkyTransition(0, 10) == -1 &&
-        SkyTransition(0, 2) == -1 && SkyTransition(0, 13) == -1,
-        "sky blends change once and preserve unrelated clear day/night states");
+    check(SkyTransition(1, 0, kSkyDay) == 11 && SkyTransition(2, 11, kSkyNight) == -1 &&
+        SkyTransition(0, 1, kSkyDay) == 10 && SkyTransition(0, 10, kSkyDay) == -1 &&
+        SkyTransition(0, 1, kSkyNight) == 13 && SkyTransition(0, 13, kSkyNight) == -1,
+        "each sky blend starts once and rain covers the sky of the hour");
+    check(SkyTransition(0, 0, kSkySunset) == 12 && SkyTransition(0, 2, kSkyNight) == 13 &&
+        SkyTransition(0, 3, kSkyDay) == 10 && SkyTransition(0, 3, kSkyUnchanged) == -1 &&
+        SkyTransition(0, 11, kSkyUnchanged) == 10,
+        "day, sunset and night follow each other; indoor terrain keeps its sky");
+    for (unsigned int part = 0; part < 24; ++part) {
+        const unsigned int hour = part % 12;
+        const int expected = hour < 8 ? kSkyDay : hour < 10 ? kSkySunset : kSkyNight;
+        check(SkyHour(part * 600000u, 0) == expected && SkyHour(part * 600000u + 599999u, 3) == expected,
+            "the native clock has eight parts of day, two of sunset and two of night");
+        check(SkyHour(part * 600000u, 4) == kSkyNight && SkyHour(part * 600000u, 1) == kSkyUnchanged,
+            "terrain class 4 is always night and indoor terrain has no hour");
+    }
+    check(Resolve(0, 27, 21, 0, false, kSkyDay) == 2 && Resolve(0, 27, 21, 0, false, kSkySunset) == 0 &&
+        Resolve(0, 27, 21, 0, false, kSkyNight) == 0 && Resolve(1, 27, 21, 0, false, kSkyNight) == 3,
+        "the snow region has clear sunsets and nights unless the server sends weather");
 
     for (int weather = 0; weather <= 3; ++weather) {
         for (int x = 0; x < 32; ++x) {

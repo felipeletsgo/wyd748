@@ -125,6 +125,9 @@ int RunWorldTerrainSafetyTests(int& checks)
         {2, 4, 4}, {10, 0, 4}, {11, 4, 0}, {9, 25, 0}, {9, 26, 2},
         {15, 26, 2}, {8, 26, 1}, {16, 26, 1},
     };
+    check(terrain_region::HasOpenSky(0) && terrain_region::HasOpenSky(3) && terrain_region::HasOpenSky(4) &&
+        !terrain_region::HasOpenSky(1) && !terrain_region::HasOpenSky(2) && !terrain_region::HasOpenSky(5),
+        "the desert shares the horizon rules of the open field; closed dungeons do not");
     for (const auto& region : regions)
         check(terrain_region::DungeonClass(region.x, region.y) == region.expected,
             "A25-08 native dungeon classes include their own rectangle boundaries");

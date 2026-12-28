@@ -116,8 +116,12 @@ public:
     const WydMaterial& WorldMaterial() const { return worldMaterial_; }
     void DrawWater(const std::vector<RDLVERTEX2>& vertices, const std::vector<std::uint16_t>& indices,
         const WydMATRIX& world, WaterSurface surface, bool translucent, const RenderDevice& reference);
+    // Background keeps the sky behind all scenery. Dome keeps the native depth, so the
+    // sky hides the ground beyond its radius.
+    enum class SkyDepth { Background, Dome };
     void DrawSky(TMMesh& mesh, const WydMATRIX& world, int transitionTexture, std::uint32_t tint,
-        const RenderDevice& reference);
+        const RenderDevice& reference, SkyDepth depth = SkyDepth::Background,
+        std::optional<std::uint32_t> horizon = {});
     void DrawSunFlare(const RDTLVERTEX (&vertices)[4], int texture, const RenderDevice& reference);
     void SetViewport(const WydViewport& viewport);
     bool BeginPreview(const WydViewport& viewport);

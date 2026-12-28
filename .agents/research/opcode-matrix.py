@@ -484,6 +484,7 @@ CLIENT_EXTENSIONS = {
     'OpKibitaConfirm': (None, 36), 'OpMerchantPricePolicy': (20, None),
     'OpShopControl': (24, 24), 'OpShopBrowse': (208, None),
     'OpRecruitFee': (24, 24), 'OpFormBarV1': (36, 36),
+    'OpGuildBoardRequest': (None, 44), 'OpGuildBoardState': (368, None),
 }
 
 

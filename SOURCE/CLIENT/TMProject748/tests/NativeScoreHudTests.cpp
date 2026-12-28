@@ -490,20 +490,20 @@ int RunNativeScoreHudTests(int& checks)
 
     // Carry classification preserves shortcut families and counts stack units.
     QuickPotionCounts counts;
-    AddCarryCell(counts, 4097, 120, 1);  // stacked HP adds its amount
-    AddCarryCell(counts, 428, 0, 1);     // stacked HP without EF_AMOUNT adds zero
-    AddCarryCell(counts, 685, 5, 1);
-    AddCarryCell(counts, 400, 0, 1);     // unstacked basic HP counts one
-    AddCarryCell(counts, 401, 60, 1);    // stacked basic HP counts all units
-    AddCarryCell(counts, 415, 9, 1);     // recovery herb stack
-    AddCarryCell(counts, 3323, 30, 1);   // stacked MP
-    AddCarryCell(counts, 691, 2, 1);
-    AddCarryCell(counts, 405, 0, 1);     // unstacked basic MP counts one
-    AddCarryCell(counts, 409, 7, 1);     // stacked basic MP
-    AddCarryCell(counts, 3378, 4, 230);  // special: amount
-    AddCarryCell(counts, 3379, 0, 230);  // special without amount: one
-    AddCarryCell(counts, 410, 50, 1);    // unrelated item
-    AddCarryCell(counts, 3477, 50, 1);   // not part of the native HP family
+    AddCarryCell(counts, 4097, 120);  // stacked HP adds its amount
+    AddCarryCell(counts, 428, 0);     // stacked HP without EF_AMOUNT adds zero
+    AddCarryCell(counts, 685, 5);
+    AddCarryCell(counts, 400, 0);     // unstacked basic HP counts one
+    AddCarryCell(counts, 401, 60);    // stacked basic HP counts all units
+    AddCarryCell(counts, 415, 9);     // recovery herb stack
+    AddCarryCell(counts, 3323, 30);   // stacked MP
+    AddCarryCell(counts, 691, 2);
+    AddCarryCell(counts, 405, 0);     // unstacked basic MP counts one
+    AddCarryCell(counts, 409, 7);     // stacked basic MP
+    AddCarryCell(counts, 3378, 4);  // special: amount
+    AddCarryCell(counts, 646, 0);  // special without amount: one
+    AddCarryCell(counts, 410, 50);    // unrelated item
+    AddCarryCell(counts, 3477, 50);   // not part of the native HP family
     check(counts.hp == 120 + 0 + 5 + 1 + 60 + 9, "HP total counts the units in each basic potion stack");
     check(counts.mp == 30 + 2 + 1 + 7, "MP total counts the units in each basic potion stack");
     check(counts.special == 5, "special total uses amount or one");

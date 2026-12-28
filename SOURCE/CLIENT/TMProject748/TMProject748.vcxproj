@@ -199,6 +199,7 @@
     <ClInclude Include="internal\wire\DropListPacket.h" />
     <ClInclude Include="internal\application\DropSearchText.h" />
     <ClInclude Include="internal\wire\PartyManagerPacket.h" />
+    <ClInclude Include="internal\wire\GuildBoardPacket.h" />
     <ClInclude Include="internal\app\scenes\FieldHelpControls.h" />
     <ClInclude Include="internal\render\world\objects\KefraPortalVisual.h" />
     <ClInclude Include="internal\wire\ServerWarLetterContract.h" />
@@ -565,6 +566,7 @@
     <ClCompile Include="internal\app\scenes\TMFieldSceneAutomation.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneEvents.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneDropList.cpp" />
+    <ClCompile Include="internal\app\scenes\TMFieldSceneGuildBoard.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldScenePartyManager.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneSocial.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneWorld.cpp" />
@@ -696,7 +698,9 @@
     <ClInclude Include="internal\application\ItemPriceOverride.h" />
     <ClInclude Include="internal\application\MixHelpRecord.h" />
     <ClInclude Include="internal\application\RetiredScenes.h" />
+    <ClInclude Include="internal\application\LoginScenePolicy.h" />
     <ClInclude Include="internal\application\SceneSafetyPolicy.h" />
+    <ClInclude Include="internal\render\mesh\RefinedMaterial.h" />
     <ClInclude Include="internal\application\SceneCountdown.h" />
     <ClInclude Include="internal\application\FieldActionPending.h" />
     <ClInclude Include="internal\application\SkillDamagePreview.h" />
@@ -779,6 +783,7 @@
     <ClInclude Include="internal\ui\HuntressMerchantQuote.h" />
     <ClInclude Include="internal\ui\ItemHelpText.h" />
     <ClInclude Include="internal\ui\NativeAylinPreview.h" />
+    <ClInclude Include="internal\ui\InventoryProjection.h" />
     <ClInclude Include="internal\ui\NativeInventoryGlow.h" />
     <ClInclude Include="internal\ui\OdinComposition.h" />
     <ClInclude Include="internal\ui\RCControlTransaction.h" />

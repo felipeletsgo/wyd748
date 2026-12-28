@@ -23,6 +23,14 @@ float TMHuman::MountVisualScale() const
     return UsesAirMoveMountVisual() ? 1.0f : m_fMountScale;
 }
 
+void TMHuman::ApplyMountScale()
+{
+    if (!m_pMount)
+        return;
+    const float scale = (m_nClass == 40 ? 1.0f : m_fScale) * MountVisualScale();
+    m_pMount->m_vScale = {scale, scale, scale};
+}
+
 void TMHuman::UpdateMount()
 {
     if (UsesAirMoveMountVisual())
@@ -62,8 +70,7 @@ void TMHuman::UpdateMount()
                     m_pMount->m_dwFPS = 7;
                 else
                     m_pMount->m_dwFPS = 40;
-                const float scale = (m_nClass == 40 ? 1.0f : m_fScale) * MountVisualScale();
-                m_pMount->m_vScale = {scale, scale, scale};
+                ApplyMountScale();
 
                 m_pMount->m_bBaseMat = 0;
                 if (m_pSkinMesh)

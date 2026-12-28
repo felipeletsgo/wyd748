@@ -15,6 +15,8 @@
 #include "ClientLanguage.h"
 #include "ServerChannelLabel.h"
 #include "WYD748Assets.h"
+#include "TMHuman.h"
+#include "TMUtil.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include <algorithm>
 #include <memory>
@@ -116,11 +118,6 @@ int TMSelectServerScene::InitializeScene()
 	m_pLoginIDText = static_cast<SText*>(m_pControlContainer->FindControl(T_LOGIN_ID_TEXT));
 	m_pLoginPasswordText = static_cast<SText*>(m_pControlContainer->FindControl(T_LOGIN_PASSWORD_TEXT));
 
-	// The 7.48 login artwork already contains its caption; hiding this separate
-	// text avoids drawing the newer TMProject label over the legacy texture.
-	if (m_pLoginPanelText)
-		m_pLoginPanelText->SetVisible(0);
-
 
 	float nHeight = static_cast<float>(g_pDevice->m_dwScreenHeight) * 0.5f - static_cast<float>(m_pLoginPanel->m_nHeight) * 0.5f;
 	m_pLoginPanel->SetPos(static_cast<float>(g_pDevice->m_dwScreenWidth) * 0.5f - m_pLoginPanel->m_nWidth * 0.5f, nHeight);
@@ -198,10 +195,19 @@ int TMSelectServerScene::InitializeScene()
 
 	memset(m_HeightMapData, 0, sizeof m_HeightMapData);
 
-	constexpr char szMapPath[] = "Env\\Field1616.trn";
-	constexpr char szDataPath[] = "Env\\Field1616.dat";
-	g_HeightPosX = 896;
-	g_HeightPosY = 1536;
+	SYSTEMTIME sceneDate{};
+	GetLocalTime(&sceneDate);
+	const auto& demo = login_scene::ForMinute(sceneDate.wMinute);
+	const auto isPresent = [](const char* path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; };
+	if (isPresent(demo.terrain) && isPresent(demo.objects) && isPresent(demo.actors) && isPresent(demo.cameraFile))
+		ReadCameraPos(demo.camera);
+	// A damaged installation keeps the still view of Armia as its background.
+	m_pDemoScene = m_nCameraLoop > 0 ? &demo : nullptr;
+
+	const char* szMapPath = m_pDemoScene ? demo.terrain : "Env\\Field1616.trn";
+	const char* szDataPath = m_pDemoScene ? demo.objects : "Env\\Field1616.dat";
+	g_HeightPosX = m_pDemoScene ? demo.heightX : 896;
+	g_HeightPosY = m_pDemoScene ? demo.heightY : 1536;
 
 	auto ground = std::make_unique<TMGround>();
 
@@ -228,7 +234,8 @@ int TMSelectServerScene::InitializeScene()
 		m_pObjectContainerList[0] = objects.release();
 		m_pGroundList[0] = ground.release();
 
-		GroundNewAttach(EDirection::EDIR_RIGHT);
+		if (!m_pDemoScene || m_pDemoScene->attachRight)
+			GroundNewAttach(EDirection::EDIR_RIGHT);
 
 		m_pSun = new TMSun();
 		m_pSun->InitObject();
@@ -242,8 +249,7 @@ int TMSelectServerScene::InitializeScene()
 		GetLocalTime(&weatherDate);
 
 		g_nSelServerWeather = weatherDate.wDay % 4;
-		m_pSky->SetWeatherState(1);
-
+		m_pSky->SetWeatherState(g_nSelServerWeather);
 
 		++g_nSelServerWeather;
 		g_nSelServerWeather %= 4;
@@ -253,15 +259,30 @@ int TMSelectServerScene::InitializeScene()
 		if (m_pEffectContainer)
 			m_pEffectContainer->AddChild(m_pSnow);
 
-		//m_pSnow->m_bVisible = g_nSelServerWeather == 2;
-		m_pSnow->m_bVisible = 0;
+		m_pSnow->SetActive(g_nSelServerWeather == 2);
 
 		g_pObjectManager->m_pCamera->m_vecCamPos = TMVector2(2112.55f, 2088.0f);
 		g_pObjectManager->m_pCamera->m_fHorizonAngle = 4.71f;
 		g_pObjectManager->m_pCamera->m_fVerticalAngle = 0.26f;
 
 
-		ReadCameraPos("UI\\DemoCamAction4");
+		if (m_pDemoScene)
+		{
+			CreateDemoActors();
+			if (!g_nPlayDemo)
+			{
+				const auto& still = m_pDemoScene->still;
+				m_nCameraLoop = 1;
+				m_stCameraTick[0] = {};
+				m_stCameraTick[0].fX = still.x;
+				m_stCameraTick[0].fY = still.y;
+				m_stCameraTick[0].fZ = still.z;
+				m_stCameraTick[0].fHorizonAngle = still.horizon;
+				m_stCameraTick[0].fVerticalAngle = still.vertical;
+			}
+			g_pObjectManager->m_pCamera->m_bStandAlone = 1;
+			m_sPlayDemo = 1;
+		}
 		m_dwStartCamTime = g_pTimerManager->GetServerTime();
 
 		return 1;
@@ -738,6 +759,8 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 
 	dwServerTime = g_pTimerManager->GetServerTime();
 
+	AdvanceDemoScene(dwServerTime);
+
 	if (g_pDevice->m_bLoadMeshManager == 1)
 		g_pCursor->SetVisible(1);
 
@@ -762,6 +785,138 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 	}
 
 	return 1;
+}
+
+void TMSelectServerScene::CreateDemoActors()
+{
+	FILE* source = nullptr;
+	if (fopen_s(&source, m_pDemoScene->actors, "rb") != 0 || !source)
+		return;
+	login_scene::Actor records[login_scene::kMaximumActors]{};
+	const size_t count = fread(records, sizeof(records[0]), std::size(records), source);
+	fclose(source);
+
+	for (size_t i = 0; i < count; ++i)
+	{
+		const auto& record = records[i];
+		if (!login_scene::IsValid(record, MAX_ITEMLIST))
+		{
+			LOG_WRITELOG("Login actor %d rejected [%s]\r\n", static_cast<int>(i), m_pDemoScene->actors);
+			continue;
+		}
+
+		auto* actor = new TMHuman(this);
+		m_pDemoActors[i] = actor;
+		actor->m_dwID = 10000;
+		actor->m_stScore.CurHP = 1;
+		sprintf_s(actor->m_szName, "person%d", static_cast<int>(i));
+
+		const auto& helm = g_pItemList[record.helm];
+		const auto& body = g_pItemList[record.body];
+		auto& look = actor->m_stLookInfo;
+		look.FaceMesh = g_pItemList[record.face].nIndexMesh;
+		look.FaceSkin = g_pItemList[record.face].nIndexTexture;
+		look.HelmMesh = helm.nIndexMesh;
+		look.HelmSkin = helm.nIndexTexture;
+		look.CoatMesh = look.PantsMesh = look.GlovesMesh = look.BootsMesh = body.nIndexMesh;
+		look.CoatSkin = look.PantsSkin = look.GlovesSkin = look.BootsSkin = body.nIndexTexture;
+		look.LeftMesh = g_pItemList[record.left].nIndexMesh;
+		look.LeftSkin = g_pItemList[record.left].nIndexTexture;
+		look.RightMesh = g_pItemList[record.right].nIndexMesh;
+		look.RightSkin = g_pItemList[record.right].nIndexTexture;
+
+		const auto refinement = static_cast<unsigned char>(record.refinement);
+		const auto legend = static_cast<unsigned char>(body.nGrade);
+		auto& sanc = actor->m_stSancInfo;
+		sanc.Sanc2 = sanc.Sanc3 = sanc.Sanc4 = sanc.Sanc5 = sanc.Sanc6 = sanc.Sanc7 = refinement;
+		sanc.Legend2 = sanc.Legend3 = sanc.Legend4 = sanc.Legend5 = sanc.Legend6 = sanc.Legend7 = legend;
+		if (record.body == record.helm)
+		{
+			sanc.Sanc1 = refinement;
+			sanc.Legend1 = legend;
+		}
+
+		if (login_scene::IsMount(record.mount))
+		{
+			// Items 2360..2389 and 2960..2999 use the appearance of item - 2045.
+			STRUCT_ITEM mount{};
+			mount.sIndex = static_cast<short>(record.mount - 2045);
+			const auto& mountItem = g_pItemList[mount.sIndex];
+			actor->m_cMount = 1;
+			actor->m_sMountIndex = static_cast<short>(mount.sIndex - 315);
+			actor->m_nMountSkinMeshType = BASE_DefineSkinMeshType(BASE_GetItemAbility(&mount, 18));
+			actor->m_stMountLook.Mesh0 = actor->m_stMountLook.Mesh1 = mountItem.nIndexMesh;
+			actor->m_stMountLook.Skin0 = actor->m_stMountLook.Skin1 = mountItem.nIndexTexture;
+			if (mount.sIndex >= 321 && mount.sIndex <= 330)
+				actor->m_stMountLook.Mesh2 = (mount.sIndex - 321) % 5 + 1;
+			actor->m_fMountScale = mount.sIndex == 333 ? 1.1f :
+				BASE_GetMountScale(actor->m_nMountSkinMeshType, actor->m_stMountLook.Mesh0);
+		}
+
+		if (record.mantle > 0)
+		{
+			actor->m_cMantua = 1;
+			actor->m_wMantuaSkin = g_pItemList[record.mantle].nIndexTexture;
+			actor->m_ucMantuaSanc = static_cast<char>(record.refinement);
+			actor->m_ucMantuaLegend = static_cast<char>(g_pItemList[record.mantle].nGrade);
+		}
+
+		m_vecDemoTargets[i] = IVector2(static_cast<int>(record.targetX), static_cast<int>(record.targetY));
+		actor->m_cClone = 1;
+		actor->SetRace(static_cast<short>(record.face));
+		actor->InitObject();
+		actor->CheckWeapon(static_cast<short>(record.left), static_cast<short>(record.right));
+		actor->InitAngle(0.0f, WydToRadian(static_cast<float>(record.angleDegrees)), 0.0f);
+		actor->InitPosition(record.x, 0.0f, record.y);
+		actor->m_fMaxSpeed = static_cast<float>(record.speed);
+		actor->m_bParty = 1;
+		m_pHumanContainer->AddChild(actor);
+	}
+}
+
+void TMSelectServerScene::AdvanceDemoScene(unsigned int dwServerTime)
+{
+	if (!m_pDemoScene)
+		return;
+	for (auto* actor : m_pDemoActors)
+	{
+		if (actor)
+			actor->m_fWantHeight = -4.0f;
+	}
+	if (!g_nPlayDemo)
+		return;
+
+	switch (login_scene::NextStep(m_pDemoScene->kind, m_nDemoStep, dwServerTime - m_dwStartCamTime))
+	{
+	case login_scene::Step::None:
+		return;
+	case login_scene::Step::Charge:
+		for (size_t i = 0; i < std::size(m_pDemoActors); ++i)
+		{
+			if (m_pDemoActors[i])
+				m_pDemoActors[i]->GetRoute(m_vecDemoTargets[i], 32, 0);
+		}
+		GetSoundAndPlayIfNot(15, 0, 0);
+		break;
+	case login_scene::Step::Clash:
+		GetSoundAndPlayIfNot(16, 0, 0);
+		break;
+	case login_scene::Step::RemoveSoldiers:
+		for (size_t i = 0; i < std::size(m_pDemoActors); ++i)
+		{
+			if (!m_pDemoActors[i] || !login_scene::LeavesBattle(static_cast<int>(i)))
+				continue;
+			m_pDemoActors[i]->DelayDelete();
+			g_pObjectManager->DeleteObject(m_pDemoActors[i]);
+			m_pDemoActors[i] = nullptr;
+		}
+		break;
+	case login_scene::Step::LevelUp:
+		if (m_pDemoActors[0])
+			m_pDemoActors[0]->SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
+		break;
+	}
+	++m_nDemoStep;
 }
 
 void TMSelectServerScene::SetAlphaServer(unsigned int dwStartTime, unsigned int dwServerTime, unsigned int dwTerm, int bFade)

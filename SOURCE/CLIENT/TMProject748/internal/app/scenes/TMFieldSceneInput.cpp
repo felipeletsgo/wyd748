@@ -349,7 +349,7 @@ int TMFieldScene::OnAccel(int nMsg)
 	case 40097:
 		return OnKeyRun(114, 0);
 	case 40089:
-		return OnKeyAuto('f', 0);
+		return OnKeyGuildBoard('f', 0);
 	case 40100:
 		return OnKeyFeedMount(118, 0);
 	case 40098:
@@ -364,6 +364,9 @@ int TMFieldScene::OnAccel(int nMsg)
 		return OnKeyVisibleMinimap(109, 0);
 	case 40095:
 		return OnKeyVisibleParty(112, 0);
+	case 40114:
+		ToggleDropSearch();
+		return 1;
 	}
 	if (g_pObjectManager->m_stMobData.CurrentScore.CurHP > 0)
 	{
@@ -634,7 +637,7 @@ void TMFieldScene::OnESC()
 	}
 	if (IsHelpExtensionVisible())
 	{
-		if (!CancelPartyPrompt())
+		if (!CancelPartyPrompt() && !CancelGuildPrompt())
 			SetHelpPanelVisible(false);
 		return;
 	}
@@ -905,73 +908,14 @@ int TMFieldScene::OnKeyAutoTarget(char iCharCode, int lParam)
 	return 1;
 }
 
-int TMFieldScene::OnKeyAuto(char iCharCode, int lParam)
+int TMFieldScene::OnKeyGuildBoard(char iCharCode, int lParam)
 {
 	if (iCharCode != 'f' && iCharCode != 'F')
 		return 0;
 
-	if (!m_pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
-		return 1;
-
-	auto* pEquippedItem = &g_pObjectManager->m_stMobData.Equip[costume_slot::CostumeSlot];
-	if (!pEquippedItem->sIndex)
-		return 1;
-	// Slot 12 now also holds costumes; only a native medal enables this action.
-	if (pEquippedItem->sIndex > 0 && pEquippedItem->sIndex < MAX_ITEMLIST &&
-		costume_slot::IsCostume(g_pItemList[pEquippedItem->sIndex].nIndexMesh, g_pItemList[pEquippedItem->sIndex].nPos))
-		return 1;
-
-	SGridControlItem* pItem = nullptr;
-	for (int nX = 8; nX >= 0 && !pItem; --nX)
-	{
-		for (int nY = 6; nY >= 0; --nY)
-		{
-			auto* pCandidate = m_pGridInv->GetItem(nX, nY);
-			if (pCandidate && pCandidate->m_pItem && BASE_GetItemAbility(pCandidate->m_pItem, 38) == 17)
-			{
-				pItem = pCandidate;
-				break;
-			}
-		}
-	}
-
-	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl)
-		return 1;
-
-	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
-	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
-		return 1;
-
-	const unsigned short equippedKey = static_cast<unsigned short>(
-		((BASE_GetItemAbility(pEquippedItem, 56) & 0xFF) << 8)
-		| (BASE_GetItemAbility(pEquippedItem, 57) & 0xFF));
-	const unsigned short consumableKey = static_cast<unsigned short>(
-		((BASE_GetItemAbility(pItem->m_pItem, 56) & 0xFF) << 8)
-		| (BASE_GetItemAbility(pItem->m_pItem, 57) & 0xFF));
-	if (equippedKey != consumableKey)
-		return 1;
-
-	int SourPos = m_pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
-	if (SourPos == -1)
-		SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
-	if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
-		return 1;
-
-	auto vec = m_pMyHuman->m_vecPosition;
-
-	// FUN_0044FC4B sends only the server-authoritative intent; it never consumes
-	// or removes this matched item optimistically in the client.
-	MSG_UseItem stUseItem{};
-	stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
-	stUseItem.Header.Type = MSG_UseItem_Opcode;
-	stUseItem.SourType = 1;
-	stUseItem.SourPos = SourPos;
-	stUseItem.GridX = (int)vec.x;
-	stUseItem.GridY = (int)vec.y;
-	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
-
-	m_dwUseItemTime = dwServerTime;
-	GetSoundAndPlay(54, 0, 0);
+	// Native F opens the guild board through item 446 and a guild medal.
+	// This server owns the board, so F opens the Guild tab without an item.
+	ToggleHelpTab(field_help::GuildTab);
 	return 1;
 }
 

@@ -214,8 +214,6 @@ int TMSelectCharScene::InitializeScene()
 
 		m_pCreateWin = m_pControlContainer->FindControl(1542u);
 
-		m_pBtnDelete->SetVisible(0);
-
 		VisibleSelectCreate(1);
 
 		ReloadCharList(RELOAD_CHARLIST_TYPE::INITIALIZE_SCENE);
@@ -478,8 +476,9 @@ void TMSelectCharScene::VisibleSelectCreate(int bSelect)
 	else
 	{
 		ClearCharacterCreationIntent();
-		if (m_pBtnDelete && m_pBtnDelete->m_bVisible == 1)
-			m_pBtnDelete->SetVisible(0);
+		// 7.48 always shows Delete in the selection. A click needs a selected character.
+		if (m_pBtnDelete)
+			m_pBtnDelete->SetVisible(1);
 
 		CamAction("UI\\SelCamAction");
 

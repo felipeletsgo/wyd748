@@ -25,7 +25,8 @@ float RenderDevice::m_fUIScaleX = 1.0f;
 float RenderDevice::m_fUIScaleY = 1.0f;
 const GeomControl* RenderDevice::m_pTextureRotationControl = nullptr;
 float RenderDevice::m_fTextureRotation = 0.0f;
-float RenderDevice::m_fFOVY = 0.25f;
+// WYD.exe 7.48 (0x42CE20) uses a vertical field of 50.4 degrees.
+float RenderDevice::m_fFOVY = 0.28f;
 int RenderDevice::m_bCameraRot = 1;
 int RenderDevice::m_bDungeon = 0;
 
@@ -210,25 +211,11 @@ void RenderDevice::SetViewPort(int nStartX, int nStartY, int nWidth, int nHeight
 	SetProjectionMatrix();
 }
 
-void RenderDevice::UpdateClearColor()
-{
-	if (g_pCurrentScene == nullptr || g_pCurrentScene->m_pSky == nullptr)
-		return;
-	if (m_bDungeon != 0 && m_bDungeon != 3 && m_bDungeon != 4)
-		m_dwActualClearColor = 0;
-	else
-	{
-		constexpr DWORD colors[] = {0xFF335599, 0xFF333333, 0xFF441100, 0xFF222222};
-		const auto state = static_cast<unsigned>(g_pCurrentScene->m_pSky->m_nState);
-		if (state < std::size(colors))
-			m_dwActualClearColor = colors[state];
-	}
-}
-
 int RenderDevice::Lock(int bClear)
 {
+	// WYD.exe 7.48 (0x42D865) clears with the sky color, which is also the fog color.
 	if (bClear)
-		UpdateClearColor();
+		m_dwActualClearColor = m_dwClearColor;
 	return m_nativeFrame && CheckNativeFrame(m_nativeFrame->BeginFrame(m_hWnd, m_dwActualClearColor)) == S_OK;
 }
 

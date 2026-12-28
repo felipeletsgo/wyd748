@@ -35,6 +35,18 @@ namespace monster_visual_scale
         return Limit((con / 2000.0f + 1.0f) * Base);
     }
 
+    // Players and the selection scene of WYD.exe 7.48 (0x5277A7). A player face
+    // stops at 500 CON, so the largest player is 12.5% above the base size.
+    constexpr float PlayerMaxCon = 500.0f;
+    constexpr short FirstNonPlayerFace = 500;
+
+    inline float ForPlayer(short face, float con)
+    {
+        if (con > PlayerMaxCon && face < FirstNonPlayerFace)
+            con = PlayerMaxCon;
+        return Limit((con / 4000.0f + 1.0f) * Base);
+    }
+
     inline float ForMonster(short face, float con)
     {
         return face == KefraGuardFace ? KefraGuardScale : FromCon(con);

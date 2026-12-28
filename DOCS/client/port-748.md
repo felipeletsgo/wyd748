@@ -967,7 +967,27 @@ The repeated Armia capture identified a separate depth limit. The sky dome
 extends about 50 world units from the camera at its outdoor scale. Its DX11
 pass inherited depth writes and could hide ground behind that radius. Project
 the dome onto the far plane and test depth without writing it. This keeps the
-sky behind terrain and scenery in either draw order.
+sky behind terrain and scenery in either draw order. The login scene is the
+exception: it keeps the native dome depth, because its shorter fog would show the
+ground beyond the dome as a dark band.
+
+From client revision 16, the field fog uses the `Horizon` color of the sky state,
+not the native sky color. The scene does not draw ground past the fog end, and
+far scenery dissolves in the last 30% of the fog range, but not under water. The sky takes the fog
+color from the camera height down. The rules apply to each region with an open sky
+(`terrain_region::HasOpenSky`), which includes the desert. On 2026-12-27 both
+clients showed the same rain sky from the same camera. The native fog is nearer,
+and its rain covers a smaller area with fewer drops.
+
+The scene also draws the nearest side blocks and the diagonal block that the
+attached pair does not contain. These background blocks are for display only:
+collision, height, picking and the minimap ignore them. A block loads when the
+player is less than 64 units from it, one block per frame, and stays until 72
+units. The scene keeps three blocks. When they are in use, a new block replaces the
+farthest one only when it is 4 units nearer, so a step across the center loads nothing. A closed side, a dungeon block or a missing file is not shown. The diagonal
+block needs both adjacent blocks; without one, its cut side shows in the air. The attach
+step takes a background block instead of loading it again. Released blocks go to
+the `FieldCache`.
 
 ### Field scenery visibility, 2026-12-10
 
@@ -1887,8 +1907,8 @@ The buildable client can read `SOURCE/CLIENT/client748/` directly through
 - the 7.48-only server selection screen in `SelServerScene2.bin`, including
   runtime composition of the six `NewUI_ServerList_*` and
   `NewUI_ChannelList_*` panels absent from the RC file. Initialize controls before
-  loading assets. Load `Env/Field1616.trn` and its object data, attach the east
-  sector, and run `UI/DemoCamAction4.bin` for the background camera.
+  loading assets. The local minute selects one of three
+  [login scenes](#login-scenes).
   Terrain failures stop scene creation before the mask is read;
 - the optional parser for old RC records with inline captions, retained for
   legacy resources without replacing the main 7.48 screen;
@@ -1954,6 +1974,32 @@ The TMProject render-target initializer was also corrected to use
 `D3DUSAGE_RENDERTARGET`. The imported code used `D3DPOOL_MANAGED` and
 allocated the source texture twice, causing initialization failure and a leak
 before the first scene.
+
+### Login scenes
+
+`LoginScenePolicy.h` owns the scene list, the record checks and the schedule.
+`TMSelectServerScene` selects the scene once, when the login opens.
+
+| Minute modulo 3 | Terrain in `Env/` | Camera in `UI/` | Actors in `UI/` | Schedule |
+| --- | --- | --- | --- | --- |
+| 0 | `Character` | `DemoCamAction2.bin` | `demo2.bin`, 45 | Charge at 5 s, sound at 7 s, front rows leave at 14 s |
+| 1 | `Field0813` and its east sector | `DemoCamAction3.bin` | `demo3.bin`, 28 | None |
+| 2 | `Field0813` | `DemoCamAction4.bin` | `demo4.bin`, 9 | Level-up motion at 12 s and 20 s |
+
+An actor record has 60 bytes. Its last fields are the angle, the speed and an unused motion.
+The client rejects a record with an item outside the item table.
+A missing terrain, camera or actor file selects the still view of `Field1616`.
+The native selection is at `0x4A8F70` and the schedule at `0x4AAFEE`.
+The day of the month modulo 4 selects the login sky: day, clouds with snow, sunset or night.
+`[DEMO] 0` in `config.txt` keeps the native still camera.
+
+### Field sky
+
+Server time in ten-minute parts, modulo 12, selects the sky in clear weather.
+Parts 0 to 7 are day, 8 and 9 are sunset, and 10 and 11 are night. The native code is at `0x47B66D`.
+Rain and snow use the rain sky at every hour. Dungeons keep their own sky.
+The moon and the stars appear only at night.
+The project draws 120 larger stars. Native 7.48 draws 20 small stars.
 
 ## Cataloged costumes: selection and loading
 
@@ -3711,6 +3757,9 @@ server): a text row under the minimap coordinates shows `FPS: n  Ping: n ms`, re
 round-trip time from Windows `SIO_TCP_INFO` (`CPSock::RoundTripMs`, links
 `Ws2_32.lib`), shown as `--` when unavailable. The row sits under the map
 when the UI2 compact coordinates are inside it, otherwise under their row.
+
+From client revision 16, the game socket sets `TCP_NODELAY`.
+See [delayed client packets](../bug-register.md#bug-127--delayed-client-packets).
 
 ## Local instance, equipment and inventory follow-up (2026-10-15)
 

@@ -5,6 +5,7 @@
 #include "../../wire/DropListPacket.h"
 #include "../../wire/QuotedSalePacket.h"
 #include "../../wire/PartyManagerPacket.h"
+#include "../../wire/GuildBoardPacket.h"
 #include "../../wire/MessagePanelPacket.h"
 
 #include "Basedef.h"
@@ -22,6 +23,7 @@
 #include "../../application/SlotItemConfirmation.h"
 #include "../../application/PotionDelayPolicy.h"
 #include "../../application/FieldChatSubmitPolicy.h"
+#include "../../ui/FieldChatControl.h"
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -143,7 +145,32 @@ public:
     void UpdatePartyControls();
     int PartyManagerControl(unsigned int id, unsigned int event);
     int OnPartyManagerState(const void* bytes, unsigned int size);
-    SButton* m_helpExtensionButtons[2]{};
+    SButton* m_helpExtensionButtons[3]{};
+    enum class GuildPrompt { None, Expel, Leave, EndAlliance, CancelWar };
+    void OpenGuildBoard();
+    void CloseGuildBoard();
+    void UpdateGuildBoard();
+    void UpdateGuildControls();
+    bool CancelGuildPrompt();
+    void SendGuildBoard(guild_board::Action action, unsigned int offset, const char* target = nullptr);
+    int GuildBoardControl(unsigned int id, unsigned int event);
+    int OnGuildBoardState(const void* bytes, unsigned int size);
+    SPanel* m_guildPanel{};
+    SListBox* m_guildRoster{};
+    SText* m_guildTitle{};
+    SText* m_guildCount{};
+    SText* m_guildInfo{};
+    SText* m_guildAlly{};
+    SText* m_guildWar{};
+    SText* m_guildPage{};
+    SText* m_guildEmpty{};
+    SText* m_guildQuestion{};
+    SText* m_guildStatus{};
+    GuildPrompt m_guildPrompt{};
+    char m_guildPromptName[17]{};
+    guild_board::State m_guildState{};
+    unsigned int m_guildPending{}, m_guildSentAt{}, m_guildPollDelay{};
+    bool m_guildHasState{};
     int m_helpTab{};
     SPanel* m_partyManagerPanel{};
     SListBox* m_partyDirectory{};
@@ -248,7 +275,7 @@ public:
 	int OnKeyPK(char iCharCode, int lParam);
 	int OnKeyName(char iCharCode, int lParam);
 	int OnKeyAutoTarget(char iCharCode, int lParam);
-	int OnKeyAuto(char iCharCode, int lParam);
+	int OnKeyGuildBoard(char iCharCode, int lParam);
 	int OnKeyHelp(char iCharCode, int lParam);
 	int OnKeyRun(char iCharCode, int lParam);
 	int OnKeyFeedMount(char iCharCode, int lParam);
@@ -455,6 +482,7 @@ private:
 	// FUN_00435b13 (UI mode 2) initial placement of the remaining modal and
 	// feature roots that FieldScene2.bin serializes at 800x600 coordinates.
 	void PositionCompatNativeRoots();
+	void PositionCompatNotices();
 	// Reapplies the native centered ItemMix + right-hand Inventory composition
 	// after another feature has moved the shared Inventory root.
 	void PositionCompatNativeMixPanels();
@@ -768,6 +796,7 @@ public:
 	// Toggled by the local /fps chat command; hidden by default.
 	bool m_bShowNetStats = false;
 	unsigned int m_dwNetStatsTime = 0;
+	field_chat::IdleRow m_chatIdleRow{};
 	SPanel* m_pFadePanel{};
 	SPanel* m_pAutoSkillPanel{};
 	SPanel* m_pEditChatPanel{};

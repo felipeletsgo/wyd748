@@ -75,17 +75,15 @@ void TMFieldScene::UpdateMountHealthUI()
 		bar->SetVisible(visible);
 	}
 
-	auto updateText = [visible](SText* text, int value)
+	// The 7.48 client shows "0 0" without a mount; only the bar is hidden.
+	auto updateText = [](SText* text, int value)
 	{
 		if (!text)
 			return;
-		if (visible)
-		{
-			char number[16]{};
-			sprintf_s(number, "%d", value);
-			text->SetText(number, 0);
-		}
-		text->SetVisible(visible);
+		char number[16]{};
+		sprintf_s(number, "%d", value);
+		text->SetText(number, 0);
+		text->SetVisible(1);
 	};
 	updateText(m_pCurrentMHPText, current);
 	updateText(m_pMaxMHPText, maximum);
@@ -167,7 +165,7 @@ void TMFieldScene::UpdateCompatScoreUI()
 				if (!pCell || !pCell->m_pItem)
 					continue;
 				native_score_hud::AddCarryCell(potionCounts, pCell->m_pItem->sIndex,
-					BASE_GetItemAmount(pCell->m_pItem), BASE_GetItemAbility(pCell->m_pItem, 38));
+					BASE_GetItemAmount(pCell->m_pItem));
 			}
 		}
 	}
@@ -781,8 +779,6 @@ int TMFieldScene::InitializeCompatFieldScene()
 				m_pHelpMemo->SetVisible(0);
 			if (m_pHelpSummon)
 				m_pHelpSummon->SetVisible(0);
-			if (m_pHelpList[0])
-				LoadMsgText(m_pHelpList[0], (char*)"UI\\interface.txt");
 			if (m_pHelpList[1])
 			{
 				// The complete player guide exceeds the resource's 100-row limit.
@@ -835,11 +831,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 				m_pQuestContentList[questIndex]->SetVisible(0);
 		}
 		if (m_pQuestMemo)
-		{
-			m_pQuestMemo->m_cAlwaysAlt = 1;
-			m_pQuestMemo->m_cBlink = 1;
 			m_pQuestMemo->SetVisible(0);
-		}
 		if (m_pQuestPanel)
 		{
 			PositionCompatQuestPanel();
@@ -1129,6 +1121,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 				bar->SetPos(bar->m_nPosX, bar->m_nPosY - RenderDevice::UiPx(3.0f));
 			}
 		}
+		PositionCompatNotices();
 		// The event chat list 6135 opens at (300, 300).
 		if (SControl* pChatEvent = m_pControlContainer->FindControl(TMT_CHAT_EVENT))
 			pChatEvent->SetPos(RenderDevice::UiPx(300.0f), RenderDevice::UiPx(300.0f));
@@ -1578,6 +1571,28 @@ void TMFieldScene::PositionCompatFeaturePanels()
 	PositionCompatTradePanels();
 }
 
+void TMFieldScene::PositionCompatNotices()
+{
+	// FUN_00441C62 and FUN_004428AC place the quest, message and summon notices
+	// above the right end of the HUD, with the caption over the icon.
+	const float viewportW = static_cast<float>(g_pDevice->m_dwScreenWidth);
+	const float viewportH = static_cast<float>(g_pDevice->m_dwScreenHeight);
+	const auto place = [&](SButton* notice, float right, float captionX, float captionY, bool showCaption)
+	{
+		if (!notice)
+			return;
+		notice->SetPos(viewportW - right, viewportH - notice->m_nHeight - RenderDevice::UiPx(45.0f));
+		notice->m_cAlwaysAlt = showCaption;
+		notice->m_cBlink = 1;
+		if (notice->m_pAltText)
+			notice->m_pAltText->SetPos(RenderDevice::UiPx(captionX), RenderDevice::UiPx(captionY));
+	};
+	if (m_pQuestMemo)
+		place(m_pQuestMemo, m_pQuestMemo->m_nWidth, -10.0f, -12.0f, true);
+	place(m_pHelpMemo, RenderDevice::UiPx(182.0f), -26.0f, -17.0f, true);
+	place(m_pHelpSummon, RenderDevice::UiPx(150.0f), -26.0f, -17.0f, false);
+}
+
 void TMFieldScene::PositionCompatNativeRoots()
 {
 	if (!g_pDevice || !m_pControlContainer)
@@ -1801,11 +1816,12 @@ void TMFieldScene::SelectHelpTab(int tabIndex)
 	PositionCompatHelpPanel();
 	CloseDropSearch();
 	ClosePartyManager();
+	CloseGuildBoard();
 	m_helpTab = tabIndex;
 	const bool extension = tabIndex >= field_help::PartyTab && m_pHelpPanel->IsVisible();
 	m_pHelpPanel->m_bModal = extension;
 	m_pControlContainer->m_pModalControl[7] = extension ? m_pHelpPanel : nullptr;
-	for (int i = 0; i < 2; ++i)
+	for (int i = 0; i < _countof(m_helpExtensionButtons); ++i)
 		if (m_helpExtensionButtons[i])
 			field_help::ButtonState(m_helpExtensionButtons[i], true, tabIndex == field_help::PartyTab + i);
 
@@ -1890,6 +1906,8 @@ void TMFieldScene::SelectHelpTab(int tabIndex)
 	{
 		if (tabIndex == field_help::PartyTab)
 			OpenPartyManager();
+		else if (tabIndex == field_help::GuildTab)
+			OpenGuildBoard();
 		else
 			OpenDropSearch();
 		for (auto node = m_pHumanContainer ? m_pHumanContainer->m_pDown : nullptr; node; node = node->m_pNextLink)
@@ -1908,6 +1926,7 @@ void TMFieldScene::SelectHelpTab(int tabIndex)
 		{
 			// The legacy keyboard artwork labels F1-F10. Use the live shortcut
 			// guide instead; keep both mouse diagrams and their resource IDs.
+			LoadMsgText2(m_pHelpList[0], "UI\\interface.txt", 0, 99);
 			setControlsVisible(868, 1);
 			if (m_pHelpList[0])
 				m_pHelpList[0]->m_bSelectEnable = 0;
@@ -1935,9 +1954,11 @@ void TMFieldScene::SelectHelpTab(int tabIndex)
 		return;
 	}
 
-	// Command, Others and Message use lists 1..3; WYD Talk is the original
-	// interface.txt list (868), exposed by the fifth tab (879).
+	// Command, Others and Message use lists 1..3. The fifth tab (879) shows the
+	// chat guide in list 868, which the first tab shares for its shortcut guide.
 	const int listIndex = tabIndex == 4 ? 0 : tabIndex;
+	if (tabIndex == 4)
+		LoadMsgText2(m_pHelpList[0], "UI\\chat.txt", 0, 99);
 	setControlsVisible(868 + (listIndex * 2), 1);
 	if (m_pHelpList[listIndex])
 	{
@@ -2366,11 +2387,14 @@ void TMFieldScene::CreateCompatStatusTexts(SControl* pShortSkillBar)
 	// FUN_00435b13 (UI mode 2) creates three bordered labels from strdef
 	// 157/232/172 (" %s"), 18 pixels high, and places them in a row starting
 	// 61 pixels right of and 20 pixels above the short skill bar (root 5745).
+	// Longer translations widen their label. The row keeps its native right edge
+	// and grows to the left.
 	auto makeLabel = [this](int messageIndex, unsigned int textColor, unsigned int borderColor,
 		float width)
 	{
 		char szLabel[128]{};
 		sprintf_s(szLabel, " %s", g_pMessageStringTable[messageIndex]);
+		width = (std::max)(width, 6.0f * strlen(szLabel));
 		auto label = new SText(-2, szLabel, textColor, 0.0f, 0.0f, width, 18.0f, 1, borderColor, 1, 0);
 		label->SetVisible(0);
 		m_pControlContainer->AddItem(label);
@@ -2380,12 +2404,12 @@ void TMFieldScene::CreateCompatStatusTexts(SControl* pShortSkillBar)
 	m_pStatusAutoRunText = makeLabel(232, 0xFFFFFFFF, 0x88000077, 80.0f);
 	m_pStatusRunText = makeLabel(172, 0xFFFFFFFF, 0x88007700, 60.0f);
 
-	m_pStatusPKText->SetPos(pShortSkillBar->m_nPosX + RenderDevice::UiPx(61.0f),
-		pShortSkillBar->m_nPosY - RenderDevice::UiPx(20.0f));
-	m_pStatusAutoRunText->SetPos(m_pStatusPKText->m_nPosX + m_pStatusPKText->m_nWidth,
-		m_pStatusPKText->m_nPosY);
-	m_pStatusRunText->SetPos(m_pStatusAutoRunText->m_nPosX + m_pStatusAutoRunText->m_nWidth,
-		m_pStatusPKText->m_nPosY);
+	float right = pShortSkillBar->m_nPosX + RenderDevice::UiPx(261.0f);
+	for (auto* label : {m_pStatusRunText, m_pStatusAutoRunText, m_pStatusPKText})
+	{
+		right -= label->m_nWidth;
+		label->SetPos(right, pShortSkillBar->m_nPosY - RenderDevice::UiPx(20.0f));
+	}
 
 	// The affect description 12834 closes FUN_00435b13: right edge minus 40,
 	// 20 pixels above the auto-run label.

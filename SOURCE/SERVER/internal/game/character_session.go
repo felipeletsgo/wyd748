@@ -154,6 +154,7 @@ func resetCharacterRuntime(p *Player) {
 	p.LastCraft = time.Time{}
 	p.LastDropList = time.Time{}
 	p.lastPartyManagerID = 0
+	p.lastGuildBoardID, p.nextGuildBoard, p.guildBoardRead = 0, time.Time{}, nil
 	p.nextPartyManager = time.Time{}
 	p.nextPartyPassword = time.Time{}
 	p.NextRegen = time.Time{}

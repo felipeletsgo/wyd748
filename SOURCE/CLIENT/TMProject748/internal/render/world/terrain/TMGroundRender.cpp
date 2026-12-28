@@ -12,6 +12,7 @@
 #include "../../d3d11/FrameRenderer11.h"
 
 #include <algorithm>
+#include <limits>
 
 int TMGround::Render()
 {
@@ -97,8 +98,14 @@ int TMGround::Render()
         nLen += 3;
 
     // Draw through the outdoor fog before the edge of the tile window.
-    if (fieldScene && !RenderDevice::m_bDungeon && !pCamera->m_bInWater)
+    const bool outdoors = fieldScene && !RenderDevice::m_bDungeon && !pCamera->m_bInWater;
+    if (outdoors)
         nLen = (std::max)(nLen, camera_zoom::OutdoorGroundRadius);
+
+    // Ground past the fog has one flat color. Leave the sky there, as for scenery.
+    const bool openSky = fieldScene && terrain_region::HasOpenSky(RenderDevice::m_bDungeon) && !pCamera->m_bInWater;
+    const float farthestDepth = openSky && g_pDevice->m_bFog
+        ? g_pDevice->SceneFog().end : (std::numeric_limits<float>::max)();
 
     const int forwardX = nCamPosX + static_cast<int>(nLen * cosf(pCamera->m_fHorizonAngle));
     const int forwardY = nCamPosY + static_cast<int>(nLen * sinf(pCamera->m_fHorizonAngle));
@@ -170,7 +177,8 @@ int TMGround::Render()
 
                 const int backTexture = m_TileMapData[nX + (nY << 6)].wBackTileIndex + TerrainBackTextureBase;
 
-                int bVisible = 0;
+                bool onScreen = false;
+                bool insideFog = false;
 
                 for (int m = 0; m < 4; ++m)
                 {
@@ -181,6 +189,7 @@ int TMGround::Render()
 
                     WydVec3TransformCoord(&vTemp, &tempVec, &g_pDevice->m_matView);
                     WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
+                    insideFog = insideFog || vTemp.z < farthestDepth;
 
                     if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
                     {
@@ -190,12 +199,13 @@ int TMGround::Render()
                         if (vPosInX > -horizontalMargin && vPosInX < viewportWidth + horizontalMargin
                             && vPosInY > -verticalMargin && vPosInY < viewportHeight + verticalMargin)
                         {
-                            bVisible = 1;
-                            break;
+                            onScreen = true;
                         }
                     }
+                    if (onScreen && insideFog)
+                        break;
                 }
-                if (bVisible == 1)
+                if (onScreen && insideFog)
                 {
                     if (usesBackTexture)
                     {

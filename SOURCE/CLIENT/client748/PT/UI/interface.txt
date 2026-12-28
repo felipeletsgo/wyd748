@@ -13,12 +13,9 @@ AAFFAA Use a fileira numérica, não F1-F10.
 FFFFAA Z
 AAFFAA Alterne entre as duas barras de atalhos de skills.
 FFFFAA Q / W / E
-AAFFAA Use uma poção de vida / mana / Kapa.
+AAFFAA Use poção de vida / poção de mana / Elixir ou Remédio da Coragem.
 FFFFAA V / F11
 AAFFAA Alimente a montaria / use um Pergaminho de Retorno.
-FFFFAA F
-AAFFAA Use um consumível de medalha compatível.
-AAFFAA Requer a medalha correspondente equipada.
 FFFFAA T / -
 AAFFAA Ative o Auto Ataque / ajuste o uso de combos de skills.
 FFFFAA ]
@@ -36,8 +33,8 @@ FFFFAA C / I ou G / S
 AAFFAA Abra Personagem / Inventário / Skills.
 FFFFAA P / M / X / H
 AAFFAA Abra Grupo / Minimapa / Quests / Ajuda.
-FFFFAA A (modo 0) / D
-AAFFAA Ative o C.C. / Abra a lista de drops.
+FFFFAA F / D
+AAFFAA Abra o quadro da guilda / a lista de drops.
 FFFFAA N / Tab
 AAFFAA Exiba os nomes dos personagens / mude a câmera.
 FFFFAA Enter / +

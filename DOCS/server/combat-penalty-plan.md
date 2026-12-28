@@ -191,6 +191,7 @@ Tests: [pvp_damage_test.go](../../SOURCE/SERVER/internal/game/pvp_damage_test.go
 ## Package 10: PvP class balance
 
 Done on 2026-12-26 and active since release `20261227T090215Z`. The owner approved changes to Mana Control and to the strength of each class.
+The magic TransKnight values of 2026-12-28 are local and not published: the release has 68% and 31%.
 Classification: `MODERNIZACAO_COMPATIVEL`. The potion delay needs client revision 15. `AUTOMATED TESTED`. `CLIENT-TESTED` pending.
 
 Owner target: Huntress beats black Foema. Physical TransKnight and BeastMaster beat Huntress. No class is the strongest or the weakest.
@@ -222,7 +223,7 @@ A black Foema with the E +11 set goes from 9,037 to 5,421 MP. With 2 MP for each
 
 | Class | Basic attack | Physical skill | Magic skill |
 | --- | --- | --- | --- |
-| TransKnight | 78% | 29% | 68%, Explosion Bash 31% |
+| TransKnight | 78% | 29% | 66%, Explosion Bash 20% |
 | Foema | 100% | 100% | 68% |
 | BeastMaster | 85% | 100% | 78% |
 | Huntress | 102% | 35% | None |
@@ -262,6 +263,44 @@ On 2026-12-27 the owner requested a stronger magic TK on the +9 sets. It had 21%
 The change raises the magic of the TransKnight, and lowers the BeastMaster by a small amount.
 
 With +11, the median fight takes 32 seconds, and 24% have no winner. With +9, the median is 55 seconds, and 45% have no winner.
+
+### Perforation and absorption
+
+The simulation above had no perforation or absorption gems. On 2026-12-28 the owner requested them.
+Physical builds then used Emerald on each piece and an Emerald Ancient weapon. Mages used Garnet.
+At +11, a set and a weapon give 520. At +9, only the weapon gives 40, because gems start at +10.
+The server adds the value after the division of package 9, with the current class percentages and 80 fights for each pair.
+
+| Build | D +9 | E +9 | D +11 | E +11 | Mean |
+| --- | --- | --- | --- | --- | --- |
+| DEX Huntress | 57% | 49% | 55% | 55% | 54% |
+| Physical TK | 57% | 37% | 51% | 34% | 45% |
+| Physical BM | 60% | 46% | 59% | 38% | 51% |
+| Black Foema | 43% | 56% | 31% | 51% | 45% |
+| Elemental BM | 43% | 51% | 52% | 48% | 48% |
+| Magic TK | 38% | 57% | 50% | 72% | 54% |
+
+The mean strength of each class stays near 50%. The length of the +11 fights is the defect:
+
+| Fight at +11 | Full gems | Half gems between players |
+| --- | --- | --- |
+| Physical against physical, median of each pair | 2 to 7 s | 4 to 25 s |
+| Mage against mage without a winner, by pair | 0 to 100%, and 100% on all D +11 pairs | 0 to 100%, with one D +11 pair at 100% |
+
+Half gems is a proposal. The owner has not selected it, and no code changed.
+A search of the class percentages with full gems did not correct the length of these fights.
+
+On 2026-12-28 the owner requested a weaker magic TK and named buffs, passives or spell damage as the method.
+The physical TK uses the same buffs and has only 35% on E +11, so only the spell damage changed.
+Results with full gems and 120 fights for each pair:
+
+| Magic TK | D +9 | E +9 | D +11 | E +11 | Mean |
+| --- | --- | --- | --- | --- | --- |
+| Magic 68%, Explosion Bash 31% | 39% | 56% | 48% | 71% | 53% |
+| Magic 66%, Explosion Bash 20% | 38% | 49% | 51% | 67% | 51% |
+
+A magic value of 65% gives 60% on E +11 but 28% on D +9 (60 fights).
+Each player attacks one time each second with the strongest ready spell. No second passes without an attack while MP remains.
 
 ### Potion delay
 

@@ -85,6 +85,8 @@ struct TerrainFog {
     DirectX::XMFLOAT4 viewDepth{};
     float start = 0;
     float end = 0;
+    // Part of the range, before the end, in which a surface gives way to the sky.
+    float vanish = 0;
 };
 
 struct TerrainLighting {

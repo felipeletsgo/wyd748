@@ -1787,6 +1787,15 @@ int RunSceneDisconnectContractTests(int& checks)
         warpCandidate.find("delete pGround;") != std::string::npos &&
         warpCandidate.find("m_bCriticalError = 1;") != std::string::npos,
         "warp rejects a terrain with a different embedded position before replacing the active ground");
+    const auto background = source_contract::Method(sceneLoader, "bool TMScene::LoadBackgroundField(int index, int x, int y)");
+    check(background.find("~RestoreActiveField() { scene.m_pGround = active; RenderDevice::m_bDungeon = dungeon; }") != std::string::npos &&
+        source_contract::Before(background, "SAFE_DELETE(objects);", "SAFE_DELETE(ground);") &&
+        background.find("m_bCriticalError") == std::string::npos && background.find("m_HeightMapData") == std::string::npos,
+        "a background field keeps the active field, its collision data and the scene state");
+    const auto takeField = source_contract::Method(sceneLoader, "bool TMScene::TakeCachedField(int x, int y, TMGround*& ground, TMObjectContainer*& objects)");
+    check(source_contract::Before(takeField, "entry = {};", "ground->Unlink();") &&
+        source_contract::Before(takeField, "objects->Unlink();", "field_cache::Find("),
+        "an attached field is taken from the background instead of being loaded twice");
     const auto attachStart = sceneLoader.find("int TMScene::GroundNewAttach(EDirection eDir)");
     const auto attachEnd = sceneLoader.find("WydVECTOR3 TMScene::GroundGetPickPos()", attachStart);
     check(attachStart != std::string::npos && attachEnd != std::string::npos,
@@ -1966,17 +1975,23 @@ int RunSceneDisconnectContractTests(int& checks)
         silverLayout != std::string::npos && markPrimitives.find("0xFFC0C0C0", silverLayout) != std::string::npos &&
         markPrimitives.find("0xFFFFD700") < silverLayout,
         "guild leader marks get a gold border and sub-leader marks a silver border");
-    // Player Con must not affect visual scale, including equipment refreshes
-    // and observer updates. Mob Con uses the canonical unsigned score.
+    // Players follow the native CON scale up to 500 CON. Mob Con uses the
+    // canonical unsigned score.
     const auto appearanceSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp");
     const auto heightBody = source_contract::Method(appearanceSource, "void TMHuman::SetCharHeight(float fCon)");
     const auto playerGuard = heightBody.find("if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)");
-    const auto fixedPlayerScale = heightBody.find("m_fScale = 0.89999998f;", playerGuard);
+    const auto fixedPlayerScale = heightBody.find("m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, fCon);", playerGuard);
     const auto playerReturn = heightBody.find("return;", fixedPlayerScale);
     const auto mobScale = heightBody.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);");
     check(playerGuard != std::string::npos && fixedPlayerScale != std::string::npos &&
         playerReturn != std::string::npos && source_contract::InOrder(playerReturn, mobScale),
-        "player height is fixed before mob Con scaling");
+        "player height uses the player rule before mob Con scaling");
+    check(monster_visual_scale::ForPlayer(1, 0.0f) == monster_visual_scale::Base &&
+        std::abs(monster_visual_scale::ForPlayer(1, 200.0f) - 0.945f) < 0.0001f &&
+        std::abs(monster_visual_scale::ForPlayer(1, 500.0f) - 1.0125f) < 0.0001f &&
+        monster_visual_scale::ForPlayer(1, 65535.0f) == monster_visual_scale::ForPlayer(1, 500.0f) &&
+        monster_visual_scale::ForPlayer(500, 65535.0f) == monster_visual_scale::Maximum,
+        "a player grows with CON up to 500, and other faces keep the visual ceiling");
     check(mobScale != std::string::npos,
         "monster height uses the face ID and bounded Con policy");
     check(std::abs(monster_visual_scale::ForMonster(363, 1000.0f) - 0.36f) < 0.001f &&
@@ -2996,13 +3011,60 @@ int RunSceneDisconnectContractTests(int& checks)
         capeBlend.find("SetRenderState(D3DRS_ALPHABLENDENABLE, 0)") != std::string::npos &&
         capeBlend.find("D3DBLEND_INVSRCALPHA") != std::string::npos,
         "shadow and gold armor initialize body alpha and restore normal cape blending");
+    const auto frameRenderer = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp");
+    for (const char* selector : {"MeshOverlay SelectSkinOverlay(const CMesh& mesh)",
+        "MeshOverlay SelectInventoryOverlay(int grade, short legend)"})
+    {
+        const auto body = source_contract::Method(frameRenderer, selector);
+        check(body.find("Overlay::Add}") != std::string::npos && body.find("SmoothAdd") == std::string::npos &&
+            body.find("m_bIntel") == std::string::npos,
+            "refined armor and icons add the glow to a single base on every adapter");
+    }
     const auto sky = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSky.cpp");
     const auto skyRender = source_contract::Method(sky, "int TMSky::Render()");
     const auto skyFrame = source_contract::Method(sky, "int TMSky::FrameMove(unsigned int dwServerTime)");
+    const auto lastCell = skyFrame.find("cellX == 31 && cellY == 31");
+    const auto lastCellClear = skyFrame.find("m_dwClearColor = 0;", lastCell);
+    check(source_contract::InOrder(lastCell, lastCellClear) &&
+        source_contract::InOrder(lastCellClear, skyFrame.find("cellX >= 28", lastCell)),
+        "every indoor cell sets its own clear color");
+    const auto deviceState = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp");
+    check(skyFrame.find("ESCENE_SELECT_SERVER") == std::string::npos &&
+        skyFrame.find("FogList[9]") == std::string::npos &&
+        deviceState.find("nativeRange ? m_fFogStart : m_fFogStart + sightLength - 8.0f") != std::string::npos &&
+        deviceState.find("nativeRange ? m_fFogEnd : m_fFogEnd + sightLength - 15.0f") != std::string::npos,
+        "the login scene uses the native open-field fog range");
+    check(source_contract::InOrder(skyRender.find("ESCENE_SELECT_SERVER"), skyRender.find("SkyDepth::Dome : SkyDepth::Background")),
+        "the login sky hides the ground beyond the dome");
+    const auto fogColor = source_contract::Method(sky, "const unsigned int (&TMSky::FogColor(int state))[3]");
+    check(fogColor.find("ESCENE_TYPE::ESCENE_FIELD") != std::string::npos &&
+        fogColor.find("(field ? g_LightingProfile.horizon : g_LightingProfile.sky)[state]") != std::string::npos &&
+        source_contract::Method(sky, "void TMSky::SetWeatherState(int nState)").find("FogColor(SkyStateIndex(") != std::string::npos &&
+        skyFrame.find("FogColor(from)") != std::string::npos && skyFrame.find("FogColor(to)") != std::string::npos,
+        "the field fog follows the sky at the horizon, also during a sky change");
+    check(skyFrame.find("g_ClipFar = 90.0f") == std::string::npos, "the snow field draws to the end of its fog");
+    const auto skinFog = frameRenderer.find("style.surface.fog.start = fog.start;");
+    check(skinFog != std::string::npos &&
+        frameRenderer.find("style.surface.fog.end = fog.end * (skin.m_nBoneAniIndex == 61 ? 1.4f : 1.0f);", skinFog) != std::string::npos &&
+        frameRenderer.find("reference.m_fFogEnd") == std::string::npos,
+        "characters and the ground have the same fog range");
+    const auto farGround = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp");
+    check(source_contract::InOrder(farGround.find("? g_pDevice->SceneFog().end"),
+        farGround.find("insideFog = insideFog || vTemp.z < farthestDepth;")) &&
+        farGround.find("if (onScreen && insideFog)\n                {") != std::string::npos,
+        "ground past the outdoor fog leaves the sky visible");
+    const auto login = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp");
+    check(login.find("m_pSnow->SetActive(g_nSelServerWeather == 2);") != std::string::npos,
+        "the login scene activates its snow");
     const std::string celestialGate = "ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex)";
-    check(source_contract::Before(skyRender, celestialGate, "m_ebStars[i].Render();") &&
-        source_contract::Before(skyFrame, celestialGate, "m_ebStars[m].FrameMove(dwServerTime);"),
+    check(source_contract::Before(skyRender, celestialGate, "RenderAtCamera(star, vecCam);") &&
+        source_contract::Before(skyFrame, celestialGate, "star.FrameMove(dwServerTime);"),
         "B14#01 sky update and draw share the stars and moon gate");
+    const auto skyStars = source_contract::Method(sky, "TMSky::TMSky()");
+    check(skyStars.find("m_vecPosition.y = (0.5f - distance / 50.0f) * 20.0f;") != std::string::npos &&
+        skyStars.find("m_fBaseAlpha = 0.7f;") != std::string::npos &&
+        skyStars.find("i < StarCount") != std::string::npos,
+        "stars stay above the camera, and the project draws them brighter than 7.48");
     const auto groundRender = source_contract::Method(LoadSource(
         "SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp"), "int TMGround::Render()");
     check(source_contract::Before(groundRender, "viewportHeight = static_cast<float>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)",
@@ -3082,7 +3144,7 @@ int RunSceneDisconnectContractTests(int& checks)
         const auto end = source_contract::Method(renderer, "int RenderDevice::Unlock(int bEnd)");
         const auto deviceFrameSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp");
         const auto frame = source_contract::Method(deviceFrameSource, "HRESULT NewApp::RenderScene()");
-        check(source_contract::Before(begin, "UpdateClearColor()", "BeginFrame(m_hWnd, m_dwActualClearColor)") &&
+        check(source_contract::Before(begin, "m_dwActualClearColor = m_dwClearColor;", "BeginFrame(m_hWnd, m_dwActualClearColor)") &&
             begin.find("CheckNativeFrame(") != std::string::npos,
             "production begin checks the native frame and forwards the clear color");
         check(source_contract::Before(end, "m_nativeFrame->CancelFrame()", "m_nativeFrame->Present()") &&

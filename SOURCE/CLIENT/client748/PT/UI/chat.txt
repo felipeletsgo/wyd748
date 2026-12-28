@@ -1,0 +1,31 @@
+FFFFFF Usar o chat
+33FFFF Enter
+AAFFAA Abrir a linha do chat e enviar a mensagem.
+33FFFF Seta para cima / Seta para baixo
+AAFFAA Percorrer as mensagens digitadas anteriormente.
+33FFFF PageUp / PageDown
+AAFFAA Rolar a lista visível de mensagens ou do chat.
+33FFFF +
+AAFFAA Ajustar o tamanho do chat (4 tamanhos disponíveis).
+FFFFFF
+FFFFFF Chat
+33FFFF /nome <mensagem>
+AAFFAA Enviar mensagem privada a um jogador online.
+33FFFF /nome
+AAFFAA Consultar informações e status de um jogador online.
+33FFFF /nome ! <mensagem>
+AAFFAA Enviar uma carta à aba Mensagem do HELP do jogador.
+33FFFF = <mensagem>
+AAFFAA Chat de grupo.
+33FFFF - <mensagem>
+AAFFAA Chat de guilda.
+33FFFF -- <mensagem>
+AAFFAA Chat global entre canais.
+33FFFF @ <mensagem>
+AAFFAA Chat do seu canal atual.
+33FFFF @@ <mensagem>
+AAFFAA Chat de cidadania entre canais.
+33FFFF * <mensagem>
+AAFFAA Mostrar mensagem local sobre a cabeça por dez segundos.
+33FFFF /spk <mensagem> | /gritar <mensagem>
+AAFFAA Anunciar uma mensagem; consome uma Trombeta Mágica (Shout).

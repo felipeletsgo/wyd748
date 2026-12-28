@@ -32,6 +32,8 @@ cbuffer Transform : register(b0)
     float3 fogColor;
     float4 fogViewDepth;
     float2 fogRange;
+    float fogVanish;
+    float fogUnused;
     row_major float4x4 normalToView;
     DirectionalLight directional[2];
     float4 ambientAndEmissive;
@@ -217,6 +219,12 @@ float4 ShadePixel(VertexOutput input) : SV_Target
     }
     if (solidColor.a != 0) color.rgb = solidColor.rgb;
     clip(color.a - minAlpha);
+    if (fogVanish > 0 && fogRange.y > fogRange.x) {
+        // The fog has the horizon color. A tall object in full fog would stay as a
+        // pale shape on the darker sky above, so dissolve it before that point.
+        float left = (fogRange.y - abs(input.cameraDepth)) / ((fogRange.y - fogRange.x) * fogVanish);
+        clip(left - frac(52.9829189 * frac(dot(input.position.xy, float2(0.06711056, 0.00583715)))));
+    }
     color.rgb = ApplyFog(color.rgb, input.cameraDepth);
     return color;
 }
@@ -257,7 +265,8 @@ struct alignas(16) Constants {
     DirectX::XMFLOAT3 fogColor;
     DirectX::XMFLOAT4 fogViewDepth;
     DirectX::XMFLOAT2 fogRange;
-    float fogPadding[2]{};
+    float fogVanish;
+    float fogPadding{};
     DirectX::XMFLOAT4X4 normalToView;
     std::array<TerrainLighting::Directional, 2> directional;
     DirectX::XMFLOAT4 ambientAndEmissive;
@@ -795,7 +804,7 @@ void Pipeline::BindPass(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
     const auto& fog = terrain.fog;
     const auto& lighting = terrain.lighting;
     const Constants constants{transform, clipPixelOffset, textureCount, state.skin != nullptr, minAlpha / 255.0f,
-        fog.color, fog.viewDepth, {fog.start, fog.end}, {}, lighting.normalToView, lighting.directional,
+        fog.color, fog.viewDepth, {fog.start, fog.end}, fog.vanish, {}, lighting.normalToView, lighting.directional,
         lighting.ambientAndEmissive, lighting.materialDiffuse, lighting.diffuseSource, {},
         mesh ? mesh->objectToView : lighting.objectToView, mesh && mesh->textureAlphaOnly, mesh && mesh->reflection,
         mesh ? mesh->skinLighting : WorldMeshStyle::SkinLighting::Disabled,

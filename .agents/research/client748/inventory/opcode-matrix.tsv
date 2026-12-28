@@ -237,6 +237,8 @@ opcode	names	native_size	native_recv	native_send	native_send_sizes	native_recv_f
 0x7F48	OpSealSelectionV1		0	0				True	True	36	28	True	28	True	B
 0x7F49	OpSealExtractV1		0	0				False	True		60	True	60	False	B
 0x7F4A	OpFormBarV1		0	0				True	True	36	36	True	36	True	B
+0x7F4B	OpGuildBoardRequest		0	0				False	True		44	True	44	False	B
+0x7F4C	OpGuildBoardState		0	0				True	False	368		False		True	B
 0x7F50	OpSkillDecision		0	0				True	False	28		False		True	B
 0x7F51	OpCelestialQuote		0	0				True	False	48		False		True	B
 0x7F52	OpCelestialDecision		0	0				False	True		36	True	36	False	B

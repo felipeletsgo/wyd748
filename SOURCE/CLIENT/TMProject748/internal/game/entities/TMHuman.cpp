@@ -2660,6 +2660,8 @@ void TMHuman::UpdateScore()
             m_pSkinMesh->m_vScale.y = m_fScale;
             m_pSkinMesh->m_vScale.z = m_fScale;
         }
+        // The mount matrix carries the size of a mounted player.
+        ApplyMountScale();
     }
 }
 

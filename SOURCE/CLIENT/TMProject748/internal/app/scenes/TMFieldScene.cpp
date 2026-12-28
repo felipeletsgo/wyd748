@@ -515,16 +515,20 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		SetInVisibleInputCoin();
 		return 0;
 	}
-    if (idwControlID == field_help::PartyTabButton || idwControlID == field_help::DropTabButton)
+    if (idwControlID == field_help::PartyTabButton || idwControlID == field_help::GuildTabButton ||
+        idwControlID == field_help::DropTabButton)
     {
         if (idwEvent == 0 && m_pHelpPanel && m_pHelpPanel->IsVisible() && !m_bAirMove)
-            SelectHelpTab(idwControlID == field_help::PartyTabButton ? field_help::PartyTab : field_help::DropTab);
+            SelectHelpTab(idwControlID == field_help::PartyTabButton ? field_help::PartyTab :
+                idwControlID == field_help::GuildTabButton ? field_help::GuildTab : field_help::DropTab);
         return 1;
     }
     if (idwControlID > field_help::DropBase && idwControlID <= field_help::DropLastControl)
         return idwEvent == 0 && !m_bAirMove ? DropSearchControl(idwControlID) : 1;
     if (idwControlID > field_help::PartyBase && idwControlID <= field_help::PartyLastControl)
         return !m_bAirMove ? PartyManagerControl(idwControlID, idwEvent) : 1;
+    if (idwControlID > field_help::GuildBase && idwControlID <= field_help::GuildLastControl)
+        return !m_bAirMove ? GuildBoardControl(idwControlID, idwEvent) : 1;
 	if (!m_pMyHuman || !m_pControlContainer)
 		return 1;
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
@@ -3328,10 +3332,6 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
 	if (g_nKeyType)
 		return 0;
 
-	if (iCharCode == 'a' || iCharCode == 'A')
-		return ToggleNativeCCMode(1);
-
-
 	if (OnKeySkill(iCharCode, lParam))
 		return 1;
 
@@ -3353,6 +3353,9 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
 	if (OnKeyHelp(iCharCode, lParam))
 		return 1;
 
+	if (OnKeyGuildBoard(iCharCode, lParam))
+		return 1;
+
 	if (OnKeyRun(iCharCode, lParam))
 		return 1;
 
@@ -3361,9 +3364,6 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
 
 	if (g_pObjectManager->m_stMobData.CurrentScore.CurHP > 0)
 	{
-		if (OnKeyAuto(iCharCode, lParam))
-			return 1;
-
 		if (OnKeyHPotion(iCharCode, lParam))
 			return 1;
 
@@ -3456,6 +3456,8 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return OnDropSearchResult(buf, pStd->Size);
 	case party_manager::StateOpcode:
 		return OnPartyManagerState(buf, pStd->Size);
+	case guild_board::StateOpcode:
+		return OnGuildBoardState(buf, pStd->Size);
 	case MSG_CreateMob_Opcode:
 	case MSG_CreateMobTrade_Opcode:
 		// The 7.48 STRUCT_MOB materializer is byte-compatible and intentionally
@@ -3740,6 +3742,11 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 	UpdateFieldActionTimeouts();
 	UpdateDropSearch();
 	UpdatePartyManager();
+	UpdateGuildBoard();
+	// WYD.exe 7.48 (0x47D084) adds an empty row 10 seconds after the last chat
+	// row. Old lines scroll away while nobody speaks.
+	if (m_pChatList && m_chatIdleRow.Due(m_pChatList->GetItem(m_pChatList->m_nNumItem - 1), dwServerTime))
+		m_pChatList->AddItem(new SListBoxItem("", 0xFFAAFFAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0));
 	const auto statusRevision = BASE_PollHttpRequests();
 	if (statusRevision != m_channelStatusRevision)
 	{

@@ -141,7 +141,6 @@ public:
 
 private:
 	void DrawFrameDiagnostics();
-	void UpdateClearColor();
 	HRESULT CheckNativeFrame(HRESULT result);
 	void SaveNativeFrame();
 	SceneFogParameters m_sceneFog;

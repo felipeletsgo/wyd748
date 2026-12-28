@@ -3,16 +3,20 @@
 #include "SControlContainer.h"
 #include "TMGlobal.h"
 #include "../../application/SceneSafetyPolicy.h"
+#include "../../ui/FieldCaptionLayout.h"
 
 namespace field_help {
-constexpr int PartyTab = 5, DropTab = 6;
-constexpr unsigned int PartyTabButton = 0x7F430001u, DropTabButton = 0x7F430002u;
+constexpr int PartyTab = 5, GuildTab = 6, DropTab = 7;
+constexpr unsigned int PartyTabButton = 0x7F430001u, DropTabButton = 0x7F430002u,
+    GuildTabButton = 0x7F430003u;
 constexpr unsigned int PartyBase = 0x7F431000u, DropBase = 0x7F410000u;
 constexpr unsigned int PartyLastControl = PartyBase + 17;
+constexpr unsigned int GuildBase = 0x7F432000u, GuildLastControl = GuildBase + 13;
 constexpr unsigned int DropFirstRowControl = DropBase + 8;
 constexpr unsigned int DropLastControl = DropFirstRowControl + 9;
 constexpr float PageX = 14.0f, PageY = 52.0f, PageWidth = 464.0f, PageHeight = 328.0f;
 constexpr unsigned int Gold = 0xFFFFFFAAu, TextWhite = 0xFFFFFFFFu;
+constexpr unsigned int ListShade = 0xA0141820u, SecondaryText = 0xFFCCD0D5u;
 
 class PageButton final : public SButton {
 public:
@@ -58,6 +62,45 @@ inline void AttachPage(SPanel* helper, SPanel* page, SControlContainer* containe
     helper->AddChild(page);
     if (auto frame = container->FindControl(6055); frame && frame->m_pTop == helper)
         frame->SetNextNode(page);
+}
+
+// A list row with a name and two optional columns.
+class ListRow final : public SListBoxItem {
+public:
+    ListRow(const char* name, unsigned int color, float width, float height,
+        const char* second = "", float secondX = 0, const char* third = "", float thirdX = 0)
+        : SListBoxItem(name, color, 0, 0, *second ? secondX : width, height, 0, 0, 1, TEXT_ALIGN_LEFT),
+          m_selection(-2, 0, 0, width, height, 0xC0927335u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH),
+          m_second(-1, second, color, secondX, 0, thirdX - secondX, height, 0, 0, 1, TEXT_ALIGN_NOMARGINE),
+          m_third(-1, third, color, thirdX, 0, width - thirdX, height, 0, 0, 1, TEXT_ALIGN_NOMARGINE) {
+        m_bBGColor = 1;
+        SetControlID(field_caption_layout::PartyRowCaption);
+        m_second.SetControlID(field_caption_layout::PartyRowCaption);
+        m_third.SetControlID(field_caption_layout::PartyRowCaption);
+    }
+
+    void FrameMove2(stGeomList* drawList, TMVector2 position, int layer, int selected) override {
+        if (selected) m_selection.FrameMove2(drawList, position, layer, 0);
+        SListBoxItem::FrameMove2(drawList, position, layer, 0);
+        if (m_second.GetText()[0]) {
+            m_second.FrameMove2(drawList, position, layer, 0);
+            m_third.FrameMove2(drawList, position, layer, 0);
+        }
+    }
+
+private:
+    SPanel m_selection;
+    SText m_second, m_third;
+};
+
+inline SListBox* List(SPanel* parent, SControlContainer* container, unsigned int id, int count,
+    float x, float y, float width, float rowHeight) {
+    auto box = new SListBox(-2, count, count, x, y, width, rowHeight * count, ListShade,
+        RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
+    box->SetControlID(id);
+    box->SetEventListener(container);
+    parent->AddChild(box);
+    return box;
 }
 
 inline void ReleaseEdit(SControlContainer* container, SEditableText* edit) {

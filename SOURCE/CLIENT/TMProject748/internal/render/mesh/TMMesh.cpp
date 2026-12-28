@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 #include "../d3d11/FrameRenderer11.h"
+#include "../../ui/InventoryProjection.h"
 #include "SkinMeshLoad.h"
 
 TMMesh::TMMesh()
@@ -78,15 +79,12 @@ int TMMesh::RenderForUI(int nX, int nY, float fAngle, float fScale, DWORD dwColo
 	if (!g_pDevice->m_viewport.Width || !g_pDevice->m_viewport.Height)
 		return 0;
 
-	// WYD 7.48 Ghidra FUN_004BBCB5 uses 6.68 for the regular viewport and
-	// 6.26 only below the 1.26 aspect threshold. These camera constants keep
-	// legacy 3D inventory meshes centered in the native FieldScene2 cells.
-	float fWidthRatio = 6.68f;
-	if (((float)g_pDevice->m_viewport.Width / (float)g_pDevice->m_viewport.Height) < 1.26f)
-		fWidthRatio = 6.26f;
+	// Keep item meshes centered in the FieldScene2 cells at every aspect ratio.
+	const float fWidthRatio = inventory_projection::ViewWidth(
+		(float)g_pDevice->m_viewport.Width, (float)g_pDevice->m_viewport.Height);
 
 	float fX = (float)nX / (float)((float)g_pDevice->m_viewport.Width / fWidthRatio);
-	float fY = (float)nY / (float)((float)g_pDevice->m_viewport.Height / 4.96f) - 2.48f;
+	float fY = (float)nY / (float)((float)g_pDevice->m_viewport.Height / inventory_projection::ViewHeight) - inventory_projection::ViewHeight / 2.0f;
 
 	fX = fX - (float)(fWidthRatio / 2.0f);
 	float fYaw = atan2f(fX, 50.0f);

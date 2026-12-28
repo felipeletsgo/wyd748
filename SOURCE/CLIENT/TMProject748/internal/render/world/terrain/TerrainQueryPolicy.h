@@ -20,6 +20,12 @@ constexpr int DungeonClass(int x, int y)
         return 5;
     return 0;
 }
+
+// Classes 3 and 4 have their own tiles, but they use the open sky and its fog color.
+constexpr bool HasOpenSky(int dungeonClass)
+{
+    return dungeonClass == 0 || dungeonClass == 3 || dungeonClass == 4;
+}
 }
 
 namespace terrain_dungeon_material

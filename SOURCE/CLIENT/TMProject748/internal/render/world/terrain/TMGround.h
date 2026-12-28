@@ -30,6 +30,8 @@ public:
     TMVector3 GetNormalInGround(int nX, int nY);
     int SetMiniMapData();
     void SetAttatchEnable(int nX, int nY);
+    // Copies the last row or column to the first one of the next field (right or down).
+    void ShareBorder(TMGround& next) const;
     int IsInWater(TMVector2 vecPosition, float fHeight, float* pfWaterHeight);
     float GetWaterHeight(TMVector2 vecPosition, float* pfWaterHeight, unsigned int now);
 

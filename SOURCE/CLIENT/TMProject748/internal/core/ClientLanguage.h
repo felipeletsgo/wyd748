@@ -66,7 +66,7 @@ inline bool IsTextResource(std::string_view path)
         "ui/uistring.txt", "ui/strdef.bin", "ui/effectstring.txt", "ui/effectsubstring.txt",
         "ui/chardesctrans.txt", "ui/chardescfoema.txt", "ui/chardescbeast.txt", "ui/chardeschunter.txt",
         "ui/interface.txt", "ui/interface1.txt", "ui/interface2.txt", "ui/interface3.txt",
-        "ui/command.txt", "ui/etc.txt", "ui/mix3desc.txt", "ui/mix4desc.txt", "ui/mix6desc.txt", "ui/captions.txt", "ui/hellstoredesc.txt", "ui/descskillm.txt",
+        "ui/chat.txt", "ui/command.txt", "ui/etc.txt", "ui/mix3desc.txt", "ui/mix4desc.txt", "ui/mix6desc.txt", "ui/captions.txt", "ui/hellstoredesc.txt", "ui/descskillm.txt",
         "ui/questsubjects.txt", "ui/questsubjects1.txt", "ui/questsubjects2.txt", "ui/questsubjects3.txt", "ui/questsubjects4.txt",
         "ui/questcontents.txt", "ui/questcontents1.txt", "ui/questcontents2.txt", "ui/questcontents3.txt", "ui/questcontents4.txt",
         "ui/questmessage.txt", "ui/potalpos.txt", "notice.txt"

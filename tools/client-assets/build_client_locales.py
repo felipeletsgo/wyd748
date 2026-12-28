@@ -17,7 +17,7 @@ PROTECTED_ITEMS = {4151, 4153, 4154, 4156}
 REMOVED_MOUNT_IDS = (3990, 3991, 3992)
 TEXT_FILES = [
     "UI/chardescbeast.txt", "UI/chardescfoema.txt", "UI/chardeschunter.txt", "UI/chardesctrans.txt",
-    "UI/command.txt", "UI/descskillm.txt", "UI/etc.txt", "UI/hellStoredesc.txt",
+    "UI/chat.txt", "UI/command.txt", "UI/descskillm.txt", "UI/etc.txt", "UI/hellStoredesc.txt",
     "UI/interface.txt", "UI/interface1.txt", "UI/interface2.txt", "UI/interface3.txt",
     "UI/mix3desc.txt", "UI/mix4desc.txt", "UI/mix6desc.txt", "UI/PotalPos.txt",
     "UI/QuestSubjects.txt", "UI/QuestSubjects2.txt", "UI/QuestSubjects3.txt",
@@ -150,7 +150,7 @@ def inline_captions(data):
     return result
 
 
-UI_STRING_IDS = frozenset(range(1, 352)) - {231}
+UI_STRING_IDS = frozenset(range(1, 379)) - {231}
 
 
 def validate_ui_strings(data):

@@ -26,7 +26,7 @@ bool SameDefaults(const LightingProfile& a, const LightingProfile& b)
         if (a.sun[i].r != b.sun[i].r || a.sun[i].g != b.sun[i].g || a.sun[i].b != b.sun[i].b)
             return false;
         for (int c = 0; c < 3; ++c)
-            if (a.sky[i][c] != b.sky[i][c])
+            if (a.sky[i][c] != b.sky[i][c] || a.horizon[i][c] != b.horizon[i][c])
                 return false;
     }
     return a.fill.r == b.fill.r && a.AmbientColor() == b.AmbientColor();
@@ -44,7 +44,8 @@ int RunLightingProfileTests(int& checks)
     LightingProfile defaults;
     check(defaults.AmbientColor() == 0x33FFFFFFu, "default ambient keeps the previous render state");
     check(defaults.sky[0][0] == 28 && defaults.sky[0][1] == 120 && defaults.sky[0][2] == 189 &&
-        defaults.sun[3].g == 0.34f, "default sky and sun keep the previous TMSky values");
+        defaults.sun[0].r == 1.0f && defaults.sun[1].g == 0.6f && defaults.sun[2].b == 0.2f &&
+        defaults.sun[3].g == 0.4f && defaults.sun[3].b == 0.6f, "default sky and sun match the native table");
 
     check(SkyStateIndex(67) == 0 && SkyStateIndex(70) == 3, "sky textures 67..70 map to states 0..3");
     check(SkyStateIndex(0) == 0 && SkyStateIndex(66) == 0 && SkyStateIndex(71) == 0 && SkyStateIndex(331) == 0,
@@ -56,6 +57,10 @@ int RunLightingProfileTests(int& checks)
     check(ParseLightingLine("SunNight = 0.1 0.2 0.3\r\n", p) && p.sun[3].r == 0.1f && p.sun[3].b == 0.3f,
         "sun colors are read per state");
     check(ParseLightingLine("SkyRain=1 2 3", p) && p.sky[1][2] == 3, "sky colors are read per state");
+    check(ParseLightingLine("HorizonSunset=4 5 6", p) && p.horizon[2][0] == 4 && p.horizon[2][2] == 6 &&
+        p.sky[2][0] == 98, "field fog colors are read apart from the sky colors");
+    check(!ParseLightingLine("HorizonDay=1 2", p) && p.horizon[0][0] == LightingProfile{}.horizon[0][0],
+        "incomplete field fog colors are rejected");
     check(!ParseLightingLine("Ambient=300 0 0", p) && p.ambient[0] == 128, "out-of-range bytes are rejected");
     check(!ParseLightingLine("FillLight=0.5 0.5", p) && p.fill.r == 0.4f, "incomplete colors are rejected");
     check(!ParseLightingLine("SunNight=0.6 nan 0.7", p) && p.sun[3].r == 0.1f && p.sun[3].g == 0.2f,

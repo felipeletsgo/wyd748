@@ -34,6 +34,31 @@ int RunGroundNeighborPolicyTests(int& checks)
         if (!condition) { ++failures; std::printf("FAIL ground neighbor policy: %s\n", name); }
     };
 
+    {
+        using namespace ground_neighbor;
+        check(FieldDistance(10, 30, -1, 0) == 10 && FieldDistance(10, 30, 1, 0) == 118 &&
+            FieldDistance(10, 30, 0, 1) == 98 && FieldDistance(10, 30, -1, -1) == 30,
+            "the distance to a near field uses its farther axis");
+        bool bounded = true;
+        for (int x = 0; x < 128; ++x)
+            for (int y = 0; y < 128; ++y) {
+                int needed = 0;
+                for (int sx = -1; sx <= 1; ++sx)
+                    for (int sy = -1; sy <= 1; ++sy)
+                        needed += (sx || sy) && InBackground(FieldDistance(x + .5f, y + .5f, sx, sy), false);
+                bounded = bounded && needed == kBackgroundFields;
+            }
+        check(bounded, "each position needs the three nearest fields, one per side and one diagonal");
+        check(!InBackground(68, false) && InBackground(68, true) && !InBackground(73, true),
+            "a shown field stays until the player is clearly past the center");
+        const float full[]{ 64.5f, 64.5f, 63.5f }, passed[]{ 66, 66, 62 }, free[]{ 64.5f, -1, 63.5f };
+        check(BackgroundSlot(full, 63.5f) == -1 && BackgroundSlot(passed, 62) == 0 && BackgroundSlot(free, 63.5f) == 1,
+            "a step across the center keeps the shown fields until the new one is clearly nearer");
+        check(ShowsDiagonal(true, true, true) && !ShowsDiagonal(false, true, true) &&
+            !ShowsDiagonal(true, false, true) && !ShowsDiagonal(true, true, false),
+            "a diagonal field needs both adjacent fields and an open route");
+    }
+
     int axis = 0;
     check(LoadsAt(5.0f, 6.0f, 60, axis) == 1 && axis == 1,
         "standing in a corner loads the nearer neighbor once, not every frame");

@@ -446,27 +446,32 @@ func (w *World) applyGuildMembership(character string, guildID uint16, rank byte
 	return target
 }
 
-func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
+// guildLeaveReserved reports a pending write of a participant. The departure of
+// the leader also updates the account of the first remaining member.
+func (w *World) guildLeaveReserved(p *Player) bool {
 	if w.criticalGuildMutationReserved(p) {
+		return true
+	}
+	guild, actor := w.guildOf(p.Char)
+	if guild == nil || actor.Rank != model.GuildRankLeader {
+		return false
+	}
+	for _, successor := range guild.Members {
+		if !strings.EqualFold(successor.Character, p.Char.Name) {
+			return w.criticalGuildMutationReserved(w.guildPlayerByName(successor.Character))
+		}
+	}
+	return false
+}
+
+func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
+	if w.guildLeaveReserved(p) {
 		return
 	}
 	guild, _ := w.guildOf(p.Char)
 	if guild == nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Do_Not_Belong_Guild")))
 		return
-	}
-	// Succession updates the first remaining member's account, not just the
-	// departing leader. Resolve that participant before removing membership.
-	if member := guild.Member(p.Char.Name); member != nil && member.Rank == model.GuildRankLeader {
-		for _, successor := range guild.Members {
-			if strings.EqualFold(successor.Character, p.Char.Name) {
-				continue
-			}
-			if w.criticalGuildMutationReserved(w.guildPlayerByName(successor.Character)) {
-				return
-			}
-			break
-		}
 	}
 	guildID, guildName := guild.ID, guild.Name
 	if w.criticalWrites != nil {

@@ -211,6 +211,8 @@ _WG_S_Was_Expelled_From_Guild	%s foi expulso da guilda.
 _WG_Were_Expelled_From_Guild	Você foi expulso da guilda.
 _WG_S_Now_Sub_Leader	%s agora é sub-líder.
 _WG_Were_Promoted_Sub_Leader	Você foi promovido a sub-líder.
+_WG_S_No_Longer_Sub_Leader	%s não é mais sub-líder.
+_WG_Save_Failed_Sub_Leader_Not_Changed	Falha ao salvar. O sub-líder não foi alterado.
 
 # critical_persistence_instance_accounts.go
 _WG_Instance_Change_Could_Not_Saved_Items	Não foi possível salvar a mudança de instância. Seus itens não foram alterados.

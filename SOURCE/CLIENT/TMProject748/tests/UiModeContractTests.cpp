@@ -363,6 +363,10 @@ int RunUiModeContractTests(int& checks)
     check(ui.find("m_pHelpList[1]->m_nMaxCount = 256;") != std::string::npos &&
         ui.find("TMScene::LoadMsgText2(m_pHelpList[1], \"UI\\\\command.txt\", 0, 255);") != std::string::npos,
         "the complete Help guide loads beyond the former hundred-row limit");
+    const auto helpTabs = source_contract::Method(ui, "void TMFieldScene::SelectHelpTab(int tabIndex)");
+    check(helpTabs.find("LoadMsgText2(m_pHelpList[0], \"UI\\\\interface.txt\", 0, 99);") != std::string::npos &&
+        helpTabs.find("LoadMsgText2(m_pHelpList[0], \"UI\\\\chat.txt\", 0, 99);") != std::string::npos,
+        "the first Help tab and the chat tab load their own guides into the shared list");
     for (const float width : {800.0f, 1024.0f, 1280.0f, 1920.0f, 2560.0f})
         for (const float height : {600.0f, 768.0f, 1080.0f, 1440.0f})
             for (const float scale : {0.5f, 1.0f, 1.25f, 1.8f})
@@ -958,9 +962,10 @@ int RunUiModeContractTests(int& checks)
         selectChar.find("m_pHuman[i]->m_sCostume = pSelChar->Equip[i][costume_slot::CostumeSlot].sIndex;") != std::string::npos,
         "self, other players and character selection draw the costume from slot 12");
     const auto fieldInput = ReadAppSource("internal/app/scenes/TMFieldSceneInput.cpp");
-    const auto autoKey = source_contract::Method(fieldInput, "int TMFieldScene::OnKeyAuto(char iCharCode, int lParam)");
-    check(autoKey.find("costume_slot::IsCostume(") != std::string::npos,
-        "the medal-gated F action ignores a costume in slot 12");
+    const auto guildKey = source_contract::Method(fieldInput, "int TMFieldScene::OnKeyGuildBoard(char iCharCode, int lParam)");
+    check(guildKey.find("ToggleHelpTab(field_help::GuildTab);") != std::string::npos &&
+        source_contract::Lacks(guildKey, "MSG_UseItem"),
+        "F opens the Guild tab and consumes no item");
 
     // FUN_004662c5: the Inventory X (0x170) runs the FUN_00447691 cascade, so a
     // Cargo opened with the Inventory closes with it.
@@ -1165,6 +1170,13 @@ int RunUiModeContractTests(int& checks)
         partyControls.find("button(ConfirmPrompt, prompt, canAct);") != std::string::npos,
         "DA-04 a pending refresh blocks submission and leaves the password editable");
     const auto selectHelp = source_contract::Method(ui, "void TMFieldScene::SelectHelpTab(int tabIndex)");
+    const auto board = ReadAppSource("internal/app/scenes/TMFieldSceneGuildBoard.cpp");
+    const auto boardControls = source_contract::Method(board, "int TMFieldScene::GuildBoardControl(unsigned int id, unsigned int event)");
+    check(source_contract::InOrder(selectHelp.find("CloseGuildBoard();"), selectHelp.find("OpenGuildBoard();")) &&
+        source_contract::Method(manager, "void TMFieldScene::SetHelpPanelVisible(bool visible)").find("CloseGuildBoard();") != std::string::npos &&
+        boardControls.find("ask(GuildPrompt::Expel") != std::string::npos && boardControls.find("ask(GuildPrompt::Leave") != std::string::npos &&
+        source_contract::InOrder(boardControls.find("if (id != ConfirmPrompt) return 1;"), boardControls.find("guild_board::Expel, state.Offset")),
+        "the Guild tab closes with Helper and asks before removal or departure");
     check(openDrop.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&
         openParty.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&
         selectHelp.find("human->HideLabel();") != std::string::npos &&

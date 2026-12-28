@@ -28,7 +28,14 @@ constexpr bool IsStackedMpPotion(int index)
     return index == 3323 || (index >= 432 && index <= 435) || (index >= 686 && index <= 691);
 }
 
-inline void AddCarryCell(QuickPotionCounts& counts, int index, int amount, int ability38)
+// WYD.exe finds these items by EF_VOLATILE 230. The WYD-Go catalog gives them
+// the shared code 67, so the client finds them by index.
+constexpr bool IsCourageTonic(int index)
+{
+    return index == 646 || index == 647 || index == 3378;
+}
+
+inline void AddCarryCell(QuickPotionCounts& counts, int index, int amount)
 {
     if (IsStackedHpPotion(index))
         counts.hp += amount;
@@ -39,7 +46,7 @@ inline void AddCarryCell(QuickPotionCounts& counts, int index, int amount, int a
         counts.hp += units;
     else if (index >= 405 && index <= 409)
         counts.mp += units;
-    else if (ability38 == 230)
+    else if (IsCourageTonic(index))
         counts.special += units;
 }
 

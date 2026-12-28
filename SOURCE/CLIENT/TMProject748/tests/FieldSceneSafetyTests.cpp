@@ -1,4 +1,5 @@
 #include "../internal/application/SceneSafetyPolicy.h"
+#include "../internal/application/LoginScenePolicy.h"
 #include "../internal/application/ChatListRows.h"
 #include "../internal/application/FieldActionPending.h"
 #include "../internal/ui/UIBinary.h"
@@ -6,7 +7,9 @@
 #include "../internal/wire/MessagePanelPacket.h"
 #include "SourceMethod.h"
 
+#include <algorithm>
 #include <climits>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -562,12 +565,72 @@ int RunFieldSceneSafetyTests(int& checks)
     const auto selectionInit = source_contract::Method(serverSelection, "int TMSelectServerScene::InitializeScene()");
     check(source_contract::Lacks(serverSelection, "Game_grade") &&
         source_contract::Before(selectionInit, "m_pLogoPanels[0]->SetVisible(1);", "m_pLogoPanels[1]->SetVisible(1);") &&
-        source_contract::Lacks(serverSelection, "ResetDemoPlayer(") &&
-        source_contract::Before(selectionInit, "GroundNewAttach(EDirection::EDIR_RIGHT);",
-            "ReadCameraPos(\"UI\\\\DemoCamAction4\");") &&
-        source_contract::Before(selectionInit, "ReadCameraPos(\"UI\\\\DemoCamAction4\");",
+        source_contract::Before(selectionInit, "isPresent(demo.cameraFile)", "ReadCameraPos(demo.camera);") &&
+        source_contract::Before(selectionInit, "ReadCameraPos(demo.camera);", "ground->LoadTileMap(szMapPath)") &&
+        source_contract::Before(selectionInit, "CreateDemoActors();",
             "m_dwStartCamTime = g_pTimerManager->GetServerTime();"),
-        "server selection shows its logos and starts the live camera without the unused rating splash");
+        "server selection shows its logos and checks the demo files before the terrain loads");
+
+    using login_scene::Kind;
+    using login_scene::Step;
+    check(login_scene::ForMinute(0).kind == Kind::Battle && login_scene::ForMinute(1).kind == Kind::Duel &&
+        login_scene::ForMinute(2).kind == Kind::Castle && login_scene::ForMinute(59).kind == Kind::Castle,
+        "the local minute rotates the three login scenes");
+    login_scene::Actor actor{1, 1206, 1209, 549, 1710, 870, 0, 2370};
+    check(login_scene::IsValid(actor, 6500), "a complete demo actor is accepted");
+    actor.body = 6500;
+    check(!login_scene::IsValid(actor, 6500), "a demo actor cannot read past the item table");
+    actor.body = -1;
+    check(!login_scene::IsValid(actor, 6500), "a demo actor cannot read before the item table");
+    for (const auto& demo : login_scene::Scenes)
+    {
+        const auto folder = "SOURCE/CLIENT/client748/";
+        const auto actors = Source((std::string(folder) + demo.actors).c_str());
+        const auto camera = Source((std::string(folder) + demo.cameraFile).c_str());
+        check(!Source((std::string(folder) + demo.terrain).c_str()).empty() &&
+            !Source((std::string(folder) + demo.objects).c_str()).empty() && camera.size() > 4 &&
+            !actors.empty() && actors.size() % sizeof(login_scene::Actor) == 0 &&
+            actors.size() / sizeof(login_scene::Actor) <= login_scene::kMaximumActors,
+            "every login scene ships its terrain, camera path and actors");
+        for (std::size_t actorOffset = 0; actorOffset + sizeof(login_scene::Actor) <= actors.size(); actorOffset += sizeof(login_scene::Actor))
+        {
+            login_scene::Actor record{};
+            std::memcpy(&record, actors.data() + actorOffset, sizeof(record));
+            check(record.speed >= 0 && record.speed <= 5, "the actor record keeps the speed before the motion");
+        }
+    }
+    check(source_contract::Method(serverSelection, "void TMSelectServerScene::CreateDemoActors()").find(
+        "CheckWeapon(static_cast<short>(record.left), static_cast<short>(record.right))") != std::string::npos,
+        "the main weapon selects the stance of a login rider");
+    auto sceneryPass = Source("SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp");
+    sceneryPass.erase(0, sceneryPass.find("void FrameRenderer11::DrawStaticObject("));
+    sceneryPass.resize((std::min)(sceneryPass.size(), sceneryPass.find("\n}")));
+    check(source_contract::InOrder(sceneryPass.find("!(camera && camera->m_bInWater)"), sceneryPass.find("fog.vanish = 0.3f")),
+        "scenery does not dissolve under water");
+    // The native scene (0x4ABD68..0x4ABDDF) copies record offset 16 to the right hand
+    // and offset 20 to the left hand, which holds a two-handed weapon.
+    check(offsetof(login_scene::Actor, right) == 16 && offsetof(login_scene::Actor, left) == 20 &&
+        source_contract::Before(Source("SOURCE/CLIENT/TMProject748/internal/core/Structures.h"), "short RightMesh;", "short LeftMesh;"),
+        "login riders hold the weapon in the hand of 7.48");
+    const auto hall = Source("SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp");
+    check(source_contract::Before(hall, "GetSceneType() == ESCENE_TYPE::ESCENE_SELCHAR)\n\t\t{\n\t\t\tm_pGroundEffectContainer->AddChild(effect);",
+            "addToCell(m_pGroundEffectContainer, effectCells, effect, key);") &&
+        source_contract::Before(hall, "range = 5.0f;\n\t\t\t\tconst auto index = TMLight::m_selectionLightCount++;", "range = 7.0f;"),
+        "the selection hall keeps every torch and the native light ranges");
+    const auto selectCreate = source_contract::Method(selection, "void TMSelectCharScene::VisibleSelectCreate(int bSelect)");
+    check(source_contract::Before(selectCreate, "m_pBtnDelete->SetVisible(0);", "m_pBtnDelete->SetVisible(1);") &&
+        Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp").find(
+            "!m_pHuman[slot]->m_bSelected)\n\t\t\treturn 1;\n\t\tm_pMessageBox->SetMessage(g_pMessageStringTable[18], 4615, 0);") != std::string::npos,
+        "Delete stays visible and needs a selected character");
+    check(login_scene::NextStep(Kind::Battle, 0, 5000) == Step::None &&
+        login_scene::NextStep(Kind::Battle, 0, 5001) == Step::Charge &&
+        login_scene::NextStep(Kind::Battle, 1, 7001) == Step::Clash &&
+        login_scene::NextStep(Kind::Battle, 2, 14001) == Step::RemoveSoldiers &&
+        login_scene::NextStep(Kind::Battle, 3, 90000) == Step::None &&
+        login_scene::NextStep(Kind::Duel, 0, 90000) == Step::None &&
+        login_scene::NextStep(Kind::Castle, 1, 12001) == Step::None &&
+        login_scene::NextStep(Kind::Castle, 1, 20001) == Step::LevelUp,
+        "each login scene follows the native schedule once");
     const auto objectManager = Source("SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp");
     const auto sceneSwitch = source_contract::Method(objectManager, "void ObjectManager::SetCurrentState(TM_GAME_STATE ieNewState)");
     check(source_contract::Lacks(sceneSwitch, "TM_DEMO_STATE") &&

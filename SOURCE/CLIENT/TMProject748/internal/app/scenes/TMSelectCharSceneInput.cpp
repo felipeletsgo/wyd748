@@ -179,7 +179,7 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 		if (m_pendingCreateStarted)
 			return 1;
 		const int slot = g_pObjectManager->m_cCharacterSlot;
-		if (slot < 0 || slot >= 4 || !pSelChar->MobName[slot][0])
+		if (slot < 0 || slot >= 4 || !pSelChar->MobName[slot][0] || !m_pHuman[slot] || !m_pHuman[slot]->m_bSelected)
 			return 1;
 		m_pMessageBox->SetMessage(g_pMessageStringTable[18], 4615, 0);
 		m_pMessageBox->SetVisible(1);
@@ -212,8 +212,6 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 			SPanel* pPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(1282));
 			pPanel->SetVisible(0);
 		}
-		if (m_pBtnDelete && m_pBtnDelete->m_bVisible == 1)
-			m_pBtnDelete->SetVisible(0);
 
 		return 1;
 	}
@@ -631,9 +629,6 @@ int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 // Extracted from TMSelectCharScene::OnMouseEvent; behavior is unchanged.
 int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 {
-	if (pOver)
-		m_pBtnDelete->SetVisible(1);
-
 	auto pSelChar = m_pControlContainer->FindControl(1282u);
 
 	if (pSelChar && pSelChar->IsVisible() == 1)

@@ -3,7 +3,6 @@
 #include "FieldHelpControls.h"
 #include "TMUtil.h"
 #include "../../application/BoundedText.h"
-#include "../../ui/FieldCaptionLayout.h"
 
 using namespace field_help;
 
@@ -18,7 +17,6 @@ constexpr unsigned int PollInterval = 3000, ResponseTimeout = 7000;
 constexpr float DirectoryWidth = 252, RosterX = 262, RosterWidth = PageWidth - RosterX;
 constexpr float CountX = 146, AccessX = 188;
 constexpr float DirectoryRowHeight = 21, RosterRowHeight = 17;
-constexpr unsigned int ListShade = 0xA0141820u, SecondaryText = 0xFFCCD0D5u;
 unsigned int requestSequence{};
 
 const char* ModeText(unsigned char mode) {
@@ -26,34 +24,6 @@ const char* ModeText(unsigned char mode) {
     if (mode == party_manager::Locked) return Text(298, "Locked");
     return Text(299, "Unlisted");
 }
-
-class PartyListRow final : public SListBoxItem {
-public:
-    PartyListRow(const char* name, unsigned int color, float width, float height,
-        const char* count = "", const char* access = "")
-        : SListBoxItem(name, color, 0, 0, *count ? CountX : width, height, 0, 0, 1, TEXT_ALIGN_LEFT),
-          m_selection(-2, 0, 0, width, height, 0xC0927335u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH),
-          m_count(-1, count, color, CountX, 0, AccessX - CountX, height, 0, 0, 1, TEXT_ALIGN_NOMARGINE),
-          m_access(-1, access, color, AccessX, 0, DirectoryWidth - AccessX, height, 0, 0, 1, TEXT_ALIGN_NOMARGINE) {
-        m_bBGColor = 1;
-        SetControlID(field_caption_layout::PartyRowCaption);
-        m_count.SetControlID(field_caption_layout::PartyRowCaption);
-        m_access.SetControlID(field_caption_layout::PartyRowCaption);
-    }
-
-    void FrameMove2(stGeomList* drawList, TMVector2 position, int layer, int selected) override {
-        if (selected) m_selection.FrameMove2(drawList, position, layer, 0);
-        SListBoxItem::FrameMove2(drawList, position, layer, 0);
-        if (m_count.GetText()[0]) {
-            m_count.FrameMove2(drawList, position, layer, 0);
-            m_access.FrameMove2(drawList, position, layer, 0);
-        }
-    }
-
-private:
-    SPanel m_selection;
-    SText m_count, m_access;
-};
 }
 
 void TMFieldScene::InitializeHelpExtensions() {
@@ -62,8 +32,8 @@ void TMFieldScene::InitializeHelpExtensions() {
     if (!frame || !talk || m_helpExtensionButtons[0]) return;
 
     SButton* native[] = {m_pHelpButton[0], m_pHelpButton[1], m_pHelpButton[2], m_pHelpButton[3], talk};
-    constexpr float positions[] = {12, 68, 139, 197, 273};
-    constexpr float widths[] = {55, 70, 57, 75, 74};
+    constexpr float positions[] = {12, 57, 118, 168, 235};
+    constexpr float widths[] = {44, 60, 49, 66, 64};
     for (int i = 0; i < 5; ++i) {
         if (!native[i]) continue;
         native[i]->SetPos(positions[i] * RenderDevice::m_fUIScaleX, 30 * RenderDevice::m_fUIScaleY);
@@ -72,11 +42,12 @@ void TMFieldScene::InitializeHelpExtensions() {
     if (native[0]) native[0]->SetText(Text(87, "Helper"));
     talk->SetText(Text(292, "WYD Talk"));
     m_helpExtensionButtons[0] = Button(m_pHelpPanel, m_pControlContainer, PartyTabButton,
-        Text(291, "Party"), 348, 30, 52, 16);
-    m_helpExtensionButtons[1] = Button(m_pHelpPanel, m_pControlContainer, DropTabButton,
-        Text(293, "Drop list"), 401, 30, 79, 16);
-    frame->SetNextNode(m_helpExtensionButtons[0]);
-    frame->SetNextNode(m_helpExtensionButtons[1]);
+        Text(291, "Party"), 300, 30, 45, 16);
+    m_helpExtensionButtons[1] = Button(m_pHelpPanel, m_pControlContainer, GuildTabButton,
+        Text(352, "Guild"), 346, 30, 47, 16);
+    m_helpExtensionButtons[2] = Button(m_pHelpPanel, m_pControlContainer, DropTabButton,
+        Text(293, "Drop list"), 394, 30, 86, 16);
+    for (auto tab : m_helpExtensionButtons) frame->SetNextNode(tab);
 }
 
 bool TMFieldScene::IsHelpExtensionVisible() const {
@@ -88,6 +59,7 @@ void TMFieldScene::SetHelpPanelVisible(bool visible) {
     if (!visible) {
         CloseDropSearch();
         ClosePartyManager();
+        CloseGuildBoard();
         if (m_pControlContainer->m_pModalControl[7] == m_pHelpPanel)
             m_pControlContainer->m_pModalControl[7] = nullptr;
         m_pHelpPanel->m_bModal = 0;
@@ -117,12 +89,7 @@ void TMFieldScene::OpenPartyManager() {
         AttachPage(m_pHelpPanel, panel, m_pControlContainer);
         m_partyManagerPanel = panel;
         const auto list = [&](unsigned int id, int count, float x, float y, float width, float rowHeight) {
-            auto box = new SListBox(-2, count, count, x, y, width, rowHeight * count, ListShade,
-                RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
-            box->SetControlID(id);
-            box->SetEventListener(m_pControlContainer);
-            panel->AddChild(box);
-            return box;
+            return List(panel, m_pControlContainer, id, count, x, y, width, rowHeight);
         };
         Label(panel, Text(294, "Available parties"), 0, 0, DirectoryWidth);
         Label(panel, Text(296, "Leader"), 6, 21, CountX - 6, SecondaryText);
@@ -411,8 +378,8 @@ int TMFieldScene::OnPartyManagerState(const void* bytes, unsigned int size) {
             const auto& row = state.Directory[i];
             char count[16]{};
             sprintf_s(count, "%u/%u", static_cast<unsigned int>(row.Size), Capacity);
-            m_partyDirectory->AddItem(new PartyListRow(row.Leader, row.Size < Capacity ? TextWhite : SecondaryText,
-                DirectoryWidth, DirectoryRowHeight, count, ModeText(row.Mode)));
+            m_partyDirectory->AddItem(new ListRow(row.Leader, row.Size < Capacity ? TextWhite : SecondaryText,
+                DirectoryWidth, DirectoryRowHeight, count, CountX, ModeText(row.Mode), AccessX));
             if (row.Group == selectedGroup) m_partyDirectory->SetSelectedIndex(i);
         }
     }
@@ -424,7 +391,7 @@ int TMFieldScene::OnPartyManagerState(const void* bytes, unsigned int size) {
             char text[96]{};
             if (i == 0) bounded_text::Format(text, "%s  (%s)", row.Name, Text(296, "Leader"));
             else strcpy_s(text, row.Name);
-            m_partyRoster->AddItem(new PartyListRow(text, i == 0 ? Gold : TextWhite, RosterWidth, RosterRowHeight));
+            m_partyRoster->AddItem(new ListRow(text, i == 0 ? Gold : TextWhite, RosterWidth, RosterRowHeight));
             if (row.ID == selectedMember) m_partyRoster->SetSelectedIndex(i);
         }
     }

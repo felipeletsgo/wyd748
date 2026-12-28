@@ -1,7 +1,7 @@
 FFFFFF Adjusting chat window size(4 sizes can be selected)
 FFFFFF Scroll between chat contents
 FFFFFF Check previous chating contents(Chating Mode)
-FFFFFF Open Guild Chat
+FFFFFF Open Guild Board
 FFFFFF Open Help and Message Window
 FFFFFF Quick switch between skills(2 times switch)
 FFFFFF Auto Run ON/OFF

@@ -85,6 +85,22 @@ int TMGround::Attach(TMGround* pGround)
     return 0;
 }
 
+void TMGround::ShareBorder(TMGround& next) const
+{
+    const bool right = next.m_vecOffsetIndex.x == m_vecOffsetIndex.x + 1 && next.m_vecOffsetIndex.y == m_vecOffsetIndex.y;
+    const bool down = next.m_vecOffsetIndex.y == m_vecOffsetIndex.y + 1 && next.m_vecOffsetIndex.x == m_vecOffsetIndex.x;
+    if (!right && !down)
+        return;
+    for (int i = 0; i < 64; ++i)
+    {
+        const int last = right ? 64 * i + 63 : i + 4032;
+        const int first = right ? 64 * i : i;
+        next.m_TileMapData[first].cHeight = m_TileMapData[last].cHeight;
+        next.m_TileMapData[first].dwColor = m_TileMapData[last].dwColor;
+        next.m_TileNormalVector[first] = m_TileNormalVector[last];
+    }
+}
+
 void TMGround::SetAttatchEnable(int nX, int nY)
 {
     // Cell flags are data in TMGroundAttachTable.h. Cells outside the table

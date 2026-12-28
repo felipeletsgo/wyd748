@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMFieldScene.h"
+#include "../../ui/NativeScoreHud.h"
 #include "InventoryCellSlots.h"
 #include "FieldActionPolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
@@ -791,7 +792,7 @@ void TMFieldScene::UsePPotion()
 		{
 			auto* pCandidate = m_pGridInv->GetItem(nX, nY);
 			if (pCandidate && pCandidate->m_pItem
-				&& BASE_GetItemAbility(pCandidate->m_pItem, 38) == 230
+				&& native_score_hud::IsCourageTonic(pCandidate->m_pItem->sIndex)
 				&& pCandidate->m_pItem->sIndex != 3378)
 			{
 				pItem = pCandidate;

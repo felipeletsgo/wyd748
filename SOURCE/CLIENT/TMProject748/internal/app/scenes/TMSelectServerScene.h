@@ -4,10 +4,12 @@
 #include "TMScene.h"
 #include "Structures.h"
 #include "../../application/AccountLoginAttempt.h"
+#include "../../application/LoginScenePolicy.h"
 
 class SPanel;
 class SButton;
 class SEditableText;
+class TMHuman;
 class TMSnow;
 
 class TMSelectServerScene : public TMScene
@@ -34,6 +36,14 @@ private:
 	bool ExpireLoginAttempt();
 	AccountLoginAttempt m_loginAttempt;
 	unsigned long long m_channelStatusRevision = 0;
+
+	// Demo scene behind the login. The human container owns the actors.
+	void CreateDemoActors();
+	void AdvanceDemoScene(unsigned int dwServerTime);
+	const login_scene::Scene* m_pDemoScene = nullptr;
+	int m_nDemoStep = 0;
+	TMHuman* m_pDemoActors[login_scene::kMaximumActors]{};
+	IVector2 m_vecDemoTargets[login_scene::kMaximumActors]{};
 
 public:
 	unsigned int LastSendMsgTime = 0;

@@ -23,7 +23,7 @@ const (
 // attack, the physical skill and the magic skill. The values come from the build
 // simulation in DOCS/server/combat-penalty-plan.md, package 10.
 var pvpDamagePercent = [4][pvpDamageKinds]int64{
-	{78, 29, 68},
+	{78, 29, 66},
 	{100, 100, 68},
 	{85, 100, 78},
 	{102, 35, 100},
@@ -36,7 +36,7 @@ var pvpManaControlPercent uint64 = 80
 
 // pvpExplosionBashPercent replaces the class percentage for Explosion Bash. The
 // skill turns all current MP into one hit.
-var pvpExplosionBashPercent int64 = 31
+var pvpExplosionBashPercent int64 = 20
 
 func balancePvPSkillDamage(caster *model.Char, skill model.SkillDef, damage uint32) uint32 {
 	if skill.Index == 22 && damage > 0 {

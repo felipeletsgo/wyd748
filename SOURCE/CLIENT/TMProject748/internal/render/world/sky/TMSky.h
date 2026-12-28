@@ -19,14 +19,14 @@ public:
     int m_nState;
     unsigned int m_dwStartTime;
     unsigned int m_dwChangeTime;
-    TMEffectBillBoard m_ebStars[20];
+    static constexpr int StarCount = 120; // 7.48 has 20.
+    TMEffectBillBoard m_ebStars[StarCount];
     TMEffectBillBoard m_ebMoon[2];
-    unsigned int m_dwR[4];
-    unsigned int m_dwG[4];
-    unsigned int m_dwB[4];
 
     // Sun color from Env/Lighting.txt and alpha for the sky state.
     static WydColorValue SunLight(int state);
+    // Red, green and blue of the fog for the sky state in the current scene.
+    static const unsigned int (&FogColor(int state))[3];
     static const float FogList[12][2];
 
 private:

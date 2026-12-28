@@ -348,3 +348,30 @@
 349	Sub-leader
 350	Create a random item from this category?
 351	Price: %u Honor
+352	Guild
+353	You are not in a guild.
+354	%u members, %u online
+355	Kingdom: %s   Fame: %u
+356	Ally: %s
+357	War: %s
+358	None
+359	Rank
+360	Last login
+361	Member
+362	Promote
+363	Demote
+364	End alliance
+365	Cancel war
+366	%u min ago
+367	%u h ago
+368	%u d ago
+369	No record
+370	Remove %s from the guild?
+371	Leave the guild %s?
+372	End the alliance with %s?
+373	Cancel the war against %s?
+374	Your guild rank does not allow this.
+375	The guild changed. Select the member again.
+376	Neutral
+377	The server did not answer. Refresh the list.
+378	Character

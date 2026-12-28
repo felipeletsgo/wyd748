@@ -107,5 +107,12 @@ int RunFieldChatControlTests(int& checks)
         general.m_bSelected == 1 && party.m_bSelected == 1 && whisper.m_bSelected == 1 &&
         guild.m_bSelected == 1 && trace == std::vector<int>{1},
         "general filter touches only its borrowed primary control");
+
+    IdleRow idle;
+    const int rows[2]{};
+    check(!idle.Due(&rows[0], 500) && !idle.Due(&rows[0], 10500) && idle.Due(&rows[0], 10501),
+        "the chat needs an empty row after ten idle seconds");
+    check(!idle.Due(&rows[1], 20000) && !idle.Due(&rows[1], 30000) && idle.Due(&rows[1], 30001),
+        "a new chat row restarts the wait");
     return failures;
 }

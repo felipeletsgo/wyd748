@@ -539,14 +539,16 @@ void TMFieldScene::UpdateBerialAura(unsigned int now)
 
 void TMFieldScene::UpdateWeatherEffects()
 {
+	const int skyHour = weather_presentation::SkyHour(g_pTimerManager->GetServerTime(),
+		m_pGround ? m_pGround->m_bDungeon : 0);
 	const int weather = m_pMyHuman ? weather_presentation::Resolve(m_berielAura.server,
 		static_cast<int>(m_pMyHuman->m_vecPosition.x) >> 7,
 		static_cast<int>(m_pMyHuman->m_vecPosition.y) >> 7,
-		m_pGround ? m_pGround->m_bDungeon : 0, m_berielAura.Active()) : kWeatherClear;
+		m_pGround ? m_pGround->m_bDungeon : 0, m_berielAura.Active(), skyHour) : kWeatherClear;
 	weather_presentation::Apply(weather, m_pRain, m_pSnow, m_pSnow2);
 	if (m_pSky)
 	{
-		const int transition = weather_presentation::SkyTransition(weather, m_pSky->m_nState);
+		const int transition = weather_presentation::SkyTransition(weather, m_pSky->m_nState, skyHour);
 		if (transition >= 0)
 			m_pSky->SetWeatherState(transition);
 	}

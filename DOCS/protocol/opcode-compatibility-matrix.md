@@ -6,7 +6,7 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | Gap | Meaning | Rows |
 | --- | --- | --- |
 | A | sent by a client, no server handler | 2 |
-| B | unknown to the native client | 47 |
+| B | unknown to the native client | 49 |
 | C | native, missing in TMProject | 11 |
 | D | native and adapted client receive sizes differ | 6 |
 | E | server emits, TMProject does not handle | 0 |
@@ -252,6 +252,8 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x7F48 | OpSealSelectionV1 | - | 0/0 | yes | yes | 36/28 | yes (28) | yes | B |
 | 0x7F49 | OpSealExtractV1 | - | 0/0 | - | yes | -/60 | yes (60) | - | B |
 | 0x7F4A | OpFormBarV1 | - | 0/0 | yes | yes | 36/36 | yes (36) | yes | B |
+| 0x7F4B | OpGuildBoardRequest | - | 0/0 | - | yes | -/44 | yes (44) | - | B |
+| 0x7F4C | OpGuildBoardState | - | 0/0 | yes | - | 368/- | - | yes | B |
 | 0x7F50 | OpSkillDecision | - | 0/0 | yes | - | 28/- | - | yes | B |
 | 0x7F51 | OpCelestialQuote | - | 0/0 | yes | - | 48/- | - | yes | B |
 | 0x7F52 | OpCelestialDecision | - | 0/0 | - | yes | -/36 | yes (36) | - | B |

@@ -21,6 +21,13 @@ bool PollCameraMouse(Device* device, DIMOUSESTATE2& state)
     return true;
 }
 
+// AltGr reports Ctrl and Alt together and types a character, such as `/` on a
+// compact ABNT2 keyboard. Ctrl without Alt gives a control code or a shortcut.
+constexpr bool AcceptsTypedCharacter(bool ctrl, bool alt, unsigned int character)
+{
+    return character != 0 && (!ctrl || (alt && character >= 0x20));
+}
+
 inline float CameraZoomDistance(float distance, float nearLimit, float farLimit,
     int cameraView, int wheel, int viewChange)
 {

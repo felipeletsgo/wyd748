@@ -88,8 +88,12 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 
 		m_dwActualClearColor = m_dwClearColor;
 		const float sightLength = g_pApp->m_pObjectManager->m_pCamera->m_fSightLength;
-		const float fogStart = m_fFogStart + sightLength - 8.0f;
-		const float fogEnd = m_fFogEnd + sightLength - 15.0f;
+		// The native client (0x42E4FC) sends the sky range unchanged. The login scene
+		// keeps that range. The field keeps its extended view.
+		const bool nativeRange = g_pCurrentScene &&
+			g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_SELECT_SERVER;
+		const float fogStart = nativeRange ? m_fFogStart : m_fFogStart + sightLength - 8.0f;
+		const float fogEnd = nativeRange ? m_fFogEnd : m_fFogEnd + sightLength - 15.0f;
 
 		m_sceneFog = {m_dwClearColor, fogStart, fogEnd};
 		SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, 1);

@@ -13,12 +13,9 @@ AAFFAA Use the number row, not F1-F10.
 FFFFAA Z
 AAFFAA Switch between the two skill shortcut bars.
 FFFFAA Q / W / E
-AAFFAA Use a health / mana / Kapa potion.
+AAFFAA Use a health potion / mana potion / courage tonic.
 FFFFAA V / F11
 AAFFAA Feed your mount / use a Recall Scroll.
-FFFFAA F
-AAFFAA Use a compatible medal consumable.
-AAFFAA Requires the matching equipped medal.
 FFFFAA T / -
 AAFFAA Toggle Auto Attack / adjust skill combo usage.
 FFFFAA ]
@@ -36,8 +33,8 @@ FFFFAA C / I or G / S
 AAFFAA Open Character / Inventory / Skills.
 FFFFAA P / M / X / H
 AAFFAA Open Party / Minimap / Quests / Help.
-FFFFAA A (mode 0) / D
-AAFFAA Toggle C.C. / Open the drop list.
+FFFFAA F / D
+AAFFAA Open the guild board / the drop list.
 FFFFAA N / Tab
 AAFFAA Toggle character names / change the camera.
 FFFFAA Enter / +

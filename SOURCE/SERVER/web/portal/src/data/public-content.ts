@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.215',
-  feedVersion: 48215,
-  publishedAt: '2026-12-27' as string | null,
+  clientVersion: '7.48.216',
+  feedVersion: 48216,
+  publishedAt: '2026-12-28' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48215.zip' },
+  patch: { url: '/patch/patch-48216.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,29 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-28', category: 'Client and server', title: 'Client 7.48.216 — guild board, sky and visual corrections', entries: [
+    'The new guild board opens with the F key, beside the party tab. Leaders manage the members, and each member sees who is online and the last visit.',
+    'Item icons now stay in their cells at wide resolutions.',
+    'The sky has a new blue day, a sunset and a night with a moon and more stars.',
+    'The fog and the horizon now match the sky, and more of the scenery appears in the distance.',
+    'The login screen changes between three scenes, and the character size follows the original client.',
+    'Refined armor, the camera angle, the chat, the speech balloon and the notices are closer to the original client.',
+    'The Help pages have content in English and Portuguese. The E key uses a courage tonic, and the A key no longer changes the C.C mode.',
+    'Monsters that you can see no longer stand still until you come closer.',
+    'Fast actions no longer wait for the answer to the previous one.',
+    'The spells of the TransKnight deal less damage to other players.',
+  ], titlePT: 'Cliente 7.48.216 — quadro da guild, céu e correções visuais', entriesPT: [
+    'O novo quadro da guild abre com a tecla F, ao lado da aba de grupo. Os líderes gerenciam os membros, e cada membro vê quem está online e a última visita.',
+    'Os ícones dos itens agora ficam dentro dos espaços em resoluções largas.',
+    'O céu tem um novo azul de dia, pôr do sol e noite com lua e mais estrelas.',
+    'A neblina e o horizonte agora combinam com o céu, e mais cenário aparece ao longe.',
+    'A tela de login alterna entre três cenas, e o tamanho dos personagens segue o cliente original.',
+    'As armaduras refinadas, o ângulo da câmera, o chat, o balão de fala e os avisos estão mais próximos do cliente original.',
+    'As páginas da Ajuda têm conteúdo em português e inglês. A tecla E usa o tônico de coragem, e a tecla A não muda mais o modo C.C.',
+    'Os monstros que você já vê não ficam mais parados até você chegar perto.',
+    'Ações rápidas não esperam mais a resposta da ação anterior.',
+    'As magias do TransKnight causam menos dano em outros jogadores.',
+  ] },
   { date: '2026-12-27', category: 'Client and server', title: 'Client 7.48.215 — PvP balance, honor shop and buffs', entries: [
     'Fights between players last longer. The damage uses a new calculation, and each class has its own balance.',
     'Between players, Mana Control moves 80% of the damage to MP. A Foema now gets 1 maximum MP for each INT point.',

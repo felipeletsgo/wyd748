@@ -3,6 +3,8 @@
 #include "../internal/ui/RenderControlList.h"
 #include "../internal/ui/TooltipPolicy.h"
 #include "../internal/ui/EditableTextBounds.h"
+#include "../internal/ui/InventoryProjection.h"
+#include "../internal/core/ClientSettings.h"
 
 #include <cmath>
 #include <cstdio>
@@ -300,6 +302,32 @@ int RunUiGridSafetyTests(int& checks)
             "C-39 short names are copied exactly");
         check(editable_text_bounds::CopyPrefix(name, nullptr, 5) == 0 && name[0] == '\0',
             "C-39 a null source gives an empty string");
+    }
+
+    {
+        // Item meshes follow their cells at every selectable resolution. The
+        // expected point uses the UI camera: 0.1 radian field, 50 units away.
+        constexpr struct { float width, height; } resolutions[] = {
+            {640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1280, 800}, {1280, 960},
+            {1280, 1024}, {1440, 900}, {1600, 900}, {1600, 1024}, {1600, 1080}, {1920, 1080}, {2560, 1080}};
+        bool centered = true, sized = true;
+        for (const auto [width, height] : resolutions) {
+            const float viewWidth = inventory_projection::ViewWidth(width, height);
+            const float visibleWidth = 100.0f * std::tan(0.05f) * width / height;
+            for (float x = 0; x <= width; x += width / 16) {
+                const float item = x / (width / viewWidth) - viewWidth / 2;
+                centered &= std::fabs((item / visibleWidth + 0.5f) * width - x) <= 1.5f;
+            }
+            const float heightRatio = height / 600;
+            const float uiScale = ResolveUIScale(0, static_cast<unsigned>(width), static_cast<unsigned>(height));
+            const float pixels = 600 * heightRatio
+                * inventory_projection::MeshScale(uiScale, heightRatio) / uiScale;
+            sized &= pixels >= 599 && pixels <= 601;
+        }
+        check(centered, "3D item icons stay on their cells at every aspect ratio");
+        check(sized, "3D item icons keep the size of the scaled layout");
+        check(inventory_projection::ViewWidth(1024, 768) == 6.68f && inventory_projection::ViewWidth(1280, 1024) == 6.26f,
+            "4:3 and 5:4 keep the native item camera width");
     }
 
     return failures;

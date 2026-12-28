@@ -10,14 +10,16 @@ import (
 )
 
 // TMSrv uses GetEnemyFromView while a mob is in MOB_PEACE. Normal acquisition
-// uses a 9x9 window (Chebyshev radius 4); activation at radius 20 only wakes
+// uses a 9x9 window (Chebyshev radius 4); mobActivationRange only wakes
 // the AI and grants neither aggro nor additional attack range.
 const (
-	mobAggroRange          = 4
-	mobAttackRange         = 1
-	mobRetentionRange      = 7
-	mobLeashRange          = 16
-	mobActivationRange     = 20
+	mobAggroRange     = 4
+	mobAttackRange    = 1
+	mobRetentionRange = 7
+	mobLeashRange     = 16
+	// Mobs wake before they enter the view window of a walking player (BUG-126).
+	mobActivationMargin    = 4
+	mobActivationRange     = max(viewHalfX, viewHalfY) + mobActivationMargin
 	mobInstanceCombatRange = 16
 	mobAttackInterval      = 1500 * time.Millisecond
 )

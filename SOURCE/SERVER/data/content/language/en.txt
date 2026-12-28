@@ -214,6 +214,8 @@ _WG_S_Was_Expelled_From_Guild	%s was expelled from the guild.
 _WG_Were_Expelled_From_Guild	You were expelled from the guild.
 _WG_S_Now_Sub_Leader	%s is now a sub-leader.
 _WG_Were_Promoted_Sub_Leader	You were promoted to sub-leader.
+_WG_S_No_Longer_Sub_Leader	%s is no longer a sub-leader.
+_WG_Save_Failed_Sub_Leader_Not_Changed	Save failed. The sub-leader was not changed.
 
 # critical_persistence_instance_accounts.go
 _WG_Instance_Change_Could_Not_Saved_Items	The instance change could not be saved. Your items were not changed.
