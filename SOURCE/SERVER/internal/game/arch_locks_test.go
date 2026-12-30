@@ -65,11 +65,12 @@ func TestDestraveSobreviveAoRebaixamentoDoCristal(t *testing.T) {
 	w, p, s := archComExp(2_600_000_000, 0)
 	p.Char.ArchLevel355, p.Char.ArchLevel370 = true, true
 
+	before := p.Char.Score.Level
 	usarCristal(w, p, s, firstArchCrystal)
 
 	// O desconto rebaixou o nivel...
-	if p.Char.Score.Level >= 2_600_000_000 {
-		t.Fatal("cenario invalido")
+	if p.Char.Score.Level >= before {
+		t.Fatalf("cenario invalido: nivel %d", p.Char.Score.Level)
 	}
 	// ...mas o destrave persiste na conta.
 	if !p.Account.Chars[0].ArchLevel355 || !p.Account.Chars[0].ArchLevel370 {
@@ -109,15 +110,4 @@ func TestLindyDestraveSoNasTravas(t *testing.T) {
 				c.nome, ok, qual, c.quer, c.querQual)
 		}
 	}
-}
-
-// A cobrança de um ponto de Fame ocorre somente no 370, dentro do handler da
-// Lindy. O destrave 355 não possui custo de Fame.
-func TestLindyDestraveDe370ConsomeFame(t *testing.T) {
-	ch := archNoNivel(archLockLevel370, true, false)
-	trava, ok := lindyLevelUnlock(ch)
-	if !ok || trava != archLockLevel370 {
-		t.Fatal("nao reconheceu a trava de 370")
-	}
-	// O consumo em si acontece no handler.
 }

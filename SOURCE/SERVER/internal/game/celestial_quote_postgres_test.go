@@ -54,7 +54,7 @@ func TestStoneConsentPersistsCharacterAndFamePostgres(t *testing.T) {
 			}
 			claimCriticalTestPlayers(t, w, p)
 			uid := p.Char.UID
-			if err := pg.SaveCharState(uid, buildCharState(p, w.now())); err != nil {
+			if err := pg.SavePlayerState(nil, p.Account, uid, buildCharState(p, w.now())); err != nil {
 				t.Fatal(err)
 			}
 			if tc.rejection {

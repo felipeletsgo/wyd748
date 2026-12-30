@@ -53,6 +53,7 @@ func TestEnterWorldRestoresExpiredItemsWhenPersistenceFails(t *testing.T) {
 	w.store = st
 
 	w.onEnterWorld(session, enterWorldPacket(0))
+	settleWrites(w)
 
 	if p.InWorld || p.Char != nil || p.CharSlot != -1 || p.Account.Chars[0].Inv[3] != expired ||
 		st.saves != 1 || session.QueuedPacketsForTest() == 0 {
@@ -79,6 +80,7 @@ func TestEnterWorldLegacyCapeEmblemPersistsBeforeEntry(t *testing.T) {
 			w.store = st
 
 			w.onEnterWorld(session, enterWorldPacket(0))
+			settleWrites(w)
 
 			if tc.failure != nil {
 				if p.InWorld || p.Char != nil || p.CharSlot != -1 ||

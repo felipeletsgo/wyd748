@@ -17,11 +17,13 @@ import (
 func executeQuiz(w *World, c control.QuizCommand, allowed bool) control.QuizResult {
 	r := &quizRequest{ctx: context.Background(), actor: "operator", command: &c, authorize: func() bool { return allowed }, reply: make(chan control.QuizResult, 1)}
 	w.handleQuiz(r)
+	settleWrites(w)
 	return <-r.reply
 }
 func startTestQuiz(t *testing.T, w *World) control.QuizCommand {
 	t.Helper()
 	c := control.QuizCommand{Version: 1, OperationID: "quiz-operation-0001", Epoch: w.quizSnapshot().Epoch, Action: "start", Reason: "test quiz", ItemID: 500, RewardQuantity: 2, DurationSeconds: 120}
+	settleWrites(w)
 	if r := executeQuiz(w, c, true); r.Code != "ok" {
 		t.Fatalf("start: %+v", r)
 	}
@@ -45,8 +47,9 @@ func TestQuizRewardExactlyOnceAndBeforePublish(t *testing.T) {
 	before := p.Session.QueuedPacketsForTest()
 	b := quizResponse(p, q)
 	w.handle(command{s: p.Session, pkt: b})
+	settleWrites(w)
 	w.handle(command{s: p.Session, pkt: b})
-	if st.saves != 1 || st.queuedAtSave != before+1 || w.quiz.status.Rewarded != 1 || w.quiz.status.Correct != 1 {
+	if st.saves != 1 || st.queuedAtSave != before || w.quiz.status.Rewarded != 1 || w.quiz.status.Correct != 1 {
 		t.Fatal("duplicate or publication before commit", st.saves, st.queuedAtSave, w.quiz.status)
 	}
 	if p.Char.Inv[0].Index != 500 || p.Char.Inv[1].Index != 500 || p.Char.Inv[2].Index != 0 || p.Char.Inv[0].UID == "" || p.Char.Inv[0].UID == p.Char.Inv[1].UID {
@@ -102,12 +105,15 @@ func TestQuizRejectsForgedLateAndRepeatedAnswers(t *testing.T) {
 				p.Char = q.character
 				p.ID = binary.LittleEndian.Uint16(b[6:8])
 				p.InWorld = true
+				claimPlayers(w)
 			case "account":
 				p.Account.Name = "other"
+				claimPlayers(w)
 			case "not-in-world":
 				p.InWorld = false
 			}
 			w.onQuizAnswer(p.Session, b)
+			settleWrites(w)
 			if st.saves != 0 || p.Char.Inv[0].Index != 0 {
 				t.Fatal("forged answer rewarded")
 			}
@@ -125,6 +131,7 @@ func TestQuizRoundScheduleAndTokenIsolation(t *testing.T) {
 	}
 	late, _ := networkedTestPlayer(2, "Late", 2100, 2100)
 	w.players[late.Session] = late
+	claimPlayers(w)
 	clock.Advance(10 * time.Second)
 	w.tickQuiz(clock.Now())
 	if len(w.quiz.participants) != 0 || w.quiz.status.RoundClosesAt != nil {
@@ -152,12 +159,46 @@ func TestQuizRoundScheduleAndTokenIsolation(t *testing.T) {
 		t.Fatal("duration")
 	}
 }
+
+// Two channels run the same quiz. A late tick on one of them must not move its
+// rounds, or a player could change channel and answer two times in one minute.
+func TestQuizRoundsKeepTheirPhase(t *testing.T) {
+	w, _, _, _ := killRewardTestWorld(t, nil)
+	clock := newFakeClock(time.Now())
+	w.clock = clock
+	startTestQuiz(t, w)
+	end := clock.Now().Add(time.Hour)
+	w.quiz.status.EndsAt = &end
+	start := *w.quiz.status.StartedAt
+	for round, step := range []struct {
+		at     time.Duration
+		opened bool
+	}{
+		{60*time.Second + 400*time.Millisecond, true},
+		{120*time.Second + 400*time.Millisecond, true},
+		{195 * time.Second, false}, // a pending reward held the round
+		{239 * time.Second, false},
+		{240 * time.Second, true},
+		{425 * time.Second, false}, // more than one missed round
+		{480 * time.Second, true},
+	} {
+		before := w.quiz.status.Rounds
+		w.tickQuiz(start.Add(step.at))
+		if opened := w.quiz.status.Rounds != before; opened != step.opened {
+			t.Fatalf("step %d: opened=%v", round, opened)
+		}
+		if phase := w.quiz.status.NextRoundAt.Sub(start) % time.Minute; phase != 0 {
+			t.Fatalf("step %d: the schedule moved %v", round, phase)
+		}
+	}
+}
+
 func TestQuizRewardRollback(t *testing.T) {
 	for _, failDB := range []bool{false, true} {
 		t.Run(fmt.Sprint(failDB), func(t *testing.T) {
 			var err error
 			if failDB {
-				err = errors.New("ambiguous commit")
+				err = errors.New("write rejected")
 			}
 			w, p, _, st := killRewardTestWorld(t, err)
 			startTestQuiz(t, w)
@@ -169,12 +210,14 @@ func TestQuizRewardRollback(t *testing.T) {
 			before := cloneCharacterState(p.Char)
 			b := quizResponse(p, w.quiz.participants[p.Session])
 			w.onQuizAnswer(p.Session, b)
+			settleWrites(w)
 			w.onQuizAnswer(p.Session, b)
+			settleWrites(w)
 			if p.Char.Inv != before.Inv || w.quiz.status.Rewarded != 0 || w.quiz.status.DeliveryFailures != 1 {
 				t.Fatal("partial/duplicate reward")
 			}
-			if failDB && (st.saves != 1 || !p.PersistencePoisoned || !p.Session.IsClosed()) {
-				t.Fatal("ambiguous commit not isolated")
+			if failDB && (st.saves != 1 || p.PersistencePoisoned || p.Session.IsClosed()) {
+				t.Fatal("a certified rejection isolated the account")
 			}
 			if !failDB && st.saves != 0 {
 				t.Fatal("full inventory saved")
@@ -183,7 +226,7 @@ func TestQuizRewardRollback(t *testing.T) {
 	}
 }
 func TestQuizMathAndChoices(t *testing.T) {
-	w := &World{rng: rand.New(rand.NewSource(7))}
+	w := inlineWorld(&World{rng: rand.New(rand.NewSource(7))})
 	both := map[string]bool{}
 	for i := 0; i < 10000; i++ {
 		q, a := w.quizQuestion()
@@ -226,7 +269,10 @@ func TestQuizQueueCancellationAndMaintenance(t *testing.T) {
 	c := control.QuizCommand{Version: 1, OperationID: "quiz-queued-00001", Epoch: w.quizSnapshot().Epoch, Action: "start", Reason: "test queue", ItemID: 500, RewardQuantity: 1, DurationSeconds: 60}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { _, err := w.QuizCommand(ctx, "operator", c, func() bool { return true }); done <- err }()
+	go func() {
+		_, err := w.QuizCommand(ctx, "operator", c, func() bool { return true })
+		done <- err
+	}()
 	queued := <-w.commands
 	if _, err := w.QuizStatus(context.Background()); !errors.Is(err, control.ErrBusy) {
 		t.Fatal("unbounded admission", err)

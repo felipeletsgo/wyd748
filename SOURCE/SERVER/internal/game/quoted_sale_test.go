@@ -101,7 +101,7 @@ func TestQuotedSaleWaitsForDurableAcknowledgement(t *testing.T) {
 	for _, rejected := range []bool{false, true} {
 		t.Run(map[bool]string{false: "commit", true: "rejection"}[rejected], func(t *testing.T) {
 			w, p, fallback, shop, backend, queue, release := criticalShopFixture(t, "sale")
-			queue.store = &criticalBatchTestStore{backend}
+			queue.store = certified(&criticalBatchTestStore{backend})
 			peer := criticalTinyTradePeer(t, w, p)
 			trade, peerTrade := p.Trade, peer.Trade
 			offer, peerOffer := *trade, *peerTrade
@@ -151,10 +151,19 @@ func TestQuotedSaleWaitsForDurableAcknowledgement(t *testing.T) {
 	}
 }
 
+// quotedSaleStore counts one transaction for the seller and the trade partner.
+type quotedSaleStore struct{ *craftStore }
+
+func (s *quotedSaleStore) SaveAccounts(accounts ...*model.Account) error {
+	return s.SaveAccount(accounts[0])
+}
+
 func TestQuotedSaleCommitRejectionRollbackAndReplay(t *testing.T) {
 	for _, name := range []string{"commit", "stale_merchant", "price_changed", "item_changed", "effects_changed", "save_failed"} {
 		t.Run(name, func(t *testing.T) {
 			w, p, st := saleIngressWorld(t)
+			batch := &quotedSaleStore{craftStore: st}
+			w.store = batch
 			item := model.Item{Index: 419, Eff: [6]byte{61, 1}}
 			p.Char.Inv[5] = item
 			peer := criticalTinyTradePeer(t, w, p)
@@ -175,6 +184,7 @@ func TestQuotedSaleCommitRejectionRollbackAndReplay(t *testing.T) {
 				st.err = errors.New("save failed")
 			}
 			w.handle(command{s: p.Session, pkt: packet})
+			settleWrites(w)
 			if name == "commit" {
 				if p.Trade != nil || peer.Trade != nil || p.Char.Inv[5].Index != 0 || p.Char.Gold != 5250 || st.saves != 1 {
 					t.Fatal("quoted sale did not commit its exact displayed price")

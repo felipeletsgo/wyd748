@@ -9,7 +9,7 @@ import (
 )
 
 func newZoneTestWorld() *World {
-	w := &World{
+	w := inlineWorld(&World{
 		npcRoles:       testNPCRoles(),
 		store:          &craftStore{},
 		players:        make(map[*net.Session]*Player),
@@ -24,7 +24,7 @@ func newZoneTestWorld() *World {
 		sephiraObjects: make(map[uint16]*Mob),
 		groundItems:    make(map[uint16]*GroundItem),
 		ghostShops:     make(map[uint16]*GhostShop),
-	}
+	})
 	w.questZones = []model.QuestZone{{Name: "Gravedigger", X1: 2379, Y1: 2076, X2: 2426, Y2: 2133}}
 	return w
 }
@@ -38,8 +38,10 @@ func addZonePlayer(w *World, id uint16, x, y uint16, hp uint32) *Player {
 	p := &Player{ID: id, Session: session, Account: acc, Char: &acc.Chars[0],
 		InWorld: true, X: x, Y: y, Visible: map[uint16]struct{}{}}
 	w.players[session] = p
+	claimPlayers(w)
 	w.playersByID[id] = p
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	return p
 }
 
@@ -53,13 +55,17 @@ func nearRecall(p *Player) bool {
 
 func TestQuestZoneResetRecallsInsideRevivesDeadLeavesOutside(t *testing.T) {
 	w := newZoneTestWorld()
-	alive := addZonePlayer(w, 1, 2400, 2100, 500) // Inside, alive.
-	dead := addZonePlayer(w, 2, 2385, 2080, 0)    // Inside, dead.
-	outside := addZonePlayer(w, 3, 100, 100, 500) // Outside.
+	alive := addZonePlayer(w, 1, 2400, 2100, 500)
+	settleWrites(w) // Inside, alive.
+	dead := addZonePlayer(w, 2, 2385, 2080, 0)
+	settleWrites(w) // Inside, dead.
+	outside := addZonePlayer(w, 3, 100, 100, 500)
+	settleWrites(w) // Outside.
 	beginner := addZonePlayer(w, 4, 2390, 2080, 0)
 	dead.Char.Score.Level = mortalBeginnerLevelLimit - 1
 
 	w.tickQuestZoneReset(time.Now())
+	settleWrites(w)
 
 	if !nearRecall(alive) {
 		t.Errorf("living player inside zone was not recalled: (%d,%d)", alive.X, alive.Y)

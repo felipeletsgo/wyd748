@@ -35,13 +35,7 @@ class ReleaseInventory(unittest.TestCase):
         def entry(path):
             data = path.read_bytes()
             return dict(path=path.relative_to(self.stage).as_posix(), size=len(data), sha256=sha(data))
-        test_binary = self.stage / "playerportal.test"
-        if mode == "full":
-            test_binary.write_bytes(b"db tests")
-        else:
-            test_binary.unlink(missing_ok=True)
         record = dict(version=3, mode="committed-source", gameOnly=mode == "game-only",
-                      databaseTest=entry(test_binary) if mode == "full" else None,
                       configuration=[entry(self.verifier), entry(self.server)], archive=entry(self.archive))
         self.manifest.write_bytes(json.dumps(record).encode())
         self.approval = sha(self.manifest.read_bytes())
@@ -71,37 +65,10 @@ class ReleaseInventory(unittest.TestCase):
             self.manifest.write_bytes(self.manifest.read_bytes() + b" ")
             self.check(mode, "approved")
 
-    def test_archive_and_entrypoints(self):
+    def test_changed_archive_is_refused(self):
         self.build("full")
         self.archive.write_bytes(b"changed")
         self.check("full", "release.tar.gz")
-        for name, boundary in (("first-install.sh", "apt-get update"), ("update-release.sh", "exec 8>>")):
-            script = (VPS / name).read_text()
-            self.assertLess(script.index('python3 -I -B "$stage/config/verify-release.py"'), script.index(boundary))
-
-    def test_full_release_verifies_database_test_executable(self):
-        self.build("full")
-        self.check("full")
-        test_binary = self.stage / "playerportal.test"
-        test_binary.write_bytes(b"replaced")
-        self.check("full", "playerportal.test")
-        test_binary.unlink()
-        self.check("full", "playerportal.test")
-        record = json.loads(self.manifest.read_bytes())
-        del record["databaseTest"]
-        self.manifest.write_bytes(json.dumps(record).encode())
-        self.approval = sha(self.manifest.read_bytes())
-        self.check("full", "playerportal.test")
-
-    def test_database_rehearsal_requires_full_manifest(self):
-        script = (VPS / "test-database.sh").read_text()
-        verify = script.index('python3 -I -B "$stage/config/verify-release.py" "$stage" full')
-        for operation in ('chmod 700', 'install -d', 'source /etc/', 'createdb'):
-            self.assertLess(verify, script.index(operation))
-        self.build("game-only")
-        self.check("game-only")
-        (self.stage / "playerportal.test").write_bytes(b"db tests")
-        self.check("game-only", "playerportal.test")
 
 
 class FeedInventory(unittest.TestCase):

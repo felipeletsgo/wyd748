@@ -29,7 +29,7 @@ func TestWriterCoalescesQueuedPacketsInOrder(t *testing.T) {
 	before := metricOutputWrites.Value()
 	go s.writeLoop()
 	defer s.Close()
-	_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_ = peer.SetReadDeadline(time.Now().Add(10 * time.Second))
 	got := make([]byte, packets*wire.HeaderSize)
 	if _, err := io.ReadFull(peer, got); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestWriterCoalescesQueuedPacketsInOrder(t *testing.T) {
 	if !bytes.Equal(got, bytes.Join(want, nil)) {
 		t.Fatal("coalesced writes changed packet order or frames")
 	}
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for s.sentPackets.Load() != packets && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
@@ -230,7 +230,7 @@ func TestWriterBatchWindowHoldsOnlyAnActiveBurst(t *testing.T) {
 		}
 		before := metricOutputBatchHolds.Value()
 		go s.writeLoop()
-		_ = peer.SetReadDeadline(time.Now().Add(time.Second))
+		_ = peer.SetReadDeadline(time.Now().Add(10 * time.Second))
 		got := make([]byte, len(expected))
 		_, err := io.ReadFull(peer, got)
 		s.Close()

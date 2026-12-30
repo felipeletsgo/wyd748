@@ -13,6 +13,7 @@ func TestL5ReactionPoison(t *testing.T) {
 	w, m, _, _ := newBossTestWorld(t, testBossProfile(t), 1000)
 	p := addZonePlayer(w, 1, 2099, 2100, 1000)
 	p.Char.UID = "poison-owner"
+	claimPlayers(w)
 	w.indexPlayerCharacter(p)
 	p.show(m.ID)
 	w.rng = fixedRNG{value: 0}
@@ -100,7 +101,6 @@ func TestMixedSkillPublishesBossReactionBeforeKillSettlement(t *testing.T) {
 			queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 2)
 			t.Cleanup(release)
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
-			w.criticalAccountContainment = true
 			claimCriticalTestPlayers(t, w, caster)
 			beforeHP, beforeGold := playerCurHP(caster.Char), caster.Char.Gold
 			w.onSkillAttack(caster, skillCastRequest{Skill: 24, TargetID: bossMob.ID, SecondaryTargetID: victim.ID})

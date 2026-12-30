@@ -1,7 +1,7 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el } from './panel';
 type Page = components['schemas']['LogPage'];
 type Backups = components['schemas']['BackupStatus'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 export const levels = ['emerg', 'alert', 'crit', 'error', 'warning', 'notice', 'info', 'debug'];
 
@@ -14,8 +14,7 @@ export function logQuery(source: string, since: Date, until: Date, priority: str
   return params;
 }
 
-export function setupServerLogs(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+export function setupServerLogs(api: API, explain: Explain) {
   let session = 0;
   let logRequest = 0;
   let backupRequest = 0;
@@ -52,7 +51,7 @@ export function setupServerLogs(api: API, explain: (error: unknown) => string) {
       const row = document.createElement('tr');
       const at = new Date(entry.time);
       const time = document.createElement('td'); time.textContent = at.toISOString().replace('T', ' ').slice(0, 19);
-      const local = document.createElement('small'); local.textContent = at.toLocaleString('en-US'); time.append(local);
+      const local = document.createElement('small'); local.textContent = at.toLocaleString('pt-BR'); time.append(local);
       const level = document.createElement('td'); level.textContent = levels[entry.priority] ?? String(entry.priority);
       if (entry.priority <= 3) level.className = 'log-error'; else if (entry.priority === 4) level.className = 'log-warning';
       const message = document.createElement('td'); message.className = 'log-message'; message.textContent = entry.message;
@@ -67,13 +66,13 @@ export function setupServerLogs(api: API, explain: (error: unknown) => string) {
       entryCount = page.entries.length;
     }
     next = page.nextCursor ?? '';
-    setEmpty(!next && entryCount === 0 ? 'No entries in this window.' : '');
+    setEmpty(!next && entryCount === 0 ? 'Nenhum registro neste período.' : '');
     const suffix = !next
-      ? ' · start of the window reached'
+      ? ' · início do período alcançado'
       : entryCount === 0
-        ? (page.truncated ? ' · page ended early by the scan limit with no matches yet; use Older to continue' : ' · no matches yet; use Older to continue')
-        : (page.truncated ? ' · page ended early by the scan limit; use Older to continue' : '');
-    el('logs-status').textContent = `${entryCount} line(s) shown${suffix}.`;
+        ? (page.truncated ? ' · a busca parou no limite sem achar nada; use Mais antigos para continuar' : ' · nada encontrado ainda; use Mais antigos para continuar')
+        : (page.truncated ? ' · a busca parou no limite; use Mais antigos para continuar' : '');
+    el('logs-status').textContent = `${entryCount} linha(s) na tela${suffix}.`;
   }
 
   async function load(append: boolean) {
@@ -90,7 +89,7 @@ export function setupServerLogs(api: API, explain: (error: unknown) => string) {
       setEmpty('');
     }
     syncLogControls();
-    el('logs-status').textContent = 'Reading logs…';
+    el('logs-status').textContent = 'Lendo os registros…';
     try {
       const page = await api<Page>(`/staff/logs?${logQuery(activeScope.source, activeScope.since, activeScope.until, activeScope.priority, activeScope.query, cursor)}`);
       if (ownSession !== session || current !== logRequest) return;
@@ -119,15 +118,15 @@ export function setupServerLogs(api: API, explain: (error: unknown) => string) {
       if (ownSession !== session || current !== backupRequest) return;
       if (value.version !== 1) throw new Error('Invalid backup status');
       const backup = value.backup, restore = value.restoreTest;
-      const last = backup ? `${new Date(backup.at).toLocaleString('en-US')} · ${backup.archive}` : 'No backup receipt recorded';
+      const last = backup ? `${new Date(backup.at).toLocaleString('pt-BR')} · ${backup.archive}` : 'Nenhum backup registrado';
       const size = backup?.bytes
         ? `${(backup.bytes / 1048576).toFixed(1)} MiB · ${backup.sha256 ? `${backup.sha256.slice(0, 16)}…` : '—'}`
         : (backup?.sha256 ? `${backup.sha256.slice(0, 16)}…` : '—');
-      const restoreText = restore ? `${new Date(restore.at).toLocaleString('en-US')} · ${restore.restoredAccounts ?? 0} accounts restored` : 'No restore test recorded';
+      const restoreText = restore ? `${new Date(restore.at).toLocaleString('pt-BR')} · ${restore.restoredAccounts ?? 0} contas restauradas` : 'Nenhum teste de restauração registrado';
       setBackupReceipt(last, size, restoreText);
     } catch (error) {
       if (ownSession !== session || current !== backupRequest) return;
-      setBackupReceipt(explain(error), 'Unavailable', 'Unavailable');
+      setBackupReceipt(explain(error), 'Indisponível', 'Indisponível');
     } finally {
       if (ownSession === session && current === backupRequest) {
         backupBusy = undefined;
@@ -154,9 +153,9 @@ export function setupServerLogs(api: API, explain: (error: unknown) => string) {
       el<HTMLButtonElement>('logs-submit').disabled = false;
       el<HTMLButtonElement>('logs-older').disabled = true;
       el<HTMLButtonElement>('backup-refresh').disabled = false;
-      el('logs-status').textContent = 'Not queried. Times are shown in UTC and in your local time.';
+      el('logs-status').textContent = 'Não consultado. Os horários aparecem em UTC e no seu horário local.';
       el('logs-rows').replaceChildren();
-      setEmpty('No query has been made.');
+      setEmpty('Nenhuma consulta feita.');
       setBackupReceipt('—', '—', '—');
     },
   };

@@ -55,6 +55,7 @@ func TestHellGateInstalledTicketPublishesAttackableEntry(t *testing.T) {
 	w.clock = newFakeClock(time.Date(2026, 10, 17, 12, 0, 30, 0, time.UTC))
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	runtimeID := w.playerRuntimeInstanceID(leader.ID)
 	if runtimeID == "" {
 		t.Fatal("installed Hell Gate ticket did not attach the player")

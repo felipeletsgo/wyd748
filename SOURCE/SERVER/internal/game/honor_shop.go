@@ -11,6 +11,8 @@ import (
 	"wydgo/internal/wire"
 )
 
+var errShopInventoryFull = errors.New("shop inventory full")
+
 // Owner rule: this merchant charges the honor that ghost shops give, and no
 // gold, city tax or trade discount applies to its goods.
 type honorShopRole struct {
@@ -91,17 +93,6 @@ func (w *World) commitHonorPurchase(p *Player, item model.Item, price uint32, me
 		log.Printf("[#%d] bought item %d for %d honor -> inv[%d]", p.Session.ID, item.Index, price, dst)
 	}
 	state := buildCharState(detached, w.now())
-	if w.criticalWrites == nil {
-		if err := w.saveAccountAndCharStateForUID(proposed, ch.UID, state); err != nil {
-			return err
-		}
-		apply()
-		publish()
-		return nil
-	}
-	if !w.criticalStoreHasSidecars() {
-		return errCriticalPersistenceIdentity
-	}
 	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{
 		character: &criticalCharacterState{uid: ch.UID, state: state},
 	}, "honor merchant purchase", "Save failed. The purchase was not applied.", apply, publish, false, criticalAccountMutationHooks{})

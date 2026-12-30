@@ -13,6 +13,7 @@ func nonCriticalGroundPickupFixture(t *testing.T, item model.Item) (*World, *Pla
 	w, p, backend := handlerTestWorld(t)
 	ground := &GroundItem{ID: 10001, Item: item, X: p.X, Y: p.Y, Expire: time.Now().Add(time.Minute)}
 	w.registerGroundItem(ground)
+	settleWrites(w)
 	return w, p, ground, backend
 }
 
@@ -46,6 +47,7 @@ func TestGroundCurrencyPickupCommitsOrRollsBack(t *testing.T) {
 			backend.err = tc.saveErr
 
 			w.onGetItem(p.Session, criticalPickupRequest(ground.ID, 0))
+			settleWrites(w)
 
 			if p.Char.Inv != beforeInv {
 				t.Fatal("currency pickup changed the full inventory")

@@ -116,32 +116,19 @@ func ProvisionBotsFromSource(target, source AccountStore, cfg ProvisionConfig) (
 	// Um banco descartavel novo nao contem nem o personagem de observacao. A
 	// copia preserva a identidade da conta modelo neste banco isolado; os bots
 	// abaixo recebem identidades novas por snapshot/persistencia.
-	if existing, loadErr := target.LoadAccount(cfg.SourceAccount); loadErr != nil {
-		if !errors.Is(loadErr, os.ErrNotExist) {
-			return result, fmt.Errorf("verificar conta fonte no destino: %w", loadErr)
+	existing, loadErr := target.LoadAccount(cfg.SourceAccount)
+	if loadErr != nil && !errors.Is(loadErr, os.ErrNotExist) {
+		return result, fmt.Errorf("verificar conta fonte no destino: %w", loadErr)
+	}
+	if loadErr != nil || existing == nil {
+		copyOfSource, err := copyAccount(sourceAccount)
+		if err != nil {
+			return result, fmt.Errorf("copiar conta fonte: %w", err)
 		}
-		copyOfSource, copyErr := copyAccount(sourceAccount)
-		if copyErr != nil {
-			return result, fmt.Errorf("copiar conta fonte: %w", copyErr)
-		}
-		if createErr := target.CreateAccount(copyOfSource); createErr != nil {
-			if !isAlreadyExists(createErr) {
-				return result, fmt.Errorf("materializar conta fonte no destino: %w", createErr)
-			}
-		} else {
+		if err := target.CreateAccount(copyOfSource); err == nil {
 			result.SourceCreated = true
-		}
-	} else if existing == nil {
-		copyOfSource, copyErr := copyAccount(sourceAccount)
-		if copyErr != nil {
-			return result, fmt.Errorf("copiar conta fonte: %w", copyErr)
-		}
-		if createErr := target.CreateAccount(copyOfSource); createErr != nil {
-			if !isAlreadyExists(createErr) {
-				return result, fmt.Errorf("materializar conta fonte no destino: %w", createErr)
-			}
-		} else {
-			result.SourceCreated = true
+		} else if !isAlreadyExists(err) {
+			return result, fmt.Errorf("materializar conta fonte no destino: %w", err)
 		}
 	}
 	origin, err := selectCharacter(sourceAccount, cfg.SourceCharacter, cfg.SourceSlot)

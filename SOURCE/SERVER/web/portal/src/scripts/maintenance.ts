@@ -1,35 +1,33 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 type Status = components['schemas']['ShutdownStatus'];
 type Command = components['schemas']['ShutdownCommand'];
 type Result = components['schemas']['ShutdownResult'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 const outcomes: Record<Result['code'], string> = {
-  ok: 'The server confirmed the operation.',
-  capability_required: 'Permission revoked or admin session expired. Sign in again.',
-  server_maintenance: 'The server is already shutting down.',
-  operation_conflict: 'This operation ID was already used for a different command.',
-  operation_capacity: 'The process-local receipt limit has been reached.',
-  shutdown_unavailable: 'This server process cannot schedule a shutdown.',
-  already_scheduled: 'Maintenance is already scheduled.',
-  not_scheduled: 'No maintenance is scheduled.',
-  stale_plan: 'The maintenance plan changed. Review the current plan and confirm again.',
-  already_started: 'The shutdown has already started and can no longer be cancelled.',
+  ok: 'O servidor confirmou a operação.',
+  capability_required: 'Permissão retirada ou sessão vencida. Entre de novo.',
+  server_maintenance: 'O servidor já está desligando.',
+  operation_conflict: 'Este identificador já foi usado em outro comando.',
+  operation_capacity: 'O limite de comandos desta execução foi atingido.',
+  shutdown_unavailable: 'Este servidor não consegue agendar um desligamento.',
+  already_scheduled: 'Já existe uma manutenção agendada.',
+  not_scheduled: 'Nenhuma manutenção agendada.',
+  stale_plan: 'O agendamento mudou. Revise o plano atual e confirme novamente.',
+  already_started: 'O desligamento já começou e não pode mais ser cancelado.',
 };
 
 export function maintenanceConfirmation(action: 'schedule' | 'reschedule', mode: 'restart' | 'shutdown',
-  minutes: number, reason: string, pt: boolean): string {
+  minutes: number, reason: string): string {
   const restart = mode === 'restart';
-  const verb = action === 'schedule' ? (pt ? 'Agendar' : 'Schedule') : (pt ? 'Reagendar' : 'Reschedule');
-  const operation = restart ? (pt ? 'reinício' : 'restart') : (pt ? 'desligamento' : 'shutdown');
-  const question = pt ? verb + ' o ' + operation + ' do servidor em ' + minutes + ' min?'
-    : verb + ' a server ' + operation + ' in ' + minutes + ' min?';
-  const warning = pt ? 'O servidor vai avisar todos os jogadores online e salvar o progresso de cada um.'
-    : 'The server will warn all online players and save their progress.';
+  const verb = action === 'schedule' ? 'Agendar' : 'Reagendar';
+  const operation = restart ? 'reinício' : 'desligamento';
+  const question = verb + ' o ' + operation + ' do servidor em ' + minutes + ' min?';
+  const warning = 'O servidor vai avisar todos os jogadores online e salvar o progresso de cada um.';
   const effect = restart
-    ? (pt ? 'O gerenciador de serviços vai reiniciar o servidor.' : 'The service manager will restart the server.')
-    : (pt ? 'O servidor ficará offline até que alguém o inicie novamente.' : 'The server will stay offline until someone starts it again.');
-  return [question, warning, effect, (pt ? 'Motivo: ' : 'Reason: ') + reason].join('\n');
+    ? 'O gerenciador de serviços vai reiniciar o servidor.'
+    : 'O servidor ficará offline até que alguém o inicie novamente.';
+  return [question, warning, effect, 'Motivo: ' + reason].join('\n');
 }
 
 // Compare whole seconds and fractional digits separately. Date truncates nanoseconds.
@@ -45,12 +43,8 @@ function maintenanceSeconds(at: string, asOf: string) {
   return Math.max(0, deadline.seconds - snapshot.seconds + Number(deadline.nanos > snapshot.nanos));
 }
 
-export function setupMaintenance(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
+export function setupMaintenance(api: API, explain: Explain) {
   const path = '/staff/server/shutdown';
-  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
-  text('maintenance-reschedule', portuguese ? 'Reagendar' : 'Reschedule');
   let status: Status | undefined;
   let busy = false;
   let generation = 0;
@@ -62,7 +56,7 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
   function clearSnapshot(message: string) {
     status = undefined;
     for (const id of ['maintenance-mode', 'maintenance-at', 'maintenance-actor', 'maintenance-asof']) text(id, '—');
-    text('maintenance-state', portuguese ? 'Consulte o agendamento.' : 'Refresh the maintenance status.');
+    text('maintenance-state', 'Consulte o agendamento.');
     text('maintenance-message', message);
     el<HTMLSelectElement>('maintenance-kind').value = '';
     el<HTMLInputElement>('maintenance-minutes').value = '';
@@ -95,16 +89,14 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
     }
     status = value;
     const minutes = Math.floor(value.secondsRemaining / 60), seconds = value.secondsRemaining % 60;
-    const locked = portuguese ? 'Prazo encerrado. Alterações bloqueadas.' : 'Deadline reached. Changes locked.';
-    const countdown = portuguese
-      ? 'Agendado · ' + minutes + ' min ' + seconds + ' s restantes' + (value.loginsBlocked ? ' · acessos bloqueados' : '')
-      : 'Scheduled · ' + minutes + ' min ' + seconds + ' s remaining' + (value.loginsBlocked ? ' · logins closed' : '');
-    text('maintenance-state', !value.available ? (portuguese ? 'Indisponível neste processo' : 'Unavailable in this process')
-      : !value.scheduled ? (portuguese ? 'Sem agendamento' : 'Not scheduled') : value.secondsRemaining ? countdown : locked);
-    text('maintenance-mode', value.scheduled ? (value.mode === 'restart' ? 'Restart' : 'Shutdown') : '—');
-    text('maintenance-at', value.at ? new Date(value.at).toLocaleString('en-US') : '—');
+    const locked = 'Prazo encerrado. Alterações bloqueadas.';
+    const countdown = 'Agendado · ' + minutes + ' min ' + seconds + ' s restantes' + (value.loginsBlocked ? ' · acessos bloqueados' : '');
+    text('maintenance-state', !value.available ? 'Indisponível neste processo'
+      : !value.scheduled ? 'Sem agendamento' : value.secondsRemaining ? countdown : locked);
+    text('maintenance-mode', value.scheduled ? (value.mode === 'restart' ? 'Reinício' : 'Desligamento') : '—');
+    text('maintenance-at', value.at ? new Date(value.at).toLocaleString('pt-BR') : '—');
     text('maintenance-actor', value.scheduled ? `${value.actor} · ${value.reason}` : '—');
-    text('maintenance-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. No automatic refresh.`);
+    text('maintenance-asof', `Leitura de ${new Date(value.asOf).toLocaleString('pt-BR')}. Sem atualização automática.`);
     controls();
   }
 
@@ -125,17 +117,17 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
 
   async function submit(command: Command) {
     const current = generation;
-    busy = true; controls(); text('maintenance-message', 'Waiting for server confirmation…');
+    busy = true; controls(); text('maintenance-message', 'Aguardando a confirmação do servidor…');
     try {
       const result = await api<Result>(path, 'POST', command);
       if (current !== generation) return;
       if (result.operationId !== command.operationId || !Object.hasOwn(outcomes, result.code)) throw new Error('Invalid maintenance receipt');
       render(result.status);
-      text('maintenance-message', result.replayed ? 'Previously processed command; nothing was repeated. Review the current status.' : result.code === 'stale_plan' && portuguese ? 'O agendamento mudou. Revise o plano atual e confirme novamente.' : outcomes[result.code]);
+      text('maintenance-message', result.replayed ? 'Este comando já tinha sido processado; nada foi repetido. Confira o estado atual.' : outcomes[result.code]);
       if (result.code === 'ok') el<HTMLInputElement>('maintenance-reason').value = '';
     } catch (error) {
       if (current !== generation) return;
-      clearSnapshot(`${explain(error)} Outcome not confirmed; refresh the status before trying again.`);
+      clearSnapshot(`${explain(error)} Resultado não confirmado; atualize o estado antes de tentar de novo.`);
     } finally { if (current === generation) { busy = false; controls(); } }
   }
 
@@ -143,7 +135,7 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
     const input = el<HTMLInputElement>('maintenance-reason');
     const value = input.value.trim();
     if (!input.reportValidity() || [...value].length < 3 || /[\u0000-\u001f\u007f-\u009f]/u.test(value)) {
-      text('maintenance-message', 'Enter a valid reason with 3 to 200 characters.'); return undefined;
+      text('maintenance-message', 'Escreva um motivo válido, com 3 a 200 caracteres.'); return undefined;
     }
     return value;
   }
@@ -155,12 +147,12 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
     const mode = el<HTMLSelectElement>('maintenance-kind').value as Command['mode'];
     const why = reason();
     if (!why) return;
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) { text('maintenance-message', 'Choose 1 to 1440 minutes.'); return; }
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) { text('maintenance-message', 'Escolha de 1 a 1440 minutos.'); return; }
     if (mode !== 'shutdown' && mode !== 'restart') {
-      text('maintenance-message', portuguese ? 'Selecione o modo de manutenção.' : 'Select a maintenance mode.');
+      text('maintenance-message', 'Selecione o modo de manutenção.');
       return;
     }
-    if (!window.confirm(maintenanceConfirmation(action, mode, minutes, why, portuguese))) return;
+    if (!window.confirm(maintenanceConfirmation(action, mode, minutes, why))) return;
     void submit({ version: 1, operationId: crypto.randomUUID(), action, ...(action === 'reschedule' ? { expectedRevision: status.revision } : {}), mode, delaySeconds: minutes * 60, reason: why });
   }
 
@@ -172,7 +164,7 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
   el('maintenance-cancel').addEventListener('click', () => {
     if (!status || !canEdit()) return;
     const why = reason();
-    if (!why || !window.confirm(`Cancel the scheduled ${status.mode}? Players are told it was cancelled.\nReason: ${why}`)) return;
+    if (!why || !window.confirm(`Cancelar o ${status.mode === 'restart' ? 'reinício' : 'desligamento'} agendado? Os jogadores são avisados do cancelamento.\nMotivo: ${why}`)) return;
     void submit({ version: 1, operationId: crypto.randomUUID(), action: 'cancel', expectedRevision: status.revision, mode: '', delaySeconds: 0, reason: why });
   });
   el('maintenance-refresh').addEventListener('click', () => void refresh());

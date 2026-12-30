@@ -1,34 +1,5 @@
 package model
 
-// CharacterEquipment e o layout nomeado dos 16 slots iniciais. O formato
-// nomeado deixa o arquivo de criacao editavel sem depender de indices magicos.
-type CharacterEquipment struct {
-	Rosto      Item `json:"rosto"`
-	Elmo       Item `json:"elmo"`
-	Armadura   Item `json:"armadura"`
-	Calca      Item `json:"calca"`
-	Luva       Item `json:"luva"`
-	Bota       Item `json:"bota"`
-	Arma       Item `json:"arma"`
-	Escudo     Item `json:"escudo"`
-	Acessorio1 Item `json:"acessorio1"`
-	Acessorio2 Item `json:"acessorio2"`
-	Acessorio3 Item `json:"acessorio3"`
-	Acessorio4 Item `json:"acessorio4"`
-	Acessorio5 Item `json:"acessorio5"`
-	Acessorio6 Item `json:"acessorio6"`
-	Montaria   Item `json:"montaria"`
-	Capa       Item `json:"capa"`
-}
-
-func (e CharacterEquipment) Items() [16]Item {
-	return [16]Item{
-		e.Rosto, e.Elmo, e.Armadura, e.Calca, e.Luva, e.Bota,
-		e.Arma, e.Escudo, e.Acessorio1, e.Acessorio2, e.Acessorio3,
-		e.Acessorio4, e.Acessorio5, e.Acessorio6, e.Montaria, e.Capa,
-	}
-}
-
 type CharacterSpawn struct {
 	X uint16 `json:"x"`
 	Y uint16 `json:"y"`
@@ -37,15 +8,15 @@ type CharacterSpawn struct {
 // CharacterTemplate contem somente o estado autoritativo concedido na criacao.
 // Campos efetivos como RuntimeScore nao pertencem ao arquivo.
 type CharacterTemplate struct {
-	Name         string             `json:"name"`
-	Class        byte               `json:"class"`
-	Score        Score              `json:"score"`
-	Gold         uint32             `json:"gold"`
-	CP           int16              `json:"cp"`
-	Exp          uint32             `json:"exp"`
-	LearnedSkill uint32             `json:"learnedSkill"`
-	Equip        CharacterEquipment `json:"equip"`
-	Inventory    []Item             `json:"inventory,omitempty"`
+	Name         string `json:"name"`
+	Class        byte   `json:"class"`
+	Score        Score  `json:"score"`
+	Gold         uint32 `json:"gold"`
+	CP           int16  `json:"cp"`
+	Exp          uint32 `json:"exp"`
+	LearnedSkill uint32 `json:"learnedSkill"`
+	Equip        Equip  `json:"equip"`
+	Inventory    []Item `json:"inventory,omitempty"`
 }
 
 type CharacterTemplateFile struct {

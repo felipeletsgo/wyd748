@@ -30,18 +30,21 @@ func hellGateRewardTestInstance(w *World, leader, member *Player, now time.Time)
 	}
 	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
 	w.rebuildPlayerInstanceIndex()
+	settleWrites(w)
 	return inst
 }
 
 func TestRestoreHellGateKeepsPendingDefenseWithoutRebuildingCombat(t *testing.T) {
 	w, leader, member, backend, clock := instanceTestWorld()
+	delete(w.playersByCharacterUID, leader.Char.UID)
+	leader.Char.UID = "hell-gate-recipient" // offline in the new process
 	claimCriticalTestPlayers(t, w, leader, member)
 	inst := hellGateRewardTestInstance(w, leader, member, clock.Now())
 	w.mobsByID[900] = &Mob{ID: 900, HP: 1, InstanceID: inst.RuntimeID}
 	member.InWorld = false
 	backend.err = errors.New("injected reward write rejection")
 	startExp := leader.Char.Exp
-	if !w.tickHellGate(inst, clock.Now()) || inst.RewardGranted || leader.Char.Exp != startExp {
+	if !settled(w, w.tickHellGate(inst, clock.Now())) || inst.RewardGranted || leader.Char.Exp != startExp {
 		t.Fatal("rejected settlement did not retain the defense for retry")
 	}
 	snapshot := w.instanceStateSnapshot()
@@ -65,7 +68,9 @@ func TestRestoreHellGateKeepsPendingDefenseWithoutRebuildingCombat(t *testing.T)
 	if restored == nil || restored.RewardGranted || len(restart.mobsByID) != 0 {
 		t.Fatalf("restart lost the pending defense or respawned combat actors: %+v", restored)
 	}
-	if !restart.tickHellGate(restored, clock.Now()) || !restored.RewardGranted ||
+	tickHellGateNow(restart, restored, clock.Now())
+	restored = restart.itemInstances[inst.RuntimeID]
+	if !restored.RewardGranted ||
 		len(restored.HellGatePendingRewards) != 0 || len(restart.hellGateRewards) != 1 ||
 		restart.hellGateRewards[0].CharacterUID != leader.Char.UID {
 		t.Fatal("template-free settlement changed the eligible recipient")
@@ -79,14 +84,21 @@ func TestPrepareHellGateExperienceRejectsInvalidIdentityAndZeroReward(t *testing
 	}{
 		{name: "nil world", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return nil, p, 100 }},
 		{name: "nil player", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return w, nil, 100 }},
-		{name: "missing account", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Account = nil; return w, p, 100 }},
-		{name: "missing character", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Char = nil; return w, p, 100 }},
+		{name: "missing account", mutate: func(w *World, p *Player) (*World, *Player, uint32) {
+			p.Account = nil
+			return w, p, 100
+		}},
+		{name: "missing character", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Char = nil; claimPlayers(w); return w, p, 100 }},
 		{name: "negative character slot", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.CharSlot = -1; return w, p, 100 }},
 		{name: "character slot out of range", mutate: func(w *World, p *Player) (*World, *Player, uint32) {
 			p.CharSlot = len(p.Account.Chars)
 			return w, p, 100
 		}},
-		{name: "character does not match selected account slot", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Char = &model.Char{}; return w, p, 100 }},
+		{name: "character does not match selected account slot", mutate: func(w *World, p *Player) (*World, *Player, uint32) {
+			p.Char = &model.Char{}
+			claimPlayers(w)
+			return w, p, 100
+		}},
 		{name: "zero reward", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return w, p, 0 }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -147,7 +159,7 @@ func TestGrantHellGateExperienceIsAtomicAndExactlyOnce(t *testing.T) {
 
 	leaderBefore, memberBefore := leader.Char.Exp, member.Char.Exp
 	now := clock.Now()
-	if !w.grantHellGateExperience(inst, now) {
+	if !completeRoom(w, inst, now) {
 		t.Fatal("Hell Gate EXP reward was not committed")
 	}
 	if leader.Char.Exp != leaderBefore+100 || member.Char.Exp != memberBefore+100 {
@@ -161,8 +173,8 @@ func TestGrantHellGateExperienceIsAtomicAndExactlyOnce(t *testing.T) {
 		t.Fatalf("expected one atomic reward save, got %d", st.saves)
 	}
 
-	if !w.grantHellGateExperience(inst, now) {
-		t.Fatal("repeated Hell Gate reward was not treated as already committed")
+	if completeRoom(w, inst, now) {
+		t.Fatal("a repeated Hell Gate reward was accepted")
 	}
 	if leader.Char.Exp != leaderBefore+100 || member.Char.Exp != memberBefore+100 {
 		t.Fatal("repeated Hell Gate reward changed EXP")
@@ -223,7 +235,8 @@ func TestHellGateDeadlineRewardsSurvivingProtectorOnlyOnce(t *testing.T) {
 		t.Fatal("survival reward was granted before the deadline")
 	}
 	clock.Advance(time.Second)
-	if !w.tickHellGate(inst, clock.Now()) || !inst.RewardGranted || leader.Char.Exp != before+100 {
+	tickHellGateNow(w, inst, clock.Now())
+	if !inst.RewardGranted || leader.Char.Exp != before+100 {
 		t.Fatal("a surviving protector did not commit the reward at the deadline")
 	}
 	snapshot := w.instanceStateSnapshot()
@@ -245,7 +258,7 @@ func TestGrantHellGateExperiencePreservesEmptyVitals(t *testing.T) {
 	claimCriticalTestPlayers(t, w, leader, member)
 	setPlayerCurHP(leader.Char, 0)
 	setPlayerCurMP(leader.Char, 0)
-	if !w.grantHellGateExperience(inst, clock.Now()) {
+	if !completeRoom(w, inst, clock.Now()) {
 		t.Fatal("Hell Gate EXP reward failed")
 	}
 	if playerCurHP(leader.Char) != 0 || playerCurMP(leader.Char) != 0 {
@@ -261,7 +274,7 @@ func TestGrantHellGateExperienceExcludesDisconnectedMember(t *testing.T) {
 	member.Session.Close()
 
 	leaderBefore, memberBefore := leader.Char.Exp, member.Char.Exp
-	if !w.grantHellGateExperience(inst, clock.Now()) {
+	if !completeRoom(w, inst, clock.Now()) {
 		t.Fatal("Hell Gate EXP reward with a disconnected member was not committed")
 	}
 	if leader.Char.Exp != leaderBefore+100 || member.Char.Exp != memberBefore {
@@ -288,7 +301,7 @@ func TestGrantHellGateExperienceHonorsCappedParticipant(t *testing.T) {
 		t.Fatalf("fixture participant was not capped: applied=%d", applied)
 	}
 
-	if !w.grantHellGateExperience(inst, clock.Now()) {
+	if !completeRoom(w, inst, clock.Now()) {
 		t.Fatal("capped participant blocked the Hell Gate reward")
 	}
 	if leader.Char.Exp != leaderBefore {
@@ -310,15 +323,15 @@ func TestGrantHellGateExperienceRollsBackOnPersistenceFailure(t *testing.T) {
 	st.err = errors.New("injected Hell Gate reward failure")
 
 	leaderBefore, memberBefore := leader.Char.Exp, member.Char.Exp
-	if w.grantHellGateExperience(inst, clock.Now()) {
+	if completeRoom(w, inst, clock.Now()) {
 		t.Fatal("failed Hell Gate reward reported success")
 	}
 	if leader.Char.Exp != leaderBefore || member.Char.Exp != memberBefore {
 		t.Fatal("failed Hell Gate reward did not roll back account EXP")
 	}
-	if inst.RewardGranted || !inst.ExitAt.IsZero() || !inst.ExitDeadline.IsZero() {
-		t.Fatalf("failed Hell Gate reward left instance marker: granted=%v exit=%v deadline=%v",
-			inst.RewardGranted, inst.ExitAt, inst.ExitDeadline)
+	if inst.RewardGranted || !inst.ExitAt.IsZero() {
+		t.Fatalf("failed Hell Gate reward left instance marker: granted=%v exit=%v",
+			inst.RewardGranted, inst.ExitAt)
 	}
 }
 

@@ -165,15 +165,6 @@ int TMSelectServerScene::InitializeScene()
 	if (g_pSocketManager)
 		g_pSocketManager->CloseSocket();
 
-	if (g_pObjectManager->m_bBilling == 1)
-	{
-		g_pObjectManager->m_bBilling = 0;
-
-		m_pMessageBox->SetMessage(g_pMessageStringTable[132], 0, 0);
-		m_pMessageBox->SetVisible(1);
-	}
-
-
 	m_cLogin = 0;
 
 	for (int i = 0; i < 3; ++i)
@@ -190,7 +181,6 @@ int TMSelectServerScene::InitializeScene()
 	m_pLoginPanel->SetVisible(0);
 	m_pLoginPanel->m_GCPanel.dwColor = 0;
 
-	g_pDevice->m_nHeightShift = 0;
 	g_pObjectManager->m_pCamera->SetViewMode(0);
 
 	memset(m_HeightMapData, 0, sizeof m_HeightMapData);
@@ -309,12 +299,10 @@ int TMSelectServerScene::OnControlEvent(unsigned int idwControlID, unsigned int 
 	{
 	case L_SELECT_SERVERG:
 	{
-		int extractedResult{};
 		if (m_pMessagePanel && !m_loginAttempt.Pending())
 			m_pMessagePanel->SetVisible(0, 1);
-		const ExtractedFlow extractedFlow = OnServerGroupList(idwEvent, nMaxGroupN, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = OnServerGroupList(idwEvent, nMaxGroupN))
+			return *result;
 	}
 
 	break;
@@ -353,10 +341,8 @@ int TMSelectServerScene::OnControlEvent(unsigned int idwControlID, unsigned int 
 	{
 	case B_LOGIN_OK:
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = OnLoginOk(extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = OnLoginOk())
+			return *result;
 	}
 	break;
 	case B_CREATE_ID:
@@ -377,14 +363,14 @@ int TMSelectServerScene::OnControlEvent(unsigned int idwControlID, unsigned int 
 	return 1;
 }
 
-ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int nMaxGroupN, int& extractedResult)
+std::optional<int> TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int nMaxGroupN)
 {
 	if (m_loginAttempt.Pending() || !m_pNServerList ||
 		idwEvent >= static_cast<unsigned int>(nMaxGroupN))
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	const int selectedGroup = g_nServerCountList[m_nVisibleGroupSlots[idwEvent]] - 1;
 	if (selectedGroup < 0 || selectedGroup >= MAX_SERVERGROUP)
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 
 	const bool featured = selectedGroup == m_nAdmitGroup;
 	_SYSTEMTIME time{};
@@ -392,7 +378,6 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 	m_pNServerList->Empty();
 	m_pNServerList->SetSelectedIndex(-1);
 
-	const bool portuguese = client_language::Session() == client_language::Language::Portuguese;
 	const auto statusFor = [](int group)
 	{
 		char endpoint[64]{};
@@ -440,7 +425,8 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 		}
 		else
 			sprintf_s(label, g_pMessageStringTable[68], group + 1, channel);
-		MarkChannel(label, sizeof(label), capacity.Availability(), portuguese);
+		MarkChannel(label, sizeof(label), capacity.Availability(),
+			ui_text::RowOr(g_UIString, ui_text::kChannelFull, "FULL"));
 
 		const int day = status.Day() >= 1 && status.Day() <= 31 ? status.Day() : time.wDay;
 		const int castle = !featured && status.Week() == 1
@@ -451,7 +437,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 			static_cast<float>(g_nChannelWidth), 16.0f, capacity, castle, 0, {group, channel}));
 	}
 	m_pNServerList->SetVisible(1);
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
 int TMSelectServerScene::OnServerSelectOk(const int& nMaxGroupN)
@@ -488,13 +474,12 @@ int TMSelectServerScene::OnServerSelectOk(const int& nMaxGroupN)
 
 }
 
-// Extracted from TMSelectServerScene::OnControlEvent; behavior is unchanged.
-ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
+std::optional<int> TMSelectServerScene::OnLoginOk()
 {
 	unsigned int LiveTime = g_pTimerManager->GetServerTime();
 	if (m_cLogin != 1 || m_loginAttempt.Pending() ||
 		scene_countdown::IsGateClosed(LiveTime, LastSendMsgTime, 1500))
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 
 	auto pLoginOK = m_pLoginBtns[0];
 	auto pEditID = m_pEditID;
@@ -505,7 +490,7 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[3], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
 
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 
 
@@ -514,7 +499,7 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[4], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
 
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 
 	if (strlen(pEditPassword->GetText()) < 4)
@@ -522,7 +507,7 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[5], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
 
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 
 	if (strlen(pEditPassword->GetText()) > 10)
@@ -530,11 +515,11 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[6], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
 
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 
 	if (!m_loginAttempt.Begin(GetTickCount64()))
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	pLoginOK->SetEnable(0);
 	pEditPassword->SetEnable(0);
 	m_dwLastClickLoginBtnTime = g_pTimerManager->GetServerTime();
@@ -554,10 +539,9 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		pEditPassword->SetEnable(1);
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[8], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 
-	g_bMoveServer = 0;
 
 	MSG_AccountLogin stAccountLogin{};
 	stAccountLogin.Header.ID = 0;
@@ -591,13 +575,13 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 		pEditPassword->SetEnable(1);
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[8], 4000);
 		m_pMessagePanel->SetVisible(1, 1);
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 	char empty[] = "";
 	SecureZeroMemory(pEditPassword->m_strText, sizeof(pEditPassword->m_strText));
 	pEditPassword->SetText(empty);
 	LastSendMsgTime = g_pTimerManager->GetServerTime();
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
 
@@ -718,7 +702,7 @@ int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
 		return 1;
 	}
-	if (packet->Type == 0x11D || packet->Type == MSG_AlreadyPlaying_Opcode)
+	if (packet->Type == MSG_AlreadyPlaying_Opcode)
 	{
 		if (!m_loginAttempt.Resolve())
 			return 1;
@@ -749,9 +733,7 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 			const auto destination = row ? row->m_destination : ServerChannelDestination{};
 			if (group >= 0 && group < m_nVisibleGroupCount)
 			{
-				unsigned int event = static_cast<unsigned int>(group);
-				int result = 0;
-				OnServerGroupList(event, m_nVisibleGroupCount, result);
+				OnServerGroupList(static_cast<unsigned int>(group), m_nVisibleGroupCount);
 				m_pNServerList->SelectServerChannel(destination);
 			}
 		}

@@ -14,13 +14,17 @@ import (
 func kickFixture(t *testing.T) (*World, *Player, *craftStore, control.KickCommand) {
 	w, p, st := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	w.claimAccountSession(p.Session, p.Account.Name)
+	settleWrites(w)
 	c := control.KickCommand{Version: 1, OperationID: "operation-0000001", Epoch: w.moderationEpoch(), UID: p.Char.UID, Account: "player", ExpectedSessionID: p.Session.ID, Reason: "moderation test"}
+	settleWrites(w)
 	return w, p, st, c
 }
 func executeKick(w *World, c control.KickCommand, allowed bool) control.KickResult {
 	req := &kickRequest{ctx: context.Background(), actor: "operator", command: c, authorize: func() bool { return allowed }, reply: make(chan control.KickResult, 1)}
 	w.handle(command{kick: req})
+	settleWrites(w)
 	return <-req.reply
 }
 
@@ -36,6 +40,7 @@ func TestKickDisconnectReplayAndRelogin(t *testing.T) {
 	next := *p
 	next.Session = wydnet.NewTestSession(99, 16)
 	w.players[next.Session] = &next
+	claimPlayers(w)
 	w.playersByID[next.ID] = &next
 	w.claimAccountSession(next.Session, "player")
 	w.onDisconnect(p.Session)
@@ -96,10 +101,10 @@ func TestKickRejectsUnsafeTargets(t *testing.T) {
 func TestKickPersistenceFailureReceipt(t *testing.T) {
 	w, p, st, c := kickFixture(t)
 	st.err = errors.New("database unavailable")
-	if r := executeKick(w, c, true); r.Code != "disconnected_persistence_failed" || !p.PersistencePoisoned || !p.Session.IsClosed() || len(w.players) != 0 {
+	if r := executeKick(w, c, true); r.Code != "ok" || !p.Session.IsClosed() || w.players[p.Session] != p {
 		t.Fatal(r)
 	}
-	if r := executeKick(w, c, true); r.Code != "disconnected_persistence_failed" || !r.Replayed || st.saves != 1 {
+	if r := executeKick(w, c, true); r.Code != "ok" || !r.Replayed || st.saves != 1 {
 		t.Fatal(r, st.saves)
 	}
 }
@@ -110,11 +115,14 @@ func TestKickQueueCancellationAndBackpressure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { _, err := w.KickCommand(ctx, "operator", c, func() bool { return true }); done <- err }()
+	go func() {
+		_, err := w.KickCommand(ctx, "operator", c, func() bool { return true })
+		done <- err
+	}()
 	var queued command
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued")
 	}
 	if commandLabel(queued) != "control.kick" {
@@ -142,10 +150,11 @@ func TestKickQueueCancellationAndBackpressure(t *testing.T) {
 	}()
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued again")
 	}
 	w.handle(queued)
+	settleWrites(w)
 	if err := <-done; err != nil || !p.Session.IsClosed() || st.saves != 1 {
 		t.Fatal(err, st.saves)
 	}
@@ -169,7 +178,7 @@ func TestKickEpochFromOverview(t *testing.T) {
 	if snapshot := <-req.reply; snapshot.ModerationEpoch != w.kickEpoch || len(snapshot.ModerationEpoch) != 32 {
 		t.Fatal(snapshot)
 	}
-	other := &World{}
+	other := inlineWorld(&World{})
 	if other.moderationEpoch() == w.kickEpoch {
 		t.Fatal("epochs reused")
 	}

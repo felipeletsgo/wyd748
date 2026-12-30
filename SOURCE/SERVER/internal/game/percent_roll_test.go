@@ -20,7 +20,7 @@ func TestPercentRollUsesOneToHundredInclusive(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w := &World{rng: fixedRNG{value: tc.raw}}
+			w := inlineWorld(&World{rng: fixedRNG{value: tc.raw}})
 			got := w.rollPercent(tc.chance)
 			if got.Roll != tc.wantRoll || got.Chance != tc.chance || got.Success != tc.success {
 				t.Fatalf("roll=%+v, want roll=%d chance=%d success=%t", got, tc.wantRoll, tc.chance, tc.success)

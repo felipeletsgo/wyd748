@@ -244,21 +244,3 @@ func (w *World) takeWaterGroundReward(item *GroundItem) (waterGroundReward, bool
 	delete(w.waterGroundRewards, item.waterRewardRuntime)
 	return reward, true
 }
-
-func (w *World) saveGroundPickup(p *Player, item *GroundItem) error {
-	if item.waterRewardRuntime == "" {
-		return w.saveAccount(p.Account)
-	}
-	if _, transactional := w.store.(instanceRuntimeTransactionStore); !transactional {
-		return errCriticalPersistenceIdentity
-	}
-	reward, ok := w.takeWaterGroundReward(item)
-	if !ok {
-		return errCriticalPersistenceIdentity
-	}
-	if err := w.saveAccountsAndInstanceState(p.Account); err != nil {
-		w.setWaterGroundReward(item.waterRewardRuntime, reward)
-		return err
-	}
-	return nil
-}

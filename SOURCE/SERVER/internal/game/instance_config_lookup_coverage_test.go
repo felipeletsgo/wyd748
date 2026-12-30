@@ -58,7 +58,7 @@ func TestInstanceConfigLookupCoversCatalogSourcesAndRuntimeFallbacks(t *testing.
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w := &World{volatiles: tc.catalog}
+			w := inlineWorld(&World{volatiles: tc.catalog})
 			got, found := w.instanceConfigByID(tc.configID, tc.runtimeID)
 			if found != tc.wantFound {
 				t.Fatalf("found=%t, want %t; config=%+v", found, tc.wantFound, got)

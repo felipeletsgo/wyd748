@@ -59,10 +59,6 @@ func pauseDurableLifetimes(accounts []*model.Account, now time.Time) []*model.Ac
 	return accounts
 }
 
-func (w *World) durableAccounts(accounts ...*model.Account) []*model.Account {
-	return pauseDurableLifetimes(accountPersistenceSnapshots(accounts...), w.now())
-}
-
 func (w *World) durableAccount(account *model.Account) *model.Account {
 	snapshot := accountPersistenceSnapshot(account)
 	pauseDurableLifetimes([]*model.Account{snapshot}, w.now())

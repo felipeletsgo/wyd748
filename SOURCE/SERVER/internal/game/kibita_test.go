@@ -18,7 +18,9 @@ func kibitaTestWorld(level uint32) (*World, *Player, *Mob, *model.QuestDef) {
 	w.channel = 3
 	w.clock = newFakeClock(time.Date(2026, 10, 23, 21, 0, 0, 0, time.FixedZone("server", -3*3600)))
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
+	settleWrites(w)
 	p.Char.UID = "kibita-player"
+	claimPlayers(w)
 	p.Char.Citizenship = 3
 	p.Char.Score.Level = level
 	p.Char.Score.Str, p.Char.Score.Int = 151, 253
@@ -31,6 +33,7 @@ func kibitaTestWorld(level uint32) (*World, *Player, *Mob, *model.QuestDef) {
 	q := &model.QuestDef{ID: 89, NPC: "Kibita", Repeatable: true}
 	q.Rewards.Citizenship = true
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	return w, p, m, q
 }
 
@@ -46,21 +49,9 @@ func (w *World) handleKibitaSoul(s *net.Session, p *Player, m *Mob, q *model.Que
 		}
 		p.kibitaQuote = nil
 		w.kibitaDecision(s, p, m, q, pending)
+		settleWrites(w)
 	}
 	return true
-}
-
-func TestKibitaLacWindow(t *testing.T) {
-	start := time.Date(2026, 10, 19, 21, 0, 0, 0, time.FixedZone("server", -3*3600))
-	for day := 0; day < 7; day++ {
-		for _, offset := range []time.Duration{-time.Second, 0, time.Hour - time.Second, time.Hour} {
-			now := start.AddDate(0, 0, day).Add(offset)
-			want := day < 5 && offset >= 0 && offset < time.Hour
-			if got := kibitaLacWindow(now); got != want {
-				t.Errorf("window at %s: got %v, want %v", now, got, want)
-			}
-		}
-	}
 }
 
 func TestKibitaSecretStoneClassesAndReplay(t *testing.T) {
@@ -99,13 +90,7 @@ func TestKibitaSoulRejectsWithoutPayment(t *testing.T) {
 		{"wrong stone", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Inv[1].Index = 5335 }, false},
 		{"invalid class", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Class = 4 }, false},
 		{"other NPC", 370, func(_ *World, _ *Player, m *Mob, _ *model.QuestDef) { m.Def.Name = "Other" }, true},
-		{"outside schedule", 368, func(w *World, _ *Player, _ *Mob, _ *model.QuestDef) { w.clock.(*fakeClock).Advance(time.Hour) }, false},
-		{"missing Lac", 368, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Inv[0] = model.Item{} }, false},
-		{"affect capacity", 368, func(w *World, p *Player, _ *Mob, _ *model.QuestDef) {
-			for i := range p.Char.Affects {
-				p.Char.Affects[i] = model.Affect{Type: 11, ExpiresAt: w.now().Add(time.Hour)}
-			}
-		}, false},
+		{"Lac scrap instead of the stone", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Inv[1] = model.Item{} }, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,47 +104,6 @@ func TestKibitaSoulRejectsWithoutPayment(t *testing.T) {
 				t.Fatal("rejected exchange changed character state or charged payment")
 			}
 		})
-	}
-}
-
-func TestKibitaLacExpiresAndReloads(t *testing.T) {
-	w, p, m, q := kibitaTestWorld(368)
-	st := &atomicCharStateMemoryStore{}
-	w.store = st
-	observer := addZonePlayer(w, 2, 2101, 2100, 500)
-	observer.show(p.ID)
-	base := *p.Char.Score
-	w.handleKibitaSoul(p.Session, p, m, q)
-	a := activePlayerAffectAt(p.Char, 29, w.now())
-	if a == nil || !a.ExpiresAt.Equal(w.now().Add(time.Hour)) || itemStackAmount(p.Char.Inv[0]) != 1 ||
-		p.Char.LearnedSkill&celestialSoulBit != 0 || st.atomicSaves != 1 || st.state == nil || len(st.state.Affects) != 1 {
-		t.Fatalf("Lac transaction is incomplete: affect=%+v saves=%d state=%+v", a, st.atomicSaves, st.state)
-	}
-	if e := effectiveScore(p.Char); e.Str != 2000 || e.Int != 2000 || e.MaxHP != 10000 || *p.Char.Score != base {
-		t.Fatalf("fixed Soul changed canonical attributes or missed the limits: %+v", e)
-	}
-	w.handleKibitaSoul(p.Session, p, m, q)
-	if st.atomicSaves != 1 || itemStackAmount(p.Char.Inv[0]) != 1 {
-		t.Fatal("active Soul allowed a second payment")
-	}
-	if observer.Session.QueuedPacketsForTest() == 0 {
-		t.Fatal("observer received no affect update")
-	}
-	state := st.state
-	fresh := &Player{Char: &model.Char{Score: &model.Score{Str: 151, Int: 253}}}
-	w.applyCharState(fresh, state, w.now().Add(30*time.Minute))
-	if restored := activePlayerAffectAt(fresh.Char, 29, w.now().Add(30*time.Minute)); restored == nil || !restored.ExpiresAt.Equal(a.ExpiresAt.Add(30*time.Minute)) {
-		t.Fatal("relogin changed the remaining time")
-	}
-	w.clock.(*fakeClock).Advance(time.Hour)
-	w.tickPlayerAffects(w.now())
-	if activePlayerAffectAt(p.Char, 29, w.now()) != nil || effectiveScore(p.Char).Str != base.Str || effectiveScore(p.Char).Int != base.Int {
-		t.Fatal("expiration did not restore the normal attributes")
-	}
-	fresh.Char.Affects = [16]model.Affect{}
-	w.applyCharState(fresh, buildCharState(p, w.now()), w.now())
-	if activePlayerAffectAt(fresh.Char, 29, w.now()) != nil {
-		t.Fatal("a state saved after the expiry resurrected Soul")
 	}
 }
 
@@ -199,21 +143,6 @@ func TestMortalSoulOfficialConfigurations(t *testing.T) {
 	}
 }
 
-func TestMortalFixedSoulOverridesOtherEffects(t *testing.T) {
-	for _, initial := range []uint32{151, 5001} {
-		w, p, _, _ := kibitaTestWorld(368)
-		p.Char.Score.Str, p.Char.Score.Int = initial, initial
-		p.Char.Affects[0] = model.Affect{Type: 29, ExpiresAt: w.now().Add(time.Hour)}
-		p.Char.Affects[1] = model.Affect{Type: 35, Value: 50, ExpiresAt: w.now().Add(time.Hour)}
-		applyScore(p.Char)
-		w.applyExtendedAffectStats(p.Char)
-		e := effectiveScore(p.Char)
-		if e.Str != 2000 || e.Int != 2000 || e.MaxHP != 10000 || p.Char.Score.Str != initial || p.Char.Score.Int != initial {
-			t.Fatalf("fixed Soul did not lock the effective score: %+v", e)
-		}
-	}
-}
-
 func TestMortalSoulCapsPrimaryAttributes(t *testing.T) {
 	w, p, _, _ := kibitaTestWorld(370)
 	p.Char.LearnedSkill |= celestialSoulBit
@@ -225,25 +154,6 @@ func TestMortalSoulCapsPrimaryAttributes(t *testing.T) {
 	e := effectiveScore(p.Char)
 	if e.Str != 60000 || e.Int != 60000 || e.Dex != 60000 || e.Con != 60000 {
 		t.Fatalf("official Soul caps were not applied: %+v", e)
-	}
-}
-
-func TestMortalFixedSoulKeepsHPWithHeldExperience(t *testing.T) {
-	w, p, _, _ := kibitaTestWorld(368)
-	p.Char.Hold = heldExperienceLimit(p.Char)
-	if !heldExperiencePenaltyActive(p.Char) {
-		t.Fatal("fixture did not enable the held-experience penalty")
-	}
-	normalHP := effectiveScore(p.Char).MaxHP
-	p.Char.Affects[0] = model.Affect{Type: 29, ExpiresAt: w.now().Add(time.Hour)}
-	w.recalcPlayer(p.Char)
-	if got := effectiveScore(p.Char).MaxHP; got != 10000 {
-		t.Fatalf("fixed Soul HP with debt: got %d, want 10000", got)
-	}
-	w.clock.(*fakeClock).Advance(time.Hour)
-	w.tickPlayerAffects(w.now())
-	if got := effectiveScore(p.Char).MaxHP; got != normalHP/2 {
-		t.Fatalf("expired Soul did not restore debt penalty: got %d, want %d", got, normalHP/2)
 	}
 }
 
@@ -265,6 +175,7 @@ func TestKibitaSoulUsesValidatedNPCRoute(t *testing.T) {
 		}
 		if pending := p.kibitaQuote; pending != nil {
 			w.onKibitaConfirm(p.Session, final3Frame(wire.KibitaConfirm(p.ID, pending.data.Action, m.ID, pending.data.Token)))
+			settleWrites(w)
 		}
 		if got := specialSkillLearned(p.Char, 102); got != allowed {
 			t.Fatalf("NPC visibility=%v: Soul learned=%v", allowed, got)
@@ -284,89 +195,81 @@ func TestMortalLearnedSoulCanBeCast(t *testing.T) {
 		t.Fatalf("learned Mortal Soul did not use the existing cast contract: results=%+v affect=%+v", results, a)
 	}
 	w.recalcPlayer(p.Char)
-	if effectiveScore(p.Char).Str == 2000 || effectiveScore(p.Char).Str <= p.Char.Score.Str {
-		t.Fatal("learned Soul used the fixed Lac branch")
+	if effectiveScore(p.Char).Str <= p.Char.Score.Str {
+		t.Fatal("learned Soul did not raise the attributes")
 	}
 }
 
 func TestKibitaSoulSaveFailureRestoresPaymentAndReward(t *testing.T) {
-	for _, level := range []uint32{368, 370} {
-		w, p, m, q := kibitaTestWorld(level)
-		w.store = &atomicCharStateMemoryStore{atomicErr: errors.New("save unavailable")}
-		before := cloneCharacterState(p.Char)
-		w.handleKibitaSoul(p.Session, p, m, q)
-		if !reflect.DeepEqual(*p.Char, before) {
-			t.Fatalf("failed exchange at level %d changed character", level)
-		}
+	w, p, m, q := kibitaTestWorld(370)
+	w.store = &atomicCharStateMemoryStore{atomicErr: errors.New("save unavailable")}
+	before := cloneCharacterState(p.Char)
+	w.handleKibitaSoul(p.Session, p, m, q)
+	if !reflect.DeepEqual(*p.Char, before) {
+		t.Fatal("failed exchange changed character")
 	}
 }
 
 func TestKibitaSoulPublishesOnlyAfterCriticalCommit(t *testing.T) {
-	for _, level := range []uint32{368, 370} {
-		for _, rejected := range []bool{false, true} {
-			t.Run(fmt.Sprintf("level%d/rejected%v", level, rejected), func(t *testing.T) {
-				w, p, m, q := kibitaTestWorld(level)
-				observer := addZonePlayer(w, 2, 2101, 2100, 500)
-				observer.show(p.ID)
-				claimCriticalTestPlayers(t, w, p)
-				gate, release := criticalGate(t)
-				backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
-				if rejected {
-					backend.failure = criticalCertifiedRejection(t)
+	for _, rejected := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rejected%v", rejected), func(t *testing.T) {
+			w, p, m, q := kibitaTestWorld(370)
+			observer := addZonePlayer(w, 2, 2101, 2100, 500)
+			observer.show(p.ID)
+			claimCriticalTestPlayers(t, w, p)
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
+			if rejected {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			queue := newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 1, 2)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			before := cloneCharacterState(p.Char)
+			w.handleKibitaSoul(p.Session, p, m, q)
+			write := awaitCriticalWrite(t, backend.entered)
+			proposed := &write.accounts[0].Chars[0]
+			if write.character == nil || write.character.state == nil {
+				t.Fatal("missing atomic sidecar")
+			}
+			if itemStackAmount(proposed.Inv[1]) != 1 || proposed.LearnedSkill&celestialSoulBit == 0 || proposed.Equip[model.CapeSlot].Index != 3196 {
+				t.Fatal("stone, skill and cape were not in the same transaction")
+			}
+			w.handleKibitaSoul(p.Session, p, m, q)
+			if !reflect.DeepEqual(*p.Char, before) || p.Session.QueuedPacketsForTest() != 0 || observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("pending exchange mutated or published state")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			if !reflect.DeepEqual(*p.Char, before) {
+				t.Fatal("worker published before actor acknowledgement")
+			}
+			w.processCriticalCompletions(1)
+			if rejected {
+				if !reflect.DeepEqual(*p.Char, before) || observer.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("rejected transaction published reward")
 				}
-				queue := newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 1, 2)
-				t.Cleanup(release)
-				w.criticalWrites = newCriticalPersistenceOwner(queue)
-				before := cloneCharacterState(p.Char)
-				w.handleKibitaSoul(p.Session, p, m, q)
-				write := awaitCriticalWrite(t, backend.entered)
-				proposed := &write.accounts[0].Chars[0]
-				if write.character == nil || write.character.state == nil {
-					t.Fatal("missing atomic sidecar")
+			} else {
+				if reflect.DeepEqual(*p.Char, before) || observer.Session.QueuedPacketsForTest() == 0 {
+					t.Fatal("committed transaction was not installed and published")
 				}
-				if level == 368 {
-					if itemStackAmount(proposed.Inv[0]) != 1 || len(write.character.state.Affects) != 1 || write.character.state.Affects[0].Type != 29 {
-						t.Fatal("Lac payment and effect were not in the same transaction")
+				found := false
+				for {
+					packet, ok := p.Session.DequeuePacketForTest()
+					if !ok {
+						break
 					}
-				} else if itemStackAmount(proposed.Inv[1]) != 1 || proposed.LearnedSkill&celestialSoulBit == 0 || proposed.Equip[model.CapeSlot].Index != 3196 {
-					t.Fatal("stone, skill and cape were not in the same transaction")
-				}
-				w.handleKibitaSoul(p.Session, p, m, q)
-				if !reflect.DeepEqual(*p.Char, before) || p.Session.QueuedPacketsForTest() != 0 || observer.Session.QueuedPacketsForTest() != 0 {
-					t.Fatal("pending exchange mutated or published state")
-				}
-				release()
-				awaitReadyCriticalResults(t, queue, 1)
-				if !reflect.DeepEqual(*p.Char, before) {
-					t.Fatal("worker published before actor acknowledgement")
-				}
-				w.processCriticalCompletions(1)
-				if rejected {
-					if !reflect.DeepEqual(*p.Char, before) || observer.Session.QueuedPacketsForTest() != 0 {
-						t.Fatal("rejected transaction published reward")
+					if !wire.Decrypt(packet) {
+						t.Fatal("invalid packet checksum")
 					}
-				} else {
-					if reflect.DeepEqual(*p.Char, before) || observer.Session.QueuedPacketsForTest() == 0 {
-						t.Fatal("committed transaction was not installed and published")
-					}
-					found := false
-					for {
-						packet, ok := p.Session.DequeuePacketForTest()
-						if !ok {
-							break
-						}
-						if !wire.Decrypt(packet) {
-							t.Fatal("invalid packet checksum")
-						}
-						if wire.ParseHeader(packet).Type == wire.OpUpdateEtc {
-							found = true
-						}
-					}
-					if !found {
-						t.Fatal("owner did not receive the skill snapshot")
+					if wire.ParseHeader(packet).Type == wire.OpUpdateEtc {
+						found = true
 					}
 				}
-			})
-		}
+				if !found {
+					t.Fatal("owner did not receive the skill snapshot")
+				}
+			}
+		})
 	}
 }

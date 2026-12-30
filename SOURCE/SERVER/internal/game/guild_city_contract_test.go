@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -29,6 +30,7 @@ func cityWarChallengeFixture(t *testing.T) (*World, *guildFlowStore, *Player, *M
 	challenger.X, challenger.Y = 2107, 2143
 	challenger.Char.X, challenger.Char.Y = challenger.X, challenger.Y
 	w.updatePlayerSpatial(challenger)
+	settleWrites(w)
 	collector := &Mob{
 		ID: 3100, X: 2107, Y: 2144,
 		Def: &model.NPCDef{
@@ -37,8 +39,9 @@ func cityWarChallengeFixture(t *testing.T) (*World, *guildFlowStore, *Player, *M
 		},
 	}
 	w.registerMobSpatial(collector)
+	settleWrites(w)
 	challenger.show(collector.ID)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	drainPlayerPackets(challenger)
 	return w, st, challenger, collector, clock
 }
@@ -195,12 +198,13 @@ func TestCityWarRejectedConfirmationConsumesContext(t *testing.T) {
 
 func TestCityWarCommandUsesCumulativeFameBid(t *testing.T) {
 	w, _, leader, _, clock := scheduledWarWorld(t, "2026-09-12 12:00")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	guild := w.guilds.FindByID(1)
 	guild.Fame = 300
 	drainPlayerPackets(leader)
 
 	w.guildWarCommand(leader, "citywar", "1 100")
+	settleWrites(w)
 	if guild.Fame != 200 || len(w.guilds.Wars.Cities.Entries) != 1 {
 		t.Fatalf("initial total bid was not charged and registered: fame=%d entries=%+v", guild.Fame, w.guilds.Wars.Cities.Entries)
 	}
@@ -211,12 +215,14 @@ func TestCityWarCommandUsesCumulativeFameBid(t *testing.T) {
 	assertCriticalPickupPacket(t, leader, wire.MessageWhisper(0, "[WAR]", "City 1 bid saved: 100 guild fame. Highest total challenges; ties retain the leader.", 7))
 
 	w.guildWarCommand(leader, "citywar", "1 250")
+	settleWrites(w)
 	if guild.Fame != 50 || w.guilds.Wars.Cities.Entries[0].Bid != 250 || w.guilds.Wars.Cities.Territories[0].Bid != 250 {
 		t.Fatalf("only the cumulative bid increase should be charged: fame=%d entry=%+v territory=%+v", guild.Fame, w.guilds.Wars.Cities.Entries[0], w.guilds.Wars.Cities.Territories[0])
 	}
 	assertCriticalPickupPacket(t, leader, wire.MessageWhisper(0, "[WAR]", "City 1 bid saved: 250 guild fame. Highest total challenges; ties retain the leader.", 7))
 
 	w.guildWarCommand(leader, "citywar", "1 250")
+	settleWrites(w)
 	if guild.Fame != 50 || len(w.guilds.Wars.Cities.Entries) != 1 || w.guilds.Wars.Cities.Entries[0].Bid != 250 {
 		t.Fatalf("equal cumulative bid changed state: fame=%d entries=%+v", guild.Fame, w.guilds.Wars.Cities.Entries)
 	}
@@ -243,230 +249,40 @@ func cityEconomyFixture(t *testing.T, item model.ItemDef) (*World, *guildFlowSto
 		},
 	}
 	w.registerMobSpatial(shop)
+	settleWrites(w)
 	p.show(shop.ID)
 	p.ShopNPC = shop.ID
 	return w, st, p, shop
 }
 
-func legacyTreasuryFixture(t *testing.T, date string) (*World, *guildFlowStore, *Player, *Player, *fakeClock) {
-	t.Helper()
-	w, st, p, q, clock := scheduledWarWorld(t, date)
-	w.warConfig.Enabled = false
-	return w, st, p, q, clock
-}
-
-func TestCityTaxBuySellAndTOTOArithmetic(t *testing.T) {
-	t.Run("buy", func(t *testing.T) {
-		w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 400, Price: 1000})
-		p.Char.Gold = 5000
-		buy := make([]byte, 24)
-		binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
-		binary.LittleEndian.PutUint16(buy[14:16], 0)
-		w.onBuyItem(p.Session, buy)
-		if p.Char.Inv[0].Index != 400 || p.Char.Gold != 3900 || w.guilds.Wars.Cities.Territories[0].Treasury != 25 || st.gameSaves != 1 {
-			t.Fatalf("taxed buy mismatch: item=%d gold=%d treasury=%d saves=%d", p.Char.Inv[0].Index, p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury, st.gameSaves)
-		}
-	})
-
-	t.Run("sell", func(t *testing.T) {
-		w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 419, Price: 1000})
-		p.Char.Gold = 1000
-		p.Char.Inv[0] = model.Item{Index: 419, UID: "11111111111141118111111111110400"}
-		sell := make([]byte, 20)
-		binary.LittleEndian.PutUint16(sell[12:14], shop.ID)
-		sell[14], sell[16] = placeInv, 0
-		w.onSellItem(p.Session, sell)
-		if p.Char.Inv[0].Index != 0 || p.Char.Gold != 1225 || w.guilds.Wars.Cities.Territories[0].Treasury != 6 || st.gameSaves != 1 {
-			t.Fatalf("taxed sell mismatch: item=%d gold=%d treasury=%d saves=%d", p.Char.Inv[0].Index, p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury, st.gameSaves)
-		}
-	})
-
-	t.Run("toto", func(t *testing.T) {
-		w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 4147, Price: 3000})
-		p.Char.Gold = 10000
-		w.onBuyToto(p.Session, totoBuyPacket(shop.ID, 0, 5, 1, 7, 2, 3))
-		if p.Char.Inv[5].Index != 4147 || p.Char.Gold != 6700 || w.guilds.Wars.Cities.Territories[0].Treasury != 75 || st.gameSaves != 1 {
-			t.Fatalf("taxed TOTO mismatch: item=%d gold=%d treasury=%d saves=%d", p.Char.Inv[5].Index, p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury, st.gameSaves)
-		}
-	})
-}
-
-func TestCityTaxPersistenceFailureRollsBackPlayerAndTreasury(t *testing.T) {
-	w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 419, Price: 1000})
-	p.Char.Gold = 1000
-	p.Char.Inv[0] = model.Item{Index: 419, UID: "11111111111141118111111111110400"}
-	st.err = errors.New("postgres unavailable")
-	sell := make([]byte, 20)
-	binary.LittleEndian.PutUint16(sell[12:14], shop.ID)
-	sell[14], sell[16] = placeInv, 0
-	w.onSellItem(p.Session, sell)
-	if p.Char.Inv[0].Index != 419 || p.Char.Gold != 1000 || w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
-		t.Fatalf("failed taxed sale did not roll back atomically: item=%d gold=%d treasury=%d", p.Char.Inv[0].Index, p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury)
-	}
-	if p.ShopNPC != shop.ID {
-		t.Fatal("persistence rollback unexpectedly invalidated the open merchant")
-	}
-}
-
-func TestCityTaxPurchaseFailureAndRetry(t *testing.T) {
-	for _, ticket := range []bool{false, true} {
-		name := "shop"
-		if ticket {
-			name = "toto"
-		}
-		t.Run(name, func(t *testing.T) {
-			index := uint16(400)
-			if ticket {
-				index = 4147
+// The owner of a city takes no share of its shops. A treasury value from an
+// earlier version stays as it is.
+func TestOwnedCityShopHasNoTaxAndRollsBack(t *testing.T) {
+	for _, sale := range []bool{false, true} {
+		t.Run(map[bool]string{false: "buy", true: "sell"}[sale], func(t *testing.T) {
+			w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 419, Price: 1000})
+			w.guilds.Wars.Cities.Territories[0].Treasury = 700
+			p.Char.Gold = 5000
+			request, wantGold := make([]byte, 24), uint32(4000)
+			binary.LittleEndian.PutUint16(request[12:14], shop.ID)
+			call := func() { w.onBuyItem(p.Session, request); settleWrites(w) }
+			if sale {
+				p.Char.Inv[0] = model.Item{Index: 419, UID: "11111111111141118111111111110400"}
+				request, wantGold = request[:20], 5250
+				request[14], request[16] = placeInv, 0
+				call = func() { w.onSellItem(p.Session, request); settleWrites(w) }
 			}
-			w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: index, Price: 3000})
-			p.Char.Gold = 10000
-			beforeInv := p.Char.Inv
-			buy := func() {
-				if ticket {
-					w.onBuyToto(p.Session, totoBuyPacket(shop.ID, 0, 0, 1, 7, 2, 3))
-					return
-				}
-				pkt := make([]byte, 24)
-				binary.LittleEndian.PutUint16(pkt[12:14], shop.ID)
-				w.onBuyItem(p.Session, pkt)
-			}
-			st.err = errors.New("tax commit unavailable")
-			buy()
-			if st.gameSaves != 1 || p.Char.Gold != 10000 || p.Char.Inv != beforeInv || w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
-				t.Fatal("failed taxed purchase did not restore the player and treasury")
+			before, wars := accountStateSnapshot(p.Account), w.guilds.Wars.Clone()
+			st.err = errors.New("postgres unavailable")
+			call()
+			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.ShopNPC != shop.ID || st.saves != 1 {
+				t.Fatalf("failed shop write changed the player: gold=%d saves=%d", p.Char.Gold, st.saves)
 			}
 			st.err = nil
-			w.guilds.Wars.Cities.Territories[0].Treasury = model.GuildWarTreasuryCap
-			buy()
-			if st.gameSaves != 1 || p.Char.Gold != 10000 || p.Char.Inv != beforeInv || w.guilds.Wars.Cities.Territories[0].Treasury != model.GuildWarTreasuryCap {
-				t.Fatal("treasury overflow did not reject and roll back the purchase")
-			}
-			w.guilds.Wars.Cities.Territories[0].Treasury = 0
-			buy()
-			if st.gameSaves != 2 || p.Char.Gold != 6700 || p.Char.Inv[0].Index != index || p.Char.Inv[1] != beforeInv[1] || w.guilds.Wars.Cities.Territories[0].Treasury != 75 {
-				t.Fatal("retry did not commit exactly one taxed purchase")
-			}
-		})
-	}
-}
-
-func TestCityTreasuryRejectsUnauthorizedCollection(t *testing.T) {
-	for _, rejection := range []string{"saturday", "other owner", "forged leader"} {
-		t.Run(rejection, func(t *testing.T) {
-			date := "2026-09-13 12:00"
-			if rejection == "saturday" {
-				date = "2026-09-12 12:00"
-			}
-			w, st, p, _, _ := legacyTreasuryFixture(t, date)
-			w.guilds.Wars.Cities.Territories[0].Owner = 1
-			w.guilds.Wars.Cities.Territories[0].Treasury = 100
-			if rejection == "other owner" {
-				w.guilds.Wars.Cities.Territories[0].Owner = 2
-			}
-			if rejection == "forged leader" {
-				w.guilds.FindByID(1).Members[0].Rank = model.GuildRankMember
-			}
-			gold, inv := p.Char.Gold, p.Char.Inv
-			if err := w.withdrawCityTreasury(p, 0); err == nil || p.Char.Gold != gold || p.Char.Inv != inv || w.guilds.Wars.Cities.Territories[0].Treasury != 100 || st.gameSaves != 0 {
-				t.Fatal("unauthorized collection changed the player or treasury")
-			}
-		})
-	}
-}
-
-func TestCityTreasuryGoldAndChequeBoundaries(t *testing.T) {
-	t.Run("direct gold cap", func(t *testing.T) {
-		w, _, p, _, _ := legacyTreasuryFixture(t, "2026-09-13 12:00")
-		w.guilds.Wars.Cities.Territories[0].Owner = 1
-		w.guilds.Wars.Cities.Territories[0].Treasury = 100
-		p.Char.Gold = maxCharacterGold - 99
-		if err := w.withdrawCityTreasury(p, 0); err == nil || p.Char.Gold != maxCharacterGold-99 || w.guilds.Wars.Cities.Territories[0].Treasury != 100 {
-			t.Fatal("direct treasury withdrawal ignored max-gold boundary")
-		}
-		p.Char.Gold = maxCharacterGold - 100
-		if err := w.withdrawCityTreasury(p, 0); err != nil || p.Char.Gold != maxCharacterGold || w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
-			t.Fatalf("direct treasury withdrawal failed at exact capacity: err=%v gold=%d treasury=%d", err, p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury)
-		}
-	})
-
-	t.Run("full inventory", func(t *testing.T) {
-		w, _, p, _, _ := legacyTreasuryFixture(t, "2026-09-13 12:00")
-		w.guilds.Wars.Cities.Territories[0].Owner = 1
-		w.guilds.Wars.Cities.Territories[0].Treasury = cityWarChequeValue
-		for i := 0; i < model.PlayerCarrySlots; i++ {
-			p.Char.Inv[i] = model.Item{Index: 400}
-		}
-		if err := w.withdrawCityTreasury(p, 0); err == nil || w.guilds.Wars.Cities.Territories[0].Treasury != cityWarChequeValue {
-			t.Fatal("full inventory withdrew or lost treasury cheques")
-		}
-	})
-
-	t.Run("partial cheques", func(t *testing.T) {
-		w, _, p, _, _ := legacyTreasuryFixture(t, "2026-09-13 12:00")
-		w.guilds.Wars.Cities.Territories[0].Owner = 1
-		w.guilds.Wars.Cities.Territories[0].Treasury = 3_500_000_000
-		for i := 0; i < model.PlayerCarrySlots-2; i++ {
-			p.Char.Inv[i] = model.Item{Index: 400}
-		}
-		if err := w.withdrawCityTreasury(p, 0); err != nil {
-			t.Fatal(err)
-		}
-		if p.Char.Inv[model.PlayerCarrySlots-2].Index != cityWarChequeItem || p.Char.Inv[model.PlayerCarrySlots-1].Index != cityWarChequeItem || w.guilds.Wars.Cities.Territories[0].Treasury != 1_500_000_000 {
-			t.Fatalf("partial cheque withdrawal mismatch: tail=%d/%d treasury=%d", p.Char.Inv[model.PlayerCarrySlots-2].Index, p.Char.Inv[model.PlayerCarrySlots-1].Index, w.guilds.Wars.Cities.Territories[0].Treasury)
-		}
-	})
-
-	t.Run("invalid city", func(t *testing.T) {
-		w, _, p, _, _ := legacyTreasuryFixture(t, "2026-09-13 12:00")
-		if err := w.withdrawCityTreasury(p, -1); err == nil {
-			t.Fatal("invalid city treasury request accepted")
-		}
-	})
-}
-
-func TestCityTreasuryPersistenceFailureAndRetry(t *testing.T) {
-	for name, amount := range map[string]uint64{"gold": 100, "cheques": cityWarChequeValue * 2} {
-		t.Run(name, func(t *testing.T) {
-			w, st, p, _, _ := legacyTreasuryFixture(t, "2026-09-13 12:00")
-			w.guilds.Wars.Cities.Territories[0].Owner = 1
-			w.guilds.Wars.Cities.Territories[0].Treasury = amount
-			beforeGold, beforeInv := p.Char.Gold, p.Char.Inv
-			drainPlayerPackets(p)
-			st.err = errors.New("treasury commit unavailable")
-			if err := w.withdrawCityTreasury(p, 0); err == nil {
-				t.Fatal("failed treasury commit reported success")
-			}
-			if p.Char.Gold != beforeGold || p.Char.Inv != beforeInv || w.guilds.Wars.Cities.Territories[0].Treasury != amount {
-				t.Fatal("failed withdrawal did not restore the player and treasury")
-			}
-			if p.Char != &p.Account.Chars[p.CharSlot] {
-				t.Fatal("rollback detached the player from the authoritative account")
-			}
-			if p.Session.QueuedPacketsForTest() != 0 {
-				t.Fatal("failed withdrawal published an uncommitted balance or item")
-			}
-			st.err = nil
-			if err := w.withdrawCityTreasury(p, 0); err != nil {
-				t.Fatalf("retry failed: %v", err)
-			}
-			if w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
-				t.Fatal("retry did not empty the treasury")
-			}
-			if amount < cityWarChequeValue {
-				if p.Char.Gold != beforeGold+uint32(amount) || p.Char.Inv != beforeInv {
-					t.Fatal("retry did not grant gold exactly once")
-				}
-			} else {
-				first, second := p.Char.Inv[0], p.Char.Inv[1]
-				if p.Char.Gold != beforeGold || first.Index != cityWarChequeItem || second.Index != cityWarChequeItem || first.UID == "" || first.UID == second.UID {
-					t.Fatal("retry did not grant two uniquely identified cheques")
-				}
-			}
-			afterGold, afterInv := p.Char.Gold, p.Char.Inv
-			saves := st.gameSaves
-			if err := w.withdrawCityTreasury(p, 0); err == nil || p.Char.Gold != afterGold || p.Char.Inv != afterInv || st.gameSaves != saves {
-				t.Fatal("repeated withdrawal duplicated the payout or saved empty treasury")
+			call()
+			if p.Char.Gold != wantGold || (p.Char.Inv[0].Index == 0) != sale || st.saves != 2 || st.gameSaves != 0 ||
+				!reflect.DeepEqual(w.guilds.Wars, wars) {
+				t.Fatalf("gold=%d item=%d saves=%d guild saves=%d", p.Char.Gold, p.Char.Inv[0].Index, st.saves, st.gameSaves)
 			}
 		})
 	}

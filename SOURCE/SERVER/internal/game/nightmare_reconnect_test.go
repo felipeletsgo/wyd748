@@ -16,6 +16,7 @@ func nightmareReconnectFixture(t *testing.T, partySize int) (*World, []*Player, 
 	clock.current = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	rule := scheduledNightmareTestRule("normal", 0)
 	nightmareTestProtectors(w, &rule)
+	settleWrites(w)
 	w.volatiles.Items[100] = rule
 	members := []*Player{leader, member}
 	for i := 2; i < partySize; i++ {
@@ -23,9 +24,11 @@ func nightmareReconnectFixture(t *testing.T, partySize int) (*World, []*Player, 
 		p.Party = leader.Party
 		leader.Party.Members = append(leader.Party.Members, p)
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		members = append(members, p)
 	}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[instanceRuntimeKey(rule.Instance)]
 	if inst == nil || len(inst.MemberIDs) != partySize {
 		t.Fatal("group ticket did not admit the entire party")
@@ -41,11 +44,15 @@ func reconnectNightmareCharacter(t *testing.T, w *World, old *Player) *Player {
 	p, _ := networkedTestPlayer(99, old.Char.Name, old.X, old.Y)
 	character := cloneCharacterState(old.Char)
 	p.Account.Name = old.Account.Name
+	claimPlayers(w)
 	p.Account.Chars[0] = character
 	p.Char = &p.Account.Chars[0]
 	p.ID, p.InWorld = 0, false
+	claimPlayers(w)
 	w.players[p.Session] = p
+	claimPlayers(w)
 	w.publishCharacterEntry(p, 0)
+	settleWrites(w)
 	return p
 }
 
@@ -61,16 +68,17 @@ func TestNightmareReconnectRestoresHUDPartyAndVisibility(t *testing.T) {
 						w.tickItemInstances(clock.Now())
 					}
 					inst.NightmareLostMask = 3
-					deadline := instanceCombatDeadline(inst)
+					deadline := inst.CombatDeadline
 					old := members[disconnected]
 					w.finishDisconnect(old.Session, old)
+					settleWrites(w)
 					clock.Advance(time.Minute)
 					for _, p := range members {
 						labelPackets(t, p.Session)
 					}
 					p := reconnectNightmareCharacter(t, w, old)
 					if p.Party != party || len(party.Members) != size ||
-						w.itemInstanceForPlayer(p.ID) != inst || !instanceCombatDeadline(inst).Equal(deadline) {
+						w.itemInstanceForPlayer(p.ID) != inst || !inst.CombatDeadline.Equal(deadline) {
 						t.Fatal("reconnect lost the original party/runtime or reset its deadline")
 					}
 					var entered, timer, protectors, roster bool
@@ -119,6 +127,7 @@ func TestNightmareReconnectDoesNotJoinFullOrDissolvedParty(t *testing.T) {
 			leader, old := members[0], members[1]
 			party := leader.Party
 			w.finishDisconnect(old.Session, old)
+			settleWrites(w)
 			switch scenario {
 			case "full":
 				for i := 1; i < maxPartyMembers; i++ {
@@ -126,6 +135,7 @@ func TestNightmareReconnectDoesNotJoinFullOrDissolvedParty(t *testing.T) {
 					p.Party = party
 					party.Members = append(party.Members, p)
 					w.players[p.Session], w.playersByID[p.ID] = p, p
+					claimPlayers(w)
 				}
 			case "dissolved":
 				w.removePartyPlayer(leader)
@@ -137,6 +147,7 @@ func TestNightmareReconnectDoesNotJoinFullOrDissolvedParty(t *testing.T) {
 			case "recycled-id":
 				stranger, _ := networkedTestPlayer(old.ID, "Unrelated", 2100, 2100)
 				w.players[stranger.Session], w.playersByID[stranger.ID] = stranger, stranger
+				claimPlayers(w)
 				w.restoreNightmareSession(stranger)
 				if stranger.Party != nil {
 					t.Fatal("recycled actor ID inherited another character's party")
@@ -159,6 +170,7 @@ func TestNightmareReconnectAfterEntirePartyDisconnects(t *testing.T) {
 	party := members[0].Party
 	for _, old := range members {
 		w.finishDisconnect(old.Session, old)
+		settleWrites(w)
 	}
 	first := reconnectNightmareCharacter(t, w, members[1])
 	second := reconnectNightmareCharacter(t, w, members[0])
@@ -175,10 +187,12 @@ func TestNightmareGroupTicketOnlyChargesLeader(t *testing.T) {
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(w.itemInstances) != 0 || member.Char.Inv[0].Index != 100 {
 		t.Fatal("nonleader used a group ticket")
 	}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 0 || member.Char.Inv[0].Index != 100 ||
 		w.itemInstanceForPlayer(leader.ID) != w.itemInstanceForPlayer(member.ID) {
 		t.Fatal("group admission charged a member or split the party")
@@ -194,11 +208,13 @@ func TestNightmareReconnectSoloRestoresHUDWithoutCreatingParty(t *testing.T) {
 	nightmareTestProtectors(w, &rule)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstanceForPlayer(p.ID)
 	if inst == nil {
 		t.Fatal("solo ticket did not admit the player")
 	}
 	w.finishDisconnect(p.Session, p)
+	settleWrites(w)
 	clock.Advance(time.Minute)
 	returning := reconnectNightmareCharacter(t, w, p)
 	if returning.Party != nil || w.itemInstanceForPlayer(returning.ID) != inst {
@@ -220,6 +236,7 @@ func TestNightmareReconnectPartyReturnWaitsForDisconnectCommit(t *testing.T) {
 	room.HardDeadline = w.now().Add(10 * time.Minute)
 	peer, _ := networkedTestPlayer(2, "ConnectedPeer", p.X+1, p.Y)
 	w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+	claimPlayers(w)
 	w.indexPlayerCharacter(peer)
 	room.MemberIDs = append(room.MemberIDs, peer.ID)
 	w.setPlayerInstanceIndex(peer.ID, room.RuntimeID)
@@ -250,6 +267,7 @@ func TestNightmareReconnectDefersPartyUntilReservationSettles(t *testing.T) {
 	leader, old := members[0], members[1]
 	party := leader.Party
 	w.finishDisconnect(old.Session, old)
+	settleWrites(w)
 	w.indexPlayerCharacter(leader)
 	if !w.claimAccountSession(leader.Session, leader.Account.Name) {
 		t.Fatal("could not bind the remaining party leader")
@@ -283,6 +301,7 @@ func TestNightmareReconnectExpiryRemovesReturnShell(t *testing.T) {
 	w, members, _, clock := nightmareReconnectFixture(t, 2)
 	party := members[0].Party
 	w.finishDisconnect(members[1].Session, members[1])
+	settleWrites(w)
 	clock.Advance(20 * time.Minute)
 	w.tickNightmarePartyReturns()
 	if members[0].Party != nil || len(w.nightmarePartyReturns) != 0 || !party.closed {

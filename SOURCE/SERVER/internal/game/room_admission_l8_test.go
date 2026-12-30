@@ -18,6 +18,7 @@ func l8RoomHold(t *testing.T, w *World, id string) (*criticalTestStore, *critica
 	write := criticalWrite{instances: &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}}
 	if id != "" {
 		write.instanceKeys = []store.InstanceParticipant{{Channel: w.instanceRowChannel(), RuntimeID: id}}
+		settleWrites(w)
 	}
 	if _, err := w.criticalWrites.submit(write, func(r criticalPersistenceResult) error { return r.err }); err != nil {
 		t.Fatal(err)
@@ -35,6 +36,7 @@ func l8RoomFinish(t *testing.T, w *World, q *criticalPersistence, release func()
 			t.Fatal(result.err)
 		}
 		w.applyCriticalCompletion(result)
+		settleWrites(w)
 	}
 	if w.shuttingDown || len(q.pending) != 0 || w.criticalInstanceReserved() {
 		t.Fatal("room did not settle")

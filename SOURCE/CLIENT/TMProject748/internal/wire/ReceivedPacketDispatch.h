@@ -33,7 +33,6 @@
 #include "PremiumFireworkPacket.h"
 #include "GamblePacket.h"
 #include "MessagePanelPacket.h"
-#include "FieldNoticeContract.h"
 #include "ShoutMessagePacket.h"
 #include "ServerMigrationPacket.h"
 #include "ChatMessagePacket.h"
@@ -45,7 +44,6 @@
 #include "MobKillConfirmPacket.h"
 #include "UpdateEtcPacket.h"
 #include "DelayStartPacket.h"
-#include "BillingNoticePacket.h"
 #include "PartyAddPacket.h"
 #include "PartyRemovePacket.h"
 #include "PartyRequestPacket.h"
@@ -54,7 +52,6 @@
 #include "InstanceQuestionPacket.h"
 #include "PremiumShopPacket.h"
 #include "IndexedMessageContract.h"
-#include "LegacySceneMessagePacket.h"
 #include "GuildChallengePromptPacket.h"
 #include "WeatherPacket.h"
 #include "KefraPortalPacket.h"
@@ -62,6 +59,7 @@
 #include "DropListPacket.h"
 #include "PartyManagerPacket.h"
 #include "GuildBoardPacket.h"
+#include "GuildInvitationPacket.h"
 #include "../application/ports/PacketDispatch.h"
 #include <cstring>
 
@@ -96,6 +94,7 @@ namespace received_packet
         case merchant_price_policy::Opcode: return sizeof(merchant_price_policy::Packet);
         case drop_list::ResultOpcode: return sizeof(drop_list::Result);
         case party_manager::StateOpcode: return sizeof(party_manager::State);
+        case guild_invitation::Opcode: return sizeof(guild_invitation::Prompt);
         case guild_board::StateOpcode: return sizeof(guild_board::State);
         case MSG_ReqTransper_Opcode: return sizeof(MSG_ReqTransper);
         case MSG_SendItem_Opcode: return kSendItemPacketSize;
@@ -139,8 +138,6 @@ namespace received_packet
         case MSG_ResultGamble_Opcode: return sizeof(MSG_ResultGamble);
         case MSG_MessagePanel_Opcode: return sizeof(MSG_MessagePanel);
         case MSG_MessageShout_Opcode: return sizeof(MSG_MessageShout);
-        case MSG_LegacySceneMessage102_Opcode: return sizeof(MSG_LegacySceneMessage102);
-        case MSG_LegacySceneMessage104_Opcode: return sizeof(MSG_LegacySceneMessage104);
         case MSG_MessageChat_Opcode: return sizeof(MSG_MessageChat);
         case MSG_MessageIndexed_Opcode:
         case MSG_MessageParameterized_Opcode: return kIndexedMessagePacketSize;
@@ -151,7 +148,6 @@ namespace received_packet
         case MSG_CNFMobKill_Opcode: return sizeof(MSG_CNFMobKill);
         case MSG_UpdateEtc_Opcode: return sizeof(MSG_UpdateEtc);
         case MSG_DelayStart_Opcode: return sizeof(MSG_DelayStart);
-        case MSG_BillingNotice_Opcode: return sizeof(MSG_BillingNotice);
         case MSG_AddParty_Opcode: return sizeof(MSG_AddParty);
         case MSG_RemoveParty_Opcode: return sizeof(MSG_RemoveParty);
         case MSG_REQParty_Opcode: return sizeof(MSG_REQParty);
@@ -171,22 +167,12 @@ namespace received_packet
     {
         constexpr std::size_t header = sizeof(MSG_STANDARD);
         constexpr std::size_t oneParameter = header + sizeof(int);
-        constexpr std::size_t twoParameters = header + 2 * sizeof(int);
         switch (opcode)
         {
-        // These named consumers read only the header. No exact legacy size is proven.
-        case 0x11B: case 0x11D: case 0x196:
-        case 0x19C: case 0x3B3: case 0x7A9:
-            return header;
-        case 0x3B2: return header + sizeof(int) + 16;                // summon request: Result, Name[16]
         case 0x3A2: return header + 6 * sizeof(short);               // environment effect rectangle and effect
         case 0x18A: return header + sizeof(int) + sizeof(short);     // HP damage: Hp, Dam
-        case 0x1D6: return header + sizeof(int) + 12;                // guild name: Parm, GuildName[12]
-        case 0x3A3: case 0x3AC: case 0x3A4: case 0x3BB: case 0x3CF:
-        case 0x3AF: case 0x193: case 0x3AD:
+        case 0x3AC: case 0x3A4: case 0x3AD:
             return oneParameter;
-        case 0x1C2: case 0x3D0: case 0x3B4:
-            return twoParameters;
         default: return 0;
         }
     }
@@ -258,10 +244,6 @@ namespace received_packet
             return packet.opcode == header.Type && header.Size == packet.size &&
                 ReadGuardTimers(packet.data, packet.size, timers);
         }
-
-        if (field_notice::IsOpcode(header.Type) || field_notice::IsOpcode(packet.opcode))
-            return packet.opcode == header.Type && header.Size == packet.size &&
-                field_notice::Accepts(header.Type, packet.size);
 
         const auto expected = ExpectedSize(header.Type);
         if (expected != 0 || ExpectedSize(packet.opcode) != 0)

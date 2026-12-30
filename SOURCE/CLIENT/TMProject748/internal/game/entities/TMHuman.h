@@ -1,5 +1,4 @@
 #pragma once
-#include "ExtractedFlow.h"
 
 #include "TMObject.h"
 #include "Structures.h"
@@ -11,12 +10,14 @@
 #include <mmsystem.h>
 
 
+struct PickRay;
 class SText;
 class SPanel;
 class SProgressBar;
 class TMItem;
 class TMScene;
 class TMFieldScene;
+struct MSG_Attack;
 class TMSkillMagicShield;
 class TMEffectBillBoard;
 class TMEffectBillBoard2;
@@ -77,7 +78,6 @@ public:
     void SetAngle(float fYaw, float fPitch, float fRoll) final;
     void SetPosition(float fX, float fY, float fZ) final;
     void RestoreDeviceObjects() final;
-    void InvalidateDeviceObjects() final;
     int IsMouseOver() final;
     int OnCharEvent(char iCharCode, int lParam) final;
     int OnPacketEvent(unsigned int dwCode, char* buf) final;
@@ -97,12 +97,10 @@ public:
     int OnPacketMessageChat(MSG_STANDARD* pStd);
     int OnPacketMessageWhisper(MSG_MessageWhisper* pMsg);
     int OnPacketUpdateEtc(MSG_STANDARD* pStd);
-    int OnPacketUpdateCoin(MSG_STANDARDPARM* pStd);
     int OnPacketTrade(MSG_Trade* pStd);
     int OnPacketQuitTrade(MSG_STANDARD* pStd);
     int OnPacketCarry(MSG_Carry* pStd);
     int OnPacketCNFCheck(MSG_STANDARD* pStd);
-    int OnPacketSetClan(MSG_STANDARDPARM* pStd);
     int OnPacketReqRanking(MSG_STANDARDPARM2* pStd);
     int OnPacketVisualEffect(MSG_STANDARD* pStd);
     int IsMerchant();
@@ -122,6 +120,10 @@ public:
     void FrameMoveEffect_AvatarBMaster();
     void FrameMoveEffect_AvatarHunter();
     void MoveTo(TMVector2 vecPos);
+    TMHuman* FindPierceTarget(TMFieldScene& scene, TMHuman& target, bool ordinaryMonsters, unsigned short* neutralTarget);
+    int SelectPhysicalRequest(TMFieldScene& scene, TMHuman& target, MSG_Attack& attack, int singleTargetSize,
+        bool ordinaryMonsters, unsigned short* neutralTarget);
+    bool SendPhysicalAttack(TMFieldScene& scene, TMHuman& target, int motionIndex, int singleTargetSize);
     void MoveAttack(TMHuman* pTarget);
     bool CanOfferIronSpearSecondaryPlayer(TMHuman& target);
     void MoveGet(TMItem* pTarget);
@@ -160,8 +162,8 @@ public:
     void SetAvatar(char cAvatar);
     void UpdateMount();
     float GetMyHeight();
-    int Is2stClass();
-    int IAmkhepra();
+    int Is2stClass() const;
+    int IAmkhepra() const;
 
     void SetMantua(int nTexture);
     // Rebuilds only the cape mesh from the current cape state and the costume
@@ -178,8 +180,14 @@ public:
 private:
 	friend class CFrame;
 	friend class TMSkinMesh;
-    void LabelPosition();
-    void LabelPosition2();
+    void LabelPosition(bool commonMesh);
+    bool ProjectLabel(int& x, int& y) const;
+    void ShowLabel(TMFieldScene& scene, bool commonMesh, int x, int y);
+    void PlaceBars(bool commonMesh, float centerX, float y);
+    void ShowBars(const TMFieldScene& scene, const TMHuman& owner, bool commonMesh);
+    void ShowTitle(bool visible);
+    void HideNameplate(bool hideShopSign);
+    bool IsPicked(const PickRay& ray) const;
     void FinishLabelVisibility(TMFieldScene& scene, bool targetMob);
 	bool UsesAirMoveMountVisual() const;
 	float MountVisualScale() const;
@@ -189,20 +197,22 @@ private:
 	TMEffectBillBoard* m_mountFlames[7]{};
 
 	// Helpers extracted from TMHuman::FrameMoveEffect.
-	ExtractedFlow UpdateHiddenEffects();
-	void PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene);
+	void UpdateHiddenEffects();
+	void PlayEffectEvent(unsigned int dwServerTime, TMFieldScene* pScene);
 	// Helpers extracted from TMHuman::AnimationFrame.
-	ExtractedFlow PlayWalkFrame(int& nWalkSndIndex);
+	void PlayWalkFrame(int& nWalkSndIndex);
 	void PlayNonAttackFrame();
 	void PlayAttackFrame();
 	// Helpers extracted from TMHuman::FrameMove.
-	void UpdateEarthQuake(unsigned int& dwServerTime, TMScene*& pScene);
-	ExtractedFlow UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, int& nRouteIndex, TMScene*& pScene, int& extractedResult);
+	void UpdateEarthQuake(unsigned int dwServerTime, TMScene* pScene);
+	std::optional<int> UpdateMoveTargetsOnArrival(unsigned int dwServerTime, int nRouteIndex, TMScene* pScene);
 	void UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex);
     void ClearMouseOver();
 	void FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex);
 	void RestoreBodySkin(int nCos);
 	// Helpers extracted from TMHuman::InitObject.
+	void SetLegacyMount(int item, int grade);
+	void SetMountHealthBar(int item, int hp);
 	void InitSkinLookInfo();
 	void InitEyeFireEffects();
 	void InitShadeEffects(TMVector2 position);
@@ -221,6 +231,7 @@ private:
     void RenderEffect_Minotauros(unsigned int dwServerTime);
     void RenderEffect_EmeraldDragon(unsigned int dwServerTime);
     void RenderEffect_BoneDragon(unsigned int dwServerTime, unsigned int& lastEffectTime);
+    bool DustDue(unsigned int dwServerTime, unsigned int interval);
     void RenderEffect_Golem(unsigned int dwServerTime);
     void RenderEffect_Skull();
 

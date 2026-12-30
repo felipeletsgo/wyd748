@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"log"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -13,23 +14,14 @@ import (
 // Lindy prepares inventory, unlock flags and optional Fame on detached state.
 // The reciprocal trade remains open, but both accounts stay reserved until ack.
 func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) error {
-	if p == nil || !p.InWorld || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.controlsCharacter() {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
 		return conflict.busy()
 	}
-	used := make(map[int]bool, combineSlots)
-	for i, item := range req.Items {
-		if item.Index == 0 {
-			continue
-		}
-		pos := int(req.Pos[i])
-		if pos < 0 || pos >= model.PlayerCarrySlots || used[pos] || p.Char.Inv[pos] != item || item.Index == blockedCombineItem {
-			return errors.New("critical Lindy composition: stale or invalid ingredient")
-		}
-		used[pos] = true
+	if !combineIngredientsMatch(p.Char, req) {
+		return errors.New("critical Lindy composition: stale or invalid ingredient")
 	}
 	if !lindyMaterialStack(req.Items[0]) || !lindyMaterialStack(req.Items[1]) || req.Items[2].Index != 4127 {
 		return errors.New("critical Lindy composition: invalid material package")
@@ -74,11 +66,7 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 		}
 		write.character = &criticalCharacterState{uid: prepared.UID, state: buildCharState(detached, w.now())}
 	}
-	positions := make([]int, 0, len(changed))
-	for pos := range changed {
-		positions = append(positions, pos)
-	}
-	slices.Sort(positions)
+	positions := slices.Sorted(maps.Keys(changed))
 	participants := []*Player{p}
 	retainedTrade, validTrade := w.retainTradeState(p)
 	if !validTrade {

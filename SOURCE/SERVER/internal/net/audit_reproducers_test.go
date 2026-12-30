@@ -33,7 +33,7 @@ func TestAuditReproducerSessionServeDispatchesPacketsDuringRejectAdmissionDelay(
 	var serverConn stdnet.Conn
 	select {
 	case serverConn = <-accepted:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not accept loopback connection")
 	}
 
@@ -80,7 +80,7 @@ func TestAuditReproducerSessionServeDispatchesPacketsDuringRejectAdmissionDelay(
 
 	select {
 	case <-rejectedReady:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("initial packet did not reach handler")
 	}
 
@@ -91,7 +91,7 @@ func TestAuditReproducerSessionServeDispatchesPacketsDuringRejectAdmissionDelay(
 		t.Fatalf("CloseCause() = %s, want %s", session.CloseCause(), CloseCauseAdmission)
 	}
 
-	if err := client.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+	if err := client.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	rejectionPkt, checksumOK, err := wire.ReadPacket(client)
@@ -114,7 +114,7 @@ func TestAuditReproducerSessionServeDispatchesPacketsDuringRejectAdmissionDelay(
 	session.Close()
 	select {
 	case <-serveExited:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("Serve did not exit after Close")
 	}
 

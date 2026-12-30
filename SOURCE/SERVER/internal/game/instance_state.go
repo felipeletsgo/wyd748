@@ -10,19 +10,11 @@ import (
 	"wydgo/internal/model"
 )
 
-// instanceRuntimeStore is optional so lightweight test stores and the legacy
-// JSON adaptor can keep working. PostgreSQL and JSONStore implement it.
+// instanceRuntimeStore reads the rooms at the start and writes them at the end
+// of the process. Every change between them uses the critical queue.
 type instanceRuntimeStore interface {
 	LoadInstanceState() (*model.InstanceStateSnapshot, error)
 	SaveInstanceState(*model.InstanceStateSnapshot) error
-}
-
-// instanceRuntimeTransactionStore extends the optional store with the atomic
-// account+event commit used when opening/joining a shared instance.
-type instanceRuntimeTransactionStore interface {
-	instanceRuntimeStore
-	SaveGameStateWithInstanceState(*model.GuildRegistry, *model.InstanceStateSnapshot,
-		...*model.Account) error
 }
 
 func (w *World) instanceStateSnapshot() *model.InstanceStateSnapshot {
@@ -110,7 +102,7 @@ func (w *World) instanceRuntimeSnapshotAt(runtimeID string, inst *ItemInstance, 
 		RuntimeID: runtimeID, ConfigID: inst.Config.ID,
 		SharedGroup: inst.Config.SharedGroup, State: inst.State,
 		CurrentStage: inst.CurrentStage, ScheduleEnd: inst.ScheduleEnd,
-		HardDeadline: inst.HardDeadline, CombatDeadline: instanceCombatDeadline(inst),
+		HardDeadline: inst.HardDeadline, CombatDeadline: inst.CombatDeadline,
 		TransitionAt: inst.TransitionAt, QuizAt: inst.QuizAt, ExitAt: inst.ExitAt,
 		RewardGranted:         inst.RewardGranted,
 		ClearedAt:             inst.ClearedAt,
@@ -135,7 +127,7 @@ func (w *World) instanceRuntimeSnapshotAt(runtimeID string, inst *ItemInstance, 
 	// instance. Legacy fixtures without CharacterUID therefore remain
 	// process-local and are cleaned by the normal runtime path.
 	if len(memberUIDs) == 0 && !sharedTimedInstance(inst.Config) &&
-		!(hellGateVersion2(inst) && inst.State == hellGateRewardPending) {
+		!(isHellGate(inst) && inst.State == hellGateRewardPending) {
 		return model.InstanceRuntimeState{}, false
 	}
 	saved.MemberCharacterUIDs = memberUIDs
@@ -328,9 +320,6 @@ func (w *World) persistInstanceState() error {
 	if w.criticalInstanceReserved() {
 		return instanceConflict.busy()
 	}
-	if err := w.syncPersistenceAllowed("instance state"); err != nil {
-		return err
-	}
 	store, ok := w.store.(instanceRuntimeStore)
 	if !ok {
 		return nil
@@ -341,51 +330,6 @@ func (w *World) persistInstanceState() error {
 	}
 	w.committedChannelInstances(snapshot)
 	return nil
-}
-
-func (w *World) saveAccountsAndInstanceState(accounts ...*model.Account) error {
-	if w.criticalInstanceReserved() {
-		return instanceConflict.busy()
-	}
-	if err := w.syncPersistenceAllowed("accounts and instance state"); err != nil {
-		return err
-	}
-	snapshot := w.instanceStateSnapshot()
-	// A transaction-capable store still cannot make an unreachable private
-	// Water room safe: the snapshot intentionally omits rooms that have no
-	// stable CharacterUID. Refuse the account mutation instead of consuming a
-	// ticket whose room would disappear after a restart.
-	if len(accounts) > 0 {
-		if err := w.validateInstanceStateOwnership(); err != nil {
-			return err
-		}
-	}
-	store, ok := w.store.(instanceRuntimeTransactionStore)
-	if ok {
-		snapshot = w.persistedChannelInstances(snapshot)
-		if err := store.SaveGameStateWithInstanceState(nil, snapshot,
-			w.durableAccounts(accounts...)...); err != nil {
-			return err
-		}
-		w.committedChannelInstances(snapshot)
-		return nil
-	}
-	// A mixed operation (ticket/position/account plus a durable instance) must
-	// never be split into two commits. The old fallback could consume a ticket
-	// and then fail while persisting the room, or vice versa. Lightweight stores
-	// may still persist account-only operations; they cannot claim atomic event
-	// state without implementing the transaction interface.
-	if len(accounts) > 0 {
-		for _, inst := range w.itemInstances {
-			if inst != nil && resumableInstance(inst) {
-				return fmt.Errorf("store does not support atomic account/instance persistence")
-			}
-		}
-	}
-	if err := w.saveAccountsAtomic(accounts...); err != nil {
-		return err
-	}
-	return w.persistInstanceState()
 }
 
 func (w *World) validateInstanceStateOwnership() error {
@@ -477,7 +421,7 @@ func (w *World) restoreInstanceState() error {
 			MemberCharacterUIDs: append([]string(nil), saved.MemberCharacterUIDs...),
 			LeaderCharacterUID:  saved.LeaderCharacterUID,
 			HardDeadline:        saved.HardDeadline, TransitionAt: saved.TransitionAt,
-			QuizAt: saved.QuizAt, ExitAt: saved.ExitAt, ExitDeadline: saved.ExitAt, RewardGranted: saved.RewardGranted,
+			QuizAt: saved.QuizAt, ExitAt: saved.ExitAt, RewardGranted: saved.RewardGranted,
 			ClearedAt: saved.ClearedAt, PrivateClock: saved.PrivateClock, MobIDs: make(map[uint16]struct{}),
 			NPCIDs: make(map[uint16]struct{}), MobQuadrants: make(map[uint16]uint8),
 			HellGateLichIDs:         make(map[uint8]uint16),
@@ -559,11 +503,11 @@ func (w *World) restoreInstanceState() error {
 			} else {
 				w.applyPrivateClock(inst)
 				if !inst.PrivateClock.Exit && !saved.CombatDeadline.IsZero() {
-					setInstanceCombatDeadline(inst, saved.CombatDeadline)
+					inst.CombatDeadline = saved.CombatDeadline
 				}
 			}
 		} else if !waterExitPhase(inst) && !scheduledNightmare(inst) && !saved.CombatDeadline.IsZero() {
-			setInstanceCombatDeadline(inst, saved.CombatDeadline)
+			inst.CombatDeadline = saved.CombatDeadline
 		}
 		// Publish reconnect records only after the room and its content are ready.
 		if len(pending) > 0 {
@@ -591,99 +535,23 @@ func (w *World) restoreInstanceState() error {
 // phase are authoritative and are reapplied to fresh native templates.
 func (w *World) restoreHellGateRuntime(inst *ItemInstance,
 	saved model.InstanceRuntimeState, now time.Time) bool {
-	if inst == nil {
+	gate, ok := hellGateInstance(inst)
+	if !ok {
 		return false
 	}
-	if gate, ok := hellGateInstance(inst); ok && (gate.Version == 2 || gate.Version == 3) {
-		// Existing timed snapshots predate the explicit version field. Finish
-		// those runs with v2 rules; never reroll a saved single-Lich puzzle.
-		switch saved.HellGateVersion {
-		case 0, 2:
-			gate.Version = 2
-		case 3:
-			if gate.Version != 3 {
-				return false // A configuration rollback cannot downgrade a live puzzle.
-			}
-		default:
-			return false
+	// Existing timed snapshots predate the explicit version field. Finish
+	// those runs with v2 rules; never reroll a saved single-Lich puzzle.
+	switch saved.HellGateVersion {
+	case 0, 2:
+		gate.Version = 2
+	case 3:
+		if gate.Version != 3 {
+			return false // A configuration rollback cannot downgrade a live puzzle.
 		}
-	}
-	if hellGateVersion2(inst) {
-		return w.restoreHellGateVersion2(inst, saved, now)
-	}
-	switch strings.ToLower(strings.TrimSpace(saved.State)) {
-	case "final":
-		return w.spawnHellGateFinal(inst, now)
-	case "lich_puzzle":
-		inst.HellGateVariant = saved.HellGateVariant
-		inst.HellGateValidLichMask = saved.HellGateValidLichMask
-		if inst.HellGateValidLichMask == 0 {
-			if inst.HellGateVariant == 2 {
-				inst.HellGateValidLichMask = hellGateBit(1) | hellGateBit(3)
-			} else {
-				inst.HellGateValidLichMask = hellGateBit(2) | hellGateBit(4)
-			}
-		}
-		// Rebuild only the unfinished quadrants. Calling the normal transition
-		// helper here would respawn every wave and silently undo progress already
-		// persisted in ClearedMask; a restart must never resurrect a killed wave.
-		cfg, ok := hellGateInstance(inst)
-		if !ok || len(cfg.Quadrants) != 4 {
-			return false
-		}
-		// Restoration can fail after materializing one or more quadrants (for
-		// example, exhausted IDs or an invalid template). Never leave that
-		// partial population on the map when the caller discards the aggregate.
-		fail := func() bool {
-			w.removeHellGateMobs(inst)
-			return false
-		}
-		w.removeHellGateMobs(inst)
-		inst.State = "lich_puzzle"
-		inst.HellGateClearedMask = saved.HellGateClearedMask
-		inst.HellGateLichSpawnedMask = 0
-		inst.HellGateWrongLich = saved.HellGateWrongLich
-		inst.MobIDs = make(map[uint16]struct{})
-		inst.MobQuadrants = make(map[uint16]uint8)
-		inst.HellGateLichIDs = make(map[uint8]uint16)
-		inst.Remaining = 0
-		for _, q := range cfg.Quadrants {
-			quadrant := uint8(q.ID)
-			bit := hellGateBit(quadrant)
-			if saved.HellGateClearedMask&bit != 0 {
-				continue
-			}
-			if saved.HellGateLichSpawned&bit != 0 {
-				if !w.spawnHellGateLich(inst, quadrant) {
-					return fail()
-				}
-				continue
-			}
-			created, spawnedOK := w.spawnHellGateWave(inst, q.Spawns, quadrant, true)
-			if !spawnedOK {
-				return fail()
-			}
-			for _, mob := range created {
-				inst.MobIDs[mob.ID] = struct{}{}
-				inst.Remaining++
-			}
-		}
-		if inst.CombatDeadline.IsZero() {
-			deadline := inst.HardDeadline
-			if deadline.IsZero() && inst.Config.ActiveDurationSeconds > 0 {
-				deadline = now.Add(time.Duration(inst.Config.ActiveDurationSeconds) * time.Second)
-			}
-			setInstanceCombatDeadline(inst, deadline)
-		}
-		return true
 	default:
-		stages := instanceStages(&inst.Config)
-		if len(stages) == 0 || inst.CurrentStage >= len(stages) {
-			return false
-		}
-		ok, _ := w.spawnItemInstanceStage(inst, inst.CurrentStage, now, false, false)
-		return ok
+		return false
 	}
+	return w.restoreHellGateStage(inst, saved, now)
 }
 
 func (w *World) instanceConfigByID(configID, runtimeID string) (model.VolatileInstance, bool) {
@@ -765,17 +633,8 @@ func (w *World) flushInstanceStateIfDirty() {
 	if w == nil || !w.instanceStateDirtyAny() {
 		return
 	}
-	if w.criticalWrites != nil {
-		if !w.shuttingDown {
-			w.queueInstanceState()
-		}
-		// Only persistShutdownState may perform a terminal inline snapshot.
-		return
+	if !w.shuttingDown {
+		w.queueInstanceState()
 	}
-	if err := w.persistInstanceState(); err != nil {
-		log.Printf("instance state: %v", err)
-		return
-	}
-	w.instanceStateDirty = false
-	clear(w.instanceDirtyRuntimes)
+	// Only persistShutdownState may perform a terminal inline snapshot.
 }

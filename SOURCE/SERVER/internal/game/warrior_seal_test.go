@@ -43,6 +43,7 @@ func TestWarriorSealGrantsEliteCape(t *testing.T) {
 			}
 			p.Char.Inv[0] = model.Item{Index: warriorSealItem}
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			cape := p.Char.Equip[model.CapeSlot]
 			if cape.Index != tc.want || counterBalance(p, fameCounter) != 10 || p.Char.Inv[0].Index != 0 {
 				t.Fatalf("cape=%+v fame=%d seal=%+v", cape, counterBalance(p, fameCounter), p.Char.Inv[0])
@@ -54,6 +55,7 @@ func TestWarriorSealGrantsEliteCape(t *testing.T) {
 				t.Fatal("the granted cape has no server identity")
 			}
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if p.Char.Equip[model.CapeSlot] != cape || counterBalance(p, fameCounter) != 10 {
 				t.Fatal("replaying an exhausted seal granted another reward")
 			}
@@ -75,6 +77,7 @@ func TestWarriorSealRollsBackFailedSave(t *testing.T) {
 	score := p.Char.Score
 	backend.err = errors.New("save unavailable")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if backend.saves != 1 || p.Char.Score != score || !reflect.DeepEqual(*p.Char, before) || !maps.Equal(p.SpecialCoins, beforeCounters) {
 		t.Fatal("failed seal save changed the character, score or fame")
 	}

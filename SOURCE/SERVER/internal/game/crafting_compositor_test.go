@@ -16,10 +16,10 @@ import (
 // compositorTestWorld devolve um mundo com o catalogo minimo: para cada
 // combinacao de nivel (4=set D, 5=set E) existe um item equipavel.
 func compositorTestWorld() *World {
-	w := &World{
+	w := inlineWorld(&World{
 		items:    map[uint16]model.ItemDef{},
 		gameplay: model.DefaultGameplayConfig(),
-	}
+	})
 	for level := 4; level <= 5; level++ {
 		w.items[compositorItemIndex(level)] = model.ItemDef{
 			Index: compositorItemIndex(level),
@@ -317,6 +317,7 @@ func TestCompositorHandlerRunsWithFourMaterials(t *testing.T) {
 			placeItems(p.Char, items, pos)
 
 			w.onCombineCompositor(session, buildCombinePacket(items, pos))
+			settleWrites(w)
 
 			if st.saves != 1 {
 				t.Fatalf("deveria persistir uma vez, saves=%d", st.saves)
@@ -347,6 +348,7 @@ func TestCompositorHandlerRefusesThreeMaterials(t *testing.T) {
 	before := p.Char.Inv
 
 	w.onCombineCompositor(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 0 {
 		t.Errorf("composicao recusada nao deveria persistir, saves=%d", st.saves)

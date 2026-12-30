@@ -1,8 +1,6 @@
 package game
 
 import (
-	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -10,7 +8,7 @@ import (
 )
 
 func TestTownCommandIsNotRegistered(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if w.dispatchChatCommand(nil, nil, "town", "") {
 		t.Fatal("/town ainda foi consumido como comando")
 	}
@@ -103,7 +101,7 @@ func TestParseChatText(t *testing.T) {
 	pkt := make([]byte, 108)
 	copy(pkt[12:], "  /limparinv  \x00texto ignorado")
 	got, ok := parseChatText(pkt)
-	if !ok || got != commandClearInventory {
+	if !ok || got != "/limparinv" {
 		t.Fatalf("chat=%q ok=%v", got, ok)
 	}
 	if _, ok := parseChatText(pkt[:12]); ok {
@@ -153,6 +151,7 @@ func TestParseSlashWhisperCommandFromChatPacket(t *testing.T) {
 	tests := []struct {
 		input, target, body string
 	}{
+		// The client sends /nick for a whisper, without a visual prefix.
 		{"/Felipe2 teste normal", "Felipe2", "teste normal"},
 		{"/\"Felipe2\" teste com aspas", "Felipe2", "teste com aspas"},
 		{"/\"Felipe2\" !carta", "Felipe2", "!carta"},
@@ -165,13 +164,6 @@ func TestParseSlashWhisperCommandFromChatPacket(t *testing.T) {
 	}
 	if _, _, ok := parseSlashWhisperCommand("/limparinv"); ok {
 		t.Fatal("comando sem corpo virou whisper")
-	}
-}
-
-func TestPrivateWhisperUsesNativeCommandWithoutVisualPrefix(t *testing.T) {
-	target, body, ok := parseSlashWhisperCommand("/Felipe2 mensagem")
-	if !ok || target != "Felipe2" || body != "mensagem" {
-		t.Fatalf("/nick deixou de ser o comando nativo: (%q,%q,%v)", target, body, ok)
 	}
 }
 
@@ -194,13 +186,11 @@ func TestClearInventoryIncludesHiddenStructuralSlot(t *testing.T) {
 // passaram para ingles (o client 7.48 e em ingles), mas os comandos DIGITADOS
 // continuam aceitando o nome original em portugues.
 //
-// Existe porque a traducao em massa chegou a renomear `case "convidar"` para
-// `case "invite"`, trocando silenciosamente o que o jogador precisa digitar.
+// Existe porque a traducao em massa chegou a renomear `case "expulsar"` para
+// `case "expel"`, trocando silenciosamente o que o jogador precisa digitar.
 func TestChatCommandsAcceptBothLanguages(t *testing.T) {
 	pairs := [][2]string{
 		{"criar", "create"},
-		{"convidar", "invite"},
-		{"aceitar", "accept"},
 		{"sair", "leave"},
 		{"expulsar", "expel"},
 		{"limparinv", "clearinv"},
@@ -208,15 +198,15 @@ func TestChatCommandsAcceptBothLanguages(t *testing.T) {
 		{"rei", "king"},
 		{"criarsub", "subcreate"},
 	}
-	src, err := os.ReadFile("commands.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := string(src)
 	for _, pair := range pairs {
+		if command := chatCommandAliases[pair[0]]; command == "" || command != chatCommandAliases[pair[1]] {
+			t.Errorf("%q and %q do not reach the same command", pair[0], pair[1])
+		}
+		// Each name must get an answer: a name that is not a command returns false.
 		for _, name := range pair {
-			if !strings.Contains(body, `"`+name+`"`) {
-				t.Errorf("o comando %q sumiu do dispatcher", name)
+			w, p, _ := handlerTestWorld(t)
+			if !w.dispatchChatCommand(p.Session, p, name, "") {
+				t.Errorf("command %q is not dispatched", name)
 			}
 		}
 	}

@@ -45,7 +45,9 @@ func detailCatalog(t testing.TB, channel uint8) (*World, *Player) {
 	}
 	p, s := networkedTestPlayer(1, "Reader", 2100, 2100)
 	w.players[s] = p
+	claimPlayers(w)
 	w.rebuildDropListData()
+	settleWrites(w)
 	return w, p
 }
 
@@ -219,6 +221,7 @@ func BenchmarkDropDetail(b *testing.B) {
 			w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 419, RatePercent: 20}}
 		}
 		rows := w.dropListData(w.now()).relations
+		settleWrites(w)
 		for _, kind := range []string{"source", "item"} {
 			b.Run(label+"/"+kind, func(b *testing.B) {
 				pkt := detailPacket(wire.DropListMonster, 1, 0)
@@ -228,12 +231,14 @@ func BenchmarkDropDetail(b *testing.B) {
 				for n := 0; n < b.N; n++ {
 					row := rows[n%len(rows)]
 					selection := w.dropListMonsterSelection(row.source)
+					settleWrites(w)
 					if kind == "item" {
 						selection = uint64(row.item)
 					}
 					binary.LittleEndian.PutUint64(pkt[24:], selection)
 					p.LastDropList = time.Time{}
 					w.onDropListQuery(p.Session, pkt)
+					settleWrites(w)
 					if _, ok := p.Session.DequeuePacketForTest(); !ok {
 						b.Fatal("missing reply")
 					}

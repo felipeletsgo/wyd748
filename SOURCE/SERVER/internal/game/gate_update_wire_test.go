@@ -16,6 +16,7 @@ func TestUpdateGroundItemDecodesStateWithoutClientHeight(t *testing.T) {
 	pkt := wire.UpdateItem(gate.ID, uint16(gateOpen))
 	pkt[18] = 16
 	w.onUpdateGroundItem(session, pkt)
+	settleWrites(w)
 
 	if gate.State != gateOpen || p.Char.Inv[0].Index != 0 {
 		t.Fatalf("valid 16-bit gate state was rejected with a separate height byte: state=%d key=%d",
@@ -30,6 +31,7 @@ func TestUpdateGroundItemRejectsNegativeSignedState(t *testing.T) {
 
 	pkt := wire.UpdateItem(gate.ID, 0xffff)
 	w.onUpdateGroundItem(session, pkt)
+	settleWrites(w)
 
 	if gate.State != gateClosed || p.Char.Inv[0].Index != 451 {
 		t.Fatalf("negative signed gate state changed authoritative state: state=%d key=%d",

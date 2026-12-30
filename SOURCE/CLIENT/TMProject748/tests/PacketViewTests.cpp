@@ -3,14 +3,11 @@
 #include "../internal/application/NativeVolatileRoutes.h"
 #include "../internal/application/ports/PacketDispatch.h"
 #include "../internal/wire/PacketSendBoundary.h"
-#include "../internal/platform/windows/SocketTransport.h"
-#include "../internal/application/RequestCharacterLogin.h"
-#include "../internal/wire/CharacterLoginSender.h"
+#include "../internal/wire/CharacterLoginPacket.h"
 #include "../internal/wire/PartyAcceptPacket.h"
 #include "../internal/wire/MissingEntityRequestPacket.h"
 #include "../internal/wire/RestartRecallPacket.h"
 #include "../internal/wire/KeepalivePingPacket.h"
-#include "../internal/wire/ChangeCityPacket.h"
 #include "../internal/wire/ReqTeleportPacket.h"
 #include "../internal/wire/UseNPCPacket.h"
 #include "../internal/wire/GuildDeprivatePacket.h"
@@ -32,7 +29,6 @@
 #include "../internal/platform/network/ReceiveBuffer.h"
 
 // Isolated application suite, compiled without this runner's wire includes.
-int RunCharacterLoginUseCaseTests(int& checks);
 int RunReceivedPacketDispatchTests(int& checks);
 int RunInstanceQuestionTests(int& checks);
 int RunCargoSlotTests(int& checks);
@@ -43,7 +39,6 @@ int RunListBoxItemsTests(int& checks);
 int RunSummonVisualScaleTests(int& checks);
 int RunAnkhInventoryTintTests(int& checks);
 int RunCostumeSelectionTests(int& checks);
-int RunHumanCostumeRefinementTests(int& checks);
 int RunNativeRefinementPresentationTests(int& checks);
 int RunFieldSceneChatContractTests(int& checks);
 int RunFieldShortcutContractTests(int& checks);
@@ -60,7 +55,6 @@ int RunAttackVisualDamageTests(int& checks);
 int RunAttackAttackerStateTests(int& checks);
 int RunAttackTargetStateTests(int& checks);
 int RunGroundAttachTableTests(int& checks);
-int RunFallbackCostumeTableTests(int& checks);
 int RunResourceBarProjectionTests(int& checks);
 int RunNativeScoreHudTests(int& checks);
 int RunMountRiderOffsetTests(int& checks);
@@ -104,48 +98,6 @@ int RunCoreDataSafetyTests(int& checks);
 int RunHumanStateSafetyTests(int& checks);
 int RunPlatformSafetyTests(int& checks);
 int RunWorldTerrainSafetyTests(int& checks);
-
-// Socket-free backend: records metadata and uses the production guard.
-// Does not retain the buffer; mutation simulates synchronous header filling.
-struct FakeSocket
-{
-    int calls = 0;
-    int accepted = 0;
-    bool result = true;
-    unsigned int opcode = 0;
-    std::size_t size = 0;
-    int SendPacket(const MutablePacketView& packet)
-    {
-        ++calls;
-        opcode = packet.opcode;
-        size = packet.size;
-        return SendValidatedPacket(packet, 12, [&](char* data, int) {
-            ++accepted;
-            data[1] = 23;
-            return result;
-        });
-    }
-};
-
-// Port spy: copies only for test inspection, never retains the temporary
-// use-case pointer. No socket is needed to check the wire representation.
-struct RecordingTransport final : ITransport
-{
-    int calls = 0;
-    bool result = true;
-    unsigned int opcode = 0;
-    std::size_t size = 0;
-    std::array<char, 36> bytes{};
-    bool Send(const MutablePacketView& packet) override
-    {
-        ++calls;
-        opcode = packet.opcode;
-        size = packet.size;
-        if (!packet.data || packet.size != bytes.size()) return false;
-        std::memcpy(bytes.data(), packet.data, bytes.size());
-        return result;
-    }
-};
 
 // Contain an exception from one suite: report the suite, count one failure,
 // and continue, so later suites still run and the gate exits nonzero.
@@ -374,46 +326,18 @@ static int RunArchitectureTests()
         return false;
     }), "sender failure propagated");
     check(sends == 2, "failure does not cause an implicit retry");
-    // The virtual call exercises the real port without including Basedef or Win32.
-    FakeSocket socket;
-    {
-        SocketTransport<FakeSocket> adapter(socket);
-        ITransport& transport = adapter;
-        check(transport.Send(outgoing), "port propagates success");
-        check(socket.calls == 1 && socket.accepted == 1, "adapter sends once");
-        check(socket.opcode == 77 && socket.size == sizeof(storage), "adapter preserves metadata");
-        check(storage[1] == 23, "adapter preserves mutation in the original buffer");
-        socket.result = false;
-        check(!transport.Send(outgoing), "port propagates failure");
-        check(socket.calls == 2, "adapter does not retry failure");
-        check(!transport.Send({77, nullptr, 16}), "port rejects null in backend");
-        check(!transport.Send({77, storage, 11}), "port rejects short size in backend");
-        check(!transport.Send({77, storage, intOverflow}), "port rejects overflow in backend");
-        check(socket.accepted == 2 && socket.calls == 5, "rejections do not reach sender");
-    }
-    check(socket.calls == 5, "destroying adapter neither closes nor sends through backend");
-    RecordingTransport login;
-    CharacterLoginSender loginSender(login);
     for (int slot = 0; slot < 4; ++slot)
     {
-        check(RequestCharacterLogin(loginSender, slot), "login accepts valid slot");
-        check(login.calls == slot + 1, "login requests a single send");
-        check(login.opcode == 0x213 && login.size == 36, "login preserves opcode and size");
+        const auto login = MakeCharacterLogin(slot);
         // Expectation independent of the struct: all bytes zero except
         // little-endian opcode at +4 and slot at +12, before framing.
         std::array<char, 36> expected{};
         expected[4] = 0x13;
         expected[5] = 0x02;
         expected[12] = static_cast<char>(slot);
-        check(login.bytes == expected, "login preserves all 36 bytes before sending");
+        check(sizeof(login) == expected.size() && !std::memcmp(&login, expected.data(), expected.size()),
+            "login preserves all 36 bytes before sending");
     }
-    check(!RequestCharacterLogin(loginSender, -1), "login rejects negative slot");
-    check(!RequestCharacterLogin(loginSender, 4), "login rejects out-of-range slot");
-    check(!RequestCharacterLogin(loginSender, INT_MAX), "login rejects extreme index");
-    check(login.calls == 4, "invalid login does not send");
-    login.result = false;
-    check(!RequestCharacterLogin(loginSender, 0), "login propagates transport failure");
-    check(login.calls == 5, "login does not retry sending after failure");
 
     // Dispatcher-independent fixture: 0x3AB exists only in the C->S direction.
     MSG_CNFParty2 partyAccept{};
@@ -463,19 +387,6 @@ static int RunArchitectureTests()
     selectCharPing.Type = MSG_Ping_Opcode;
     check(selectCharPing.ID == 0 && sizeof(selectCharPing) == 12,
         "Keepalive SelectChar preserves zero ID and header-only frame");
-
-    MSG_ChangeCity changeCity{};
-    changeCity.Header.Type = MSG_ChangeCity_Opcode;
-    changeCity.Header.ID = 0x1234;
-    changeCity.Village = 3;
-    const auto* changeCityBytes = reinterpret_cast<const unsigned char*>(&changeCity);
-    check(sizeof(changeCity) == 16 && changeCityBytes[4] == 0x91 &&
-        changeCityBytes[5] == 0x02 && changeCityBytes[6] == 0x34 &&
-        changeCityBytes[7] == 0x12 && changeCityBytes[12] == 3,
-        "ChangeCity preserves opcode, size, ID and village");
-    check(offsetof(MSG_ChangeCity, Village) == 12 && changeCityBytes[13] == 0 &&
-        changeCityBytes[14] == 0 && changeCityBytes[15] == 0,
-        "ChangeCity keeps Village DWORD at the native offset");
 
     MSG_ReqTeleport teleport{};
     teleport.Header.Type = MSG_ReqTeleport_Opcode;
@@ -592,7 +503,6 @@ static int RunArchitectureTests()
         native_volatile::Route::Portal, native_volatile::Route::CustomFirework})
         check(!native_volatile::AllowsRightClick(route), "specialized route is not direct consumption");
 
-    failures += RunSuite("CharacterLoginUseCaseTests", RunCharacterLoginUseCaseTests, checks);
     // Queue limits without signed addition or dependence on a real socket.
     check(send_buffer::CanAppendPacket(12, 0, 131072, 12), "queue accepts header");
     check(send_buffer::CanAppendPacket(65535, 0, 131072, 12), "queue accepts WORD limit");
@@ -604,7 +514,6 @@ static int RunArchitectureTests()
     check(!send_buffer::CanAppendPacket(12, 131060, 131072, 12), "queue preserves strict limit");
     check(send_buffer::CanAppendPacket(12, 131059, 131072, 12), "queue accepts last valid interval");
     check(send_buffer::CanAppendRaw(0, 131072, 131072), "empty raw append accepts full queue");
-    check(receive_buffer::CanReadFrame(12, 12, 12), "receive accepts minimum frame");
     PacketView dispatchable{1, "1234", 4};
     check(packet_dispatch::CanDispatch(dispatchable, 4), "dispatch accepts complete view");
     check(!packet_dispatch::CanDispatch(dispatchable, 5), "dispatch rejects short view");
@@ -614,8 +523,6 @@ static int RunArchitectureTests()
     check(!receive_buffer::HasValidWindow(4, 3, 131072), "receive rejects reversed cursor");
     check(!receive_buffer::HasValidWindow(0, 0, 0), "receive rejects zero capacity");
     check(!receive_buffer::HasValidWindow(-1, 0, 131072), "receive rejects negative cursor");
-    check(!receive_buffer::CanReadFrame(11, 12, 12), "receive rejects short frame");
-    check(!receive_buffer::CanReadFrame(13, 12, 12), "receive rejects incomplete frame");
     check(send_buffer::CanAppendRaw(4, 131068, 131072), "raw append accepts exact limit");
     check(!send_buffer::CanAppendRaw(5, 131068, 131072), "raw append rejects overflow");
     check(!send_buffer::CanAppendRaw(INT_MAX, INT_MAX, 131072), "raw append rejects signed overflow");
@@ -648,10 +555,10 @@ static int RunArchitectureTests()
                 "result neither masks failure nor repeats calls");
         }
     }
-    const auto forwardRun = field_interaction::AutoRunDestination(100, 200, 1, 0, 4, false);
-    const auto reverseRun = field_interaction::AutoRunDestination(100, 200, 0, 1, 4, true);
+    const auto forwardRun = field_interaction::AutoRunDestination(100, 200, 1, 0, 4);
+    const auto depthRun = field_interaction::AutoRunDestination(100, 200, 0, 1, 4);
     check(forwardRun.x == 106 && forwardRun.y == 200, "autorun follows camera X at native speed factor");
-    check(reverseRun.x == 100 && reverseRun.y == 194, "reverse autorun follows camera Z backwards");
+    check(depthRun.x == 100 && depthRun.y == 206, "autorun follows camera Z at native speed factor");
     check(field_interaction::CanAutoRun(true, true, false, false, false, 0), "standing autorun can route");
     check(field_interaction::CanAutoRun(true, true, false, false, false, 0.9f), "completed route allows autorun renewal");
     for (int reason = 0; reason < 6; ++reason)
@@ -674,7 +581,6 @@ static int RunArchitectureTests()
     failures += RunSuite("SummonVisualScaleTests", RunSummonVisualScaleTests, checks);
     failures += RunSuite("AnkhInventoryTintTests", RunAnkhInventoryTintTests, checks);
     failures += RunSuite("CostumeSelectionTests", RunCostumeSelectionTests, checks);
-    failures += RunSuite("HumanCostumeRefinementTests", RunHumanCostumeRefinementTests, checks);
     failures += RunSuite("NativeRefinementPresentationTests", RunNativeRefinementPresentationTests, checks);
     failures += RunSuite("FieldSceneChatContractTests", RunFieldSceneChatContractTests, checks);
     failures += RunSuite("FieldShortcutContractTests", RunFieldShortcutContractTests, checks);
@@ -691,7 +597,6 @@ static int RunArchitectureTests()
     failures += RunSuite("AttackAttackerStateTests", RunAttackAttackerStateTests, checks);
     failures += RunSuite("AttackTargetStateTests", RunAttackTargetStateTests, checks);
     failures += RunSuite("GroundAttachTableTests", RunGroundAttachTableTests, checks);
-    failures += RunSuite("FallbackCostumeTableTests", RunFallbackCostumeTableTests, checks);
     failures += RunSuite("ResourceBarProjectionTests", RunResourceBarProjectionTests, checks);
     failures += RunSuite("NativeScoreHudTests", RunNativeScoreHudTests, checks);
     failures += RunSuite("MountRiderOffsetTests", RunMountRiderOffsetTests, checks);

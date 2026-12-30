@@ -207,7 +207,7 @@ values from their files.
 - `store`: PostgreSQL authoritative persistence and test JSON adapter.
 - `data`: loaders and validation of authoritative files.
 - `game`: actor-owned coordination and gameplay rules, split by feature.
-- `control`, `webadmin`, `playerportal`, `staffcontent`, `account`/`accountapi`,
+- `control`, `webadmin`, `playerportal`, `staffcontent`, `account`,
   `authlimit`, `networkpolicy`, `lang`, `npccontent`, `webcatalog`,
   `nativebridge`: operational, portal, localization, and administrative edges
   that must not hold a second mutable gameplay state.

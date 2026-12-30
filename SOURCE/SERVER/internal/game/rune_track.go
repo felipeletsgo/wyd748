@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	runeTrackDuration        = 15 * time.Minute
-	runeTrackFreyjaGenerator = 5775
-	runeTrackDonationRange   = 16
+	runeTrackDuration      = 15 * time.Minute
+	runeTrackDonationRange = 16
 )
 
 // The 7.59 server is the historical algorithm source, not evidence of native
@@ -427,30 +426,17 @@ func (w *World) beginRuneTrack(inst *ItemInstance) bool {
 		}
 		// One reservation set covers all parties, including shared +3/+5 arrivals.
 		for _, p := range eligible {
-			var dest [2]uint16
-			found := false
-			for radius := 0; radius <= 6 && !found; radius++ {
-				for dy := -radius; dy <= radius && !found; dy++ {
-					for dx := -radius; dx <= radius; dx++ {
-						x, y := int(pos.X)+dx, int(pos.Y)+dy
-						if x <= 0 || y <= 0 || x > 65535 || y > 65535 {
-							continue
-						}
-						key := uint32(x)<<16 | uint32(y)
-						if reserved[key] || w.positionOccupiedInGameplaySpace(uint16(x), uint16(y), inst.RuntimeID, nil, p, ignored) {
-							continue
-						}
-						dest, found, reserved[key] = [2]uint16{uint16(x), uint16(y)}, true, true
-						break
-					}
-				}
-			}
+			x, y, found := ringSearch(pos.X, pos.Y, 0, 6, func(x, y uint16) bool {
+				return !reserved[uint32(x)<<16|uint32(y)] &&
+					!w.positionOccupiedInGameplaySpace(x, y, inst.RuntimeID, nil, p, ignored)
+			})
 			if !found {
 				return false
 			}
+			reserved[uint32(x)<<16|uint32(y)] = true
 			claimed[p.ID] = true
 			group.Members = append(group.Members, runeTrackRef(p))
-			moves = append(moves, move{p, dest[0], dest[1]})
+			moves = append(moves, move{p, x, y})
 		}
 	}
 	if len(moves) == 0 {
@@ -477,7 +463,7 @@ func (w *World) beginRuneTrack(inst *ItemInstance) bool {
 		// Make the existing 7.48 merchant-9 gold prompt accessible during
 		// preparation; no new packet, client menu or client-owned gold state.
 		if inst.UxmalRoom == 6 && w.now().Before(inst.RuneTrack.Start.Add(runeTrackDuration)) {
-			w.spawnRuneGenerator(inst, runeTrackFreyjaGenerator)
+			w.spawnRuneGenerator(inst, runeFreyja)
 		}
 	})
 }
@@ -539,9 +525,7 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 			group := &inst.RuneTrack.Parties[i]
 			group.Destination = [2]uint16{}
 			if group.PendingReward && !group.Rewarded {
-				if w.criticalWrites != nil || !w.grantRuneTrackParty(inst, i, now) {
-					w.retainRuneTrackRewards(inst, &inst.RuneTrack.Parties[i])
-				}
+				w.retainRuneTrackRewards(inst, &inst.RuneTrack.Parties[i])
 			}
 		}
 		// A queued kill owns the room key and must resolve before this tick.
@@ -648,7 +632,7 @@ func (w *World) moveRuneParty(inst *ItemInstance, index int, dest [2]uint16, pow
 func (w *World) isRuneTrackDonationNPC(m *Mob) bool {
 	inst := w.instanceForMob(m)
 	return inst != nil && inst.UxmalRoom == 6 && inst.RuneTrack != nil &&
-		inst.RuneTrack.Generators[m.ID] == runeTrackFreyjaGenerator
+		inst.RuneTrack.Generators[m.ID] == runeFreyja
 }
 
 func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
@@ -669,7 +653,7 @@ func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 	near := false
 	for id, g := range inst.RuneTrack.Generators {
 		m := w.mobsByID[id]
-		if g == runeTrackFreyjaGenerator && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= runeTrackDonationRange {
+		if g == runeFreyja && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= runeTrackDonationRange {
 			near = true
 		}
 	}

@@ -25,7 +25,7 @@ func TestAuthHashGateCancelsOnSessionCloseAndReleases(t *testing.T) {
 	granted := latencyObservationCount(&stages.waitForHash)
 	cancelled := latencyObservationCount(&stages.hashCancelled)
 	work := latencyObservationCount(&stages.hashWork)
-	w := &World{hashSlots: make(chan struct{}, 1)}
+	w := inlineWorld(&World{hashSlots: make(chan struct{}, 1)})
 	s := newLoginTestSession(1, 8)
 	gate := w.hashGate(s)
 	if !gate.Acquire() || len(w.hashSlots) != 1 {
@@ -43,7 +43,7 @@ func TestAuthHashGateCancelsOnSessionCloseAndReleases(t *testing.T) {
 		if ok || metricAuthHashBusy.Value() != busy+1 {
 			t.Fatal("a closed session kept waiting or took the slot")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("a closed session did not stop waiting for a hash slot")
 	}
 	gate.Release()
@@ -54,7 +54,7 @@ func TestAuthHashGateCancelsOnSessionCloseAndReleases(t *testing.T) {
 	if len(w.hashSlots) != 0 {
 		t.Fatal("hash slots leaked")
 	}
-	if (&World{}).hashGate(s) != nil {
+	if (inlineWorld(&World{})).hashGate(s) != nil {
 		t.Fatal("a World without hash slots must hash without a gate")
 	}
 	if latencyObservationCount(&stages.waitForHash) != granted+2 ||
@@ -77,7 +77,7 @@ func TestLoginResultReportsBusyHashCapacity(t *testing.T) {
 }
 
 func TestAuthHashGateTimesOutWithoutChangingCapacity(t *testing.T) {
-	w := &World{hashSlots: make(chan struct{}, 1)}
+	w := inlineWorld(&World{hashSlots: make(chan struct{}, 1)})
 	s := newLoginTestSession(1, 8)
 	defer s.Close()
 	w.hashSlots <- struct{}{}

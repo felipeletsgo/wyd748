@@ -3,6 +3,7 @@
 #include "TMObject.h"
 #include "TMEffectSWSwing.h"
 #include "TMSkinMesh.h"
+#include "TMSkinMeshCostumes.h"
 #include "CostumeSelection.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
@@ -177,137 +178,17 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			parent->AddFrame(tmp);
 	}
 
-	// Validated prefixes are at most 115 bytes; numeric suffixes fit MAX_PATH.
-	char szName[MAX_PATH]{};
-	char szTexture[MAX_PATH]{};
-
 	unsigned short* look = (unsigned short*)& m_Look;
 	unsigned char* sanc = (unsigned char*)& m_Sanc;
 	const auto* costumeRenderer = costume748::FindRenderer(m_nCosType);
 
-	for (unsigned int i = 0; i < MeshManager::m_BoneAnimationList[m_nBoneAniIndex].numParts; ++i)
+	for (unsigned int i = 0; i < animation.numParts; ++i)
 	{
-		bool god2cos = false;
-		if (look[2 * i] == '_' || look[2 * i] == 'a' || look[2 * i] == 'N' || look[2 * i] == 'L')
-			god2cos = true;
-
-		sprintf_s(szName, "%s%02d%02d.msh", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName,
-			i + 1,
-			look[2 * i] + 20 * m_bExpand + 1);
-
-		if (m_nBoneAniIndex == 45 || m_nBoneAniIndex == 46 || m_nBoneAniIndex == 53 || m_nBoneAniIndex == 54)
-		{
-			sprintf_s(szName, "%s%02d%02d.msh", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName, i + 1, 1);
-		}
-
-		// Meshs that use only one texture must be in God2Exception
-		if (God2Exception(i))
-		{
-			sprintf_s(szTexture, "%s%02d%02d.wyt", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName,
-				1, (look[2 * i + 1] & 0xFFF) + look[2 * i] + 20 * m_bExpand + 1);
-			if (m_nBoneAniIndex == 53)
-				sprintf_s(szTexture, "%s%02d%02d.wyt", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName, i + 1, 1);
-		}
-		else
-		{
-			sprintf_s(szTexture, "%s%02d%02d.wyt", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName,
-				i + 1,
-				(look[2 * i + 1] & 0xFFF) + look[2 * i] + 20 * m_bExpand + 1);
-
-			if (m_nBoneAniIndex == 45 || m_nBoneAniIndex == 46 || m_nBoneAniIndex == 53 || m_nBoneAniIndex == 54)
-			{
-				sprintf_s(szTexture, "%s%02d%02d.wyt", MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName, i + 1, 1);
-			}
-
-			if (!strcmp(szName, "mesh\\ch010218.msh") && !strcmp(szTexture, "mesh\\ch010219.wyt"))
-			{
-				sprintf(szTexture, "mesh\\ch010214.wyt");
-			}
-			else if (MantleException(szTexture))
-			{
-				sprintf(szName, "mesh\\mt010131.msh");
-			}
-			else if (!strcmp(szTexture, "mesh\\mt010124.wyt"))
-			{
-				sprintf(szName, "mesh\\mt010124.msh");
-			}
-			else if (!strcmp(szTexture, "mesh\\mt010132.wyt") || !strcmp(szTexture, "mesh\\mt010133.wyt") ||
-				!strcmp(szTexture, "mesh\\mt010134.wyt") || !strcmp(szTexture, "mesh\\mt010135.wyt") ||
-				!strcmp(szTexture, "mesh\\mt010136.wyt") || !strcmp(szTexture, "mesh\\mt010137.wyt"))
-			{
-				sprintf(szName, "mesh\\mt010131.msh");
-			}
-		}
-
+		auto names = skin_part::Choose(m_nBoneAniIndex, animation.szAniName, i,
+			{ look[2 * i], look[2 * i + 1] & 0xFFF, m_bExpand });
 		if (m_nCosType == 100 && m_nBoneAniIndex == 85)
-			SetHardcoreMantle(szTexture, szName);
-
-		if (szTexture[5] == 'c' && szTexture[6] == 'h' && szTexture[8] == '2' && szTexture[11] == '1' && szTexture[12] == '3')
-		{
-			if (szTexture[10] == '1')
-				sprintf(szTexture, "mesh\\ch010130.wyt");
-			if (szTexture[10] == '4')
-				sprintf(szTexture, "mesh\\ch010430.wyt");
-			if (szTexture[10] == '5')
-				sprintf(szTexture, "mesh\\ch010530.wyt");
-		}
-
-		if (!strcmp(szTexture, "mesh\\ch020315.wyt"))
-		{
-			sprintf(szTexture, "mesh\\ch020314.wyt");
-		}
-		else if (!strcmp(szTexture, "mesh\\bm010102.wyt"))
-		{
-			sprintf(szTexture, "mesh\\mi010105.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr13", 9))
-		{
-			sprintf(szTexture, "mesh\\tr130101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr14", 9))
-		{
-			sprintf(szTexture, "mesh\\tr130101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr15", 9))
-		{
-			sprintf(szTexture, "mesh\\tr130101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr16", 9))
-		{
-			sprintf(szTexture, "mesh\\tr130101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr17", 9))
-		{
-			sprintf(szTexture, "mesh\\tr130101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr190101", 13))
-		{
-			sprintf(szTexture, "mesh\\tr180101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr190102", 13))
-		{
-			sprintf(szTexture, "mesh\\tr180102.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr200101", 13))
-		{
-			sprintf(szTexture, "mesh\\tr180101.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\tr200102", 13))
-		{
-			sprintf(szTexture, "mesh\\tr180102.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\ch010237", 13))
-		{
-			sprintf(szTexture, "mesh\\ch010137.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\ch010238", 13))
-		{
-			sprintf(szTexture, "mesh\\ch010138.wyt");
-		}
-		else if (!strncmp(szTexture, "mesh\\ch020217", 13))
-		{
-			sprintf(szTexture, "mesh\\ch020117.wyt");
-		}
+			skin_part::HardcoreMantle(m_Look.Skin0, names);
+		skin_part::ReplaceTexture(names.texture);
 
 		const bool handEquipment = m_nBoneAniIndex < 19 && (i == 6 || i == 7);
 		const costume748::Part* costumePart = nullptr;
@@ -316,12 +197,11 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			continue;
 		if (costumeAction == costume748::PartAction::Replace)
 		{
-			strcpy_s(szTexture, costumePart->texture);
-			strcpy_s(szName, costumePart->mesh);
+			strcpy_s(names.texture, costumePart->texture);
+			strcpy_s(names.mesh, costumePart->mesh);
 		}
 		else if (!handEquipment && !costumeRenderer && m_nCosType != 0 && m_nCosType != 100)
-			SetCostume(m_nCosType, szTexture, szName);
-
+			skin_part::BaseCostume(m_nCosType, m_Cos, names);
 
 		if (costumeAction == costume748::PartAction::Replace || (int)* look < 90 || !i || look[2 * i])
 		{
@@ -338,32 +218,9 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			if (nLegnd > 15)
 				nLegnd = 15;
 
-			if (!strcmp(szTexture, "mesh\\LB010101.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1840;
-			}
-			else if (!strcmp(szTexture, "mesh\\LB010201.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1840;
-			}
-			else if (!strcmp(szTexture, "mesh\\LB010301.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1841;
-			}
-			else if (!strcmp(szTexture, "mesh\\LK010101.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1842;
-			}
-			else if (!strcmp(szTexture, "mesh\\LK010201.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1842;
-			}
-			else if (!strcmp(szTexture, "mesh\\LK010301.wyt"))
-			{
-				tmpMesh->m_nTextureIndex = 1843;
-			}
-			else
-				tmpMesh->m_nTextureIndex = g_pTextureManager->GetModelTextureIndex(szTexture);
+			tmpMesh->m_nTextureIndex = skin_part::FixedTexture(names.texture);
+			if (!tmpMesh->m_nTextureIndex)
+				tmpMesh->m_nTextureIndex = g_pTextureManager->GetModelTextureIndex(names.texture);
 
 			tmpMesh->m_sMultiType = nSanc;
 			tmpMesh->m_sLegendType = nLegnd;
@@ -372,46 +229,14 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				tmpMesh->m_bHead = 1;
 			if (m_bMount)
 				tmpMesh->m_bMount = 1;
-			if (god2cos)
-				tmpMesh->m_god2cos = 1;
 
 			unsigned char nColor = *((unsigned char*)& m_Color.Sanc0 + i);
 			if (m_nCosType)
 				tmpMesh->m_bHead = 1;
 
-			switch (nColor)
-			{
-			case 116:
-				tmpMesh->m_sLegendType = 116;
-				break;
-			case 117:
-				tmpMesh->m_sLegendType = 117;
-				break;
-			case 118:
-				tmpMesh->m_sLegendType = 118;
-				break;
-			case 119:
-				tmpMesh->m_sLegendType = 119;
-				break;
-			case 120:
-				tmpMesh->m_sLegendType = 120;
-				break;
-			case 121:
-				tmpMesh->m_sLegendType = 121;
-				break;
-			case 122:
-				tmpMesh->m_sLegendType = 122;
-				break;
-			case 123:
-				tmpMesh->m_sLegendType = 123;
-				break;
-			case 124:
-				tmpMesh->m_sLegendType = 124;
-				break;
-			case 125:
-				tmpMesh->m_sLegendType = 125;
-				break;
-			}
+			// Dyes 116..125 replace the legend effect of the part.
+			if (nColor >= 116 && nColor <= 125)
+				tmpMesh->m_sLegendType = nColor;
 
 			if (handEquipment)
 			{
@@ -432,11 +257,11 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				}
 				else
 				{
-					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, szName);
+					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, names.mesh);
 					delete tmpMesh;
 				}
 			}
-			else if (tmpMesh->LoadMesh(szName) == 1)
+			else if (tmpMesh->LoadMesh(names.mesh) == 1)
 			{
 				CFrame* parent = m_pRoot->FindFrame(tmpMesh->m_dwID);
 
@@ -447,14 +272,13 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				}
 				else
 				{
-					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, szName);
+					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, names.mesh);
 					delete tmpMesh;
 				}
 
 			}
 			else if (tmpMesh)
 			{
-				//std::cout << "Can't Load " << szName << " mesh.\n";
 				delete tmpMesh;
 			}
 		}
@@ -462,6 +286,18 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 
 	m_pRoot->LinkBones(m_pRoot);
 	return 0;
+}
+
+namespace
+{
+WydMATRIX MixMatrix(const WydMATRIX& a, int aParts, const WydMATRIX& b, int bParts)
+{
+	WydMATRIX result;
+	for (int row = 0; row < 4; ++row)
+		for (int column = 0; column < 4; ++column)
+			result.m[row][column] = (a.m[row][column] * aParts + b.m[row][column] * bParts) / static_cast<float>(aParts + bParts);
+	return result;
+}
 }
 
 void TMSkinMesh::FrameMove(unsigned int dwServerTime)
@@ -515,8 +351,6 @@ void TMSkinMesh::FrameMove(unsigned int dwServerTime)
 		return;
 	}
 
-	const float* before;
-	float* ori;
 	unsigned int previousTick = 0;
 	const bool useQuaternion = m_nBoneAniIndex == 1 || m_nBoneAniIndex == 0;
 	const bool blend = m_blendSample.cut > 0 &&
@@ -531,101 +365,29 @@ void TMSkinMesh::FrameMove(unsigned int dwServerTime)
 		const auto* matRot = &animation.matAnimation[j + addr];
 		if (!blend)
 		{
-			int mod = dwOffset % 4;
+			// Each animation tick has four smoothing steps.
+			const int step = dwOffset % 4;
+			m_pframeToAnimate[j]->m_matRot = step == 0 ? matRot[0]
+				: MixMatrix(matRot[0], 4 - step, animation.matAnimation[j + nextAddress], step);
+			continue;
+		}
 
-			if (mod == 0)
-			{
-				m_pframeToAnimate[j]->m_matRot = matRot[0];
-			}
-			else
-			{
-				WydMATRIX NewMat = matRot[0];
-
-				before = reinterpret_cast<const float*>(&animation.matAnimation[j + nextAddress]);
-
-				ori = (float*)&NewMat;
-
-				if (mod == 1)
-				{
-					for (int i = 0; i < 16; ++i)
-					{
-						*ori = (float)((float)((float)(*ori + *ori) + *ori) + *before) / 4.0f;
-						++ori;
-						++before;
-					}
-				}
-				else if (mod == 2)
-				{
-					for (int m = 0; m < 16; ++m)
-					{
-						*ori = (float)(*ori + *before) / 2.0f;
-						++ori;
-						++before;
-					}
-				}
-				else if (mod == 3)
-				{
-					for (int n = 0; n < 16; ++n)
-					{
-						*ori = (float)((float)((float)(*ori + *before) + *before) + *before) / 4.0f;
-						++ori;
-						++before;
-					}
-				}
-
-				m_pframeToAnimate[j]->m_matRot = NewMat;
-			}
+		const int elapsed = dwOffset;
+		const int remaining = 10 - elapsed;
+		auto& frame = m_pframeToAnimate[j]->m_matRot;
+		const WydMATRIX mixed = MixMatrix(matRot[0], elapsed, animation.matAnimation[j + previousAddress], remaining);
+		if (useQuaternion)
+		{
+			WydQUATERNION rotation;
+			WydQuaternionSlerp(&rotation, &animation.matQuaternion[j + addr],
+				&animation.matQuaternion[j + previousAddress], (float)remaining / 10.0f);
+			WydMatrixRotationQuaternion(&frame, &rotation);
+			frame._41 = mixed._41;
+			frame._42 = mixed._42;
+			frame._43 = mixed._43;
 		}
 		else
-		{
-			before = reinterpret_cast<const float*>(&animation.matAnimation[j + previousAddress]);
-
-			WydMATRIX NewMat = matRot[0];
-
-			if (useQuaternion)
-			{
-				int InvTick = 10 - dwOffset;
-				WydMATRIX QuatMat;
-				WydQUATERNION NewQuat;
-
-				WydQuaternionSlerp(
-					&NewQuat,
-					&animation.matQuaternion[j + addr],
-					&animation.matQuaternion[j + previousAddress],
-					(float)InvTick / 10.0f);
-
-				WydMatrixRotationQuaternion(&QuatMat, &NewQuat);
-
-				ori = (float*)&NewMat;
-				float* now = (float*)&QuatMat;
-
-				ori += 12;
-				before += 12;
-				now += 12;
-
-				for (int l = 0; l < 3; ++l)
-				{
-					*now = (float)((float)((float)dwOffset * *ori) + (float)((float)InvTick * *before)) / 10.0f;
-					++ori;
-					++before;
-					++now;
-				}
-
-				m_pframeToAnimate[j]->m_matRot = QuatMat;
-			}
-			else
-			{
-				ori = (float*)&NewMat;
-				int offset_ = 10 - dwOffset;
-				for (int k = 0; k < 16; ++k)
-				{
-					*ori = (float)((float)((float)dwOffset * *ori) + (float)((float)offset_ * *before)) / 10.0f;
-					++ori;
-					++before;
-				}
-				m_pframeToAnimate[j]->m_matRot = NewMat;
-			}
-		}
+			frame = mixed;
 	}
 	m_bMeshGenerated = 1;
 }
@@ -732,14 +494,6 @@ int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextu
 	m_pRoot->Render(modulateTextureAlpha, skinPass);
 	RenderSkinMeshEffect();
 	return 1;
-}
-
-HRESULT TMSkinMesh::InvalidateDeviceObjects()
-{
-	if (m_pRoot != nullptr)
-		m_pRoot->InvalidateDeviceObjects();
-
-	return 0;
 }
 
 int TMSkinMesh::SetAnimation(int nIndex)

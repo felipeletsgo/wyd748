@@ -35,14 +35,14 @@ func TestL7RecipeSettlement(t *testing.T) {
 					t.Cleanup(release)
 					w.criticalWrites = newCriticalPersistenceOwner(q)
 					target := seedJeffiL7(p, w, 2, 1)
-					send = func() { w.onUseNPC(p.Session, packet) }
+					send = func() { w.onUseNPC(p.Session, packet); settleWrites(w) }
 					check = func(ch model.Char) { checkJeffiL7(t, ch, target) }
 				case "King":
 					w, p, backend, q, release = criticalCelestialQueueFixture(t, 399)
 					prepareKingIdealRecipe(p)
 					p.Char.Inv[21] = model.Item{Index: 5336, UID: "spare"}
 					king := remA2RegisterKing(w, p, 1148, "King_Glantuar", 15)
-					send = func() { w.handle(command{s: p.Session, pkt: remA2UseNPCPacket(p, king.ID)}) }
+					send = func() { w.handle(command{s: p.Session, pkt: remA2UseNPCPacket(p, king.ID)}); settleWrites(w) }
 					check = func(ch model.Char) {
 						if ch.Inv[21].UID != "spare" || countInventoryItem(&ch, 5336) != 1 || countInventoryItem(&ch, idealStoneItem) != 1 || ch.Equip[10].Index != 0 || ch.Equip[sefirotSlot].Index != 0 {
 							t.Fatal("king recipe changed spare or consumed wrong inputs")
@@ -57,7 +57,7 @@ func TestL7RecipeSettlement(t *testing.T) {
 					powder.Eff[i], powder.Eff[i+1] = effectAmount, 11
 					req.Items[2], p.Char.Inv[req.Pos[2]] = powder, powder
 					powder.Eff[i+1] = 1
-					send = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, "Ehre")}) }
+					send = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, "Ehre")}); settleWrites(w) }
 					check = func(ch model.Char) {
 						out := ch.Inv[req.Pos[0]]
 						if out.Index != mysteriousStoneItem || itemStackAmount(out) != 10 || ch.Inv[req.Pos[1]].Index != 0 || ch.Inv[req.Pos[2]] != powder {
@@ -65,7 +65,6 @@ func TestL7RecipeSettlement(t *testing.T) {
 						}
 					}
 				}
-				w.criticalAccountContainment = true
 				if outcome == "refused" {
 					backend.failure = criticalCertifiedRejection(t)
 				}
@@ -142,7 +141,7 @@ func TestL7RecipePostgres(t *testing.T) {
 				var packet []byte
 				w, p, _, packet = circleServiceFixture(t, "Jeffi")
 				target := seedJeffiL7(p, w, i%3, i/3)
-				send = func() { w.onUseNPC(p.Session, packet) }
+				send = func() { w.onUseNPC(p.Session, packet); settleWrites(w) }
 				check = func(ch model.Char) { checkJeffiL7(t, ch, target) }
 			case i < 8:
 				w, p, _ = newCelestialWorld(t, 399)
@@ -150,7 +149,7 @@ func TestL7RecipePostgres(t *testing.T) {
 				p.Char.Equip[model.CapeSlot].UID = ""
 				p.Char.Equip[sefirotSlot].Index = uint16(1760 + i - 6)
 				king := remA2RegisterKing(w, p, 1150, []string{"King_Harabard", "King_Glantuar"}[i-6], 15)
-				send = func() { w.handle(command{s: p.Session, pkt: remA2UseNPCPacket(p, king.ID)}) }
+				send = func() { w.handle(command{s: p.Session, pkt: remA2UseNPCPacket(p, king.ID)}); settleWrites(w) }
 				check = func(ch model.Char) {
 					if countInventoryItem(&ch, idealStoneItem) != 1 || ch.Equip[10].Index != 0 || ch.Equip[sefirotSlot].Index != 0 {
 						t.Fatal("invalid Ideal Stone receipt")
@@ -174,7 +173,7 @@ func TestL7RecipePostgres(t *testing.T) {
 				p.Char.Equip[15].UID = ""
 				p.Account.Chars[3] = model.Char{}
 				p.Char.Inv[7], p.Char.Inv[model.PlayerCarrySlots], p.Account.Cargo[0] = model.Item{}, model.Item{}, model.Item{}
-				send = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, "Ehre")}) }
+				send = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, "Ehre")}); settleWrites(w) }
 				check = func(ch model.Char) {
 					want := req.Items[2]
 					want.Eff[pos+1] = 11
@@ -252,7 +251,7 @@ func TestL7ServiceClickLifecycle(t *testing.T) {
 			}
 			backend.failure = criticalCertifiedRejection(t)
 			before := *p.Char
-			click := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}) }
+			click := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}); settleWrites(w) }
 			click(packet)
 			awaitCriticalWrite(t, backend.entered)
 			for _, opcode := range []uint16{uint16(wire.OpUseNPC), uint16(wire.OpReqShopList), uint16(wire.OpMerchantRequestV1)} {
@@ -536,7 +535,9 @@ func TestL7SharedCraftInventoryPostgres(t *testing.T) {
 					req.Items[j] = p.Char.Inv[slot]
 				}
 				before := p.Char.Inv
-				send := func(r combineRequest) { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, r, artisan)}) }
+				send := func(r combineRequest) {
+					w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, r, artisan)})
+				}
 				if step == 1 {
 					bad := req
 					bad.Items[4].Eff[2*pair+1] += 10 // the amount before the Ehre craft

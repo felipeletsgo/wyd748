@@ -102,11 +102,11 @@ func TestCriticalTowerOtherNoticesReachChatAndPanel(t *testing.T) {
 		{name: "no-winner", at: "21:35", before: 15, after: 15,
 			pt: "A Guerra da Torre terminou sem reino vencedor.", en: "Tower war over without a winning kingdom."},
 		{name: "defended", at: "21:35", before: 15, after: 15, owner: 1, initial: 7, kingdom: 7,
-			pt: "Fim da Guerra da Torre! Reino 7 defendeu; sem fama de guilda. Medalha aos elegíveis.",
-			en: "Tower war over! Kingdom 7 defended; no guild fame awarded. Eligible players receive a random medal."},
+			pt: "Fim da Guerra da Torre! Hekalotia defendeu; sem fama de guilda. Medalha aos elegíveis.",
+			en: "Tower war over! Hekalotia defended; no guild fame awarded. Eligible players receive a random medal."},
 		{name: "captured", at: "21:35", before: 15, after: 15, owner: 2, initial: 7, kingdom: 8,
-			pt: "Fim da Guerra da Torre! Reino 8 venceu; guilda Beta ganha 100 de fama. Medalha aos elegíveis.",
-			en: "Tower war over! Kingdom 8 won; guild Beta receives 100 fame. Eligible players receive a random medal."},
+			pt: "Fim da Guerra da Torre! Akelonia venceu; guilda Beta ganha 100 de fama. Medalha aos elegíveis.",
+			en: "Tower war over! Akelonia won; guild Beta receives 100 fame. Eligible players receive a random medal."},
 	}
 	for _, tc := range cases {
 		for _, locale := range []struct {

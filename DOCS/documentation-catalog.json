@@ -57,8 +57,11 @@
     { "path": "bilingual-channels-plan.md", "topic": "server-message-catalog" },
     { "path": "client/dead-code-map.md", "topic": "client-source-organization" },
     { "path": "client/full-source-audit-2026-10-03.md", "topic": "client-adaptation" },
+    { "path": "client/launcher-history.md", "topic": "client-launcher" },
+    { "path": "client/port-748-history.md", "topic": "client-adaptation" },
     { "path": "language-migration.md", "topic": "agent-environments" },
     { "path": "server/prelaunch-audit-2026-11-26.md", "topic": "release-and-launch-status" },
+    { "path": "server/public-launch-history.md", "topic": "vps-and-portal-operations" },
     { "path": "server/s2-closure-audit-2026-10-07.md", "topic": "persistence-recovery" },
     { "path": "w2pp-go-gap-analysis.md", "topic": "server-operations" },
     { "path": "WYD-WEB-PLATAFORM.md", "topic": "website-feature-status" }

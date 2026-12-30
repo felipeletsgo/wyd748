@@ -9,7 +9,7 @@ import (
 func TestEnqueueNotifiesClusterAfterQueuingPacket(t *testing.T) {
 	session := net.NewTestSession(1, 8)
 	cluster := &ChannelCluster{wake: make(chan struct{}, 1)}
-	w := &World{commands: make(chan command, 1), cluster: cluster}
+	w := inlineWorld(&World{commands: make(chan command, 1), cluster: cluster})
 	packet := []byte{1, 2, 3}
 
 	w.Enqueue(session, packet)

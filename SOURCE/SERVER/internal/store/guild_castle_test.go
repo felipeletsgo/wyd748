@@ -8,7 +8,7 @@ import (
 )
 
 func TestCastleRoundAndConquestPersistTogether(t *testing.T) {
-	s, _, _ := newTestStore(t)
+	s := guildTestStore(t, "")
 	r := sampleGuild()
 	r.Guilds[0].Fame = 900
 	r.Guilds = append(r.Guilds, model.Guild{ID: 2, Name: "Attacker", Fame: 100,
@@ -21,7 +21,7 @@ func TestCastleRoundAndConquestPersistTogether(t *testing.T) {
 	}
 	for _, phase := range []model.CastleWarPhase{model.CastlePreparing, model.CastleAssault, model.CastleSeal, model.CastleClosing} {
 		r.Wars.Castle.Phase = phase
-		if err := s.SaveGameState(r); err != nil {
+		if err := s.SaveCriticalGameState(r, nil, "", nil); err != nil {
 			t.Fatal(err)
 		}
 		loaded, err := s.LoadGuilds()
@@ -41,7 +41,7 @@ func TestCastleRoundAndConquestPersistTogether(t *testing.T) {
 	if err := r.CaptureCastle(progress, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveGameState(r); err != nil {
+	if err := s.SaveCriticalGameState(r, nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := s.LoadGuilds()

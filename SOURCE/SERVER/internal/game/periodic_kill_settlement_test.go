@@ -156,7 +156,9 @@ func addFinalPoisonTickMob(w *World, owner *Player, id uint16, at time.Time) *Mo
 	mob.Affects[0] = model.Affect{Type: 20, Value: 100, OwnerID: owner.ID,
 		OwnerCharacterUID: owner.Char.UID, ExpiresAt: at, NextTick: at, FinalTickAtExpiry: true}
 	w.appendMobInstance(mob)
+	settleWrites(w)
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	w.activeMobs[id] = mob
 	return mob
 }

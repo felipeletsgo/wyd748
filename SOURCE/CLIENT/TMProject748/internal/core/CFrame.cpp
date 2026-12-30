@@ -50,24 +50,6 @@ CFrame* CFrame::FindFrame(DWORD dwID)
 	return nullptr;
 }
 
-HRESULT CFrame::InvalidateDeviceObjects()
-{
-	if (m_pMesh != nullptr)
-	{
-		delete m_pMesh;
-		m_pMesh = nullptr;
-	}
-
-	m_extraMeshes.reset();
-
-	if (m_pFirstChild != nullptr)
-		m_pFirstChild->InvalidateDeviceObjects();
-	if (m_pSibling != nullptr)
-		m_pSibling->InvalidateDeviceObjects();
-
-	return S_OK;
-}
-
 void CFrame::AttachMesh(CMesh* mesh)
 {
 	if (m_pMesh)
@@ -244,628 +226,144 @@ void CFrame::LinkBones(CFrame* root)
 		m_pSibling->LinkBones(root);
 }
 
-// NOTE: apparently, instead of switch is used if/else if/else
-// and the numbers on the "in" vectors is radian angles?
+namespace
+{
+// The bone gives its position, with an offset in its own axes, to one effect point of the owner.
+struct BonePoint
+{
+	int Skeleton;
+	DWORD Bone;
+	int Point;
+	float X, Y, Z;
+};
+
+constexpr BonePoint kBonePoints[] = {
+	{ 2, 8, 0, 0.0f, 0.2f, 0.0f }, { 2, 27, 1 }, { 2, 32, 2 },
+	{ 4, 8, 0, -0.5f }, { 4, 25, 1 }, { 4, 31, 2 },
+	{ 6, 18, 0, 0.0f, 0.5f, 0.5f },
+	{ 7, 6, 0 }, { 7, 7, 1 }, { 7, 12, 2 }, { 7, 18, 3 }, { 7, 23, 4 }, { 7, 28, 5 },
+	{ 8, 33, 0 }, { 8, 34, 1 }, { 8, 35, 2 }, { 8, 40, 3 }, { 8, 41, 4 }, { 8, 42, 5 }, { 8, 5, 6 },
+	{ 20, 8, 0 }, { 20, 9, 1 }, { 20, 13, 2 }, { 20, 16, 3 }, { 20, 11, 4 }, { 20, 18, 5 }, { 20, 24, 6 }, { 20, 31, 7 },
+	{ 20, 7, 8, 0.05f, 0.37f, 0.1f }, { 20, 7, 9, 0.05f, 0.37f, -0.1f }, { 20, 7, 10, 0.05f, 0.37f, 0.0f },
+	{ 22, 25, 0 },
+	{ 25, 6, 0 },
+	{ 26, 14, 0, 0.25f, 0.15f, 0.0f }, { 26, 22, 1, 0.25f, 0.15f, 0.0f },
+	{ 28, 10, 0 },
+	{ 29, 8, 0 },
+	{ 31, 14, 0, 0.3f, 0.1f, 0.0f }, { 31, 19, 1, 0.3f, 0.1f, 0.0f }, { 31, 24, 2, 0.3f, 0.1f, 0.0f },
+	{ 31, 29, 3, 0.3f, 0.1f, 0.0f }, { 31, 10, 4, -0.5f, -0.25f, 0.1f },
+	{ 41, 4, 0, 0.0f, 0.0f, -0.4f }, { 41, 9, 1, 0.0f, 0.0f, -0.4f }, { 41, 12, 2, 0.0f, 0.0f, -0.4f },
+	{ 45, 8, 8, -0.5f, 0.0f, 0.05f }, { 45, 14, 9, -0.1f, 0.0f, -0.1f }, { 45, 20, 10, -0.1f, 0.0f, -0.1f },
+	{ 46, 8, 8, 0.11f, 0.059f, 0.15f }, { 46, 8, 9, 0.11f, -0.029f, 0.15f }, { 46, 9, 10, -0.11f, 0.02f, -0.15f },
+};
+
+// The points of the skeletons with two hands. Two of them differ in the height of the points 8 and 9.
+constexpr BonePoint kHumanPoints[] = {
+	{ 0, 8, 0, 0.4f, 0.2f, 0.0f }, { 0, 8, 8, 0.16f, 0.08f, 0.035f }, { 0, 8, 9, 0.16f, 0.08f, -0.035f },
+	{ 0, 8, 10, 0.07f, 0.1f, 0.0f }, { 0, 7, 1 }, { 0, 29, 2 }, { 0, 34, 3 },
+};
+
+// The bone that carries the attached model.
+struct AttachmentBone { int Skeleton; DWORD Bone; };
+constexpr AttachmentBone kAttachmentBones[] = {
+	{ 0, 6 }, { 1, 6 }, { 2, 7 }, { 3, 9 }, { 4, 7 }, { 8, 16 }, { 25, 3 }, { 28, 3 }, { 29, 5 }, { 29, 7 },
+	{ 30, 4 }, { 31, 4 }, { 38, 3 }, { 39, 7 }, { 40, 15 }, { 48, 1 }, { 49, 3 }, { 50, 2 }, { 51, 4 },
+	{ 52, 3 }, { 54, 6 }, { 56, 6 }, { 57, 6 }, { 59, 29 },
+};
+
+// The bones of the mount with flames, in the order of the flame points.
+constexpr DWORD kMountFlameBones[] = { 33, 16, 11, 21, 26, 5, 2 };
+
+bool HasHumanPoints(int skeleton)
+{
+	return skeleton == 0 || skeleton == 1 || skeleton == 54 || skeleton == 56 || skeleton == 57;
+}
+
+// Some models use other axes for the attached model.
+WydMATRIX AttachmentMatrix(int skeleton, const WydMATRIX& bone)
+{
+	WydMATRIX result = bone;
+	const auto row = [&](int target, int source, float sign) {
+		for (int column = 0; column < 4; ++column)
+			result.m[target][column] = bone.m[source][column] * sign;
+	};
+	switch (skeleton)
+	{
+	case 48:
+		row(0, 1, 1.0f); row(1, 2, -1.0f); row(2, 0, 1.0f);
+		break;
+	case 49: case 50: case 52:
+		row(0, 0, -1.0f); row(1, 2, -1.0f); row(2, 1, 1.0f);
+		break;
+	case 51:
+		row(1, 2, 1.0f); row(2, 1, 1.0f);
+		break;
+	}
+	return result;
+}
+}
+
+// Gives the owner the points of its effects and of the attached model.
+void CFrame::PublishBone()
+{
+	const int skeleton = m_pParentSkin->m_nBoneAniIndex;
+	const auto position = [&](float x, float y, float z) {
+		WydVECTOR4 out;
+		const WydVECTOR3 in(x, y, z);
+		WydVec3Transform(&out, &in, &m_matCombined);
+		return TMVector3{ out.x, out.y, out.z };
+	};
+	auto& points = m_pParentSkin->m_pOwner->m_vecTempPos;
+
+	if (HasHumanPoints(skeleton))
+	{
+		const auto& hands = g_dwHandIndex[skeleton];
+		if (hands[0] != 0 && m_dwID == hands[0])
+			points[6] = position(0.0f, 0.0f, 0.0f);
+		else if (hands[1] != 0 && m_dwID == hands[1])
+			points[7] = position(0.0f, 0.0f, 0.0f);
+		else for (const auto& entry : kHumanPoints)
+		{
+			if (entry.Bone != m_dwID)
+				continue;
+			const bool lower = skeleton < 2 && (entry.Point == 8 || entry.Point == 9);
+			points[entry.Point] = position(entry.X, lower ? 0.079f : entry.Y, entry.Z);
+		}
+	}
+	else for (const auto& entry : kBonePoints)
+		if (entry.Skeleton == skeleton && entry.Bone == m_dwID)
+			points[entry.Point] = position(entry.X, entry.Y, entry.Z);
+
+	if (skeleton == 38)
+	{
+		for (int index = 0; index < static_cast<int>(std::size(kMountFlameBones)); ++index)
+		{
+			if (kMountFlameBones[index] != m_dwID)
+				continue;
+			if (auto* owner = m_pParentSkin->HumanOwner())
+			{
+				const TMVector3 flame = position(0.0f, 0.0f, 0.0f);
+				if (m_pParentSkin == owner->m_pMount)
+					owner->UpdateMountFlame(index, flame);
+				else if (owner->m_nSkinMeshType == 38)
+					owner->m_vecTempPos[index] = flame;
+			}
+		}
+	}
+
+	if (skeleton == 20 && m_dwID == (m_pParentSkin->m_Look.Mesh0 == 7 ? 3u : 4u))
+		m_pParentSkin->m_OutMatrix = m_matCombined;
+	for (const auto& entry : kAttachmentBones)
+		if (entry.Skeleton == skeleton && entry.Bone == m_dwID)
+			m_pParentSkin->m_OutMatrix = AttachmentMatrix(skeleton, m_matCombined);
+}
+
 void CFrame::UpdateFrames(WydMATRIX* matCur)
 {
 	WydMatrixMultiply(&m_matCombined, &m_matRot, matCur);
 
 	if (m_pParentSkin != nullptr && m_pParentSkin->m_pOwner != nullptr)
-	{
-		int nIndex = -1;
-
-		if (m_pParentSkin->m_nBoneAniIndex == 20)
-		{
-			if (m_dwID == 8)
-				nIndex = 0;
-			else if (m_dwID == 7)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR4 vecOut2;
-				WydVECTOR4 vecOut3;
-				WydVECTOR3 vecIn1(0.05f, 0.37f, 0.1f);
-				WydVECTOR3 vecIn2(0.05f, 0.37f, -0.1f);
-				WydVECTOR3 vecIn3(0.05f, 0.37f, 0.0f);
-
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-				WydVec3Transform(&vecOut2, &vecIn2, &m_matCombined);
-				WydVec3Transform(&vecOut3, &vecIn3, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].z = vecOut1.z;
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].x = vecOut2.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut2.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut2.z;
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].x = vecOut3.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].y = vecOut3.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].z = vecOut3.z;
-			}
-			else if (m_dwID == 9)
-				nIndex = 1;
-			else if (m_dwID == 13)
-				nIndex = 2;
-			else if (m_dwID == 16)
-				nIndex = 3;
-			else if (m_dwID == 11)
-				nIndex = 4;
-			else if (m_dwID == 18)
-				nIndex = 5;
-			else if (m_dwID == 24)
-				nIndex = 6;
-			else if (m_dwID == 31)
-				nIndex = 7;
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVECTOR4 vecOut;
-				WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-			if (m_pParentSkin->m_Look.Mesh0 == 7 && m_dwID == 3)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-			}
-			else if (m_pParentSkin->m_Look.Mesh0 != 7 && m_dwID == 4)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 0 || m_pParentSkin->m_nBoneAniIndex == 1)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-			if (m_dwID == 8)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR4 vecOut2;
-				WydVECTOR4 vecOut3;
-				WydVECTOR3 vecIn1(0.16f, 0.079f, 0.035f);
-				WydVECTOR3 vecIn2(0.16f, 0.079f, -0.035f);
-
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-				WydVec3Transform(&vecOut2, &vecIn2, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].z = vecOut1.z;
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].x = vecOut2.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut2.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut2.z;
-
-				WydVECTOR3 vecIn3{ 0.07f, 0.1f, 0.0f };
-				WydVec3Transform(&vecOut3, &vecIn3, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].x = vecOut3.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].y = vecOut3.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].z = vecOut3.z;
-
-				vecIn = WydVECTOR3(0.40f, 0.2f, 0.0f);
-				nIndex = 0;
-			}
-			else if (m_dwID == 7)
-				nIndex = 1;
-			else if (m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][0])
-			{
-				nIndex = 6;
-			}
-			else if (m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][1])
-			{
-				nIndex = 7;
-			}
-			else if (m_dwID == 29)
-			{
-				nIndex = 2;
-			}
-			else if (m_dwID == 34)
-			{
-				nIndex = 3;
-			}
-
-			if (m_dwID == 6)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-			
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 46)
-		{
-			if (m_dwID == 8)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR4 vecOut2;
-				WydVECTOR3 vecIn1(0.11f, 0.059f, 0.15f);
-				WydVECTOR3 vecIn2(0.11f, -0.029f, 0.15f);
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-				WydVec3Transform(&vecOut2, &vecIn2, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].z = vecOut1.z;
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].x = vecOut2.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut2.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut2.z;
-			}
-			if (m_dwID == 9)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR3 vecIn1(-0.11f, 0.02f, -0.15f);
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].z = vecOut1.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 45)
-		{
-			if (m_dwID == 8)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR3 vecIn1(-0.5f, 0.0f, 0.05f);
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].z = vecOut1.z;
-			}
-			if (m_dwID == 14)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR3 vecIn1(-0.1f, 0.0f, -0.1f);
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut1.z;
-			}
-			if (m_dwID == 20)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR3 vecIn1(-0.1f, 0.0f, -0.1f);
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[10].z = vecOut1.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 56 || m_pParentSkin->m_nBoneAniIndex == 57 || m_pParentSkin->m_nBoneAniIndex == 54)
-		{
-			WydVECTOR3 vecInFinal{};
-			if (m_dwID == 8)
-			{
-				WydVECTOR4 vecOut1;
-				WydVECTOR4 vecOut2;
-				WydVECTOR4 vecOut3;
-				WydVECTOR3 vecIn1{ 0.16f, 0.079999998f, 0.035f };
-				WydVECTOR3 vecIn2{ 0.16f, 0.079999998f, -0.035f };
-				WydVECTOR3 vecIn3{ 0.07f, 0.1f, 0.0f };
-				WydVec3Transform(&vecOut1, &vecIn1, &m_matCombined);
-				WydVec3Transform(&vecOut2, &vecIn2, &m_matCombined);
-				WydVec3Transform(&vecOut3, &vecIn3, &m_matCombined);
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].x = vecOut1.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].y = vecOut1.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[8].z = vecOut1.z;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].x = vecOut2.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut2.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut2.z;
-
-				m_pParentSkin->m_pOwner->m_vecTempPos[10] = { vecOut3.x, vecOut3.y, vecOut3.z };
-
-				vecInFinal = { 0.40000001f, 0.2f, 0.0f };
-
-				nIndex = 0;
-			}
-			else if (m_dwID == 7)
-				nIndex = 1;
-			else if (m_dwID == 6)
-				memcpy(m_pParentSkin->m_OutMatrix, m_matCombined, sizeof m_pParentSkin->m_OutMatrix);
-			else
-			{
-				const auto& handBones = g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex];
-				if (handBones[0] != 0 && m_dwID == handBones[0])
-					nIndex = 6;
-				else if (handBones[1] != 0 && m_dwID == handBones[1])
-					nIndex = 7;
-				else if (m_dwID == 29)
-					nIndex = 2;
-				else if (m_dwID == 34)
-					nIndex = 3;
-			}
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVECTOR4 world;
-				WydVec3Transform(&world, &vecInFinal, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex] = {world.x, world.y, world.z};
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 3)
-		{
-			if (m_dwID == 9)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 8)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-
-			if (m_dwID == 33)
-				nIndex = 0;
-			if (m_dwID == 34)
-				nIndex = 1;
-			if (m_dwID == 35)
-				nIndex = 2;
-			if (m_dwID == 40)
-				nIndex = 3;
-			if (m_dwID == 41)
-				nIndex = 4;
-			if (m_dwID == 42)
-				nIndex = 5;
-			if (m_dwID == 5)
-				nIndex = 6;
-			if (m_dwID == 16)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 29 || m_pParentSkin->m_nBoneAniIndex == 2 || m_pParentSkin->m_nBoneAniIndex == 4)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-
-			if (m_dwID == 8)
-			{
-				nIndex = 0;
-				if (m_pParentSkin->m_nBoneAniIndex == 2)
-					vecIn = WydVECTOR3(0.0f, 0.2f, 0.0f);
-				if (m_pParentSkin->m_nBoneAniIndex == 4)				
-					vecIn = WydVECTOR3(-0.5f, 0.0f, 0.0f);
-			}
-
-			if (m_dwID == 7)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-			if (m_pParentSkin->m_nBoneAniIndex == 2 && m_dwID == 27)
-				nIndex = 1;
-			if (m_pParentSkin->m_nBoneAniIndex == 2 && m_dwID == 32)
-				nIndex = 2;
-			if (m_pParentSkin->m_nBoneAniIndex == 4 && m_dwID == 25)
-				nIndex = 1;
-			if (m_pParentSkin->m_nBoneAniIndex == 4 && m_dwID == 31)
-				nIndex = 2;
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-
-			if (m_pParentSkin->m_nBoneAniIndex == 29 && m_dwID == 5)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 26)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.25f, 0.15f, 0.0f);
-			if (m_dwID == 14)
-				nIndex = 0;
-			if (m_dwID == 22)
-				nIndex = 1;
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 7)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-			if (m_dwID == 6)
-				nIndex = 0;
-			if (m_dwID == 7)
-				nIndex = 1;
-			if (m_dwID == 12)
-				nIndex = 2;
-			if (m_dwID == 18)
-				nIndex = 3;
-			if (m_dwID == 23)
-				nIndex = 4;
-			if (m_dwID == 28)
-				nIndex = 5;
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 25 || m_pParentSkin->m_nBoneAniIndex == 28)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-			nIndex = 0;
-			if (m_dwID == 6 && m_pParentSkin->m_nBoneAniIndex == 25	|| m_dwID == 10 && m_pParentSkin->m_nBoneAniIndex == 28)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-			if (m_pParentSkin->m_nBoneAniIndex == 25)
-			{
-				if (m_dwID == 3)
-					m_pParentSkin->m_OutMatrix = m_matCombined;
-			}
-			else if (m_pParentSkin->m_nBoneAniIndex == 28 && m_dwID == 3)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-			}
-		}	
-		else if (m_pParentSkin->m_nBoneAniIndex == 22)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
-			nIndex = 0;
-			if (m_dwID == 25)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 6)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.50f, 0.50f);
-			nIndex = 0;
-			if (m_dwID == 18)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 30)
-		{
-			if (m_dwID == 4)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 38)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.00f, 0.00f);
-			
-			if (m_dwID == 33)
-				nIndex = 0;
-			if (m_dwID == 16)
-				nIndex = 1;
-			if (m_dwID == 11)
-				nIndex = 2;
-			if (m_dwID == 21)
-				nIndex = 3;
-			if (m_dwID == 26)
-				nIndex = 4;
-			if (m_dwID == 5)
-				nIndex = 5;
-			if (m_dwID == 2)
-				nIndex = 6;
-
-			if (nIndex >= 0)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				if (auto* owner = m_pParentSkin->HumanOwner())
-				{
-					const TMVector3 position{vecOut.x, vecOut.y, vecOut.z};
-					if (m_pParentSkin == owner->m_pMount)
-						owner->UpdateMountFlame(nIndex, position);
-					else if (owner->m_nSkinMeshType == 38)
-						owner->m_vecTempPos[nIndex] = position;
-				}
-			}
-			if (m_dwID == 3)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 41)
-		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.00f, -0.40f);
-
-			if (m_dwID == 4)
-				nIndex = 0;
-			if (m_dwID == 9)
-				nIndex = 1;
-			if (m_dwID == 12)
-				nIndex = 2;
-
-			if (nIndex >= 0 && nIndex < 10)
-			{
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[nIndex].z = vecOut.z;
-			}		
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 39)
-		{
-			if (m_dwID == 7)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 40)
-		{
-			if (m_dwID == 15)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 31)
-		{
-			if (m_dwID == 4)
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.3f, 0.1f, 0.0f);
-
-			// this is actualy a switch
-			switch (m_dwID - 10)
-			{
-			case 0:
-				vecIn = WydVECTOR3(-0.5f, -0.25f, 0.1f);
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[4].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[4].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[4].z = vecOut.z;
-				break;
-			case 1:
-			case 2:
-			case 3:
-			case 5:
-			case 6:
-			case 7:
-			case 8:
-			case 10:
-			case 11:
-			case 12:
-			case 13:
-			case 15:
-			case 16:
-			case 17:
-			case 18:
-				break;
-			case 4:
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[0].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[0].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[0].z = vecOut.z;
-				break;
-			case 9:
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[1].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[1].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[1].z = vecOut.z;
-				break;
-			case 14:
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[2].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[2].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[2].z = vecOut.z;
-				break;
-			case 19:
-				WydVec3Transform(&vecOut, &vecIn, &m_matCombined);
-				m_pParentSkin->m_pOwner->m_vecTempPos[3].x = vecOut.x;
-				m_pParentSkin->m_pOwner->m_vecTempPos[3].y = vecOut.y;
-				m_pParentSkin->m_pOwner->m_vecTempPos[3].z = vecOut.z;
-				break;
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 48)
-		{
-			if (m_dwID == 1)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-
-				m_pParentSkin->m_OutMatrix.m[0][0] = m_matCombined.m[1][0];
-				m_pParentSkin->m_OutMatrix.m[0][1] = m_matCombined.m[1][1];
-				m_pParentSkin->m_OutMatrix.m[0][2] = m_matCombined.m[1][2];
-				m_pParentSkin->m_OutMatrix.m[0][3] = m_matCombined.m[1][3];
-				m_pParentSkin->m_OutMatrix.m[1][0] = m_matCombined.m[2][0] * -1.0f;
-				m_pParentSkin->m_OutMatrix.m[1][1] = m_matCombined.m[2][1] * -1.0f;
-				m_pParentSkin->m_OutMatrix.m[1][2] = m_matCombined.m[2][2] * -1.0f;
-				m_pParentSkin->m_OutMatrix.m[1][3] = m_matCombined.m[2][3] * -1.0f;
-				m_pParentSkin->m_OutMatrix.m[2][0] = m_matCombined.m[0][0];
-				m_pParentSkin->m_OutMatrix.m[2][1] = m_matCombined.m[0][1];
-				m_pParentSkin->m_OutMatrix.m[2][2] = m_matCombined.m[0][2];
-				m_pParentSkin->m_OutMatrix.m[2][3] = m_matCombined.m[0][3];
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 49 || m_pParentSkin->m_nBoneAniIndex == 52)
-		{
-			if (m_dwID == 3)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-				m_pParentSkin->m_OutMatrix._11 = m_matCombined._11 * -1.0f;
-				m_pParentSkin->m_OutMatrix._12 = m_matCombined._12 * -1.0f;
-				m_pParentSkin->m_OutMatrix._13 = m_matCombined._13 * -1.0f;
-				m_pParentSkin->m_OutMatrix._14 = m_matCombined._14 * -1.0f;
-				m_pParentSkin->m_OutMatrix._21 = m_matCombined._31 * -1.0f;
-				m_pParentSkin->m_OutMatrix._22 = m_matCombined._32 * -1.0f;
-				m_pParentSkin->m_OutMatrix._23 = m_matCombined._33 * -1.0f;
-				m_pParentSkin->m_OutMatrix._24 = m_matCombined._34 * -1.0f;
-
-				m_pParentSkin->m_OutMatrix.m[2][0] = m_matCombined.m[1][0];
-				m_pParentSkin->m_OutMatrix.m[2][1] = m_matCombined.m[1][1];
-				m_pParentSkin->m_OutMatrix.m[2][2] = m_matCombined.m[1][2];
-				m_pParentSkin->m_OutMatrix.m[2][3] = m_matCombined.m[1][3];
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 51)
-		{
-			if (m_dwID == 4)
-			{
-				m_pParentSkin->m_OutMatrix = m_matCombined;
-
-				m_pParentSkin->m_OutMatrix.m[1][0] = m_matCombined.m[2][0];
-				m_pParentSkin->m_OutMatrix.m[1][1] = m_matCombined.m[2][1];
-				m_pParentSkin->m_OutMatrix.m[1][2] = m_matCombined.m[2][2];
-				m_pParentSkin->m_OutMatrix.m[1][3] = m_matCombined.m[2][3];
-				m_pParentSkin->m_OutMatrix.m[2][0] = m_matCombined.m[1][0];
-				m_pParentSkin->m_OutMatrix.m[2][1] = m_matCombined.m[1][1];
-				m_pParentSkin->m_OutMatrix.m[2][2] = m_matCombined.m[1][2];
-				m_pParentSkin->m_OutMatrix.m[2][3] = m_matCombined.m[1][3];
-			}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 59)
-		{
-		if (m_dwID == 29 ) //aranha
-		{
-			m_pParentSkin->m_OutMatrix = m_matCombined;
-		}
-		}
-		else if (m_pParentSkin->m_nBoneAniIndex == 50)
-		{
-		if (m_dwID == 2) //aranha
-		{
-			m_pParentSkin->m_OutMatrix = m_matCombined;
-			m_pParentSkin->m_OutMatrix._11 = m_matCombined._11 * -1.0f;
-			m_pParentSkin->m_OutMatrix._12 = m_matCombined._12 * -1.0f;
-			m_pParentSkin->m_OutMatrix._13 = m_matCombined._13 * -1.0f;
-			m_pParentSkin->m_OutMatrix._14 = m_matCombined._14 * -1.0f;
-			m_pParentSkin->m_OutMatrix._21 = m_matCombined._31 * -1.0f;
-			m_pParentSkin->m_OutMatrix._22 = m_matCombined._32 * -1.0f;
-			m_pParentSkin->m_OutMatrix._23 = m_matCombined._33 * -1.0f;
-			m_pParentSkin->m_OutMatrix._24 = m_matCombined._34 * -1.0f;
-			m_pParentSkin->m_OutMatrix.m[2][0] = m_matCombined.m[1][0];
-			m_pParentSkin->m_OutMatrix.m[2][1] = m_matCombined.m[1][1];
-			m_pParentSkin->m_OutMatrix.m[2][2] = m_matCombined.m[1][2];
-			m_pParentSkin->m_OutMatrix.m[2][3] = m_matCombined.m[1][3];
-		}
-		}
-	}
+		PublishBone();
 
 	if (m_pFirstChild != nullptr)
 	{

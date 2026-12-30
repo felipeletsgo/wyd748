@@ -5,7 +5,6 @@ import (
 	"errors"
 	"expvar"
 	"fmt"
-	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -28,19 +27,8 @@ func permitsAny(staff Staff, capabilities []string) bool {
 // staffGate authorizes a request holding any of the capabilities. Mutations
 // also pass CSRF and content type; the returned key binds the re-check.
 func (h *Handler) staffGate(w http.ResponseWriter, r *http.Request, event string, available bool, unavailable string, capabilities ...string) (session, [32]byte, bool) {
-	s, ok := h.authorized(w, r)
+	s, ok := h.staffSession(w, r, event, func(staff Staff) bool { return permitsAny(staff, capabilities) })
 	if !ok {
-		return session{}, [32]byte{}, false
-	}
-	entries, err := h.cfg.Staff()
-	staff := entries[s.Actor]
-	if err != nil {
-		writeError(w, 503, "staff_unavailable")
-		return session{}, [32]byte{}, false
-	}
-	if staff.fingerprint() != s.StaffFingerprint || !permitsAny(staff, capabilities) {
-		h.audit(r, event, s.Actor, "forbidden")
-		writeError(w, 403, "capability_required")
 		return session{}, [32]byte{}, false
 	}
 	if !available {
@@ -54,20 +42,8 @@ func (h *Handler) staffGate(w http.ResponseWriter, r *http.Request, event string
 	if isReadMethod(r.Method) {
 		return s, [32]byte{}, true
 	}
-	key, csrfSession, ok := h.csrf(w, r)
-	if !ok {
-		return session{}, [32]byte{}, false
-	}
-	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint {
-		writeError(w, 403, "staff_revoked")
-		return session{}, [32]byte{}, false
-	}
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		writeError(w, 415, "invalid_content_type")
-		return session{}, [32]byte{}, false
-	}
-	return s, key, true
+	key, ok := h.staffMutation(w, r, s)
+	return s, key, ok
 }
 
 // requireCapability checks one specific capability after the body selected it.
@@ -99,7 +75,7 @@ func (h *Handler) recheck(key [32]byte, s session, peer, capability string) func
 	}
 }
 
-func staffOpsTransportError(w http.ResponseWriter, err error) {
+func staffTransportError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, control.ErrBusy):
 		writeError(w, 429, "control_busy")
@@ -107,6 +83,8 @@ func staffOpsTransportError(w http.ResponseWriter, err error) {
 		writeError(w, 404, "unknown_account")
 	case errors.Is(err, control.ErrSanctionsUnavailable):
 		writeError(w, 503, "sanctions_unavailable")
+	case errors.Is(err, control.ErrPremiumUnavailable):
+		writeError(w, 503, "premium_unavailable")
 	case errors.Is(err, control.ErrAuditUnavailable):
 		writeError(w, 503, "audit_unavailable")
 	default:
@@ -156,7 +134,7 @@ func (h *Handler) sanctions(w http.ResponseWriter, r *http.Request) {
 		}
 		view, err := h.cfg.Sanctions.AccountSanctions(ctx, account, before)
 		if err != nil {
-			staffOpsTransportError(w, err)
+			staffTransportError(w, err)
 			return
 		}
 		writeJSON(w, 200, view)
@@ -179,7 +157,7 @@ func (h *Handler) sanctions(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Sanctions.ApplySanction(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), capability))
 	if err != nil {
 		h.audit(r, "account.sanction", s.Actor, "outcome_unknown", "request_id", cmd.RequestID)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "account.sanction", s.Actor, result.Code, "request_id", cmd.RequestID, "sanction_id", result.Sanction.ID,
@@ -220,7 +198,7 @@ func (h *Handler) revokeSanction(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Sanctions.RevokeSanction(ctx, s.Actor, id, cmd, h.recheck(key, s, h.peer(r), capability))
 	if err != nil {
 		h.audit(r, "account.sanction.revoke", s.Actor, "outcome_unknown", "sanction_id", id)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "account.sanction.revoke", s.Actor, result.Code, "sanction_id", id, "live", result.Live, "replayed", result.Replayed)
@@ -237,7 +215,7 @@ func (h *Handler) notices(w http.ResponseWriter, r *http.Request) {
 	if isReadMethod(r.Method) {
 		view, err := h.cfg.Notices.Notices(ctx)
 		if err != nil {
-			staffOpsTransportError(w, err)
+			staffTransportError(w, err)
 			return
 		}
 		writeJSON(w, 200, view)
@@ -256,7 +234,7 @@ func (h *Handler) notices(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Notices.ScheduleNotice(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "server.notice", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "server.notice", s.Actor, result.Code, "operation_id", cmd.OperationID, "delivered", result.Delivered, "replayed", result.Replayed)
@@ -286,7 +264,7 @@ func (h *Handler) cancelNotice(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Notices.CancelNotice(ctx, s.Actor, id, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "server.notice.cancel", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "server.notice.cancel", s.Actor, result.Code, "operation_id", cmd.OperationID, "replayed", result.Replayed)
@@ -313,7 +291,7 @@ func (h *Handler) messagePlayer(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Notices.MessagePlayer(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "player.message", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "player.message", s.Actor, result.Code, "operation_id", cmd.OperationID, "replayed", result.Replayed)
@@ -330,7 +308,7 @@ func (h *Handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	if isReadMethod(r.Method) {
 		status, err := h.cfg.Shutdown.ShutdownStatus(ctx)
 		if err != nil {
-			staffOpsTransportError(w, err)
+			staffTransportError(w, err)
 			return
 		}
 		writeJSON(w, 200, status)
@@ -349,7 +327,7 @@ func (h *Handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.Shutdown.ShutdownCommand(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.ShutdownCapability))
 	if err != nil {
 		h.audit(r, "server.shutdown", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "server.shutdown", s.Actor, result.Code, "operation_id", cmd.OperationID, "replayed", result.Replayed)
@@ -542,7 +520,8 @@ func persistedAudit(entry control.AuditEntry) bool {
 			return false
 		}
 		switch entry.Action {
-		case "staff.audit", "persistent_player", "account_directory", "player_storage", "account.history":
+		case "staff.audit", "persistent_player", "account_directory", "player.storage",
+			"account.logins", "account.actions", "account.notes":
 			return true
 		default:
 			return false

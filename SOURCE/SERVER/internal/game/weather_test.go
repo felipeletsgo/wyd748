@@ -127,7 +127,7 @@ func TestWeatherModifiesSkillDamage(t *testing.T) {
 	}
 
 	// End to end: a thunder skill hits harder in rain than in clear weather.
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := &model.Char{Class: 1, X: 2100, Y: 2100, Score: testScore(model.Score{Level: 100, Int: 500})}
 	skill := model.SkillDef{Index: 10, InstanceType: 5, InstanceValue: 50}
 	clear := w.baseSkillDamage(ch, skill)

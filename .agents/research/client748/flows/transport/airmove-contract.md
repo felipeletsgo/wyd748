@@ -34,7 +34,7 @@ owns its destination, and why can the imported Griphon remain in flight?
   `AB06F70B1CDAF6E52B7DA3A6F1156B56B277AD44C0B01669074DED92BE05FD1F`.
   This differs from the published 7.48.004 client hash
   `61C34613ABA2069229D2DFE31350953EF6F7DE4140F70BEE5E8CA5B439D9FCC0`
-  recorded in `.agents/research/channel2-release-748004.json`.
+  recorded in the raw 7.48.004 receipt, now only in Git history.
   Process inventory returned no executable paths; neither identity can be
   assigned to the screenshot from this inspection.
 

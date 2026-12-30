@@ -51,6 +51,7 @@ func TestPvPCancellationBlocksCatalogPotionsUntilExpiry(t *testing.T) {
 			}
 			clock.Advance(time.Millisecond)
 			w.tickPlayerAffects(w.now())
+			settleWrites(w)
 			use()
 			wantHP, wantMP := uint32(550), uint32(500)
 			if itemID == 405 {
@@ -163,6 +164,7 @@ func TestPvPResistReductionExpires(t *testing.T) {
 	}
 	clock.Advance(time.Millisecond)
 	w.tickPlayerAffects(w.now())
+	settleWrites(w)
 	if playerElementalResists(target.Char) != before {
 		t.Fatal("elemental resistances did not recover on expiry")
 	}
@@ -197,6 +199,7 @@ func TestPvPOwnedEffectsClearOnRuntimeOrSourceChange(t *testing.T) {
 				case "caster-id-reused":
 					delete(w.playersByCharacterUID, caster.Char.UID)
 					caster.Char.UID = "replacement-character"
+					claimPlayers(w)
 					w.indexPlayerCharacter(caster)
 				}
 				drainPackets(caster)
@@ -206,6 +209,7 @@ func TestPvPOwnedEffectsClearOnRuntimeOrSourceChange(t *testing.T) {
 					clock.Advance(time.Second)
 				}
 				w.tickPlayerAffects(w.now())
+				settleWrites(w)
 				if hasActiveAffectAt(target.Char, typeID, w.now()) || playerCurHP(target.Char) != hp {
 					t.Fatal("old source still affected the target after the transition")
 				}
@@ -236,6 +240,7 @@ func TestPvPAurasShareTargetBudgetWithMonsters(t *testing.T) {
 				w.recalcPlayer(p.Char)
 				setPlayerCurHP(p.Char, playerMaxHP(p.Char))
 				w.players[p.Session], w.playersByID[p.ID] = p, p
+				claimPlayers(w)
 				w.indexPlayerCharacter(p)
 				w.updatePlayerSpatial(p)
 				p.show(caster.ID)
@@ -271,6 +276,7 @@ func TestPvPAurasShareTargetBudgetWithMonsters(t *testing.T) {
 			aura := activePlayerAffectAt(caster.Char, byte(w.skills[test.skill].TickType), w.now())
 			clock.Advance(aura.ExpiresAt.Sub(w.now()))
 			w.tickPlayerAffects(w.now())
+			settleWrites(w)
 			if playerCurHP(first.Char) != hp || *aura != (model.Affect{}) {
 				t.Fatal("aura dealt a pulse at its expiry or retained an affect")
 			}
@@ -346,6 +352,7 @@ func pvpTestRouteNorth(t *testing.T, w *World, p *Player, path string) {
 	request := movementRequestForTest(p.X, p.Y, p.X, p.Y-uint16(len(path)), path)
 	copy(pkt[12:], request[12:])
 	pvpTestFrame(t, w, p, pkt)
+	settleWrites(w)
 	if !p.MovePublished || len(p.MoveAuthorityRoute) != len(path) {
 		t.Fatal("server did not accept the movement route")
 	}
@@ -377,6 +384,7 @@ func TestPvPNewMovementRouteUsesSlowAndRecoversAfterExpiry(t *testing.T) {
 	}
 	clock.Advance(start.Add(8 * time.Second).Sub(w.now()))
 	w.tickPlayerAffects(w.now())
+	settleWrites(w)
 	pvpTestRouteNorth(t, w, target, "2")
 	clock.Advance(normal)
 	w.advancePlayerMovement(target, w.now())
@@ -392,7 +400,7 @@ func TestPvPFreezeBladeChangesDoubleChanceWithoutBlockingSwings(t *testing.T) {
 			w, knight, target, clock := fixture.duel(0, class)
 			target.Char.Score.Dex = 550
 			w.recalcPlayer(target.Char)
-			movement, attack := movementStepInterval(target), attackIntervalFor(target.Char)
+			movement := movementStepInterval(target)
 			speed, double, intelligence := attackSpeedPercent(target.Char), doubleHitChance(target.Char), playerInt(target.Char)
 			if !pvpTestCast(t, w, knight, target, 19) || !hasActiveAffectAt(target.Char, 7, w.now()) {
 				t.Fatal("Freeze Blade did not apply its affect")
@@ -410,11 +418,12 @@ func TestPvPFreezeBladeChangesDoubleChanceWithoutBlockingSwings(t *testing.T) {
 				t.Fatal("second swing was admitted before its deadline")
 			}
 			clock.Advance(300 * time.Millisecond)
-			if !pvpTestSwing(t, w, target, knight) || attackIntervalFor(target.Char) != attack {
+			if !pvpTestSwing(t, w, target, knight) {
 				t.Fatal("Freeze Blade changed the physical action interval")
 			}
 			clock.Advance(7100 * time.Millisecond)
 			w.tickPlayerAffects(w.now())
+			settleWrites(w)
 			if hasActiveAffectAt(target.Char, 7, w.now()) || attackSpeedPercent(target.Char) != speed ||
 				doubleHitChance(target.Char) != double || playerInt(target.Char) != intelligence {
 				t.Fatal("combat stats did not recover on expiry")

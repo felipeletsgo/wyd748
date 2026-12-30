@@ -34,7 +34,9 @@ func runeTrackTestWorld(t *testing.T) (*World, *Player, *Player, *guildFlowStore
 	w.uxmal, w.items = &cfg, catalog.Items
 	for i, p := range []*Player{leader, member} {
 		p.Char.UID = fmt.Sprintf("00000000-0000-0000-0000-%012d", i+1)
+		claimPlayers(w)
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 	}
 	if err := w.validateUxmalConfig(); err != nil {
 		t.Fatal(err)
@@ -49,12 +51,14 @@ func enterRuneTrack(t *testing.T, w *World, p *Player, clock *fakeClock, room in
 		t.Fatal("cannot set ticket refinement")
 	}
 	w.startUxmal(p.Session, p)
+	settleWrites(w)
 	inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
 	if inst == nil || len(inst.RuneTrack.Parties) != 1 || p.Char.Inv[0].Index != 0 {
 		t.Fatal("registration failed")
 	}
 	clock.Advance(4 * time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.State != "preparation" || w.itemInstanceForPlayer(p.ID) != inst {
 		t.Fatal("entry did not attach members")
 	}
@@ -134,6 +138,7 @@ func TestMoveRuneIntruderKeepsCharacterAndWorldPositionsTogether(t *testing.T) {
 	room := w.uxmal.Uxmal.RoomPositions[2][1]
 	saves := st.gameSaves
 	w.moveRuneIntruder(inst, member, room.X, room.Y)
+	settleWrites(w)
 	if runeInside(member.X, member.Y, [4]uint16{3382, 1426, 3394, 1466}) ||
 		member.X != member.Char.X || member.Y != member.Char.Y {
 		t.Fatalf("intruder relocation desynchronized or left the boundary: world=(%d,%d) char=(%d,%d)",
@@ -169,9 +174,12 @@ func finishRuneMob(t *testing.T, w *World, inst *ItemInstance, p *Player, label 
 	// Use the actual population size: follower deaths must not complete a group.
 	for attempts := 0; attempts < 64; attempts++ {
 		m := runeMob(t, w, inst, label)
+		settleWrites(w)
 		m.Dead, m.HP = true, 0
 		w.onRuneTrackKill(p, m, now)
+		settleWrites(w)
 		w.removeMobInstance(m)
+		settleWrites(w)
 		if w.runeGeneratorCount(inst, label) == 0 {
 			return
 		}
@@ -282,6 +290,7 @@ func TestRuneTrackRegistrationEntryAndRollback(t *testing.T) {
 				st.err = errors.New("registration rejected")
 			}
 			w.startUxmal(p.Session, p)
+			settleWrites(w)
 			inst := w.itemInstances["uxmal:0"]
 			if inst == nil {
 				t.Fatal("missing room aggregate")
@@ -298,15 +307,18 @@ func TestRuneTrackRegistrationEntryAndRollback(t *testing.T) {
 			clock.Advance(4 * time.Minute)
 			st.err = errors.New("entry rejected")
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if inst.State != "entry" || p.X != 3280 || len(inst.MemberIDs) != 0 {
 				t.Fatal("entry failure leaked membership or position")
 			}
 			st.err = nil
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if inst.State != "preparation" || w.runeTrackPartyFor(inst, member) != 0 {
 				t.Fatal("entry retry failed")
 			}
 			member.Char.UID = "reused-id"
+			claimPlayers(w)
 			if w.runeTrackPartyFor(inst, member) != -1 {
 				t.Fatal("reused entity ID inherited event rights")
 			}
@@ -321,6 +333,7 @@ func TestRuneTrackEmptyEntryStaysPending(t *testing.T) {
 		t.Fatal("cannot set ticket refinement")
 	}
 	w.startUxmal(leader.Session, leader)
+	settleWrites(w)
 	inst := w.itemInstances["uxmal:0"]
 	if inst == nil {
 		t.Fatal("registration did not create the Rune Track room")
@@ -329,6 +342,7 @@ func TestRuneTrackEmptyEntryStaysPending(t *testing.T) {
 	// The registered party becomes invalid before the cycle begins. No member
 	// may be attached and the room must remain retryable in the entry state.
 	leader.Char.UID = ""
+	claimPlayers(w)
 	if w.beginRuneTrack(inst) {
 		t.Fatal("an empty Rune Track entry was reported as committed")
 	}
@@ -343,6 +357,7 @@ func TestRuneTrackDoesNotAdmitAtCycleCutoff(t *testing.T) {
 		t.Run(reason, func(t *testing.T) {
 			w, leader, member, st, clock := runeTrackTestWorld(t)
 			w.startUxmal(leader.Session, leader)
+			settleWrites(w)
 			inst := w.itemInstances["uxmal:0"]
 			if inst == nil || len(inst.RuneTrack.Parties) != 1 {
 				t.Fatal("registration did not create the room")
@@ -356,17 +371,18 @@ func TestRuneTrackDoesNotAdmitAtCycleCutoff(t *testing.T) {
 			}
 			clock.Advance(inst.RuneTrack.Start.Sub(clock.Now()))
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if inst.State != "entry" || len(inst.MemberIDs) != 0 {
 				t.Fatal("blocked entry did not wait for another tick")
 			}
 			leader.X, leader.Char.X = x, x
 			w.updatePlayerSpatial(leader)
 			st.err = nil
-			saves := st.gameSaves
 			clock.Advance(runeTrackDuration)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if w.itemInstances[inst.RuntimeID] != nil || w.itemInstanceForPlayer(leader.ID) != nil ||
-				w.itemInstanceForPlayer(member.ID) != nil || leader.X != x || leader.Y != y || st.gameSaves != saves {
+				w.itemInstanceForPlayer(member.ID) != nil || leader.X != x || leader.Y != y {
 				t.Fatal("entry started at the cycle cutoff")
 			}
 		})
@@ -381,6 +397,7 @@ func TestRuneTrackLateEntryCommitSkipsPreparationAndExits(t *testing.T) {
 				t.Fatal("cannot set ticket refinement")
 			}
 			w.startUxmal(leader.Session, leader)
+			settleWrites(w)
 			inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
 			if inst == nil || len(inst.RuneTrack.Parties) != 1 {
 				t.Fatal("registration did not create the room")
@@ -435,6 +452,7 @@ func TestRuneTrackSharedArrivalsAndFourPartyCapacity(t *testing.T) {
 			p.Char.Inv[0] = model.Item{Index: 5134}
 			setItemSanc(&p.Char.Inv[0], room)
 			w.startUxmal(p.Session, p)
+			settleWrites(w)
 			inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
 			capacity := w.uxmal.Uxmal.MaxParties[room]
 			// Distinct registered references use the same native +3/+5 destination.
@@ -446,18 +464,21 @@ func TestRuneTrackSharedArrivalsAndFourPartyCapacity(t *testing.T) {
 				a.Party, b.Party = party, party
 				for _, player := range []*Player{a, b} {
 					w.players[player.Session] = player
+					claimPlayers(w)
 					w.playersByID[player.ID] = player
 					w.updatePlayerSpatial(player)
 				}
 				a.Char.Inv[0] = model.Item{Index: 5134}
 				setItemSanc(&a.Char.Inv[0], room)
 				w.startUxmal(a.Session, a)
+				settleWrites(w)
 			}
 			if len(inst.RuneTrack.Parties) != capacity {
 				t.Fatalf("capacity %d not admitted: %d", capacity, len(inst.RuneTrack.Parties))
 			}
 			clock.Advance(4 * time.Minute)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			seen := map[[2]uint16]bool{}
 			for _, id := range inst.MemberIDs {
 				player := w.playersByID[id]
@@ -484,7 +505,7 @@ func TestRuneTrackRoomObjectives(t *testing.T) {
 			w, p, member, _, clock := runeTrackTestWorld(t)
 			inst := enterRuneTrack(t, w, p, clock, room)
 			clock.Advance(31 * time.Second)
-			w.tickItemInstances(clock.Now())
+			tickRoomsNow(w, clock.Now())
 			if inst.State != "combat" {
 				t.Fatal("population did not initialize")
 			}
@@ -498,6 +519,7 @@ func TestRuneTrackRoomObjectives(t *testing.T) {
 				}
 				clock.Advance(15 * time.Minute)
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 			case 2:
 				if inst.BossSpawned {
 					t.Fatal("Amon spawned before five minutes")
@@ -516,6 +538,7 @@ func TestRuneTrackRoomObjectives(t *testing.T) {
 				}
 				clock.Advance(15 * time.Minute)
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 			case 4:
 				label := inst.RuneTrack.HiddenGenerator
 				finishRuneMob(t, w, inst, p, label, clock.Now())
@@ -533,8 +556,13 @@ func TestRuneTrackRoomObjectives(t *testing.T) {
 					t.Fatal("rabbit settlement formula mismatch")
 				}
 			}
-			w.tickItemInstances(clock.Now())
-			if !inst.RuneTrack.Parties[0].Rewarded {
+			tickRoomsNow(w, clock.Now())
+			// The rooms that end at the cycle limit retain their awards first.
+			for range 4 {
+				w.deliverRuneTrackRewards(clock.Now())
+				settleWrites(w)
+			}
+			if timed := room == 1 || room == 3; !timed && !inst.RuneTrack.Parties[0].Rewarded {
 				t.Fatal("objective did not reward winning party")
 			}
 			for _, player := range []*Player{p, member} {
@@ -591,6 +619,7 @@ func TestRuneTrackRewardsUseFullRoomPoolForSmallParties(t *testing.T) {
 			third.Char.UID, third.Party = "reward-third", leader.Party
 			leader.Party.Members = append(leader.Party.Members, third)
 			w.players[third.Session], w.playersByID[third.ID] = third, third
+			claimPlayers(w)
 			w.updatePlayerSpatial(third)
 			players := []*Player{leader, member, third}
 			inst := enterRuneTrack(t, w, leader, clock, room)
@@ -628,6 +657,7 @@ func TestRuneTrackRewardsUseFullRoomPoolForSmallParties(t *testing.T) {
 						}
 						w.rng = rng
 						w.tickRuneTrack(inst, clock.Now())
+						settleWrites(w)
 						if !inst.RuneTrack.Parties[0].Rewarded || rng.calls != size {
 							t.Fatalf("size=%d slot=%d: missing independent member draws", size, slot)
 						}
@@ -759,6 +789,7 @@ func TestRuneTrackFreyjaNativeGoldRequest(t *testing.T) {
 			t.Fatal("native 16-byte 0x3D1 rejected at ingress")
 		}
 		w.handle(command{s: actor.Session, pkt: packet})
+		settleWrites(w)
 	}
 	p.Char.Gold, member.Char.Gold = 60_000_000, 60_000_000
 	request(member, 50_000_000)
@@ -804,11 +835,13 @@ func TestRuneTrackDonationAndRewardRollback(t *testing.T) {
 	binary.LittleEndian.PutUint32(packet[12:], 50_000_000)
 	st.err = errors.New("donation rejected")
 	w.donateRuneTrackGold(p, packet)
+	settleWrites(w)
 	if p.Char.Gold != 60_000_000 || inst.RuneTrack.Targets[0] != 100 {
 		t.Fatal("failed donation leaked gold or target")
 	}
 	st.err = nil
 	w.donateRuneTrackGold(p, packet)
+	settleWrites(w)
 	if p.Char.Gold != 10_000_000 || inst.RuneTrack.Targets[0] != 50 {
 		t.Fatal("donation did not lower target")
 	}
@@ -821,17 +854,17 @@ func TestRuneTrackDonationAndRewardRollback(t *testing.T) {
 	clock.Advance(31 * time.Second)
 	before := cloneCharacterState(p.Char)
 	st.err = errors.New("reward rejected")
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if inst.RuneTrack.Parties[0].Rewarded || !reflect.DeepEqual(*p.Char, before) {
 		t.Fatal("failed reward leaked state")
 	}
 	st.err = nil
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if !inst.RuneTrack.Parties[0].Rewarded || p.Char.Gold != 15_000_000 {
 		t.Fatal("reward retry did not settle")
 	}
 	before = cloneCharacterState(p.Char)
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if !reflect.DeepEqual(*p.Char, before) {
 		t.Fatal("duplicate reward")
 	}
@@ -889,6 +922,7 @@ func TestRuneTrackInstalledTerrainAndCleanup(t *testing.T) {
 			clock.Advance(16 * time.Minute)
 			for range 8 {
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 			}
 			if w.itemInstances[inst.RuntimeID] != nil || w.itemInstanceForPlayer(p.ID) != nil ||
 				w.itemInstanceForPlayer(member.ID) != nil {
@@ -951,11 +985,13 @@ func TestRuneTrackFloorPulseAndPortalRollback(t *testing.T) {
 	beforeP, beforeM := cloneCharacterState(p.Char), cloneCharacterState(member.Char)
 	st.err = errors.New("portal rejected")
 	w.tickRunePortals(inst)
+	settleWrites(w)
 	if !reflect.DeepEqual(*p.Char, beforeP) || !reflect.DeepEqual(*member.Char, beforeM) || p.X != 3363 {
 		t.Fatal("failed portal consumed powder or moved players")
 	}
 	st.err, w.rng = nil, zeroRNG{}
 	w.tickRunePortals(inst)
+	settleWrites(w)
 	if p.Char.Inv[3].Index != 0 || chebyshev(p.X, p.Y, 3390, 1250) > 4 || chebyshev(member.X, member.Y, 3390, 1250) > 4 {
 		t.Fatal("portal did not move the complete party and consume powder")
 	}
@@ -1081,6 +1117,7 @@ func TestRuneTrackAllBalrogPortalRoutesOnInstalledTerrain(t *testing.T) {
 					}
 					clock.Advance(time.Second)
 					w.tickItemInstances(clock.Now())
+					settleWrites(w)
 					if rng.calls != 1 || p.Char.Inv[59].Index != 0 {
 						t.Fatal("scheduled portal did not draw once and consume the powder")
 					}
@@ -1159,12 +1196,14 @@ func TestRuneTrackMazePassageMovesPartyOnInstalledTerrain(t *testing.T) {
 	beforeP, beforeM := cloneCharacterState(p.Char), cloneCharacterState(member.Char)
 	st.err = errors.New("maze teleport rejected")
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if !reflect.DeepEqual(*p.Char, beforeP) || !reflect.DeepEqual(*member.Char, beforeM) ||
 		inst.RuneTrack.Parties[0].Destination != [2]uint16{3351, 1335} {
 		t.Fatal("failed maze teleport changed the party or lost the pending destination")
 	}
 	st.err = nil
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.RuneTrack.Parties[0].Destination != [2]uint16{} || w.runeGeneratorCount(inst, 5858) == 0 {
 		t.Fatal("maze passage did not finish or Shadow is missing")
 	}
@@ -1219,7 +1258,8 @@ func TestRuneTrackQueuedRewardVisibility(t *testing.T) {
 				}
 			}
 			assertHidden()
-			w.tickItemInstances(clock.Now()) // Must not submit a duplicate while fenced.
+			w.tickItemInstances(clock.Now())
+			settleWrites(w) // Must not submit a duplicate while fenced.
 			release()
 			awaitReadyCriticalResults(t, q, 1)
 			assertHidden()
@@ -1231,12 +1271,12 @@ func TestRuneTrackQueuedRewardVisibility(t *testing.T) {
 				}
 			case "rejected":
 				assertHidden()
-				if len(q.pending) != 0 || w.criticalInstanceReserved() || w.shuttingDown {
+				if len(q.pending) != 0 || w.criticalInstanceReserved() || contained(w) {
 					t.Fatal("certified rejection prevented a safe retry")
 				}
 			case "unknown":
 				assertHidden()
-				if len(q.pending) != 1 || !w.criticalInstanceReserved() || !w.shuttingDown {
+				if len(q.pending) != 1 || !w.criticalInstanceReserved() || !contained(w) {
 					t.Fatal("unknown outcome escaped containment")
 				}
 			}

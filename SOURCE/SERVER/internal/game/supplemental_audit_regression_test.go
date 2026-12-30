@@ -20,6 +20,7 @@ func TestClosedOwnerCannotReloadBeforeDisconnectCleanup(t *testing.T) {
 	live := loginTestAccount()
 	live.Chars[0].Gold = 9000 // Not present in the last stored snapshot.
 	w.players[owner] = &Player{Session: owner, Account: live, Char: &live.Chars[0], InWorld: true}
+	claimPlayers(w)
 	owner.Close()
 	// Exercise the production queue preparation/pop routines: the auth result
 	// advances ahead of an older disconnect on another session's second turn.
@@ -60,6 +61,7 @@ func TestEnterWorldRejectsDuplicateUIDAndRepeatedEntry(t *testing.T) {
 		account.Chars[0].UID = "same-character"
 		p := &Player{ID: 2, Session: s, Account: account, CharSlot: -1, InWorld: repeated}
 		w.players[s] = p
+		claimPlayers(w)
 		owner := &Player{ID: 1, Account: account, Char: &account.Chars[0], InWorld: true}
 		if !repeated {
 			w.playersByID[owner.ID] = owner
@@ -80,9 +82,11 @@ func TestShutdownDiscardsPoisonedAggregateIncludingHealthySibling(t *testing.T) 
 	account := newShutdownAccount("poisoned")
 	account.Chars[0].UID = "poisoned-character"
 	addShutdownPlayer(w, 1, account).PersistencePoisoned = true
-	addShutdownPlayer(w, 2, account) // A sibling save would include poisoned RAM.
+	addShutdownPlayer(w, 2, account)
+	settleWrites(w) // A sibling save would include poisoned RAM.
 	healthy := newShutdownAccount("healthy")
 	healthy.Chars[0].UID = "healthy-character"
+	claimPlayers(w)
 	addShutdownPlayer(w, 3, healthy)
 	done := make(chan error, 1)
 	w.runShutdown(done)
@@ -124,6 +128,7 @@ func TestCPRecoverySpreadsDueAccountsAndPreservesRollback(t *testing.T) {
 	}
 	for tick := 1; tick <= 3; tick++ {
 		w.tickChaosRecovery(now)
+		settleWrites(w)
 		if st.saves != tick {
 			t.Fatalf("tick %d saved %d accounts; expected exactly one additional save", tick, st.saves)
 		}
@@ -144,6 +149,7 @@ func TestCPRecoverySpreadsDueAccountsAndPreservesRollback(t *testing.T) {
 	failing := &craftStore{err: errors.New("injected commit failure")}
 	w.store = failing
 	w.tickChaosRecovery(now.Add(chaosRecoveryInterval))
+	settleWrites(w)
 	if failing.saves != 1 || w.playersByID[1].Char.CP != -4 {
 		t.Fatal("failed CP commit did not restore the previous authoritative value")
 	}

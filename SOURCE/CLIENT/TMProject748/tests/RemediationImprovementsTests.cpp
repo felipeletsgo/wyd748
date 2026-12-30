@@ -1,5 +1,4 @@
 #include "../internal/core/TreeCleanup.h"
-#include "../internal/platform/windows/AdapterQuirks.h"
 #include "../internal/render/effects/core/EffectVisualMath.h"
 #include "../internal/ui/UnsupportedItemFeatures.h"
 #include "../internal/wire/ReceivedPacketDispatch.h"
@@ -185,18 +184,6 @@ int RunRemediationImprovementsTests(int& checks)
     }
     check(Node::live == 0, "benchmark releases both trees");
 
-    check(!adapter_quirks::Classify("Intel(R) UHD Graphics 770", 64, 0x8086).intel &&
-        !adapter_quirks::Classify("Intel(R) Iris Xe Graphics", 64, 0x8086).intel &&
-        adapter_quirks::Classify("Intel(R) 82810 Graphics Controller", 64, 0x8086).intel,
-        "Intel 810 workaround excludes UHD and Iris families");
-    check(adapter_quirks::Classify("NVIDIA GeForce MX150", 64, 0x10DE).vgaId == 1 &&
-        adapter_quirks::Classify("NVIDIA GeForce MX350", 64, 0x10DE).vgaId == 1 &&
-        adapter_quirks::Classify("NVIDIA GeForce2 MX", 64, 0x10DE).vgaId == 0,
-        "modern MX adapters do not use the GeForce2/4 MX workaround");
-    check(adapter_quirks::Classify("NVIDIA misleading description", 64, 0x1002).vgaId == 2 &&
-        !adapter_quirks::Classify("NVIDIA misleading description", 64, 0x1002).nvidia &&
-        adapter_quirks::Classify("S3 Savage4", 64).savage,
-        "PCI vendor takes precedence and Savage spelling is recognized");
     check(effect_visual::FadeArgb(128, 64, 32, 16, 1.0f) == 0x80402010 &&
         effect_visual::FadeArgb(128, 64, 32, 16, 0.5f) == 0x40201008 &&
         effect_visual::FadeArgb(128, 64, 32, 16, 0.0f) == 0,
@@ -275,19 +262,6 @@ int RunRemediationImprovementsTests(int& checks)
         PutWord(bytes, 0, 16);
         PutWord(bytes, 4, opcode);
         check(!received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}), "unknown opcode never reaches a consumer");
-    }
-    for (unsigned int opcode : {0x11Bu, 0x11Du, 0x196u, 0x19Cu, 0x3B3u, 0x7A9u}) {
-        std::vector<char> bytes(12);
-        PutWord(bytes, 0, 12);
-        PutWord(bytes, 4, opcode);
-        check(received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}), "named header-only consumer remains accepted");
-        bytes.push_back(0);
-        PutWord(bytes, 0, 13);
-        check(received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}),
-            "named header-only consumer keeps opaque bytes without inventing an exact legacy size");
-        check(!received_packet::CanDispatch({opcode + 1, bytes.data(), bytes.size()}) &&
-            !received_packet::CanDispatch({opcode, bytes.data(), 12}),
-            "named header-only consumer still requires matching metadata and declared size");
     }
     return failures;
 }

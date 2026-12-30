@@ -13,11 +13,11 @@ public:
         connection_ = connection;
     }
 
-    bool Finish(std::uint64_t connection, bool visible, bool rolling, bool pt, char (&text)[48])
+    bool Finish(std::uint64_t connection, bool visible, bool rolling, const char* format, char (&text)[48])
     {
         if (!visible || connection != connection_) Clear();
         if (rolling || amount_ < 0) return false;
-        std::snprintf(text, sizeof(text), pt ? "Pr\xEAmio: %d" : "Prize: %d", static_cast<int>(amount_));
+        std::snprintf(text, sizeof(text), format, static_cast<int>(amount_));
         Clear();
         return true;
     }

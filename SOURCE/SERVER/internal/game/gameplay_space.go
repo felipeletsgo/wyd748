@@ -22,14 +22,6 @@ func (w *World) hostileMob(m *Mob) bool {
 	return m != nil && m.Def != nil && m.Def.IsMonster() && m.SummonerID == 0
 }
 
-// playerCanInteractWithMob is the single combat/skill boundary for hostile
-// mobs. A public monster is targetable only from the public world; an event
-// monster is targetable only by a member of that exact runtime. NPCs are
-// excluded; another player's combat summon follows playerCanAttackSummon.
-func (w *World) playerCanInteractWithMob(p *Player, m *Mob) bool {
-	return w.playerCanInteractWithMobAt(p, m, w.now())
-}
-
 func (w *World) playerCanInteractWithMobAt(p *Player, m *Mob, now time.Time) bool {
 	if w.criticalGuildMobReserved(m) || !w.mobCombatOpenAt(m, now) {
 		return false

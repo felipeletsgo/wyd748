@@ -28,7 +28,6 @@ func TestIsolatedInstanceMemberDisconnects(t *testing.T) {
 				w.updatePlayerSpatial(p)
 			}
 			w.rebuildPlayerInstanceIndex()
-			w.criticalAccountContainment = true
 			gate := make(chan struct{})
 			close(gate)
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
@@ -50,7 +49,8 @@ func TestIsolatedInstanceMemberDisconnects(t *testing.T) {
 			if !member.PersistencePoisoned || !member.Session.IsClosed() {
 				t.Fatal("the unknown result did not isolate the account")
 			}
-			w.onDisconnect(member.Session) // the account is still reserved
+			w.onDisconnect(member.Session)
+			settleWrites(w) // the account is still reserved
 			backend.failure = nil
 			w.onQuarantineStatus([]quarantineStatus{{id: id, status: "committed"}})
 			w.resumeCriticalDisconnects(1)

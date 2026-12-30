@@ -61,6 +61,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 	t.Run("persist then swap", func(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
 		w.sendLoginCharacterList(p.Session, p, nil)
+		settleWrites(w)
 		if backend.saves != 1 || p.Account.Chars[0].Name != "Slave" || p.Account.Chars[1].Name != "Master" ||
 			p.Account.Chars[0].Equip[switchStoneSlot].Index != 0 || p.Account.Chars[1].Equip[switchStoneSlot].Index != 0 ||
 			p.Session.QueuedPacketsForTest() != 2 {
@@ -78,6 +79,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
 		backend.err = errors.New("database unavailable")
 		w.sendLoginCharacterList(p.Session, p, nil)
+		settleWrites(w)
 		if backend.saves != 1 || p.Account.Chars[0].Name != "Master" || p.Account.Chars[1].Name != "Slave" ||
 			p.Account.Chars[0].Equip[switchStoneSlot].Index != masterSwitchStone ||
 			p.Account.Chars[1].Equip[switchStoneSlot].Index != slaveSwitchStone || p.Session.QueuedPacketsForTest() != 2 {

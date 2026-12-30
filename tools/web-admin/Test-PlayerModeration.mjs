@@ -1,13 +1,7 @@
 // Focused DOM-state tests; does not claim browser rendering or in-game validation.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { runInNewContext } from 'node:vm';
-const require = createRequire(new URL('../../SOURCE/SERVER/web/portal/package.json', import.meta.url));
-const ts = require('typescript');
-const source = readFileSync(new URL('../../SOURCE/SERVER/web/portal/src/scripts/player-moderation.ts', import.meta.url), 'utf8');
-const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+import { loadPanel } from '../../SOURCE/SERVER/web/portal/tests/panel-script.mjs';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function fixture(api, confirm = true) {
   const nodes = new Map();
@@ -18,8 +12,7 @@ function fixture(api, confirm = true) {
     });
     return nodes.get(id);
   };
-  const exports = {};
-  runInNewContext(code, { exports, document: { getElementById: node }, window: { confirm: () => confirm }, crypto: { randomUUID: () => 'operation-0000001' } });
+  const exports = loadPanel('player-moderation', { document: { getElementById: node }, window: { confirm: () => confirm }, crypto: { randomUUID: () => 'operation-0000001' } });
   const panel = exports.setupPlayerModeration(api, () => 'HTTP request failed.');
   const player = { name: 'Knight', uid: 'char-1', account: 'Player', sessionId: 77 };
   const epoch = 'a'.repeat(32);
@@ -38,7 +31,7 @@ test('confirmation sends the selected identity and consumes matching receipt', a
   assert.equal(call.body.epoch, f.epoch);
   assert.equal(f.node('kick-submit').disabled, true);
   assert.equal(f.node('kick-retry').hidden, true);
-  assert.match(f.node('kick-message').textContent, /Player disconnected\./);
+  assert.match(f.node('kick-message').textContent, /Jogador desconectado\./);
 });
 test('cancelled confirmation sends nothing', async () => {
   let calls = 0;
@@ -58,7 +51,7 @@ test('uncertain retry retains exact target/body and blocks target replacement', 
   f.panel.select({ ...f.player, uid: 'another', sessionId: 99 }, f.epoch);
   f.node('kick-retry').handlers.click(); await flush();
   assert.equal(bodies.length, 2); assert.equal(bodies[0], bodies[1]);
-  assert.match(f.node('kick-message').textContent, /Receipt recovered; the action was not repeated\./);
+  assert.match(f.node('kick-message').textContent, /Resultado recuperado; a ação não foi repetida\./);
 });
 test('logout discards late response without altering new session controls', async () => {
   let resolve;
@@ -72,12 +65,12 @@ test('mismatched receipt remains uncertain and recoverable', async () => {
   const f = fixture(async () => ({ code: 'ok', operationId: 'different-operation', replayed: false }));
   f.select(); f.submit(); await flush();
   assert.equal(f.node('kick-retry').hidden, false);
-  assert.match(f.node('kick-message').textContent, /Outcome not confirmed\./);
+  assert.match(f.node('kick-message').textContent, /Resultado não confirmado\./);
 });
 test('persistence failure is not reported as successful saving', async () => {
   const f = fixture(async (_path, _method, body) => ({ code: 'disconnected_persistence_failed', operationId: body.operationId, replayed: false }));
   f.select(); f.submit(); await flush();
-  assert.match(f.node('kick-message').textContent, /Player disconnected, but saving failed\./);
+  assert.match(f.node('kick-message').textContent, /Jogador desconectado, mas a gravação falhou\./);
   assert.equal(f.node('kick-retry').hidden, true);
 });
 test('older overview cannot enable moderation', () => {

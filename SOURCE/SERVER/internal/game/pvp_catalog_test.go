@@ -45,6 +45,7 @@ func (f pvpCatalogFixture) duel(casterClass, targetClass int) (*World, *Player, 
 		p.Char.Gold = 1_000_000
 		p.PKMode = true
 		w.recalcPlayer(p.Char)
+		settleWrites(w)
 		setPlayerCurHP(p.Char, playerMaxHP(p.Char))
 		setPlayerCurMP(p.Char, playerMaxMP(p.Char))
 	}
@@ -56,12 +57,14 @@ func (f pvpCatalogFixture) duel(casterClass, targetClass int) (*World, *Player, 
 func pvpTestFrame(t *testing.T, w *World, caster *Player, pkt []byte) {
 	t.Helper()
 	stamp := uint32(w.now().Sub(time.Unix(pvpTestStartUnix, 0)).Milliseconds()) + 1000
+	settleWrites(w)
 	binary.LittleEndian.PutUint32(pkt[8:12], stamp)
 	wire.FinishPacket(pkt, 1)
 	if !wire.Decrypt(pkt) {
 		t.Fatal("invalid PvP test frame")
 	}
 	w.handle(command{s: caster.Session, pkt: pkt})
+	settleWrites(w)
 	if caster.Session.IsClosed() {
 		t.Fatalf("test session closed after %#x: %v", wire.ParseHeader(pkt).Type, caster.Session.CloseCause())
 	}
@@ -72,9 +75,11 @@ func pvpTestCastAt(t *testing.T, w *World, caster, target *Player, id int, x, y 
 	before := caster.SkillReady[id]
 	if id == 73 {
 		pvpTestFrame(t, w, caster, wire.IllusionMove(caster.ID, caster.X, caster.Y, x, y, 3))
+		settleWrites(w)
 	} else {
 		pvpTestFrame(t, w, caster, wire.SkillHit(caster.ID, target.ID, caster.X, caster.Y, x, y,
 			0, 0, 0, 0, int16(id), 5, 1))
+		settleWrites(w)
 	}
 	return caster.SkillReady[id] != before
 }
@@ -89,6 +94,7 @@ func pvpTestSwing(t *testing.T, w *World, caster, target *Player) bool {
 	before := caster.LastAttackAt
 	pvpTestFrame(t, w, caster, wire.AttackHit(caster.ID, target.ID, caster.X, caster.Y,
 		target.X, target.Y, 0, 0, 0, 0))
+	settleWrites(w)
 	return caster.LastAttackAt != before
 }
 
@@ -138,6 +144,7 @@ func checkPvPCatalogSkill(t *testing.T, w *World, caster, enemy *Player, clock *
 		recipient, x, y = enemy, enemy.X, enemy.Y
 		if id == 25 {
 			setAffectAt(enemy.Char, 20, 25, 100, 10, w.now())
+			settleWrites(w)
 		}
 	case 30:
 		setPlayerCurHP(caster.Char, playerMaxHP(caster.Char)/2)
@@ -150,9 +157,11 @@ func checkPvPCatalogSkill(t *testing.T, w *World, caster, enemy *Player, clock *
 		x = caster.X + 4
 		enemy.X, enemy.Char.X = x, x
 		w.updatePlayerSpatial(enemy)
-		w.groundItems = map[uint16]*GroundItem{
-			15001: {ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y},
-		}
+		settleWrites(w)
+		w.setGroundItemsForTest(
+			&GroundItem{ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y},
+		)
+		settleWrites(w)
 	case 98:
 		w.npcs = []model.NPCDef{{Name: "Vinha", Tipo: model.TipoNPC,
 			Score: testScore(model.Score{MaxHP: 500, CurHP: 500})}}
@@ -165,7 +174,9 @@ func checkPvPCatalogSkill(t *testing.T, w *World, caster, enemy *Player, clock *
 	castMastery := pvpSkillMastery(caster.Char, skill)
 	castSaveMana := int(effectiveScore(caster.Char).SaveMana)
 	castAt := w.now()
+	settleWrites(w)
 	accepted := pvpTestCastAt(t, w, caster, recipient, id, x, y)
+	settleWrites(w)
 	wantCast := skill.Passive == 0 && id != bargainSkill && id != 85 && id != 96
 	if accepted != wantCast {
 		t.Fatalf("cast accepted=%v, want %v", accepted, wantCast)
@@ -226,6 +237,7 @@ func checkPvPCatalogSkill(t *testing.T, w *World, caster, enemy *Player, clock *
 		caster.CombatTargetID = enemy.ID
 		for range 5 {
 			w.tickSummonCombat(w.now())
+			settleWrites(w)
 			clock.Advance(time.Second)
 			drainPackets(caster)
 			drainPackets(enemy)
@@ -310,6 +322,7 @@ func TestPvPMixedCombatAcrossClassPairs(t *testing.T) {
 						}
 						clock.Advance(300 * time.Millisecond)
 						w.tickPlayerAffects(w.now())
+						settleWrites(w)
 						for _, p := range players {
 							if playerCurHP(p.Char) == 0 {
 								t.Fatal("duel fixture died")

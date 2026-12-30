@@ -13,44 +13,6 @@ import (
 	"wydgo/internal/wire"
 )
 
-// teleportPlayer is the single path for server-side teleports. It persists
-// before confirming, recomputes visibility in both regions and sends the final
-// coordinate to the client itself and to the observers still in range.
-func (w *World) teleportPlayer(p *Player, x, y uint16) bool {
-	return w.teleportPlayerWithHomeCity(p, x, y, false)
-}
-
-func (w *World) teleportPlayerWithHomeCity(p *Player, x, y uint16, preserveHomeCity bool) bool {
-	x, y, ok := w.resolvePlayerTeleportDestination(p, x, y)
-	if !ok {
-		return false
-	}
-	return w.teleportPlayerResolved(p, x, y, preserveHomeCity)
-}
-
-func (w *World) teleportPlayerResolved(p *Player, x, y uint16, preserveHomeCity bool) bool {
-	oldX, oldY, oldCharX, oldCharY := p.X, p.Y, p.Char.X, p.Char.Y
-	p.X, p.Y = x, y
-	p.Char.X, p.Char.Y = x, y
-	var err error
-	if preserveHomeCity {
-		err = w.saveAccount(p.Account)
-	} else {
-		err = w.savePlayerLocation(p)
-	}
-	if err != nil {
-		p.X, p.Y = oldX, oldY
-		// A pending write of this account compares the stored position.
-		p.Char.X, p.Char.Y = oldCharX, oldCharY
-		log.Printf("[#%d] save teleport: %v", p.Session.ID, err)
-		return false
-	}
-	clearAirMove(p)
-	clearPublishedPlayerMove(p)
-	w.publishPlayerTeleport(p)
-	return true
-}
-
 func (w *World) resolvePlayerTeleportDestination(p *Player, x, y uint16) (uint16, uint16, bool) {
 	if p == nil || p.Char == nil || p.Account == nil || !p.InWorld ||
 		x == 0 || y == 0 || !w.terrain.Walkable(x, y) ||
@@ -180,35 +142,19 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 		w.enterKefraHall(p, portal)
 		return
 	}
-	if w.criticalWrites != nil {
-		if p.Account == nil {
-			return
-		}
-		proposed := accountStateSnapshot(p.Account)
-		proposed.Chars[p.CharSlot].Gold = goldAfterCost(proposed.Chars[p.CharSlot].Gold, portal.Price)
-		oldX, oldY := p.X, p.Y
-		if err := w.queuePlayerTeleport(p, proposed, portal.DestX, portal.DestY, "paid portal", func() {
-			s.Send(wire.UpdateEtc(p.ID, *p.Char))
-			w.sendPortalArrival(p, portal)
-			log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d", s.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price)
-		}, nil, nil); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Teleport_Could_Not_Completed")))
-		}
+	if p.Account == nil {
 		return
 	}
-	oldGold := p.Char.Gold
-	p.Char.Gold = goldAfterCost(p.Char.Gold, portal.Price)
+	proposed := accountStateSnapshot(p.Account)
+	proposed.Chars[p.CharSlot].Gold = goldAfterCost(proposed.Chars[p.CharSlot].Gold, portal.Price)
 	oldX, oldY := p.X, p.Y
-	w.cancelTrade(p, "teleport")
-	if !w.teleportPlayer(p, portal.DestX, portal.DestY) {
-		p.Char.Gold = oldGold
+	if err := w.queuePlayerTeleport(p, proposed, portal.DestX, portal.DestY, "paid portal", func() {
+		s.Send(wire.UpdateEtc(p.ID, *p.Char))
+		w.sendPortalArrival(p, portal)
+		log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d", s.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price)
+	}, nil, nil); err != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Teleport_Could_Not_Completed")))
-		return
 	}
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	w.sendPortalArrival(p, portal)
-	log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d",
-		s.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price)
 }
 
 // onPKMode keeps the state requested by 0x399. The server stays

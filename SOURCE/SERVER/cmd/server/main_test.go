@@ -99,8 +99,6 @@ func TestServerMainRejectsUnsafeListenerOverrides(t *testing.T) {
 		want string
 	}{
 		{name: "public diagnostics", args: []string{"-debug_address", "0.0.0.0:6060"}, want: "debug_address"},
-		{name: "public control listener", args: []string{"-control-address", "0.0.0.0:9090"}, want: "control-address requires literal loopback"},
-		{name: "control listener without token", args: []string{"-control-address", "127.0.0.1:9090"}, want: "control-address requires literal loopback"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestServerMainHelperProcess$")
@@ -112,27 +110,6 @@ func TestServerMainRejectsUnsafeListenerOverrides(t *testing.T) {
 				t.Fatalf("server accepted unsafe %s override: err=%v output=%s", tc.name, err, output)
 			}
 		})
-	}
-}
-
-func TestServerMainRejectsOccupiedControlListener(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	config, err := filepath.Abs(filepath.Join("..", "..", "data", "config", "server.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestServerMainHelperProcess$")
-	cmd.Env = append(os.Environ(), "WYD_SERVER_MAIN_HELPER=1",
-		"WYD_SERVER_MAIN_CONFIG="+config,
-		"WYD_SERVER_MAIN_ARGS="+strings.Join([]string{"-control-address", listener.Addr().String()}, "\x1f"),
-		"WYD_CONTROL_TOKEN=0123456789abcdef0123456789abcdef")
-	output, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(output), "could not open the private control listener") {
-		t.Fatalf("server accepted occupied control address: err=%v output=%s", err, output)
 	}
 }
 
@@ -342,26 +319,9 @@ func TestServerMainStopsAtInvalidRequiredDataInputs(t *testing.T) {
 		{name: "valid diagnostics override reaches database startup",
 			config: "database_driver=postgres\ndatabase_url=invalid://database\n",
 			args:   []string{"-debug_address", "127.0.0.1:6060"}, want: "open PostgreSQL"},
-		{name: "private control listener binds with a valid token before database startup",
-			config: "database_driver=postgres\ndatabase_url=invalid://database\n",
-			args:   []string{"-control-address", "127.0.0.1:0"},
-			env:    []string{"WYD_CONTROL_TOKEN=0123456789abcdef0123456789abcdef"}, want: "open PostgreSQL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string(nil), tc.args...)
-			for i := 0; i+1 < len(args); i++ {
-				if args[i] != "-control-address" || args[i+1] != "127.0.0.1:0" {
-					continue
-				}
-				probe, err := net.Listen("tcp", args[i+1])
-				if err != nil {
-					t.Fatal(err)
-				}
-				args[i+1] = probe.Addr().String()
-				if err := probe.Close(); err != nil {
-					t.Fatal(err)
-				}
-			}
 			config := filepath.Join(t.TempDir(), "server.txt")
 			configContents := tc.config
 			if configContents == "" && tc.key != "" {

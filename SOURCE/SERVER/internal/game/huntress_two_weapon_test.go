@@ -36,7 +36,7 @@ func TestHuntressTwoWeaponPercentBoundariesAndEligibility(t *testing.T) {
 		{"score_cap", 3, 43, learned, 320, maxScoreValue, maxScoreValue},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := &World{items: map[uint16]model.ItemDef{100: {Index: 100, Unique: tc.unique}}}
+			w := inlineWorld(&World{items: map[uint16]model.ItemDef{100: {Index: 100, Unique: tc.unique}}})
 			ch := &model.Char{Class: tc.class, LearnedSkill: tc.learned,
 				Score: testScore(model.Score{Attack: tc.attack, Mastery: [4]uint32{0, 0, tc.trade, 0}})}
 			ch.Equip[6] = model.Item{Index: 100}
@@ -53,11 +53,11 @@ func TestHuntressTwoWeaponPercentBoundariesAndEligibility(t *testing.T) {
 }
 
 func TestHuntressTwoWeaponRecalculationEquipmentAndReload(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, Unique: 42, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: 100}}},
 		101: {Index: 101, Unique: 7, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: 100}}},
 		102: {Index: 102, Pos: 512, StaticEffects: []model.StaticEffect{{Name: "EF_SPECIAL3", Value: 120}}},
-	}}
+	}})
 	ch := &model.Char{Class: 3, Score: testScore(model.Score{
 		Level: 100, Str: 100, Dex: 100, Int: 10, Con: 50, Attack: 1000,
 		Mastery: [4]uint32{0, 50, 200, 0},

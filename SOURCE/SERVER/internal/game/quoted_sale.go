@@ -69,19 +69,6 @@ func (w *World) commitBargainSale(p *Player, slot int, price uint64) error {
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 		w.syncPlayerVitals(p)
 	}
-	if w.criticalWrites != nil {
-		reject := w.rejectDetachedProposal("Bargain sale", "Save failed. The inventory was not changed.", w.resendInventory, p)
-		return w.queueCriticalSlotWrite(p, proposed, "Bargain sale", apply, publish, reject)
-	}
-	oldItem, oldGold, oldMP := p.Char.Inv[slot], p.Char.Gold, playerCurMP(p.Char)
-	p.Char.Inv[slot], p.Char.Gold = ch.Inv[slot], ch.Gold
-	setPlayerCurMP(p.Char, playerCurMP(ch))
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv[slot], p.Char.Gold = oldItem, oldGold
-		setPlayerCurMP(p.Char, oldMP)
-		return err
-	}
-	p.setSkillReady(bargainSkill, w.now().Add(skillCooldownDuration(skill)))
-	publish()
-	return nil
+	reject := w.rejectDetachedProposal("Bargain sale", "Save failed. The inventory was not changed.", w.resendInventory, p)
+	return w.queueCriticalSlotWrite(p, proposed, "Bargain sale", apply, publish, reject)
 }

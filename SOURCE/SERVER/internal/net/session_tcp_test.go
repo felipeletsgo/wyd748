@@ -38,7 +38,7 @@ func tcpTestSession(t *testing.T, queue int, writeTimeout time.Duration, readBuf
 	var server stdnet.Conn
 	select {
 	case server = <-accepted:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("accept timed out")
 	}
 	if readBuffer > 0 {

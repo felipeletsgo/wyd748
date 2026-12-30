@@ -6,7 +6,7 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | Gap | Meaning | Rows |
 | --- | --- | --- |
 | A | sent by a client, no server handler | 2 |
-| B | unknown to the native client | 49 |
+| B | unknown to the native client | 50 |
 | C | native, missing in TMProject | 11 |
 | D | native and adapted client receive sizes differ | 6 |
 | E | server emits, TMProject does not handle | 0 |
@@ -216,6 +216,7 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0xE79 | OpShopControl | - | 0/0 | yes | yes | 24/24 | yes (24) | yes | B |
 | 0xE7A | OpShopBrowse | - | 0/0 | yes | - | 208/- | - | yes | B |
 | 0xE7B | OpRecruitFee | - | 0/0 | yes | yes | 24/24 | yes (24) | yes | B |
+| 0xE7C | OpGuildInvitation | - | 0/0 | yes | yes | 56/24 | yes (24) | yes | B |
 | 0xED7 | MSG_UseDeclarationOfWar_Opcode, OpDeclareServerWar | - | 0/1 | - | yes | -/16 | yes (16) | - | - |
 | 0xED8 | MSG_UseRefuseServerWar_Opcode, OpRefuseServerWar | - | 0/1 | - | yes | -/16 | yes (16) | - | - |
 | 0xFAA | MSG_ReqTransper_Opcode, OpCharacterTransfer | 52 | 1/1 | yes | yes | 52/52 | yes (52) | yes | - |
@@ -391,7 +392,7 @@ and the server sizes. The matrix now compares receive contracts only.
 | 0x10A | server sends the account snapshot (2,360 bytes, 32-bit Score), client receives | Coordinated extension. The header ID distinguishes account login from a committed return to selection. See the [login and selection contract](../login-dispatch.md#return-after-a-committed-character-change). |
 | 0x7F10 / 0x7F11 | quiz challenge/answer extension, both sides | Keep as a documented coordinated extension (already versioned) |
 | 0x7F20 / 0x7F21 | premium shop state (S->C: 132-byte balance state and 160-byte categorized v4 opening state) and purchase (C->S: v1 28 bytes or v3 32 bytes); 0x17C with ShopType 4 | Coordinated extension, v1 2026-10-07 and categorized v4 2026-10-26: [premium-shop.md](premium-shop.md) |
-| 0x2E4 | Delete item. Handler coverage only. | UNVERIFIED. Require a shipped non-Carry grid opening dialog 740. Verify cancel and one confirmation in isolated inventory before promotion. Mode 23 on Carry belongs to mixing. |
+| 0x2E4 | Delete item. Handler coverage only. | NOT SENT by the client since 2026-12-29. No shipped grid had the delete type, so its code is gone. The server handler stays. Mode 23 on Carry belongs to mixing. |
 | 0x2E5 | Split item. Client sends and server handles. | Keep the split route independent from delete acceptance. |
 | 0x2D4 / 0x2E1 | server handles extraction / alchemy; client sends 0x2D4 | Keep if the skills work end to end; add the client sender for 0x2E1 or retire it from the server |
 | 0x3D1 | client sends, server handles the scoped gold prompt | Native, not B (2026-10-03): `FUN_004662c5` sends it from gold prompt mode 7 with `PUSH 0x10` (the census missed the call because it has no visible arguments), `Parm@12` = amount. Mode 7 opens for an NPC with merchant type 9 and head 51 (`FUN_0045ee28`), text strdef row 136 "Enter the amount of gold to store." The TMProject matches. As of 2026-10-18, `store_gold_request.go` accepts this existing envelope for [Rune Track +6 donations](../server/rune-track.md) only, with authoritative leader, runtime, proximity, phase and balance validation. Other contexts still report that the service is unavailable. The donation algorithm comes from the supplied 7.59 server, not a claim of native 7.48 gameplay parity |

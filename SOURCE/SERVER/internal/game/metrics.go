@@ -41,8 +41,7 @@ var (
 	metricCommandQueueDepth = expvar.NewInt("world_command_queue_depth")
 	// Packets retained behind their own player persistence reservations.
 	metricCriticalDeferredCommands = expvar.NewInt("world_critical_deferred_commands")
-	// Legacy inline writes refused because the coordinator owns persistence.
-	metricSyncPersistenceRejected = expvar.NewInt("world_sync_persistence_rejected")
+	// Actions refused because the coordinator still owns the same state.
 	// Count each refusal at its guard, never when the error is propagated.
 	metricCriticalBusy = expvar.NewMap("world_critical_busy_total")
 	// Operations isolated after an unknown or unverifiable outcome.

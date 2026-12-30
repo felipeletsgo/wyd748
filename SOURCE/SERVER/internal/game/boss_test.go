@@ -95,6 +95,7 @@ func newBossTestWorld(t *testing.T, profile *BossProfile, maxHP uint32) (*World,
 	w.nextMobID = 1001
 	w.mobs = append(w.mobs, mob)
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 
 	if err := w.RegisterBoss(mob.ID, profile); err != nil {
 		t.Fatalf("registrar boss: %v", err)
@@ -106,6 +107,7 @@ func newBossTestWorld(t *testing.T, profile *BossProfile, maxHP uint32) (*World,
 // e notifica -- a mesma ordem de handlers.go.
 func damageBoss(w *World, mob *Mob, damage uint32, sourceID uint16) {
 	damage = w.bossMitigateDamage(mob, damage)
+	settleWrites(w)
 	oldHP := mob.HP
 	if damage >= mob.HP {
 		mob.HP = 0
@@ -113,6 +115,7 @@ func damageBoss(w *World, mob *Mob, damage uint32, sourceID uint16) {
 		mob.HP -= damage
 	}
 	w.notifyMobDamaged(mob, oldHP, sourceID, damage)
+	settleWrites(w)
 }
 
 func TestBossProfileCompileRejectsBrokenReferences(t *testing.T) {
@@ -226,7 +229,8 @@ func TestBossMultipleThresholdsCrossedInOneHit(t *testing.T) {
 
 func TestBossThresholdNotReemittedWithoutNewCrossing(t *testing.T) {
 	w, mob, boss, _ := newBossTestWorld(t, testBossProfile(t), 1000)
-	damageBoss(w, mob, 450, 1) // 100% -> 55%: atravessa 60
+	damageBoss(w, mob, 450, 1)
+	settleWrites(w) // 100% -> 55%: atravessa 60
 	spawnedFirst := boss.addsAlive()
 
 	// Mais dano abaixo do limiar nao pode reemitir o evento.
@@ -269,7 +273,8 @@ func TestBossThresholdRetriesAfterActionConflict(t *testing.T) {
 func TestBossShieldAbsorbsDamageAndDropsWithLastAdd(t *testing.T) {
 	w, mob, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
 
-	damageBoss(w, mob, 450, 1) // atravessa 60% -> fase 2 + escudo
+	damageBoss(w, mob, 450, 1)
+	settleWrites(w) // atravessa 60% -> fase 2 + escudo
 	if boss.Phase != phaseIDFor(0) {
 		t.Fatalf("fase=%d, quer fase 2", boss.Phase)
 	}
@@ -367,7 +372,8 @@ func TestBossCooldownBlocksRepeatedReaction(t *testing.T) {
 func TestBossStaleGenerationCallbackIgnored(t *testing.T) {
 	w, mob, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
 
-	damageBoss(w, mob, 450, 1) // agenda o summon (CastTime)
+	damageBoss(w, mob, 450, 1)
+	settleWrites(w) // agenda o summon (CastTime)
 	if boss.Pending == nil {
 		t.Fatal("summon deveria ficar pendente")
 	}
@@ -491,28 +497,6 @@ func TestBossSkillDamageUsesMagicCoreAndGuardsInvalidInputs(t *testing.T) {
 	m.Def.Score.Attack = 500
 	if damage := bossSkillDamage(m, p, model.SkillDef{}); damage <= 1 {
 		t.Fatalf("fallback para ataque fisico nao funcionou: %d", damage)
-	}
-}
-
-func TestMobHPPercentHandlesInvalidAndBoundaryValues(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		mob  *Mob
-		want int
-	}{
-		{name: "nil mob"},
-		{name: "missing definition", mob: &Mob{}},
-		{name: "zero maximum", mob: &Mob{Def: &model.NPCDef{Score: &model.Score{}}}},
-		{name: "empty health", mob: &Mob{HP: 0, Def: testNPCDef(model.Score{MaxHP: 100})}, want: 0},
-		{name: "partial health", mob: &Mob{HP: 37, Def: testNPCDef(model.Score{MaxHP: 100})}, want: 37},
-		{name: "full health", mob: &Mob{HP: 100, Def: testNPCDef(model.Score{MaxHP: 100})}, want: 100},
-		{name: "above maximum", mob: &Mob{HP: 120, Def: testNPCDef(model.Score{MaxHP: 100})}, want: 100},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			if got := mobHPPercent(test.mob); got != test.want {
-				t.Fatalf("mob HP percent=%d, want %d", got, test.want)
-			}
-		})
 	}
 }
 

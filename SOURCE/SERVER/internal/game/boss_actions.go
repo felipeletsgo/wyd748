@@ -11,12 +11,11 @@ import (
 // Boss actions mutate the world only on the World goroutine, after the
 // authoritative validation in boss_events.go.
 
-// executeBossAction applies a validated action and propagates the depth limit
-// for chained events.
-func (w *World) executeBossAction(boss *BossRuntime, mob *Mob, action BossActionDef, event BossEvent, depth int) {
+// executeBossAction applies a validated action.
+func (w *World) executeBossAction(boss *BossRuntime, mob *Mob, action BossActionDef, event BossEvent) {
 	switch action.Kind {
 	case ActionChangePhase:
-		w.bossChangePhase(boss, mob, action, depth)
+		w.bossChangePhase(boss, mob, action)
 	case ActionCastSkill:
 		w.bossCastSkill(boss, mob, action, event)
 	case ActionSummon:
@@ -30,7 +29,7 @@ func (w *World) executeBossAction(boss *BossRuntime, mob *Mob, action BossAction
 
 // bossChangePhase announces the new phase and cancels the previous phase's
 // pending action.
-func (w *World) bossChangePhase(boss *BossRuntime, mob *Mob, action BossActionDef, depth int) {
+func (w *World) bossChangePhase(boss *BossRuntime, mob *Mob, action BossActionDef) {
 	phase, ok := boss.Profile.Phases[action.Phase]
 	if !ok || boss.Phase == action.Phase {
 		return
@@ -46,7 +45,6 @@ func (w *World) bossChangePhase(boss *BossRuntime, mob *Mob, action BossActionDe
 	if phase.EnterMessage != "" {
 		w.announceToMobView(mob, phase.EnterMessage)
 	}
-	_ = depth // Reserved: phase entry does not emit a separate event in v1.
 }
 
 // bossCastSkill applies direct damage to the event's validated living player.
@@ -79,16 +77,6 @@ func (w *World) bossCastSkill(boss *BossRuntime, mob *Mob, action BossActionDef,
 	})
 	log.Printf("BOSS %q: skill %d (%s) on player id=%d damage=%d",
 		boss.Profile.ID, action.SkillID, skill.Name, target.ID, damage)
-}
-
-// bossSkillDamage uses the magical core, target defense and elemental
-// resistance instead of the ordinary physical melee path.
-func bossSkillDamage(m *Mob, target *Player, skill model.SkillDef) uint32 {
-	return bossSkillDamageWithRNG(m, target, skill, realRNG{}.Intn, time.Now())
-}
-
-func (w *World) bossSkillDamage(m *Mob, target *Player, skill model.SkillDef) uint32 {
-	return bossSkillDamageWithRNG(m, target, skill, w.intn, w.now())
 }
 
 func bossSkillDamageWithRNG(m *Mob, target *Player, skill model.SkillDef, intn func(int) int, now time.Time) uint32 {

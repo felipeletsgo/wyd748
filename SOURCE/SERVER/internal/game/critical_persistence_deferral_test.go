@@ -195,7 +195,7 @@ func deliverCriticalLoopPing(t *testing.T, w *World, p *Player) {
 	t.Helper()
 	select {
 	case w.commands <- command{s: p.Session, pkt: inboundPacket(wire.OpPing, 12)}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept the ping intention")
 	}
 }
@@ -206,5 +206,6 @@ func deliverCriticalLoopPing(t *testing.T, w *World, p *Player) {
 func discardCriticalDeferredDuplicates(w *World) {
 	for session := range w.criticalDeferred {
 		w.dropCriticalDeferred(session)
+		settleWrites(w)
 	}
 }

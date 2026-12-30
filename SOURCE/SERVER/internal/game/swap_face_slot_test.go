@@ -29,6 +29,7 @@ func TestSwapRejectsEquipFaceSlotEndpoints(t *testing.T) {
 			p.Char.Inv[5] = model.Item{Index: tc.inventoryIndex}
 			before := p.Char.Inv[5]
 			w.onSwapItem(session, timedSwapPacket(tc.srcType, tc.srcPos, tc.dstType, tc.dstPos))
+			settleWrites(w)
 			if p.Char.Equip[0] != face {
 				t.Fatalf("face slot changed: %+v", p.Char.Equip[0])
 			}
@@ -46,6 +47,7 @@ func TestSwapRejectsEquipFaceSlotEndpoints(t *testing.T) {
 func TestSwapStillMovesRegularEquipment(t *testing.T) {
 	w, p, st, session := newTimedSwapWorld(t, nil)
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	if p.Char.Equip[fairySlot].Index != 4300 || p.Char.Inv[0].Index != 0 || st.saves != 1 {
 		t.Fatalf("regular equip swap failed: equip=%+v inv=%+v saves=%d",
 			p.Char.Equip[fairySlot], p.Char.Inv[0], st.saves)

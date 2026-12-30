@@ -67,6 +67,10 @@ func (p *Player) cancelPartyInvite() {
 	}
 }
 
+// playerInviteCooldown is the shortest time before one player can open another
+// party or challenge window on the screen of the same target.
+const playerInviteCooldown = 2 * time.Second
+
 func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 	inviter := w.players[s]
 	if inviter == nil || !inviter.InWorld || inviter.Char == nil {
@@ -102,6 +106,9 @@ func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 	if w.criticalPartyReserved(inviter) || w.criticalPartyReserved(target) {
 		s.Send(wire.MessagePanel(w.msgFor(inviter, "_WG_Party_Busy")))
 		return
+	}
+	if target.InviteFrom == inviter.ID && w.now().Before(target.InviteUntil.Add(playerInviteCooldown-partyInviteTTL)) {
+		return // The window of this invitation has just opened.
 	}
 	if target.InviteFrom != inviter.ID {
 		target.cancelPartyInvite()
@@ -359,13 +366,6 @@ func (w *World) clearPartyHUD(party *Party) {
 type partyExpShare struct {
 	player *Player
 	reward uint32
-}
-
-// partyExpShares gives each eligible member the full reward and applies the
-// configured percentage per participant. Only living members in the same
-// 128x128 sector contribute to the bonus and receive experience.
-func partyExpShares(killer *Player, reward, bonusPerMember uint32) []partyExpShare {
-	return partyExpSharesFiltered(killer, reward, bonusPerMember, nil)
 }
 
 // partyExpShares applies the same rules as the compatibility helper above,

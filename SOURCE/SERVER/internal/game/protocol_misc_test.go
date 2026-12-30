@@ -14,6 +14,7 @@ func TestPingIsNativeNoResponseKeepalive(t *testing.T) {
 	before := p.Session.QueuedPacketsForTest()
 
 	w.onPing(p.Session, make([]byte, 12))
+	settleWrites(w)
 
 	if got := p.Session.QueuedPacketsForTest(); got != before {
 		t.Fatalf("ping gerou resposta: fila %d -> %d", before, got)
@@ -29,6 +30,7 @@ func TestPlayerChallengeRequestStoresInviteAndUsesNativePacket(t *testing.T) {
 	beforeTarget := target.Session.QueuedPacketsForTest()
 
 	w.onPlayerChallenge(requester.Session, pkt)
+	settleWrites(w)
 
 	if target.ChallengeFrom != requester.ID || target.ChallengeMode != 2 || target.ChallengeUntil.Before(time.Now()) {
 		t.Fatalf("convite nao registrado: from=%d mode=%d until=%v", target.ChallengeFrom, target.ChallengeMode, target.ChallengeUntil)
@@ -124,6 +126,40 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 		chebyshev(challenger.X, challenger.Y, hatchling.X, hatchling.Y) > summonFollowDistance ||
 		!challenger.hasVisible(hatchling.ID) || !originViewer.hasVisible(hatchling.ID) || observer.hasVisible(hatchling.ID) {
 		t.Fatal("arena exit did not return the same hatchling to the public world")
+	}
+}
+
+// A modified client must not reopen the window on another screen without a pause.
+func TestInvitationsToOnePlayerHaveAMinimumInterval(t *testing.T) {
+	inviter, _ := networkedTestPlayer(1, "Inviter", 2100, 2100)
+	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
+	w := worldWithNetworkedPlayers(inviter, target)
+	clock := newFakeClock(time.Unix(1_800_000_000, 0))
+	w.clock = clock
+	inviter.show(target.ID)
+	party := wire.PartyRequest(inviter.ID, "Inviter", 0, 1, 1, 1, target.ID)
+	for name, invite := range map[string]func(){
+		"challenge": func() {
+			w.onPlayerChallenge(inviter.Session, wire.StandardParm2(wire.OpPlayerChallenge, inviter.ID, uint32(target.ID), 0))
+		},
+		"party": func() { w.onPartyRequest(inviter.Session, party); settleWrites(w) },
+	} {
+		drainPlayerPackets(target)
+		invite()
+		first := target.Session.QueuedPacketsForTest()
+		if first == 0 {
+			t.Fatalf("%s: the first invitation was not delivered", name)
+		}
+		clock.Advance(playerInviteCooldown - time.Millisecond)
+		invite()
+		if got := target.Session.QueuedPacketsForTest(); got != first {
+			t.Fatalf("%s: repeated invitation reached the target", name)
+		}
+		clock.Advance(time.Millisecond)
+		invite()
+		if got := target.Session.QueuedPacketsForTest(); got != 2*first {
+			t.Fatalf("%s: invitation after the interval = %d packets, want %d", name, got, 2*first)
+		}
 	}
 }
 

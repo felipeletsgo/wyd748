@@ -30,120 +30,120 @@ import InstancesPanel from '../../components/InstancesPanel.astro';
 import ContentIndex from '../../components/ContentIndex.astro';
 ---
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#101211" />
-    <title>WYD · Administration panel</title>
+    <title>WYD · Painel de administração</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body class="admin">
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">Ir para o conteúdo</a>
     <div class="shell">
-      <aside class="sidebar" aria-label="Administration navigation">
-        <a class="brand" href="/" aria-label="WYD home"><img src="/ui/logo.png" alt="WYD" width="505" height="164" /><span class="brand-sub">ADMINISTRATION / 7.48</span></a>
+      <aside class="sidebar" aria-label="Menu da administração">
+        <a class="brand" href="/" aria-label="Início do WYD"><img src="/ui/logo.png" alt="WYD" width="505" height="164" /><span class="brand-sub">ADMINISTRAÇÃO / 7.48</span></a>
         <nav id="staff-navigation" hidden>
-          <a class="nav-link active" aria-current="location" href="#overview"><span aria-hidden="true">◈</span> Overview</a>
-          <a class="nav-link" href="#players"><span aria-hidden="true">♙</span> Online players</a>
-          <a class="nav-link" href="#world"><span aria-hidden="true">⌖</span> World map</a>
-          <a class="nav-link" href="#instances"><span aria-hidden="true">⧉</span> Instances</a>
-          <a class="nav-link" href="#content"><span aria-hidden="true">⌕</span> Content index</a>
-          <a class="nav-link" href="#account-directory"><span aria-hidden="true">≡</span> Accounts</a>
-          <a class="nav-link" href="#account"><span aria-hidden="true">☺</span> Account page</a>
-          <a class="nav-link" href="#accounts"><span aria-hidden="true">⊕</span> Create account</a>
-          <a class="nav-link" href="#sanctions"><span aria-hidden="true">⊘</span> Sanctions</a>
-          <a class="nav-link" href="#password-link"><span aria-hidden="true">⚿</span> Password link</a>
-          <a class="nav-link" href="#notices"><span aria-hidden="true">✉</span> Notices</a>
-          <a class="nav-link" href="#maintenance"><span aria-hidden="true">⏻</span> Maintenance</a>
-          <a class="nav-link" href="#logs"><span aria-hidden="true">⌸</span> Server logs</a>
-          <a class="nav-link" href="#audit"><span aria-hidden="true">☰</span> Audit history</a>
-          <a class="nav-link" href="#economy"><span aria-hidden="true">⇄</span> Item and gold history</a>
-          <a class="nav-link" href="#activity"><span aria-hidden="true">◷</span> Automation evidence</a>
-          <a class="nav-link" href="#events"><span aria-hidden="true">✦</span> Events</a>
-          <a class="nav-link" href="#quiz"><span aria-hidden="true">?</span> Math quiz</a>
-          <a class="nav-link" href="#bosses"><span aria-hidden="true">♜</span> Bosses</a>
-          <a class="nav-link" href="#pvp-door"><span aria-hidden="true">⚔</span> PvP door</a>
-          <a class="nav-link" href="#persistence-recovery"><span aria-hidden="true">⛨</span> Quarantine</a>
-          <a class="nav-link" href="#ox-event"><span aria-hidden="true">✕</span> OX arena</a>
-          <a class="nav-link" href="#colosseum"><span aria-hidden="true">⚑</span> Colosseum</a>
-          <a class="nav-link" href="#premium"><span aria-hidden="true">◆</span> Premium shop</a>
+          <a class="nav-link active" aria-current="location" href="#overview"><span aria-hidden="true">◈</span> Visão geral</a>
+          <a class="nav-link" href="#players"><span aria-hidden="true">♙</span> Jogadores online</a>
+          <a class="nav-link" href="#world"><span aria-hidden="true">⌖</span> Mapa do mundo</a>
+          <a class="nav-link" href="#instances"><span aria-hidden="true">⧉</span> Instâncias</a>
+          <a class="nav-link" href="#content"><span aria-hidden="true">⌕</span> Índice de conteúdo</a>
+          <a class="nav-link" href="#account-directory"><span aria-hidden="true">≡</span> Contas</a>
+          <a class="nav-link" href="#account"><span aria-hidden="true">☺</span> Página da conta</a>
+          <a class="nav-link" href="#accounts"><span aria-hidden="true">⊕</span> Criar conta</a>
+          <a class="nav-link" href="#sanctions"><span aria-hidden="true">⊘</span> Punições</a>
+          <a class="nav-link" href="#password-link"><span aria-hidden="true">⚿</span> Link de senha</a>
+          <a class="nav-link" href="#notices"><span aria-hidden="true">✉</span> Avisos</a>
+          <a class="nav-link" href="#maintenance"><span aria-hidden="true">⏻</span> Manutenção</a>
+          <a class="nav-link" href="#logs"><span aria-hidden="true">⌸</span> Registros do servidor</a>
+          <a class="nav-link" href="#audit"><span aria-hidden="true">☰</span> Histórico da equipe</a>
+          <a class="nav-link" href="#economy"><span aria-hidden="true">⇄</span> Histórico de itens e gold</a>
+          <a class="nav-link" href="#activity"><span aria-hidden="true">◷</span> Sinais de automação</a>
+          <a class="nav-link" href="#events"><span aria-hidden="true">✦</span> Eventos</a>
+          <a class="nav-link" href="#quiz"><span aria-hidden="true">?</span> Quiz de matemática</a>
+          <a class="nav-link" href="#bosses"><span aria-hidden="true">♜</span> Chefes</a>
+          <a class="nav-link" href="#pvp-door"><span aria-hidden="true">⚔</span> Porta PvP</a>
+          <a class="nav-link" href="#persistence-recovery"><span aria-hidden="true">⛨</span> Quarentena</a>
+          <a class="nav-link" href="#ox-event"><span aria-hidden="true">✕</span> Arena OX</a>
+          <a class="nav-link" href="#colosseum"><span aria-hidden="true">⚑</span> Coliseu</a>
+          <a class="nav-link" href="#premium"><span aria-hidden="true">◆</span> Loja premium</a>
           <a class="nav-link" href="#npc-management"><span aria-hidden="true">♜</span> <span id="npc-management-nav-label">NPCs</span></a>
-          <a class="nav-link" href="#security"><span aria-hidden="true">◇</span> Session security</a>
+          <a class="nav-link" href="#security"><span aria-hidden="true">◇</span> Segurança da sessão</a>
         </nav>
-        <div class="sidebar-foot"><a href="/player/">Player account ↗</a><p>Permission-based access</p></div>
+        <div class="sidebar-foot"><a href="/player/">Conta de jogador ↗</a><p>Acesso por permissão</p></div>
       </aside>
       <div class="workspace">
-        <header class="topbar"><span>OPERATIONS <span class="separator">/</span> <strong>Administration panel</strong></span><span class="access-badge" id="access-badge">Restricted access</span></header>
+        <header class="topbar"><span>OPERAÇÕES <span class="separator">/</span> <strong>Painel de administração</strong></span><span class="access-badge" id="access-badge">Acesso restrito</span></header>
         <main id="main">
-          <noscript><p class="notice">Enable JavaScript to sign in and query the server. This static page contains no administrative data.</p></noscript>
+          <noscript><p class="notice">Ative o JavaScript para entrar e consultar o servidor. Esta página não contém dados administrativos.</p></noscript>
           <section id="login" class="login-grid" aria-labelledby="login-title">
-            <div class="login-intro"><span class="eyebrow">WYD-Go</span><h1 id="login-title">Staff access</h1><p>Manage players, accounts and world events.</p></div>
+            <div class="login-intro"><span class="eyebrow">WYD-Go</span><h1 id="login-title">Acesso da equipe</h1><p>Gerencie jogadores, contas e eventos do mundo.</p></div>
             <form id="login-form" class="login-card">
-              <h2>Sign in</h2><p class="muted">Authorized staff only.</p>
-              <label for="username">Game account</label><input id="username" name="username" autocomplete="username" maxlength="12" pattern="[a-zA-Z0-9]{1,12}" required placeholder="Your authorized account" />
-              <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="10" required placeholder="Account password" />
-              <label for="adminPin">Administrative PIN <span>6 digits</span></label><input id="adminPin" name="adminPin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000" />
+              <h2>Entrar</h2><p class="muted">Somente equipe autorizada.</p>
+              <label for="username">Conta do jogo</label><input id="username" name="username" autocomplete="username" maxlength="12" pattern="[a-zA-Z0-9]{1,12}" required placeholder="Sua conta autorizada" />
+              <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="10" required placeholder="Senha da conta" />
+              <label for="adminPin">PIN administrativo <span>6 dígitos</span></label><input id="adminPin" name="adminPin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000" />
               <div id="staff-challenge" data-sitekey={turnstileSiteKey} data-action="staff_login"></div>
-              <p id="login-message" class="form-message" role="status" aria-live="polite">Preparing access…</p>
-              <button id="login-submit" class="button primary" disabled>Sign in <span aria-hidden="true">↗</span></button>
-              <p class="login-foot">Here to play? <a href="/register/">Create a player account</a>.</p>
+              <p id="login-message" class="form-message" role="status" aria-live="polite">Preparando o acesso…</p>
+              <button id="login-submit" class="button primary" disabled>Entrar <span aria-hidden="true">↗</span></button>
+              <p class="login-foot">Veio jogar? <a href="/register/">Crie uma conta de jogador</a>.</p>
             </form>
           </section>
           <div id="dashboard" hidden>
             <section id="overview" aria-labelledby="overview-title">
-              <div class="page-heading"><div><span class="eyebrow">OPERATIONS CENTER</span><h1 id="overview-title">Overview<span class="title-dot">.</span></h1><p class="muted">A view of the world when you need it.</p></div><button id="refresh" class="button primary"><span aria-hidden="true">↻</span> Refresh data</button></div>
-              <div id="snapshot-banner" class="snapshot-banner" role="status" aria-live="polite"><span class="snapshot-icon" aria-hidden="true">◷</span><div><strong id="snapshot-state">Waiting for a query</strong><span id="snapshot-detail">Use Refresh data. There is no automatic refresh.</span></div><span id="snapshot-time" class="mono">—</span></div>
+              <div class="page-heading"><div><span class="eyebrow">CENTRAL DE OPERAÇÕES</span><h1 id="overview-title">Visão geral<span class="title-dot">.</span></h1><p class="muted">O estado do mundo quando você precisar.</p></div><button id="refresh" class="button primary"><span aria-hidden="true">↻</span> Atualizar dados</button></div>
+              <div id="snapshot-banner" class="snapshot-banner" role="status" aria-live="polite"><span class="snapshot-icon" aria-hidden="true">◷</span><div><strong id="snapshot-state">Aguardando consulta</strong><span id="snapshot-detail">Use Atualizar dados. Não há atualização automática.</span></div><span id="snapshot-time" class="mono">—</span></div>
               <div class="metrics">
-                <article class="metric"><div><span>ONLINE PLAYERS</span><span aria-hidden="true">♙</span></div><strong id="metric-online">—</strong><p>Characters currently in the world</p></article>
-                <article class="metric"><div><span>AUTHENTICATED ACCOUNTS</span><span aria-hidden="true">⌁</span></div><strong id="metric-auth">—</strong><p>Includes character selection</p></article>
-                <article class="metric"><div><span>WORLD ENTITIES</span><span aria-hidden="true">◇</span></div><strong id="metric-mobs">—</strong><p>Mobs registered on the server</p></article>
-                <article class="metric"><div><span>COMMAND QUEUE</span><span aria-hidden="true">≋</span></div><strong id="metric-queue">—</strong><p>Commands waiting for the game loop</p></article>
+                <article class="metric"><div><span>JOGADORES ONLINE</span><span aria-hidden="true">♙</span></div><strong id="metric-online">—</strong><p>Personagens no mundo agora</p></article>
+                <article class="metric"><div><span>CONTAS CONECTADAS</span><span aria-hidden="true">⌁</span></div><strong id="metric-auth">—</strong><p>Inclui a seleção de personagem</p></article>
+                <article class="metric"><div><span>ENTIDADES DO MUNDO</span><span aria-hidden="true">◇</span></div><strong id="metric-mobs">—</strong><p>Monstros registrados no servidor</p></article>
+                <article class="metric"><div><span>FILA DE COMANDOS</span><span aria-hidden="true">≋</span></div><strong id="metric-queue">—</strong><p>Comandos aguardando o ciclo do jogo</p></article>
               </div>
-              <div class="detail-grid"><article class="panel"><div class="panel-heading"><h2>World status</h2><span class="tag">WORLD SNAPSHOT</span></div><dl class="world-details"><div><dt>Reported status</dt><dd id="world-state">Not queried</dd></div><div><dt>Control API uptime</dt><dd id="world-uptime">—</dd></div><div><dt>Last tick duration</dt><dd id="world-tick">—</dd></div><div><dt>Loop delay</dt><dd id="world-lag">—</dd></div></dl></article><article class="panel"><div class="panel-heading"><h2>Operational diagnostics</h2><span class="tag">PROCESS</span></div><dl class="world-details"><div><dt>Process reading</dt><dd id="diagnostics-asof">—</dd></div><div><dt>PostgreSQL queue</dt><dd id="postgres-queue">—</dd></div><div><dt>Persistence failures</dt><dd id="persistence-failures">—</dd></div><div><dt>Contained panics</dt><dd id="world-panics">—</dd></div></dl></article></div><div class="detail-grid"><article id="security" class="panel security-panel"><span class="eyebrow">SECURE BY DEFAULT</span><h2>Operations under control.</h2><p>Inspect players, disconnect, ban or mute accounts, send notices, schedule maintenance, teleport players to cities, and control global drops, quizzes, and boss spawns with specific permissions. Every operation is audited. War triggers are not yet available in this panel.</p><div class="session-row"><span>Session for <strong id="session-account">—</strong><small id="session-expiry">—</small></span><button id="logout" class="button subtle">Sign out ↗</button></div></article></div>
+              <div class="detail-grid"><article class="panel"><div class="panel-heading"><h2>Estado do mundo</h2><span class="tag">LEITURA DO MUNDO</span></div><dl class="world-details"><div><dt>Estado informado</dt><dd id="world-state">Não consultado</dd></div><div><dt>Tempo ligado da API de controle</dt><dd id="world-uptime">—</dd></div><div><dt>Duração do último ciclo</dt><dd id="world-tick">—</dd></div><div><dt>Atraso do ciclo</dt><dd id="world-lag">—</dd></div></dl></article><article class="panel"><div class="panel-heading"><h2>Diagnóstico de operação</h2><span class="tag">PROCESSO</span></div><dl class="world-details"><div><dt>Leitura do processo</dt><dd id="diagnostics-asof">—</dd></div><div><dt>Fila do PostgreSQL</dt><dd id="postgres-queue">—</dd></div><div><dt>Falhas de gravação</dt><dd id="persistence-failures">—</dd></div><div><dt>Erros contidos</dt><dd id="world-panics">—</dd></div></dl></article></div><div class="detail-grid"><article id="security" class="panel security-panel"><span class="eyebrow">SEGURO POR PADRÃO</span><h2>Operações sob controle.</h2><p>Consulte jogadores, desconecte, bana ou silencie contas, envie avisos, agende manutenção, teleporte jogadores para as cidades e controle drop global, quiz e chefes, cada um com sua permissão. Toda operação fica no histórico. O painel ainda não inicia guerras.</p><div class="session-row"><span>Sessão de <strong id="session-account">—</strong><small id="session-expiry">—</small></span><button id="logout" class="button subtle">Sair ↗</button></div></article></div>
               <RuntimeCharts />
             </section>
             <AccountDirectory />
             <AccountPage />
             <section id="players" class="panel players-panel" aria-labelledby="players-title">
-              <div class="players-heading"><div><span class="eyebrow">WORLD PRESENCE</span><h2 id="players-title">Online players <span id="player-count" class="count">—</span></h2></div><form id="search-form" class="search-form"><label class="sr-only" for="search">Search by character, account, or UID</label><input id="search" maxlength="48" placeholder="Character, account, or UID" /><button class="button subtle" type="submit">Search</button></form></div>
-              <form id="player-filter-form" class="player-filters" aria-label="Player filters">
-                <label>Min level<input id="filter-min-level" type="number" min="1" max="1000" step="1" /></label>
-                <label>Max level<input id="filter-max-level" type="number" min="1" max="1000" step="1" /></label>
-                <label>Class ID<input id="filter-class" type="number" min="0" max="255" step="1" /></label>
-                <label>Guild ID<input id="filter-guild" type="number" min="1" max="65535" step="1" /></label>
-                <label>Area X<input id="filter-x" type="number" min="0" max="4095" step="1" /></label>
-                <label>Area Y<input id="filter-y" type="number" min="0" max="4095" step="1" /></label>
-                <label>Radius<input id="filter-radius" type="number" min="1" max="256" step="1" /></label>
-                <div class="player-filter-actions"><button class="button subtle" type="submit">Apply filters</button><button id="filter-clear" class="button subtle" type="button">Clear</button></div>
-                <p id="filter-message" class="muted">Filters run in the same server pass as the search. An area needs X, Y and radius.</p>
+              <div class="players-heading"><div><span class="eyebrow">PRESENÇA NO MUNDO</span><h2 id="players-title">Jogadores online <span id="player-count" class="count">—</span></h2></div><form id="search-form" class="search-form"><label class="sr-only" for="search">Buscar por personagem, conta ou UID</label><input id="search" maxlength="48" placeholder="Personagem, conta ou UID" /><button class="button subtle" type="submit">Buscar</button></form></div>
+              <form id="player-filter-form" class="player-filters" aria-label="Filtros de jogadores">
+                <label>Nível mínimo<input id="filter-min-level" type="number" min="1" max="1000" step="1" /></label>
+                <label>Nível máximo<input id="filter-max-level" type="number" min="1" max="1000" step="1" /></label>
+                <label>ID da classe<input id="filter-class" type="number" min="0" max="255" step="1" /></label>
+                <label>ID da guild<input id="filter-guild" type="number" min="1" max="65535" step="1" /></label>
+                <label>Área X<input id="filter-x" type="number" min="0" max="4095" step="1" /></label>
+                <label>Área Y<input id="filter-y" type="number" min="0" max="4095" step="1" /></label>
+                <label>Raio<input id="filter-radius" type="number" min="1" max="256" step="1" /></label>
+                <div class="player-filter-actions"><button class="button subtle" type="submit">Aplicar filtros</button><button id="filter-clear" class="button subtle" type="button">Limpar</button></div>
+                <p id="filter-message" class="muted">Os filtros valem junto com a busca. Uma área precisa de X, Y e raio.</p>
               </form>
               <article id="player-inspector" class="player-inspector" hidden aria-labelledby="inspector-name">
-                <div class="inspector-heading"><div><span class="eyebrow">PLAYER INSPECTOR</span><h3 id="inspector-name">—</h3><span id="inspector-account" class="inspector-account">—</span></div><button id="inspector-close" class="button subtle" type="button" aria-label="Close player details">Close ×</button></div>
-                <div class="inspector-source-heading"><strong>LIVE STATE · WORLD</strong><span>snapshot from <span id="inspector-asof" class="mono">—</span></span></div>
+                <div class="inspector-heading"><div><span class="eyebrow">DETALHES DO JOGADOR</span><h3 id="inspector-name">—</h3><span id="inspector-account" class="inspector-account">—</span></div><button id="inspector-close" class="button subtle" type="button" aria-label="Fechar os detalhes do jogador">Fechar ×</button></div>
+                <div class="inspector-source-heading"><strong>ESTADO ATUAL · MUNDO</strong><span>leitura de <span id="inspector-asof" class="mono">—</span></span></div>
                 <div class="inspector-grid">
-                  <dl><dt>UID</dt><dd id="inspector-uid">—</dd></dl><dl><dt>Session</dt><dd id="inspector-session">—</dd></dl><dl><dt>Class / level</dt><dd id="inspector-class-level">—</dd></dl><dl><dt>Effective HP</dt><dd id="inspector-hp">—</dd></dl>
-                  <dl><dt>Effective MP</dt><dd id="inspector-mp">—</dd></dl><dl><dt>Guild</dt><dd id="inspector-guild">—</dd></dl><dl><dt>Party</dt><dd id="inspector-party">—</dd></dl><dl><dt>Runtime position</dt><dd id="inspector-position">—</dd></dl>
+                  <dl><dt>UID</dt><dd id="inspector-uid">—</dd></dl><dl><dt>Sessão</dt><dd id="inspector-session">—</dd></dl><dl><dt>Classe / nível</dt><dd id="inspector-class-level">—</dd></dl><dl><dt>HP atual</dt><dd id="inspector-hp">—</dd></dl>
+                  <dl><dt>MP atual</dt><dd id="inspector-mp">—</dd></dl><dl><dt>Guild</dt><dd id="inspector-guild">—</dd></dl><dl><dt>Grupo</dt><dd id="inspector-party">—</dd></dl><dl><dt>Posição atual</dt><dd id="inspector-position">—</dd></dl>
                 </div>
                 <section class="persistent-state" aria-labelledby="persistent-title">
-                  <div class="inspector-source-heading"><strong id="persistent-title">PERSISTENT STATE · POSTGRESQL</strong><span id="persistent-state">Waiting for a query</span></div>
+                  <div class="inspector-source-heading"><strong id="persistent-title">ESTADO SALVO · POSTGRESQL</strong><span id="persistent-state">Aguardando consulta</span></div>
                   <div class="inspector-grid persistent-grid">
-                    <dl><dt>Class / level</dt><dd id="persistent-class-level">—</dd></dl><dl><dt>Evolution</dt><dd id="persistent-evolution">—</dd></dl><dl><dt>Persisted HP</dt><dd id="persistent-hp">—</dd></dl><dl><dt>Persisted MP</dt><dd id="persistent-mp">—</dd></dl>
-                    <dl><dt>Physical / magical attack</dt><dd id="persistent-attack">—</dd></dl><dl><dt>Defense</dt><dd id="persistent-defense">—</dd></dl><dl><dt>STR / INT / DEX / CON</dt><dd id="persistent-attributes">—</dd></dl><dl><dt>Stat / mastery / skill</dt><dd id="persistent-points">—</dd></dl>
-                    <dl><dt>Persisted position</dt><dd id="persistent-position">—</dd></dl><dl><dt>Gold</dt><dd id="persistent-gold">—</dd></dl><dl><dt>EXP / hold</dt><dd id="persistent-exp">—</dd></dl><dl><dt>Chaos / PK</dt><dd id="persistent-cp">—</dd></dl>
+                    <dl><dt>Classe / nível</dt><dd id="persistent-class-level">—</dd></dl><dl><dt>Evolução</dt><dd id="persistent-evolution">—</dd></dl><dl><dt>HP salvo</dt><dd id="persistent-hp">—</dd></dl><dl><dt>MP salvo</dt><dd id="persistent-mp">—</dd></dl>
+                    <dl><dt>Ataque físico / mágico</dt><dd id="persistent-attack">—</dd></dl><dl><dt>Defesa</dt><dd id="persistent-defense">—</dd></dl><dl><dt>STR / INT / DEX / CON</dt><dd id="persistent-attributes">—</dd></dl><dl><dt>Atributo / maestria / habilidade</dt><dd id="persistent-points">—</dd></dl>
+                    <dl><dt>Posição salva</dt><dd id="persistent-position">—</dd></dl><dl><dt>Gold</dt><dd id="persistent-gold">—</dd></dl><dl><dt>EXP / retida</dt><dd id="persistent-exp">—</dd></dl><dl><dt>Chaos / PK</dt><dd id="persistent-cp">—</dd></dl>
                   </div>
-                  <footer>Independent reading from <span id="persistent-asof" class="mono">—</span></footer>
+                  <footer>Leitura separada de <span id="persistent-asof" class="mono">—</span></footer>
                 </section>
                 <section class="persistent-state" aria-labelledby="storage-title">
-                  <div class="inspector-source-heading"><strong id="storage-title">SAVED ITEMS · POSTGRESQL</strong><button id="storage-load" class="button subtle" type="button" disabled>Load saved items</button></div>
-                  <p id="storage-state" class="muted">Not loaded.</p>
-                  <div class="storage-grid"><div><h4>Equipment</h4><ul id="storage-equipment"></ul></div><div><h4>Inventory</h4><ul id="storage-inventory"></ul></div><div><h4>Cargo</h4><ul id="storage-cargo"></ul></div></div>
+                  <div class="inspector-source-heading"><strong id="storage-title">ITENS SALVOS · POSTGRESQL</strong><button id="storage-load" class="button subtle" type="button" disabled>Carregar itens salvos</button></div>
+                  <p id="storage-state" class="muted">Não carregado.</p>
+                  <div class="storage-grid"><div><h4>Equipamento</h4><ul id="storage-equipment"></ul></div><div><h4>Inventário</h4><ul id="storage-inventory"></ul></div><div><h4>Baú</h4><ul id="storage-cargo"></ul></div></div>
                 </section>
-                <footer class="inspector-note">Read-only · LIVE and PERSISTENT values may differ until the next save.</footer>
+                <footer class="inspector-note">Somente leitura · o estado ATUAL e o SALVO podem ser diferentes até a próxima gravação.</footer>
               </article>
-              <div class="table-scroll"><table><thead><tr><th>CHARACTER</th><th>ACCOUNT</th><th>CLASS / ID</th><th>LEVEL</th><th>POSITION</th><th>DETAILS</th></tr></thead><tbody id="player-rows"><tr><td colspan="6" class="empty"><span>◈</span>No query has been made.<small>Refresh data to see the players currently online.</small></td></tr></tbody></table></div>
-              <footer class="table-footer"><span id="page-info">Up to 50 players per query · Sorted by UID</span><div><button id="previous" class="button pager" disabled aria-label="Previous page">←</button><button id="next" class="button pager" disabled aria-label="Next page">→</button></div></footer>
+              <div class="table-scroll"><table><thead><tr><th>PERSONAGEM</th><th>CONTA</th><th>CLASSE / ID</th><th>NÍVEL</th><th>POSIÇÃO</th><th>DETALHES</th></tr></thead><tbody id="player-rows"><tr><td colspan="6" class="empty"><span>◈</span>Nenhuma consulta feita.<small>Atualize os dados para ver quem está online.</small></td></tr></tbody></table></div>
+              <footer class="table-footer"><span id="page-info">Até 50 jogadores por consulta · Ordem por UID</span><div><button id="previous" class="button pager" disabled aria-label="Página anterior">←</button><button id="next" class="button pager" disabled aria-label="Próxima página">→</button></div></footer>
             </section>
             <WorldMap />
             <InstancesPanel />
@@ -168,7 +168,7 @@ import ContentIndex from '../../components/ContentIndex.astro';
             <Colosseum />
             <PremiumShop />
             <NPCEditor />
-            <footer class="page-footer"><span>WYD · ADMINISTRATION</span><span>Data obtained through the server's authoritative queue.</span></footer>
+            <footer class="page-footer"><span>WYD · ADMINISTRAÇÃO</span><span>Dados lidos direto do servidor do jogo.</span></footer>
           </div>
         </main>
       </div>

@@ -62,8 +62,11 @@ func testBossAddSettlement(t *testing.T, outcome string,
 	boss.Def.Gold = 11
 	w.npcs[0].Gold = 7
 	addKiller := addZonePlayer(w, 1, 2099, 2100, 100)
+	settleWrites(w)
 	bossKiller := addZonePlayer(w, 2, 2102, 2100, 100)
+	settleWrites(w)
 	addKiller.Account.Name, bossKiller.Account.Name = "addfighter", "bossfighter"
+	claimPlayers(w)
 	for _, p := range []*Player{addKiller, bossKiller} {
 		p.Char.Name = p.Account.Name
 		p.Account.PasswordHash = "test-only"
@@ -91,7 +94,9 @@ func testBossAddSettlement(t *testing.T, outcome string,
 		}
 	}
 	claimCriticalTestPlayers(t, w, addKiller, bossKiller)
+	settleWrites(w)
 	w.bossSummonAdds(encounter, boss, BossActionDef{SummonNPC: "Skeleton", SummonCount: 1, SummonMax: 1})
+	settleWrites(w)
 	if len(encounter.Adds) != 1 {
 		t.Fatal("fixture did not summon one add")
 	}
@@ -108,8 +113,8 @@ func testBossAddSettlement(t *testing.T, outcome string,
 	q := newCriticalTestQueue(t, adapter, 2, 4)
 	t.Cleanup(release)
 	w.store, w.criticalWrites = backend, newCriticalPersistenceOwner(q)
-	w.criticalAccountContainment = true
 	w.killMobState(addKiller, add, 100, 100)
+	settleWrites(w)
 	proposal := awaitCriticalWrite(t, adapter.entered)
 	wantGold := proposal.accounts[0].Chars[0].Gold
 	if wantGold == 0 || addKiller.Char.Gold != 0 || !add.Dead {
@@ -117,11 +122,13 @@ func testBossAddSettlement(t *testing.T, outcome string,
 	}
 	if outcome != "live-encounter" {
 		w.killMobState(bossKiller, boss, 100, 100)
+		settleWrites(w)
 		result := awaitCriticalResult(t, q)
 		if result.err != nil {
 			t.Fatal(result.err)
 		}
 		w.applyCriticalCompletion(result)
+		settleWrites(w)
 		if w.bossFor(boss.ID) != nil || w.mobsByID[boss.ID] != nil || bossKiller.Char.Gold == 0 ||
 			w.mobsByID[add.ID] != add || !add.Dead || !w.criticalAccountReserved(addKiller.Account.Name) {
 			t.Fatal("boss completion invalidated the held add kill")
@@ -137,6 +144,7 @@ func testBossAddSettlement(t *testing.T, outcome string,
 		t.Fatalf("unexpected write outcome: %v", result.err)
 	}
 	w.applyCriticalCompletion(result)
+	settleWrites(w)
 	if outcome == "unknown" {
 		if w.shuttingDown || !w.criticalAccountReserved(addKiller.Account.Name) || w.mobsByID[add.ID] != add || !add.Dead || addKiller.Char.Gold != 0 {
 			t.Fatal("unknown write released the account, replayed the reward, or changed the held add")

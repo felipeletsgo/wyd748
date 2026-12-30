@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"wydgo/internal/authlimit"
 )
 
 func TestWorkEnforcesUsernameRateLimitsAndConcurrency(t *testing.T) {
@@ -22,7 +24,7 @@ func TestWorkEnforcesUsernameRateLimitsAndConcurrency(t *testing.T) {
 	}
 	request := httptest.NewRequest("POST", "https://portal.example/api/player/v1/login", nil)
 	request.RemoteAddr = "192.0.2.18:1234"
-	peerKey := "login:" + limitNetwork("192.0.2.18")
+	peerKey := "login:" + authlimit.Network("192.0.2.18")
 
 	t.Run("long username", func(t *testing.T) {
 		h := newHandler()

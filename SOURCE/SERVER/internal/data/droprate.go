@@ -1,9 +1,7 @@
 package data
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 
 	"wydgo/internal/model"
 )
@@ -13,15 +11,12 @@ import (
 // rola rand()%rate==0 (rate menor = drop mais comum; <=0 = drop garantido).
 func LoadDropRates(path string) ([model.MaxCarry]int, error) {
 	var rates [model.MaxCarry]int
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return rates, err
-	}
 	var file struct {
-		Rates []int `json:"rates"`
+		Comment string `json:"_comment"`
+		Rates   []int  `json:"rates"`
 	}
-	if err := json.Unmarshal(b, &file); err != nil {
-		return rates, fmt.Errorf("data: parse %s: %w", path, err)
+	if err := readStrict(path, &file); err != nil {
+		return rates, err
 	}
 	if len(file.Rates) != model.MaxCarry {
 		return rates, fmt.Errorf("data: %s precisa de %d rates, tem %d", path, model.MaxCarry, len(file.Rates))

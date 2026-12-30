@@ -23,6 +23,8 @@ public:
     // when the caller draws GetText through other glyphs. Returns zero on
     // invalid input.
     int StoreText(const char* szString, unsigned int dwColor, int bCheckZero);
+    // Darkens an interface color to compensate a high brightness option.
+    static unsigned int DimForBrightness(unsigned int color);
     // Returns a mutable pointer to the internal buffer; valid only while this
     // instance exists and receives no other text.
     char* GetText();
@@ -56,5 +58,4 @@ public:
     short m_szStringSize[3];
     int m_nPosX;
     int m_nPosY;
-    int m_UsedFont;
 };

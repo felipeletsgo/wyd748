@@ -1,4 +1,5 @@
 #include "../internal/core/WYD748Assets.h"
+#include "TestFixturePath.h"
 
 #include <cstdio>
 #include <cstring>
@@ -10,29 +11,10 @@
 #include <windows.h>
 
 namespace {
-std::filesystem::path ExecutablePath()
-{
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-    return executable;
-}
 
 std::filesystem::path FindFile(const char* relativePath)
 {
-    const auto executable = ExecutablePath();
-    if (executable.empty())
-        return {};
-
-    auto current = executable.parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / relativePath;
-        if (std::filesystem::is_regular_file(candidate))
-            return candidate;
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable(relativePath);
 }
 }
 
@@ -75,7 +57,7 @@ int RunCharacterTransferResponseTests(int& checks)
             check(loadedOk && loaded[1131 * rowWidth] == '\0',
                 "runtime loader leaves row 1131 empty");
 
-            const auto fixture = ExecutablePath().parent_path() / "strdef-bad-checksum-test.bin";
+            const auto fixture = test_fixture::ExecutableDirectory() / "strdef-bad-checksum-test.bin";
             bytes[204 * rowWidth] ^= 1;
             std::ofstream output(fixture, std::ios::binary | std::ios::trunc);
             output.write(reinterpret_cast<const char*>(bytes.data()),
@@ -105,7 +87,7 @@ int RunCharacterTransferResponseTests(int& checks)
         const std::string text{std::istreambuf_iterator<char>(input),
             std::istreambuf_iterator<char>()};
         const auto start = text.find("case MSG_ReqTransper_Opcode:");
-        const auto end = text.find("case MSG_InitGuldName_Opcode:", start);
+        const auto end = text.find("return 1;", text.find("g_pMessageStringTable[204]", start));
         check(start != std::string::npos && end != std::string::npos,
             "transfer response handler is delimited");
         if (start != std::string::npos && end != std::string::npos) {

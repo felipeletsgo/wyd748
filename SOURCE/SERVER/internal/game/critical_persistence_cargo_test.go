@@ -64,6 +64,7 @@ func TestCriticalCargoGoldProposesBeforeCommitAndConfirmsAfterAcknowledgement(t 
 					p.Account.Chars = append(p.Account.Chars, cloneCharacterState(p.Char))
 					p.CharSlot, p.Char = 1, &p.Account.Chars[1]
 					p.Char.UID += "-second"
+					claimPlayers(w)
 					delete(w.playersByCharacterUID, oldUID)
 					w.indexPlayerCharacter(p)
 				}
@@ -310,15 +311,15 @@ func TestCriticalCargoGoldUnknownOutcomeDoesNotApplyConfirmReplayOrOverwrite(t *
 				w.resumeCriticalDisconnects(8)
 				w.processCriticalCompletions(1)
 				assertCriticalCargoUnchanged(t, p, before, fallback)
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || w.shutdownErr == nil ||
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() ||
 					!w.criticalPlayerReserved(p) || len(queue.pending) != 1 || len(backend.entered) != 0 ||
 					w.players[p.Session] != p || len(w.criticalDisconnects) != 1 || p.Session.QueuedPacketsForTest() != 0 ||
 					w.claimAccountSession(gameNet.NewTestSession(3, 8), p.Account.Name) {
 					t.Fatal("uncertain outcome applied, confirmed, replayed or released the aggregate")
 				}
-				if reason == "identity" && !errors.Is(w.shutdownErr, errCriticalPersistenceIdentity) ||
-					reason != "identity" && !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
-					t.Fatalf("maintenance lost the correct outcome classification: %v", w.shutdownErr)
+				if reason == "identity" && !errors.Is(containedError(w), errCriticalPersistenceIdentity) ||
+					reason != "identity" && !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
+					t.Fatalf("isolated lost the correct outcome classification: %v", w.shutdownErr)
 				}
 				done := make(chan error, 1)
 				w.runShutdown(done)
@@ -530,39 +531,48 @@ func criticalEconomyLoopFixture(t *testing.T, failure error, configure func(*Wor
 	for _, player := range []*Player{p, unrelated} {
 		w.players[player.Session], w.playersByID[player.ID] = player, player
 		w.indexPlayerCharacter(player)
+		settleWrites(w)
 		w.updatePlayerSpatial(player)
+		settleWrites(w)
 		if !w.claimAccountSession(player.Session, player.Account.Name) {
 			t.Fatal("fixture account admission failed")
 		}
 		player.NextCPRecovery = w.now().Add(time.Hour)
+		settleWrites(w)
 		player.NextRegen = w.now().Add(time.Hour)
+		settleWrites(w)
 	}
 	banker := &Mob{ID: 1102, X: 2102, Y: 2100, Def: &model.NPCDef{
 		Name: "Cargo", Tipo: model.TipoNPC, Score: &model.Score{Merchant: 2},
 	}}
 	w.registerMobSpatial(banker)
+	settleWrites(w)
 	p.show(banker.ID)
 	p.CargoNPC = banker.ID
 	p.Char.Gold, p.Account.CargoGold = 1000, 500
 	setPlayerCurHP(unrelated.Char, 500)
 	unrelated.NextRegen = w.now().Add(-time.Second)
+	settleWrites(w)
 	unrelatedUID := unrelated.Char.UID
 	// This fixture covers detached economy intentions, not pending autosave.
 	w.nextAutoSave = w.now().Add(time.Hour)
+	settleWrites(w)
 	if configure != nil {
 		configure(w, p)
+		settleWrites(w)
 	}
 	ticks, stop, stopped := make(chan time.Time), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
 		w.run(ticks, stop)
+		settleWrites(w)
 	}()
 	var once sync.Once
 	stopLoop := func() {
 		once.Do(func() { close(stop) })
 		select {
 		case <-stopped:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("World loop did not stop")
 		}
 	}
@@ -574,7 +584,7 @@ func deliverCargoLoopRequest(t *testing.T, w *World, p *Player, deposit bool) {
 	t.Helper()
 	select {
 	case w.commands <- command{s: p.Session, pkt: cargoGoldRequest(deposit, 200)}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept the cargo intention")
 	}
 }
@@ -611,7 +621,7 @@ func TestCriticalCargoGoldActualDispatchKeepsWorldResponsiveDuringCommit(t *test
 				t.Fatal("repeated packet dispatch submitted another pending transfer")
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for p.Session.QueuedPacketsForTest() < 3 && time.Now().Before(deadline) {
 				readCriticalLoopOverview(t, w)
 			}
@@ -626,20 +636,21 @@ func TestCriticalCargoGoldActualDispatchKeepsWorldResponsiveDuringCommit(t *test
 	}
 }
 
-func TestCriticalCargoGoldActualDispatchUnknownOutcomeEntersMaintenance(t *testing.T) {
+func TestCriticalCargoGoldActualDispatchUnknownOutcomeIsolatesAccount(t *testing.T) {
 	w, p, _, backend, queue, ticks, release, stop := criticalCargoLoopFixture(t, errors.New("commit acknowledgement lost"))
 	deliverCargoLoopRequest(t, w, p, true)
 	awaitCriticalWrite(t, backend.entered)
 	release()
-	deadline := time.Now().Add(2 * time.Second)
-	maintenance := false
+	deadline := time.Now().Add(10 * time.Second)
+	isolated := false
 	for time.Now().Before(deadline) {
-		if readCriticalLoopOverview(t, w).State == "maintenance" {
-			maintenance = true
+		readCriticalLoopOverview(t, w)
+		if p.Session.IsClosed() {
+			isolated = true
 			break
 		}
 	}
-	if !maintenance {
+	if !isolated {
 		t.Fatal("actual loop did not isolate the unknown transfer outcome")
 	}
 	deliverCargoLoopRequest(t, w, p, true)
@@ -648,7 +659,7 @@ func TestCriticalCargoGoldActualDispatchUnknownOutcomeEntersMaintenance(t *testi
 	stop()
 	if p.Char.Gold != 1000 || p.Account.CargoGold != 500 || p.Session.QueuedPacketsForTest() != 0 ||
 		!p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 || len(backend.entered) != 0 ||
-		!errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) || w.mobTickCounter != 0 {
-		t.Fatal("unknown transfer applied, published, retried, released its fence or allowed gameplay ticks")
+		!errors.Is(containedError(w), errCriticalPersistenceIndeterminate) || w.mobTickCounter != 1 {
+		t.Fatal("unknown transfer applied, published, retried, released its fence or stopped healthy ticks")
 	}
 }

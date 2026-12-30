@@ -26,6 +26,7 @@ func configureGuildKingdom(w *World, leader, follower *Player) {
 		p.Char.Equip[model.CapeSlot] = model.Item{Index: 3192, UID: fmt.Sprintf("%032x", 2*i+1), Eff: [6]byte{43, 9}}
 		p.Char.Inv[0] = model.Item{Index: model.SapphireItem, UID: fmt.Sprintf("%032x", 2*i+2), Eff: [6]byte{effectAmount, 40}}
 		w.recalcPlayer(p.Char)
+		settleWrites(w)
 	}
 	leader.Char.GuildRank = model.GuildRankLeader
 }
@@ -80,7 +81,7 @@ func TestGuildKingdomLoginRepairPreservesCape(t *testing.T) {
 }
 
 func TestGuildKingdomRecruitmentRequiresCanonicalRealm(t *testing.T) {
-	for _, route := range []string{"native", "invite", "accept"} {
+	for _, route := range []string{"native", "accept"} {
 		for _, kingdom := range []byte{model.KingdomNeutral, model.KingdomHekalotia, model.KingdomAkelonia} {
 			t.Run(fmt.Sprintf("%s/%d", route, kingdom), func(t *testing.T) {
 				leader, _ := networkedTestPlayer(1, "Leader", 2100, 2100)
@@ -101,13 +102,12 @@ func TestGuildKingdomRecruitmentRequiresCanonicalRealm(t *testing.T) {
 				switch route {
 				case "native":
 					w.onInviteGuild(leader.Session, criticalGuildTestPacket(wire.OpInviteGuild, leader.ID, target.ID, 0))
-				case "invite":
-					w.guildCommandInvite(leader.Session, leader, target.Char.Name)
+					settleWrites(w)
 				case "accept":
-					target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(time.Minute))
-					w.guildCommandAccept(target.Session, target, "")
+					holdGuildInvitation(w, leader, target, 0)
+					answerGuildInvitation(w, target, wire.GuildInvitationAccept)
 				}
-				if len(w.guilds.Guilds[0].Members) != 1 || target.Char.GuildID != 0 || target.GuildInviteFrom != 0 || st.gameSaves != 0 || leader.Char.Gold != guildInviteCost {
+				if len(w.guilds.Guilds[0].Members) != 1 || target.Char.GuildID != 0 || target.guildInvitation != nil || st.gameSaves != 0 || leader.Char.Gold != guildInviteCost {
 					t.Fatal("mismatched kingdom recruited or charged a player")
 				}
 			})
@@ -127,6 +127,7 @@ func TestGuildKingdomLeaderLegacyPropagationAndRollback(t *testing.T) {
 				st.err = errors.New("injected guild write rejection")
 			}
 			w.leaveKingdom(leader.Session, leader, w.now())
+			settleWrites(w)
 			if fail {
 				if !reflect.DeepEqual(*leader.Char, beforeLeader) || !reflect.DeepEqual(*follower.Char, beforeFollower) || w.guilds.Guilds[0].Kingdom != model.KingdomAkelonia || follower.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("failed guild change mutated or published a member's cape")
@@ -137,6 +138,7 @@ func TestGuildKingdomLeaderLegacyPropagationAndRollback(t *testing.T) {
 				t.Fatal("leader's white cape was not propagated with one payment")
 			}
 			w.joinKingdom(leader.Session, leader, model.KingdomHekalotia)
+			settleWrites(w)
 			want := beforeFollower.Equip[15]
 			want.Index = 3191
 			if w.guilds.Guilds[0].Kingdom != model.KingdomHekalotia || follower.Char.Equip[15] != want || leader.Char.Equip[15].Index != 3191 || st.gameSaves != 2 || st.durable.Guilds[0].Kingdom != model.KingdomHekalotia {
@@ -183,11 +185,11 @@ func TestCriticalGuildKingdomAtomicPropagation(t *testing.T) {
 				if !reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) || !reflect.DeepEqual(accountStateSnapshot(follower.Account), beforeFollower) || w.guilds.Guilds[0].Kingdom != model.KingdomAkelonia || follower.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("rejection/unknown outcome installed or published a cape")
 				}
-				if w.shuttingDown != (outcome == "unknown") || w.criticalGuildReserved() != (outcome == "unknown") {
+				if contained(w) != (outcome == "unknown") || w.criticalGuildReserved() != (outcome == "unknown") {
 					t.Fatal("guild change did not distinguish certified rejection from unknown commit")
 				}
 			} else {
-				if w.shuttingDown || w.criticalGuildReserved() || w.criticalPlayerReserved(peer) || follower.Char.Equip[15].Index != 3193 || sapphireCount(leader.Char) != 24 || sapphireCount(follower.Char) != 40 {
+				if contained(w) || w.criticalGuildReserved() || w.criticalPlayerReserved(peer) || follower.Char.Equip[15].Index != 3193 || sapphireCount(leader.Char) != 24 || sapphireCount(follower.Char) != 40 {
 					t.Fatal("committed guild change was not installed once for all members")
 				}
 				want := beforeFollower.Chars[0].Equip[15]

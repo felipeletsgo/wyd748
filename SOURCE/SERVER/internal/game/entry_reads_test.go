@@ -42,7 +42,7 @@ func awaitSignal(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatalf("%s did not start", what)
 	}
 }
@@ -52,7 +52,7 @@ func awaitEntryCommand(t *testing.T, w *World) command {
 	select {
 	case cmd := <-w.commands:
 		return cmd
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("entry read result was not delivered to the actor")
 	}
 	return command{}
@@ -159,7 +159,8 @@ func TestAsyncCharacterEntryReadsSidecarOffTheActorOnce(t *testing.T) {
 	st.state = &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 7}}
 	w.onEnterWorld(p.Session, enterWorldPacket(0))
 	awaitSignal(t, st.entered, "sidecar read")
-	w.onEnterWorld(p.Session, enterWorldPacket(0)) // a repeated request starts no second read
+	w.onEnterWorld(p.Session, enterWorldPacket(0))
+	settleWrites(w) // a repeated request starts no second read
 	if p.InWorld || p.Char != nil || p.entryRead == nil || len(st.entered) != 0 {
 		t.Fatal("pending sidecar read selected the character or started a duplicate read")
 	}

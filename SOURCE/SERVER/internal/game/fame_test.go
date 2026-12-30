@@ -20,6 +20,7 @@ func TestWarriorSealDoesNotSpendOnInvalidCapeIdentity(t *testing.T) {
 	p.Trade = trade
 	before := cloneCharacterState(p.Char)
 	w.onUseItem(p.Session, useItemPacket(3, 3))
+	settleWrites(w)
 	if st.saves != 0 || p.Trade != trade || p.Char.Inv != before.Inv || p.Char.Equip != before.Equip ||
 		counterBalance(p, fameCounter) != model.MaxQuestCounter-3 {
 		t.Fatal("failed cape preparation changed the trade, character or balance")

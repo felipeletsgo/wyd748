@@ -74,6 +74,7 @@ func TestChatAndStaffProducersKeepTheGameplayQueueReserve(t *testing.T) {
 				cmd := control.PlayerMessageCommand{Version: 1, OperationID: "operation-reserve-0001", Epoch: w.moderationEpoch(),
 					UID: "11111111111111111111111111111111", Account: accountSessionKey(target.Account.Name), ExpectedSessionID: target.Session.ID, Message: "test message"}
 				target.Char.UID = cmd.UID
+				claimPlayers(w)
 				switch route.name {
 				case "local":
 					w.onMessageChat(sender.Session, chatPacket("test message"))
@@ -99,6 +100,7 @@ func TestChatAndStaffProducersKeepTheGameplayQueueReserve(t *testing.T) {
 						Citizenship: target.Char.Citizenship, GuildID: 1, Request: "reserve-test", ReplyTo: 2}
 					if route.remote == outboxStaffMessage {
 						target.Account.Name, cmd.Account = "recipient", "recipient"
+						claimPlayers(w)
 						if err := cmd.Validate(); err != nil {
 							t.Fatal(err)
 						}
@@ -166,6 +168,7 @@ func TestChatHandlersRouteLocalWhisperAndChannels(t *testing.T) {
 	beforeRecipient := recipient.Session.QueuedPacketsForTest()
 	beforeThird := third.Session.QueuedPacketsForTest()
 	w.onMessageChat(sender.Session, chatPacket("hello local"))
+	settleWrites(w)
 	if recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 {
 		t.Fatal("local chat incorrectly depended on the Visible cache")
 	}
@@ -175,12 +178,14 @@ func TestChatHandlersRouteLocalWhisperAndChannels(t *testing.T) {
 
 	beforeRecipient = recipient.Session.QueuedPacketsForTest()
 	w.onMessageChat(sender.Session, chatPacket(`/Recipient private`))
+	settleWrites(w)
 	if recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 {
 		t.Fatal("whisper typed in normal chat was not routed")
 	}
 
 	beforeRecipient = recipient.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("Recipient", "direct"))
+	settleWrites(w)
 	if recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 {
 		t.Fatal("0x334 whisper did not reach its recipient")
 	}
@@ -189,6 +194,7 @@ func TestChatHandlersRouteLocalWhisperAndChannels(t *testing.T) {
 	sender.Party, recipient.Party = party, party
 	beforeRecipient = recipient.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("", "=party"))
+	settleWrites(w)
 	if recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 {
 		t.Fatal("party chat did not reach the member")
 	}
@@ -196,6 +202,7 @@ func TestChatHandlersRouteLocalWhisperAndChannels(t *testing.T) {
 	beforeRecipient = recipient.Session.QueuedPacketsForTest()
 	beforeThird = third.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("", "--global"))
+	settleWrites(w)
 	if recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 ||
 		third.Session.QueuedPacketsForTest() != beforeThird+1 {
 		t.Fatal("global chat was not broadcast")
@@ -214,6 +221,7 @@ func TestChatHandlersRouteCitizenshipAndChannelChat(t *testing.T) {
 	beforeCitizen := citizen.Session.QueuedPacketsForTest()
 	beforeOutsider := outsider.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("", "@@citizen"))
+	settleWrites(w)
 	if citizen.Session.QueuedPacketsForTest() != beforeCitizen+1 ||
 		outsider.Session.QueuedPacketsForTest() != beforeOutsider {
 		t.Fatal("citizenship chat ignored the character's channel")
@@ -226,6 +234,7 @@ func TestChatHandlersRouteCitizenshipAndChannelChat(t *testing.T) {
 	beforeCitizen = citizen.Session.QueuedPacketsForTest()
 	beforeOutsider = outsider.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("", "@channel"))
+	settleWrites(w)
 	if citizen.Session.QueuedPacketsForTest() != beforeCitizen+1 ||
 		outsider.Session.QueuedPacketsForTest() != beforeOutsider+1 {
 		t.Fatal("channel chat did not reach every character on the channel")
@@ -239,6 +248,7 @@ func TestChatHandlersRouteCitizenshipAndChannelChat(t *testing.T) {
 	beforeCitizen = citizen.Session.QueuedPacketsForTest()
 	beforeOutsider = outsider.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("", "@@neutral"))
+	settleWrites(w)
 	if sender.Session.QueuedPacketsForTest() != beforeSender ||
 		outsider.Session.QueuedPacketsForTest() != beforeOutsider+1 ||
 		citizen.Session.QueuedPacketsForTest() != beforeCitizen {
@@ -254,7 +264,16 @@ func TestChatCommandsClearInventoryAndShout(t *testing.T) {
 	w.store = st
 	sender.Char.Inv[0] = model.Item{Index: 100}
 
-	w.onMessageChat(sender.Session, chatPacket("/limparinv"))
+	for _, text := range []string{"/limparinv", "/limparinv", " /clearinv ", "/limparinv sim"} {
+		w.onMessageChat(sender.Session, chatPacket(text))
+		w.onMessageWhisper(sender.Session, whisperPacket("limparinv", ""))
+		settleWrites(w)
+		if sender.Char.Inv[0].Index != 100 || st.saves != 0 {
+			t.Fatalf("%q destroyed the bag without the confirmation of the window", text)
+		}
+	}
+	w.onMessageWhisper(sender.Session, whisperPacket("clearinv", "confirm"))
+	settleWrites(w)
 	if sender.Char.Inv[0].Index != 0 || st.saves != 1 {
 		t.Fatalf("/limparinv was not dispatched: item=%d saves=%d", sender.Char.Inv[0].Index, st.saves)
 	}
@@ -262,6 +281,7 @@ func TestChatCommandsClearInventoryAndShout(t *testing.T) {
 	sender.Char.Inv[1] = model.Item{Index: magicTrumpet}
 	beforeRecipient := recipient.Session.QueuedPacketsForTest()
 	w.onMessageChat(sender.Session, chatPacket("/spk server announcement"))
+	settleWrites(w)
 	if sender.Char.Inv[1].Index != 0 || st.saves != 2 ||
 		recipient.Session.QueuedPacketsForTest() != beforeRecipient+1 {
 		t.Fatalf("/spk failed: item=%d saves=%d recipient=%d/%d",
@@ -270,6 +290,7 @@ func TestChatCommandsClearInventoryAndShout(t *testing.T) {
 
 	beforeSender := sender.Session.QueuedPacketsForTest()
 	w.onMessageChat(sender.Session, chatPacket("/spk no item"))
+	settleWrites(w)
 	if sender.Session.QueuedPacketsForTest() != beforeSender+1 {
 		t.Fatal("/spk did not notify the player when the item was missing")
 	}
@@ -282,12 +303,14 @@ func TestWhisperHandlerReportsOfflineAndCharacterInfo(t *testing.T) {
 
 	before := sender.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("Offline", "hello"))
+	settleWrites(w)
 	if sender.Session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("offline whisper did not return a notice")
 	}
 
 	before = sender.Session.QueuedPacketsForTest()
 	w.onMessageWhisper(sender.Session, whisperPacket("Recipient", ""))
+	settleWrites(w)
 	if sender.Session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("/nick without text did not return character information")
 	}
@@ -329,10 +352,10 @@ func TestServerSwitchRejectsUnavailableDestinationWithoutMigration(t *testing.T)
 func TestSephiraCannonAndThornWallLifecycle(t *testing.T) {
 	p, _ := networkedTestPlayer(1, "Sephira", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)
-	w.groundItems = map[uint16]*GroundItem{
-		15001: {ID: 15001, Item: model.Item{Index: 746}, X: 2100, Y: 2100},
-		10001: {ID: 10001, Item: model.Item{Index: 746}, X: 2100, Y: 2100},
-	}
+	w.setGroundItemsForTest(
+		&GroundItem{ID: 15001, Item: model.Item{Index: 746}, X: 2100, Y: 2100},
+		&GroundItem{ID: 10001, Item: model.Item{Index: 746}, X: 2100, Y: 2100},
+	)
 	w.ghostShops = make(map[uint16]*GhostShop)
 	if cannon := w.groundCannonAt(2100, 2100); cannon == nil || cannon.ID != 15001 {
 		t.Fatalf("native cannon not found: %+v", cannon)
@@ -408,10 +431,12 @@ func thornWallTestWorld(t *testing.T) (*World, *Player, *Mob) {
 	w.nextMobID = firstMobID
 	skill := model.SkillDef{Index: 98, Range: 6}
 	wall := w.prepareThornWall(p, skillCastRequest{TargetX: 2102, TargetY: 2100}, skill)
+	settleWrites(w)
 	if wall == nil {
 		t.Fatal("Thorn Wall vine was not summoned")
 	}
 	w.publishThornWall(p, wall, skill, 40, 1)
+	settleWrites(w)
 	for _, mob := range w.sephiraObjects {
 		return w, p, mob
 	}

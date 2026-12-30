@@ -16,6 +16,7 @@ func TestCriticalCreatedCharactersRewardsAndDisconnect(t *testing.T) {
 			t.Run(fmt.Sprintf("workers=%d/pending-kill=%t", workers, pendingKill), func(t *testing.T) {
 				w, p, session := newEnterWorldPlayer(t, 100, 100)
 				p.Account.Name = "created-session"
+				claimPlayers(w)
 				p.Account.Chars[0].Name = "Original"
 				p.Account.Chars[0].UID = "original-character"
 				installTestCharacterTemplates(w)
@@ -26,7 +27,6 @@ func TestCriticalCreatedCharactersRewardsAndDisconnect(t *testing.T) {
 				queue := newCriticalTestQueue(t, backend, workers, 8)
 				t.Cleanup(func() { close(permits) })
 				w.criticalWrites = newCriticalPersistenceOwner(queue)
-				w.criticalAccountContainment = true
 				settle := func() {
 					t.Helper()
 					permits <- struct{}{}

@@ -1,13 +1,11 @@
 import { checkReceipt, commandCopy, validRecovery } from './command-status';
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, oneRequest, text, waiting } from './panel';
 type Status = components['schemas']['PersistenceRecoveryStatus'];
 type Command = components['schemas']['PersistenceRecheckCommand'];
 type Result = components['schemas']['PersistenceRecheckResult'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
-export function setupPersistenceRecovery(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
+export function setupPersistenceRecovery(api: API, explain: Explain) {
   const path = '/staff/persistence/quarantine';
   const copy = commandCopy();
   function invalidate() {
@@ -15,87 +13,77 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
     text('persistence-recovery-asof', copy.stale);
   }
   let status: Status | undefined;
-  let busy = false;
-  let generation = 0;
+  const request = oneRequest(setControls);
   const messages: Record<string, string> = {
-    ok: 'Checks started. Refresh the list in a few seconds to see released accounts.',
-    nothing_to_check: 'No quarantined write has a known transaction to check.',
-    check_running: 'A check is already running. Refresh the list in a few seconds.',
-    check_unavailable: 'The store cannot check transaction status.',
-    invalid_command: 'Invalid operation. Check the reason and try again.',
-    capability_required: 'This session no longer has permission to check quarantined writes.',
+    ok: 'Conferência iniciada. Atualize a lista em alguns segundos para ver as contas liberadas.',
+    nothing_to_check: 'Nenhuma gravação em quarentena tem uma transação conhecida para conferir.',
+    check_running: 'Já existe uma conferência em andamento. Atualize a lista em alguns segundos.',
+    check_unavailable: 'O banco não consegue informar o estado da transação.',
+    invalid_command: 'Operação inválida. Confira o motivo e tente de novo.',
+    capability_required: 'Esta sessão não tem mais permissão para conferir a quarentena.',
+  };
+
+  const lastStatus: Record<string, string> = {
+    committed: 'gravada', aborted: 'cancelada', 'in progress': 'em andamento', unknown: 'desconhecido', read_error: 'erro de leitura',
   };
 
   function setControls() {
-    el<HTMLButtonElement>('persistence-recovery-refresh').disabled = busy;
-    el<HTMLInputElement>('persistence-recovery-reason').disabled = busy || !status;
-    el<HTMLButtonElement>('persistence-recovery-check').disabled = busy || !status?.quarantined.some((op) => op.checkable);
+    el<HTMLButtonElement>('persistence-recovery-refresh').disabled = request.busy;
+    el<HTMLInputElement>('persistence-recovery-reason').disabled = request.busy || !status;
+    el<HTMLButtonElement>('persistence-recovery-check').disabled = request.busy || !status?.quarantined.some((op) => op.checkable);
   }
 
   function render(value: Status) {
     if (!validRecovery(value)) throw new Error('Invalid status');
     const rows = value.quarantined.map((op) => {
       const item = document.createElement('li');
-      const kind = op.shared ? 'shared objects: restart required'
-        : op.checkable ? 'exact transaction known' : 'no transaction ID: restart required';
-      const last = op.lastStatus ? `, last status ${op.lastStatus}` : '';
-      item.textContent = `#${op.id} channel ${op.channel}, since ${new Date(op.since).toLocaleString('en-US')}: ` +
-        `${op.accounts.join(', ') || 'no account'} (${kind}${last})`;
+      const kind = op.shared ? 'objetos compartilhados: exige reiniciar'
+        : op.checkable ? 'transação conhecida' : 'sem número da transação: exige reiniciar';
+      const last = op.lastStatus ? `, último estado: ${lastStatus[op.lastStatus] ?? op.lastStatus}` : '';
+      item.textContent = `#${op.id} canal ${op.channel}, desde ${new Date(op.since).toLocaleString('pt-BR')}: ` +
+        `${op.accounts.join(', ') || 'nenhuma conta'} (${kind}${last})`;
       return item;
     });
     text('persistence-recovery-count', String(value.quarantined.length));
     text('persistence-recovery-released', String(value.released));
     el('persistence-recovery-list').replaceChildren(...rows);
-    text('persistence-recovery-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. The list is not updated automatically.`);
+    text('persistence-recovery-asof', `Leitura de ${new Date(value.asOf).toLocaleString('pt-BR')}. A lista não se atualiza sozinha.`);
     status = value;
     setControls();
   }
 
-  async function refresh() {
-    if (busy) return;
-    busy = true; setControls();
-    const current = generation;
-    try {
-      const value = await api<Status>(path);
-      if (current !== generation) return;
-      render(value);
-      text('persistence-recovery-message', 'List retrieved.');
-    } catch (error) {
-      if (current !== generation) return;
-      invalidate();
-      text('persistence-recovery-message', explain(error));
-    } finally { if (current === generation) { busy = false; setControls(); } }
-  }
+  const refresh = () => request.run(() => api<Status>(path), value => {
+    render(value);
+    text('persistence-recovery-message', 'Lista lida.');
+  }, error => {
+    invalidate();
+    text('persistence-recovery-message', explain(error));
+  });
 
   async function check() {
-    if (busy || !status?.quarantined.some(op => op.checkable)) return;
+    if (request.busy || !status?.quarantined.some(op => op.checkable)) return;
     const reason = el<HTMLInputElement>('persistence-recovery-reason');
     if (!reason.reportValidity()) return;
     const command: Command = { version: 1, operationId: crypto.randomUUID(), reason: reason.value.trim() };
-    const current = generation;
-    busy = true; setControls();
-    text('persistence-recovery-message', 'Waiting for server confirmation…');
-    try {
-      const result = await api<Result>(path, 'POST', command);
-      if (current !== generation) return;
+    text('persistence-recovery-message', waiting);
+    await request.run(() => api<Result>(path, 'POST', command), result => {
       checkReceipt(result, command.operationId, messages);
       render(result.status);
       text('persistence-recovery-message', messages[result.code]);
-    } catch (error) {
-      if (current !== generation) return;
+    }, error => {
       invalidate();
       text('persistence-recovery-message', explain(error));
-    } finally { if (current === generation) { busy = false; setControls(); } }
+    });
   }
 
   el('persistence-recovery-refresh').addEventListener('click', () => void refresh());
   el('persistence-recovery-check').addEventListener('click', () => void check());
 
   return { refresh, reset() {
-    generation++; status = undefined; busy = false;
-    text('persistence-recovery-count', 'Not queried'); text('persistence-recovery-released', '–');
+    request.reset(); status = undefined;
+    text('persistence-recovery-count', 'Não consultado'); text('persistence-recovery-released', '–');
     el('persistence-recovery-list').replaceChildren();
-    text('persistence-recovery-message', ''); text('persistence-recovery-asof', 'No automatic refresh.');
+    text('persistence-recovery-message', ''); text('persistence-recovery-asof', 'Sem atualização automática.');
     setControls();
   } };
 }

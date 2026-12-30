@@ -115,8 +115,9 @@ func TestCatalogNPCInitItemsAndSimpleLoadersEdgeFailures(t *testing.T) {
 	if err := os.WriteFile(csvQuote, []byte("1,\"unclosed\n1,a\"b,0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rErr := records(csvQuote, func([]string) error { return nil })
-	_ = rErr
+	if err := records(csvQuote, func([]string) error { return nil }); err == nil {
+		t.Fatal("records accepted an unclosed quote")
+	}
 
 	// Simple missing/dir errors across LoadClientIntegrity, LoadColosseum, LoadNPCs, LoadDropRates, LoadMounts, LoadNetworkAdmission, LoadQuestZones, LoadNPCGener
 	missing := filepath.Join(dir, "missing.json")
@@ -269,8 +270,8 @@ func TestServerConfigAndVolatileInstanceGeneratorEdgeFailures(t *testing.T) {
 	}
 	if err := cache.expandHellGate("hg-inline", &model.VolatileHellGate{
 		Corridors: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 100, Y: 100}},
-	}); err != nil {
-		t.Fatalf("expandHellGate version 0 inline spawn failed: %v", err)
+	}); err == nil {
+		t.Fatal("expandHellGate accepted a room without a version")
 	}
 	if err := cache.expandHellGate("hg-corridor-err", &model.VolatileHellGate{
 		Generator: "valid.txt",

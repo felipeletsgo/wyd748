@@ -46,10 +46,6 @@ func (e *economySimulation) addEvolution() {
 	e.w.charSpawn = model.CharacterSpawn{X: economyBaseX, Y: economyBaseY}
 	e.w.channel = 1
 	e.evolved = map[string]bool{}
-	e.w.charNames = map[string]struct{}{normalizeCharacterNameKey("Occupied"): {}}
-	for i := range economyPlayers {
-		e.w.charNames[normalizeCharacterNameKey(fmt.Sprintf("Economy%02d", i))] = struct{}{}
-	}
 }
 
 // prepareEvolution gives each account one character stage.
@@ -228,7 +224,7 @@ func (e *economySimulation) extract(i int) {
 			name = append(name, byte('a'+n%26))
 		}
 		if e.rng.Intn(4) == 0 {
-			name = []byte("Occupied") // another account uses this name
+			name = []byte("Occupied") // several accounts ask for this name
 		}
 		b = append(putoutSealPacket(placeInv, uint32(slot), economyBaseX, economyBaseY, string(name)), make([]byte, 8)...)
 		copy(b, e.packet(wire.OpSealExtractV1, p, 60)[:12])
@@ -273,7 +269,7 @@ func (e *economySimulation) seal(i int) {
 }
 
 func (e *economySimulation) clear(i int) {
-	b := wire.MessageWhisper(e.players[i].ID, "limparinv", "", 0)
+	b := wire.MessageWhisper(e.players[i].ID, "limparinv", "confirm", 0)
 	e.twice(i, "clear", b)
 }
 

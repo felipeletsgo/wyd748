@@ -95,9 +95,9 @@ func TestAuditNoChangeClearAliasesCloseTradeWithoutWrite(t *testing.T) {
 			beforeA, beforeB := accountStateSnapshot(a.Account), accountStateSnapshot(b.Account)
 			for attempt := 0; attempt < 2; attempt++ {
 				if whisper {
-					w.onMessageWhisper(a.Session, whisperPacket(alias, ""))
+					w.onMessageWhisper(a.Session, whisperPacket(alias, "confirm"))
 				} else {
-					w.onMessageChat(a.Session, chatPacket("/"+alias))
+					w.onMessageChat(a.Session, chatPacket("/"+alias+" confirm"))
 				}
 				if a.Trade != nil || b.Trade != nil || len(queue.pending) != 0 || len(backend.entered) != 0 ||
 					fallback.saves != 0 || fallback.batchSaves != 0 ||
@@ -128,7 +128,7 @@ func TestAuditNoChangeClearKeepsResidualInventoryDurable(t *testing.T) {
 	a.Char.Inv = [model.MaxCarry]model.Item{}
 	residual := model.Item{UID: "hidden-carry-residual", ExpiresUnix: 123}
 	a.Char.Inv[model.PlayerCarrySlots] = residual
-	w.onMessageWhisper(a.Session, whisperPacket("clearinv", ""))
+	w.onMessageWhisper(a.Session, whisperPacket("clearinv", "confirm"))
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if len(proposal.accounts) != 1 || proposal.accounts[0].Chars[a.CharSlot].Inv != ([model.MaxCarry]model.Item{}) ||
 		a.Char.Inv[model.PlayerCarrySlots] != residual || a.Trade == nil || b.Trade == nil {

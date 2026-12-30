@@ -54,7 +54,7 @@ func TestKefraDefeatProposalCoversEligibilityAndDetachedFame(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			world := &World{guilds: test.registry, clock: newFakeClock(defeatedAt)}
+			world := inlineWorld(&World{guilds: test.registry, clock: newFakeClock(defeatedAt)})
 			var originalFame uint32
 			if test.registry != nil {
 				if guild := test.registry.FindByID(guildID); guild != nil {
@@ -94,7 +94,7 @@ func TestKefraDefeatProposalCoversEligibilityAndDetachedFame(t *testing.T) {
 
 func TestKefraLocationUsesExplicitConfiguredAndLocalFallback(t *testing.T) {
 	explicit := time.FixedZone("war-test", 90*60)
-	world := &World{warLocation: explicit}
+	world := inlineWorld(&World{warLocation: explicit})
 	world.warConfig.Timezone = "UTC"
 	if got := world.kefraLocation(); got != explicit {
 		t.Fatalf("explicit war location = %v, want the configured location", got)

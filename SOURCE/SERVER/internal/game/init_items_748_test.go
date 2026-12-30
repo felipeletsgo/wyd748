@@ -26,7 +26,7 @@ func TestClient748InitItemsSpawnWithReservedCannonIDs(t *testing.T) {
 	}
 	// Production assigns the catalog before spawning fixtures; their initial
 	// state depends on EF_KEYID.
-	w := &World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000, initItems: objects}
+	w := inlineWorld(&World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000, initItems: objects})
 	if err := w.spawnInitItems(); err != nil {
 		t.Fatal(err)
 	}

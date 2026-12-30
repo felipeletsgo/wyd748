@@ -76,8 +76,8 @@ func TestCriticalOwnerCertifiedRejectionSettlement(t *testing.T) {
 			if mode == "success" {
 				wantPublished = 1
 			}
-			if rejected != wantRejected || applied != wantApplied || published != wantPublished || world.shuttingDown == settled {
-				t.Fatalf("mode=%s applied=%d rejected=%d published=%d maintenance=%t", mode, applied, rejected, published, world.shuttingDown)
+			if rejected != wantRejected || applied != wantApplied || published != wantPublished || contained(world) == settled {
+				t.Fatalf("mode=%s applied=%d rejected=%d published=%d maintenance=%t", mode, applied, rejected, published, contained(world))
 			}
 			if settled {
 				if len(queue.pending) != 0 || len(owner.continuations) != 0 || queue.accounts["one"] != 0 {
@@ -205,7 +205,7 @@ func TestCriticalNativeConsumableCertifiedRejection(t *testing.T) {
 }
 
 func TestCriticalNativeConsumableRejectionRequiresRetainedIdentityAndState(t *testing.T) {
-	for _, mode := range []string{"account", "peer-account", "trade", "lifecycle", "maintenance"} {
+	for _, mode := range []string{"account", "peer-account", "trade", "lifecycle"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback, backend, queue, _, _, release := criticalTinyFixture(t, true, true)
 			configureCriticalNative(w, p, criticalNativeCases()[0])
@@ -222,13 +222,11 @@ func TestCriticalNativeConsumableRejectionRequiresRetainedIdentityAndState(t *te
 				peer.Trade.Gold++
 			case "lifecycle":
 				peer.criticalLifecycle = &criticalPlayerLifecycle{}
-			case "maintenance":
-				w.shutdownErr = errors.New("other operation has an unknown outcome")
 			}
 			before, peerBefore := accountStateSnapshot(p.Account), accountStateSnapshot(peer.Account)
 			release()
 			w.applyCriticalCompletion(awaitCriticalResult(t, queue))
-			if !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned || len(queue.pending) != 1 ||
+			if !contained(w) || !p.PersistencePoisoned || !peer.PersistencePoisoned || len(queue.pending) != 1 ||
 				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
 				p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 {
 				t.Fatal("stale rejection released ownership or reconciled unverified state")

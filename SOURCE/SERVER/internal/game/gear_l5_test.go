@@ -34,7 +34,7 @@ func TestL5GearPostgresFraction(t *testing.T) {
 	actor := &Player{Char: &p.Account.Chars[0]}
 	actor.Char.Affects[0] = model.Affect{Type: 20, ExpiresAt: end, NextTick: end, FinalTickAtExpiry: true}
 	state := buildCharState(actor, now)
-	if err := st.SaveCharState(uid, state); err != nil {
+	if err := st.SavePlayerState(nil, p.Account, uid, state); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := st.LoadCharState(uid)
@@ -48,7 +48,7 @@ func TestL5GearPostgresFraction(t *testing.T) {
 		t.Fatalf("lost fractional deadline: %+v", a)
 	}
 	state.Affects[0].ExpiresNanos = 1000000000
-	if st.SaveCharState(uid, state) == nil {
+	if st.SavePlayerState(nil, p.Account, uid, state) == nil {
 		t.Fatal("accepted invalid nanoseconds")
 	}
 }
@@ -88,7 +88,7 @@ func TestPoisonDeadlineFormatsThroughPostgresExpiry(t *testing.T) {
 			clear(target.Char.Affects[:])
 			target.SpecialCoins = nil
 			clock.Advance(time.Second)
-			if err := w.loadCharStateInto(target); err != nil {
+			if err := loadSidecar(w, target); err != nil {
 				t.Fatal(err)
 			}
 			if target.SpecialCoins["fame"] != 7 {

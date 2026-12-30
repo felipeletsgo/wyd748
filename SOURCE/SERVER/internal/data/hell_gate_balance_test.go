@@ -3,7 +3,6 @@ package data
 import (
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func TestHellGateBossBalanceUsesMagicCastCadence(t *testing.T) {
@@ -28,11 +27,6 @@ func TestHellGateBossBalanceUsesMagicCastCadence(t *testing.T) {
 		}{monster: npc.IsMonster(), maxHP: npc.Score.MaxHP, curHP: npc.Score.CurHP}
 	}
 
-	const averageMagicDamagePerCast uint32 = 10000
-	const magicRotationCadence = 900 * time.Millisecond
-	// This is an explicit project planning model: FelipeTr's requested average
-	// MAGIC damage is 10,000 per cast, rotating spells every 900 milliseconds.
-	// It is not a claim about observed FelipeTr gameplay or a change to cooldowns.
 	playerBosses := []struct {
 		name  string
 		maxHP uint32
@@ -45,12 +39,6 @@ func TestHellGateBossBalanceUsesMagicCastCadence(t *testing.T) {
 		got, ok := byName[tc.name]
 		if !ok || !got.monster || got.maxHP != tc.maxHP || got.curHP != tc.maxHP {
 			t.Fatalf("%s calibration = %+v, want monster=true maxHP=curHP=%d", tc.name, got, tc.maxHP)
-		}
-		plannedCasts := (got.maxHP + averageMagicDamagePerCast - 1) / averageMagicDamagePerCast
-		// The first cast is immediate; later casts follow the spell rotation.
-		killTime := time.Duration(plannedCasts-1) * magicRotationCadence
-		if plannedCasts != 40 || killTime != 35100*time.Millisecond {
-			t.Errorf("%s solo magic estimate = %d casts / %s, want 40 casts / 35.1s", tc.name, plannedCasts, killTime)
 		}
 	}
 

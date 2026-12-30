@@ -119,31 +119,11 @@ func (w *World) nearbyMobs(x, y uint16, radius int) []*Mob {
 }
 
 func (w *World) appendNearbyMobs(result []*Mob, x, y uint16, radius int) []*Mob {
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
+	for cell := range cellsNear(w.mobCells, x, y, radius) {
+		for _, m := range cell {
+			if !m.Dead && chebyshev(x, y, m.X, m.Y) <= radius {
+				result = append(result, m)
 			}
-			for _, m := range w.mobCells[uint32(xx)<<16|uint32(yy)] {
-				if !m.Dead && chebyshev(x, y, m.X, m.Y) <= radius {
-					result = append(result, m)
-				}
-			}
-		}
-	}
-	return result
-}
-
-func (w *World) nearbyPlayersInGameplaySpace(x, y uint16, radius int, space string) []*Player {
-	space = strings.TrimSpace(space)
-	all := w.nearbyWorldPlayers(x, y, radius)
-	result := all[:0]
-	now := w.now()
-	for _, p := range all {
-		if validMobTargetAt(p, now) && w.gameplaySpaceForPlayer(p) == space {
-			result = append(result, p)
 		}
 	}
 	return result
@@ -160,20 +140,13 @@ func (w *World) hasNearbyPlayerInGameplaySpace(x, y uint16, radius int, space st
 		return false
 	}
 	space = strings.TrimSpace(space)
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for _, p := range w.playerCells[uint32(xx)<<16|uint32(yy)] {
-				// Reject by exact distance first (W6/P7). The runtime lookup can
-				// scan every item instance; its index repair is only a cache.
-				if p != nil && chebyshev(x, y, p.X, p.Y) <= radius &&
-					playerPresentInWorld(p) && w.gameplaySpaceForPlayer(p) == space {
-					return true
-				}
+	for cell := range cellsNear(w.playerCells, x, y, radius) {
+		for _, p := range cell {
+			// Reject by exact distance first (W6/P7). The runtime lookup can
+			// scan every item instance; its index repair is only a cache.
+			if p != nil && chebyshev(x, y, p.X, p.Y) <= radius &&
+				playerPresentInWorld(p) && w.gameplaySpaceForPlayer(p) == space {
+				return true
 			}
 		}
 	}
@@ -224,18 +197,11 @@ func (w *World) visitMoveObservers(oldX, oldY, x, y uint16, visit func(*Player))
 // nearbyWorldPlayers serves visibility and transport and, unlike AI target
 // search, includes dead or hidden players still in the world.
 func (w *World) nearbyWorldPlayers(x, y uint16, radius int) []*Player {
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
 	result := make([]*Player, 0, 16)
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for _, p := range w.playerCells[uint32(xx)<<16|uint32(yy)] {
-				if p != nil && p.InWorld && p.Char != nil && chebyshev(x, y, p.X, p.Y) <= radius {
-					result = append(result, p)
-				}
+	for cell := range cellsNear(w.playerCells, x, y, radius) {
+		for _, p := range cell {
+			if p != nil && p.InWorld && p.Char != nil && chebyshev(x, y, p.X, p.Y) <= radius {
+				result = append(result, p)
 			}
 		}
 	}
@@ -294,14 +260,9 @@ func (w *World) recomputeMobsNearCell(key uint32, radius int) {
 	// One window covers every activation scan of a mob in these cells.
 	neighborhood := &w.activationScratch
 	neighborhood.reset(cx, cy, cr+mobActivationRange/spatialCellSize+1)
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for _, m := range w.mobCells[uint32(xx)<<16|uint32(yy)] {
-				w.recomputeMobActiveIn(m, neighborhood)
-			}
+	for cell := range cellsIn(w.mobCells, cx-cr, cy-cr, cx+cr, cy+cr) {
+		for _, m := range cell {
+			w.recomputeMobActiveIn(m, neighborhood)
 		}
 	}
 }
@@ -318,14 +279,9 @@ func (w *World) resetMobActivationScratch() map[uint16]*Mob {
 func (w *World) collectMobsNearCell(key uint32, radius int, dst map[uint16]*Mob) {
 	cx, cy := spatialCellXY(key)
 	cr := radius/spatialCellSize + 1
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for id, m := range w.mobCells[uint32(xx)<<16|uint32(yy)] {
-				dst[id] = m
-			}
+	for cell := range cellsIn(w.mobCells, cx-cr, cy-cr, cx+cr, cy+cr) {
+		for id, m := range cell {
+			dst[id] = m
 		}
 	}
 }
@@ -452,36 +408,12 @@ func (w *World) unregisterGroundItem(item *GroundItem) {
 	delete(w.groundItems, item.ID)
 }
 
-func (w *World) repairGroundItemIndex() {
-	// Test fixtures and import repair may populate the canonical map directly.
-	// Rebuild only on cardinality mismatch; the production hot path remains a
-	// pure local-cell query.
-	if len(w.groundItemCell) != len(w.groundItems) {
-		for _, item := range w.groundItems {
-			if item == nil {
-				continue
-			}
-			if _, indexed := w.groundItemCell[item.ID]; !indexed {
-				w.registerGroundItem(item)
-			}
-		}
-	}
-}
-
 func (w *World) nearbyGroundItems(x, y uint16, radius int) []*GroundItem {
-	w.repairGroundItemIndex()
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
 	result := make([]*GroundItem, 0, 16)
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for _, item := range w.groundItemCells[uint32(xx)<<16|uint32(yy)] {
-				if w.groundItems[item.ID] == item && chebyshev(x, y, item.X, item.Y) <= radius {
-					result = append(result, item)
-				}
+	for cell := range cellsNear(w.groundItemCells, x, y, radius) {
+		for _, item := range cell {
+			if w.groundItems[item.ID] == item && chebyshev(x, y, item.X, item.Y) <= radius {
+				result = append(result, item)
 			}
 		}
 	}
@@ -553,18 +485,11 @@ func (w *World) nearbyGhostShops(x, y uint16, radius int) []*GhostShop {
 			}
 		}
 	}
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
 	result := make([]*GhostShop, 0, 8)
-	for yy := cy - cr; yy <= cy+cr; yy++ {
-		for xx := cx - cr; xx <= cx+cr; xx++ {
-			if xx < 0 || yy < 0 {
-				continue
-			}
-			for _, shop := range w.ghostShopCells[uint32(xx)<<16|uint32(yy)] {
-				if w.ghostShops[shop.ID] == shop && chebyshev(x, y, shop.X, shop.Y) <= radius {
-					result = append(result, shop)
-				}
+	for cell := range cellsNear(w.ghostShopCells, x, y, radius) {
+		for _, shop := range cell {
+			if w.ghostShops[shop.ID] == shop && chebyshev(x, y, shop.X, shop.Y) <= radius {
+				result = append(result, shop)
 			}
 		}
 	}

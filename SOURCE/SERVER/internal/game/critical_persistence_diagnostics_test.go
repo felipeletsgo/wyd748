@@ -76,22 +76,20 @@ func TestPersistenceContainmentDiagnostics(t *testing.T) {
 					q.accounts[key] = 2
 				}
 				owner := &criticalPersistenceOwner{queue: q, continuations: map[uint64]*criticalContinuation{2: {reservation: pending}}}
-				w := &World{criticalWrites: owner, criticalAccountContainment: true}
+				w := &World{criticalWrites: owner}
 				held := 0
 				if predecessor {
 					held = 1
 					prior := &criticalPersistencePending{keys: keys[:1], background: true}
 					owner.continuations[1] = &criticalContinuation{reservation: prior}
 					output.Reset()
-					if !w.containCriticalFailureLocally(1, errors.New("unknown")) ||
-						!strings.Contains(output.String(), "admission="+state+" reconciliation_required=true accounts_released=0 accounts_reserved=1") {
+					w.containCriticalFailureLocally(1, errors.New("unknown"))
+					if !strings.Contains(output.String(), "admission="+state+" reconciliation_required=true accounts_released=0 accounts_reserved=1") {
 						t.Fatal(output.String())
 					}
 				}
 				output.Reset()
-				if !w.containCriticalFailureLocally(2, store.RejectUnsentWrite("unsent")) {
-					t.Fatal("not isolated")
-				}
+				w.containCriticalFailureLocally(2, store.RejectUnsentWrite("unsent"))
 				want := fmt.Sprintf("admission=%s reconciliation_required=false accounts_released=%d accounts_reserved=%d", state, size-held, held)
 				if !strings.Contains(output.String(), want) || strings.Count(output.String(), "completion 2") != 1 ||
 					len(w.criticalQuarantine) != held || q.quarantined != held || q.stopping != stopping {
@@ -140,7 +138,6 @@ func TestPersistenceGuardDiagnostics(t *testing.T) {
 
 func TestPersistenceDrainFailureDiagnostics(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
-	w.criticalAccountContainment = true
 	terminal := &criticalAutosaveTerminalStore{batchGameStore: fallback}
 	w.store = terminal
 	backend.failure = errors.New("unresolved final snapshot")

@@ -9,7 +9,7 @@ import (
 )
 
 func TestVersionedGuildKeysSortDeduplicateAndResolveVersions(t *testing.T) {
-	w := &World{guildVersions: map[uint16]int64{0: 4, 3: 9, 4: 2}}
+	w := inlineWorld(&World{guildVersions: map[uint16]int64{0: 4, 3: 9, 4: 2}})
 	selected := w.versionedGuildKeys(criticalWrite{guildKeys: []store.GuildParticipant{
 		{GuildID: 3}, {GuildID: 2}, {GuildID: 3},
 	}})
@@ -42,24 +42,24 @@ func TestCityWarLocalPreservesInstantAndUsesConfiguredZone(t *testing.T) {
 	if got := (*World)(nil).cityWarLocal(now); !got.Equal(now) {
 		t.Fatalf("nil world changed city-war time to %v", got)
 	}
-	if got := (&World{}).cityWarLocal(now); !got.Equal(now) || got.Location() != time.UTC {
+	if got := (inlineWorld(&World{})).cityWarLocal(now); !got.Equal(now) || got.Location() != time.UTC {
 		t.Fatalf("default city-war time = %v", got)
 	}
 	zone := time.FixedZone("game-local", -3*60*60)
-	got := (&World{warLocation: zone}).cityWarLocal(now)
+	got := (inlineWorld(&World{warLocation: zone})).cityWarLocal(now)
 	if !got.Equal(now) || got.Location() != zone {
 		t.Fatalf("localized city-war time = %v, want same instant in %v", got, zone)
 	}
 }
 
 func TestRecoveryWorldsReturnsSingleWorldOrClusterMembers(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if got := w.recoveryWorlds(); len(got) != 1 || got[0] != w {
 		t.Fatalf("single-world recovery scope = %+v", got)
 	}
-	one, two := &World{channel: 1}, &World{channel: 2}
+	one, two := inlineWorld(&World{channel: 1}), inlineWorld(&World{channel: 2})
 	cluster := &ChannelCluster{worlds: []*World{one, two}}
-	if got := (&World{cluster: cluster}).recoveryWorlds(); len(got) != 2 || got[0] != one || got[1] != two {
+	if got := (inlineWorld(&World{cluster: cluster})).recoveryWorlds(); len(got) != 2 || got[0] != one || got[1] != two {
 		t.Fatalf("cluster recovery scope = %+v", got)
 	}
 }
@@ -169,7 +169,7 @@ func TestOwnedMobAffectsKeepPlayerOrMobSource(t *testing.T) {
 }
 
 func TestBossEffectActionsApplyAndRemoveAffects(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	boss := &BossRuntime{Profile: &BossProfile{ID: "coverage-boss"}}
 	mob := &Mob{ID: 31}
 	action := BossActionDef{AffectType: 19, AffectValue: 25, AffectLevel: 1, AffectDuration: 2, Message: "The boss is protected."}

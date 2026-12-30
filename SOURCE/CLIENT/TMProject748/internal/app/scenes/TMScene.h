@@ -1,5 +1,4 @@
 #pragma once
-#include "ExtractedFlow.h"
 #include "GroundNeighborPolicy.h"
 #include "../../application/SceneCountdown.h"
 
@@ -119,7 +118,7 @@ public:
     int m_bShowNameLabel{};
     int m_bCriticalError{};
     SControl* m_pDescPanel{};
-    SText* m_pTextCandidate[10]{};
+    SText* m_pTextCandidate{};
     SText* m_pTextCompose{};
     SText* m_pTextComposeB{};
     SText* m_pTextIMEDesc{};
@@ -139,9 +138,7 @@ public:
     short m_sPlayDemo{};
     unsigned int m_dwStartCamTime{};
     int m_bAutoRun{};
-    int m_bReverse{};
     unsigned int m_dwInitTime{};
-    int m_nAdjustTime{};
     int m_nCameraLoop{};
     stCameraTick m_stCameraTick[1000]{};
     using PendingChannelTransfer = channel_timing::Pending;
@@ -175,21 +172,21 @@ public:
 
 private:
 	// Helpers extracted from TMScene::OnMessagePanelPacket.
-	int OnIndexedSceneMessage(MSG_STANDARD*& pStd);
-	ExtractedFlow ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& extractedResult);
-	void AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel);
+	int OnIndexedSceneMessage(MSG_STANDARD* pStd);
+	std::optional<int> ShowFireworkMessage(MSG_MessagePanel* pMsgPanel);
+	void AppendMessagePanelToChat(MSG_MessagePanel* pMsgPanel);
 	// Helpers extracted from TMScene::OnPacketEvent.
-	int OnMessagePanelPacket(MSG_STANDARD*& pStd);
+	int OnMessagePanelPacket(MSG_STANDARD* pStd);
 	// Helpers extracted from TMScene::OnPacketEvent.
-	ExtractedFlow OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult);
+	int OnShoutMessage(MSG_STANDARD* pStd);
 	// Helpers extracted from TMScene::ReadRCBin.
-	ExtractedFlow ReadRCPanel(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRC3DObj(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, const bool& legacyInlineCaptions, int& extractedResult);
-	ExtractedFlow ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, const bool& legacyInlineCaptions, int& extractedResult);
-	ExtractedFlow ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
-	ExtractedFlow ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult);
+	bool ReadRCPanel(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRCGrid(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRC3DObj(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRCButton(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName, bool legacyInlineCaptions);
+	bool ReadRCText(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName, bool legacyInlineCaptions);
+	bool ReadRCEditableText(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRCProgressBar(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRCCheckBox(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
+	bool ReadRCListBox(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName);
 };

@@ -23,6 +23,7 @@ func TestSapphirePackIsNeverAStack(t *testing.T) {
 	p.Char.Inv = [model.MaxCarry]model.Item{5: pack}
 	before := sapphireCount(p.Char)
 	w.onSplitItem(p.Session, splitItemPacket(5, model.SapphirePack, 1))
+	settleWrites(w)
 	if got := sapphireCount(p.Char); st.saves != 0 || got != before {
 		t.Errorf("a split changed %d sapphires into %d", before, got)
 	}

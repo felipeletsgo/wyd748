@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Windows.h>
+
 #include <cstddef>
 #include <cstring>
 
@@ -33,5 +35,17 @@ namespace diagnostics_path
         std::memcpy(out + directory, fileName, name);
         out[directory + name] = '\0';
         return true;
+    }
+
+    // Moves a log that reached maxBytes to previousPath, so that the two files
+    // stay bounded. Another client that writes at this moment delays the move.
+    inline bool RotateLog(const char* path, const char* previousPath, unsigned long long maxBytes)
+    {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data))
+            return false;
+        const unsigned long long size =
+            (static_cast<unsigned long long>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+        return size >= maxBytes && MoveFileExA(path, previousPath, MOVEFILE_REPLACE_EXISTING) != FALSE;
     }
 }

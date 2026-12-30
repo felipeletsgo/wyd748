@@ -9,7 +9,7 @@ import (
 )
 
 func testSpatialWorld(mobs []*Mob, players ...*Player) *World {
-	w := &World{
+	w := inlineWorld(&World{
 		npcRoles:       testNPCRoles(),
 		mobs:           mobs,
 		players:        make(map[*gameNet.Session]*Player),
@@ -22,14 +22,17 @@ func testSpatialWorld(mobs []*Mob, players ...*Player) *World {
 		activeMobs:     make(map[uint16]*Mob),
 		summons:        make(map[uint16]*Mob),
 		sephiraObjects: make(map[uint16]*Mob),
-	}
+	})
 	for _, m := range mobs {
 		w.registerMobSpatial(m)
+		settleWrites(w)
 	}
 	for _, p := range players {
 		w.playersByID[p.ID] = p
 		w.players[&gameNet.Session{}] = p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	return w
 }

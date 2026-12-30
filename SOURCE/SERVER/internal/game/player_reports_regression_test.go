@@ -17,69 +17,62 @@ func TestArchStonesConvertInsteadOfRefining(t *testing.T) {
 	catalog, volatiles := fairyDustCatalog(t)
 	for source := uint16(1752); source <= 1759; source++ {
 		for _, powder := range []uint16{412, 413} {
-			for _, coordinated := range []bool{false, true} {
-				for _, failRoll := range []bool{false, true} {
-					t.Run(fmt.Sprintf("%d/%d/coordinated-%t/fail-%t", source, powder, coordinated, failRoll), func(t *testing.T) {
-						w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
-						if !coordinated {
-							w.criticalWrites = nil
-						} else {
-							w.language = lang.Portuguese
+			for _, failRoll := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%d/%d/fail-%t", source, powder, failRoll), func(t *testing.T) {
+					w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
+					w.language = lang.Portuguese
+
+					w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
+					w.rng = fixedRNG{value: 29}
+					if failRoll {
+						w.rng = fixedRNG{value: 99}
+					}
+					p.Char.Inv[0] = model.Item{Index: powder, UID: "stone-powder", Eff: [6]byte{61, 2}}
+					stone := model.Item{Index: source, UID: "arch-stone", Eff: [6]byte{43, 3}, ActivatedUnix: 123}
+					p.Char.Equip[11] = stone
+					before := accountStateSnapshot(p.Account)
+					request := indexedUsePacket(0, 11, placeEquip)
+					w.onUseItem(p.Session, request)
+					want := stone
+					if !failRoll {
+						want.Index -= 8
+					}
+					proposal := awaitCriticalWrite(t, base.entered)
+					if proposal.accounts[0].Chars[p.CharSlot].Equip[11] != want || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+						t.Fatal("stone conversion proposal lost identity, result or acknowledgement isolation")
+					}
+					release()
+					awaitReadyCriticalResults(t, q, 1)
+					w.processCriticalCompletions(1)
+					if fallback.saves != 0 {
+						t.Fatal("conversion used synchronous persistence")
+					}
+
+					if p.Char.Equip[11] != want || itemStackAmount(p.Char.Inv[0]) != 1 || p.Char.Inv[0].UID != "stone-powder" {
+						t.Fatalf("conversion changed refinement or consumed the wrong unit: target=%+v powder=%+v", p.Char.Equip[11], p.Char.Inv[0])
+					}
+					chance := []int{94, 89, 84, 79, 69, 64, 61, 59}[source-1752]
+					notice := fmt.Sprintf("Conversion succeeded. Roll 30. Chance %d%%.", chance)
+					if failRoll {
+						notice = fmt.Sprintf("Conversion failed. Roll 100. Chance %d%%.", chance)
+					}
+					notice = lang.Encode(fmt.Sprintf("Conversão concluída. Sorteio 30. Chance %d%%.", chance))
+					if failRoll {
+						notice = lang.Encode(fmt.Sprintf("Conversão falhou. Sorteio 100. Chance %d%%.", chance))
+					}
+
+					found := false
+					for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
+						if wire.Decrypt(packet) && wire.ParseHeader(packet).Type == wire.OpMessagePanel &&
+							bytes.Contains(packet[wire.HeaderSize:], []byte(notice)) {
+							found = true
+							break
 						}
-						w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
-						w.rng = fixedRNG{value: 29}
-						if failRoll {
-							w.rng = fixedRNG{value: 99}
-						}
-						p.Char.Inv[0] = model.Item{Index: powder, UID: "stone-powder", Eff: [6]byte{61, 2}}
-						stone := model.Item{Index: source, UID: "arch-stone", Eff: [6]byte{43, 3}, ActivatedUnix: 123}
-						p.Char.Equip[11] = stone
-						before := accountStateSnapshot(p.Account)
-						request := indexedUsePacket(0, 11, placeEquip)
-						w.onUseItem(p.Session, request)
-						want := stone
-						if !failRoll {
-							want.Index -= 8
-						}
-						if coordinated {
-							proposal := awaitCriticalWrite(t, base.entered)
-							if proposal.accounts[0].Chars[p.CharSlot].Equip[11] != want || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
-								t.Fatal("stone conversion proposal lost identity, result or acknowledgement isolation")
-							}
-							release()
-							awaitReadyCriticalResults(t, q, 1)
-							w.processCriticalCompletions(1)
-							if fallback.saves != 0 {
-								t.Fatal("conversion used synchronous persistence")
-							}
-						}
-						if p.Char.Equip[11] != want || itemStackAmount(p.Char.Inv[0]) != 1 || p.Char.Inv[0].UID != "stone-powder" {
-							t.Fatalf("conversion changed refinement or consumed the wrong unit: target=%+v powder=%+v", p.Char.Equip[11], p.Char.Inv[0])
-						}
-						chance := []int{94, 89, 84, 79, 69, 64, 61, 59}[source-1752]
-						notice := fmt.Sprintf("Conversion succeeded. Roll 30. Chance %d%%.", chance)
-						if failRoll {
-							notice = fmt.Sprintf("Conversion failed. Roll 100. Chance %d%%.", chance)
-						}
-						if coordinated {
-							notice = lang.Encode(fmt.Sprintf("Conversão concluída. Sorteio 30. Chance %d%%.", chance))
-							if failRoll {
-								notice = lang.Encode(fmt.Sprintf("Conversão falhou. Sorteio 100. Chance %d%%.", chance))
-							}
-						}
-						found := false
-						for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
-							if wire.Decrypt(packet) && wire.ParseHeader(packet).Type == wire.OpMessagePanel &&
-								bytes.Contains(packet[wire.HeaderSize:], []byte(notice)) {
-								found = true
-								break
-							}
-						}
-						if !found {
-							t.Fatalf("conversion result did not report %q", notice)
-						}
-					})
-				}
+					}
+					if !found {
+						t.Fatalf("conversion result did not report %q", notice)
+					}
+				})
 			}
 		}
 	}
@@ -94,7 +87,7 @@ func TestArchStonesConvertInsteadOfRefining(t *testing.T) {
 }
 
 func TestArchStoneConversionProbabilityAcrossEveryRoll(t *testing.T) {
-	w := &World{items: make(map[uint16]model.ItemDef)}
+	w := inlineWorld(&World{items: make(map[uint16]model.ItemDef)})
 	for result := uint16(1744); result <= 1751; result++ {
 		w.items[result] = model.ItemDef{}
 	}
@@ -142,109 +135,95 @@ func TestApprenticeCapeExchangeSettlement(t *testing.T) {
 	if placements != 1 {
 		t.Fatalf("Apprentice leader placements=%d", placements)
 	}
-	for _, coordinated := range []bool{false, true} {
-		for _, reject := range []bool{false, true} {
-			t.Run(fmt.Sprintf("coordinated-%t/reject-%t", coordinated, reject), func(t *testing.T) {
-				w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
-				if !coordinated {
-					w.criticalWrites = nil
+	for _, reject := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reject-%t", reject), func(t *testing.T) {
+			w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
+			w.items = catalog.Items
+			p.Char.Evolution = ""
+			p.Char.Score.Level = 100
+			p.Char.Exp = mortalNextLevel[100]
+			p.Char.Equip[13] = model.Item{Index: 4080, UID: "apprentice-emblem"}
+			p.Char.Equip[15] = model.Item{}
+			w.recalcPlayer(p.Char)
+			observer, _ := networkedTestPlayer(2, "CapeObserver", p.X, p.Y)
+			w.players[observer.Session], w.playersByID[observer.ID] = observer, observer
+			claimPlayers(w)
+			w.updatePlayerSpatial(observer)
+			observer.show(p.ID)
+			m := &Mob{ID: 1450, X: p.X + 1, Y: p.Y, HP: 100, GenerIndex: -1, Def: leader}
+			w.appendMobInstance(m)
+			w.registerMobSpatial(m)
+			p.show(m.ID)
+			packet := useNPCPacket(m.ID)
+			binary.LittleEndian.PutUint32(packet[16:20], 1)
+			before := accountStateSnapshot(p.Account)
+			if reject {
+				fallback.err = criticalCertifiedRejection(t)
+				base.failure = criticalCertifiedRejection(t)
+			}
+			w.onUseNPC(p.Session, packet)
+			proposal := awaitCriticalWrite(t, base.entered)
+			if proposal.accounts[0].Chars[p.CharSlot].Equip[15].Index != 4006 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+				t.Fatal("cape escaped persistence acknowledgement")
+			}
+			if observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("cape appearance reached an observer before commit")
+			}
+			release()
+			awaitReadyCriticalResults(t, q, 1)
+			w.processCriticalCompletions(1)
+			if reject {
+				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+					t.Fatal("failed cape exchange changed equipment")
 				}
-				w.items = catalog.Items
-				p.Char.Evolution = ""
-				p.Char.Score.Level = 100
-				p.Char.Exp = mortalNextLevel[100]
-				p.Char.Equip[13] = model.Item{Index: 4080, UID: "apprentice-emblem"}
-				p.Char.Equip[15] = model.Item{}
-				w.recalcPlayer(p.Char)
-				observer, _ := networkedTestPlayer(2, "CapeObserver", p.X, p.Y)
-				w.players[observer.Session], w.playersByID[observer.ID] = observer, observer
-				w.updatePlayerSpatial(observer)
-				observer.show(p.ID)
-				m := &Mob{ID: 1450, X: p.X + 1, Y: p.Y, HP: 100, GenerIndex: -1, Def: leader}
-				w.appendMobInstance(m)
-				w.registerMobSpatial(m)
-				p.show(m.ID)
-				packet := useNPCPacket(m.ID)
-				binary.LittleEndian.PutUint32(packet[16:20], 1)
-				before := accountStateSnapshot(p.Account)
-				if reject {
-					fallback.err = criticalCertifiedRejection(t)
-					base.failure = criticalCertifiedRejection(t)
+				if observer.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("rejected cape appearance reached an observer")
 				}
+			} else {
+				if p.Char.Equip[13].Index != 0 || p.Char.Equip[15].Index != 4006 || p.Char.Equip[15].UID == "" {
+					t.Fatal("cape exchange did not consume the equipped emblem and grant the cape")
+				}
+				if slot := firstFreeVisibleInventorySlot(&model.Char{Inv: before.Chars[p.CharSlot].Inv}); slot < 0 ||
+					p.Char.Inv[slot].Index != apprenticeRecallReward || p.Char.Inv[slot].UID == "" {
+					t.Fatal("cape exchange did not grant the Recall Scroll (10) reward")
+				}
+				appearance, ok := observer.Session.DequeuePacketForTest()
+				if !ok || !wire.Decrypt(appearance) || wire.ParseHeader(appearance).Type != wire.OpUpdateEquip ||
+					!reflect.DeepEqual(appearance[12:], playerAppearancePacket(p)[12:]) {
+					t.Fatal("observer did not receive the committed cape appearance")
+				}
+				after := accountStateSnapshot(p.Account)
 				w.onUseNPC(p.Session, packet)
-				if coordinated {
-					proposal := awaitCriticalWrite(t, base.entered)
-					if proposal.accounts[0].Chars[p.CharSlot].Equip[15].Index != 4006 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
-						t.Fatal("cape escaped persistence acknowledgement")
-					}
-					if observer.Session.QueuedPacketsForTest() != 0 {
-						t.Fatal("cape appearance reached an observer before commit")
-					}
-					release()
-					awaitReadyCriticalResults(t, q, 1)
-					w.processCriticalCompletions(1)
+				if !reflect.DeepEqual(after, accountStateSnapshot(p.Account)) {
+					t.Fatal("cape exchange replay changed equipment")
 				}
-				if reject {
-					if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
-						t.Fatal("failed cape exchange changed equipment")
-					}
-					if observer.Session.QueuedPacketsForTest() != 0 {
-						t.Fatal("rejected cape appearance reached an observer")
-					}
-				} else {
-					if p.Char.Equip[13].Index != 0 || p.Char.Equip[15].Index != 4006 || p.Char.Equip[15].UID == "" {
-						t.Fatal("cape exchange did not consume the equipped emblem and grant the cape")
-					}
-					if slot := firstFreeVisibleInventorySlot(&model.Char{Inv: before.Chars[p.CharSlot].Inv}); slot < 0 ||
-						p.Char.Inv[slot].Index != apprenticeRecallReward || p.Char.Inv[slot].UID == "" {
-						t.Fatal("cape exchange did not grant the Recall Scroll (10) reward")
-					}
-					appearance, ok := observer.Session.DequeuePacketForTest()
-					if !ok || !wire.Decrypt(appearance) || wire.ParseHeader(appearance).Type != wire.OpUpdateEquip ||
-						!reflect.DeepEqual(appearance[12:], playerAppearancePacket(p)[12:]) {
-						t.Fatal("observer did not receive the committed cape appearance")
-					}
-					after := accountStateSnapshot(p.Account)
-					w.onUseNPC(p.Session, packet)
-					if !reflect.DeepEqual(after, accountStateSnapshot(p.Account)) {
-						t.Fatal("cape exchange replay changed equipment")
-					}
-				}
-			})
-		}
+			}
+		})
 	}
 }
 
 func TestArchStoneConversionSaveRejectionPreservesItems(t *testing.T) {
 	catalog, volatiles := fairyDustCatalog(t)
-	for _, coordinated := range []bool{false, true} {
-		t.Run(fmt.Sprintf("coordinated-%t", coordinated), func(t *testing.T) {
-			w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
-			if !coordinated {
-				w.criticalWrites = nil
-			}
-			w.items, w.volatiles = catalog.Items, volatiles
-			w.rng = fixedRNG{value: 29}
-			p.Char.Inv[0] = model.Item{Index: 412, UID: "rejected-powder", Eff: [6]byte{61, 2}}
-			p.Char.Equip[11] = model.Item{Index: 1758, UID: "rejected-stone", Eff: [6]byte{43, 3}, ActivatedUnix: 123}
-			before := accountStateSnapshot(p.Account)
-			fallback.err, base.failure = criticalCertifiedRejection(t), criticalCertifiedRejection(t)
-			request := indexedUsePacket(0, 11, placeEquip)
-			w.onUseItem(p.Session, request)
-			if coordinated {
-				awaitCriticalWrite(t, base.entered)
-				w.onUseItem(p.Session, request)
-				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
-					t.Fatal("pending repeated conversion changed live items")
-				}
-				release()
-				awaitReadyCriticalResults(t, q, 1)
-				w.processCriticalCompletions(1)
-			}
-			if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
-				t.Fatal("rejected conversion consumed powder or changed the stone")
-			}
-		})
+	w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
+	w.items, w.volatiles = catalog.Items, volatiles
+	w.rng = fixedRNG{value: 29}
+	p.Char.Inv[0] = model.Item{Index: 412, UID: "rejected-powder", Eff: [6]byte{61, 2}}
+	p.Char.Equip[11] = model.Item{Index: 1758, UID: "rejected-stone", Eff: [6]byte{43, 3}, ActivatedUnix: 123}
+	before := accountStateSnapshot(p.Account)
+	fallback.err, base.failure = criticalCertifiedRejection(t), criticalCertifiedRejection(t)
+	request := indexedUsePacket(0, 11, placeEquip)
+	w.onUseItem(p.Session, request)
+	awaitCriticalWrite(t, base.entered)
+	w.onUseItem(p.Session, request)
+	if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+		t.Fatal("pending repeated conversion changed live items")
+	}
+	release()
+	awaitReadyCriticalResults(t, q, 1)
+	w.processCriticalCompletions(1)
+
+	if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+		t.Fatal("rejected conversion consumed powder or changed the stone")
 	}
 }
 
@@ -297,6 +276,7 @@ func TestApprenticeCapeRejectsInvalidRequests(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if store.saves != 0 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
 				t.Fatal("invalid cape request changed account state")
 			}
@@ -353,51 +333,44 @@ func TestResetCompoundRoutesAcceptMortalAliases(t *testing.T) {
 	}
 	definitions, _ := officialNPCDataset(t)
 	for _, evolution := range []string{"", "mortal"} {
-		for _, coordinated := range []bool{false, true} {
-			for _, quest := range quests.Quests {
-				if quest.NPC != "Priest_Kruno" && quest.NPC != "Priest_Ameria" {
-					continue
-				}
-				t.Run(fmt.Sprintf("%s/%s/coordinated-%t", quest.NPC, evolution, coordinated), func(t *testing.T) {
-					w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
-					if !coordinated {
-						w.criticalWrites = nil
-					}
-					w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
-					w.questsByNPC = map[string]*model.QuestDef{model.NormalizeQuestNPC(quest.NPC): &quest}
-					p.Char.Evolution = evolution
-					p.Char.Score.Level = quest.Requires.MinLevel
-					p.Char.Exp = mortalNextLevel[p.Char.Score.Level]
-					p.Char.LearnedSkill = 0x00ffffff
-					p.Char.Score.Mastery[1] = 80
-					p.Char.Inv[0] = model.Item{Index: quest.Consumes[0].Index, UID: "compound-fragment"}
-					w.recalcPlayer(p.Char)
-					m := &Mob{ID: 1450, X: p.X + 1, Y: p.Y, HP: 100, GenerIndex: -1, Def: definitions[quest.NPC]}
-					w.registerMobSpatial(m)
-					p.show(m.ID)
-					packet := useNPCPacket(m.ID)
-					binary.LittleEndian.PutUint32(packet[16:20], 1)
-					w.onUseNPC(p.Session, packet)
-					if coordinated {
-						awaitCriticalWrite(t, base.entered)
-						release()
-						awaitReadyCriticalResults(t, q, 1)
-						w.processCriticalCompletions(1)
-					}
-					if p.Char.Inv[0].Index != quest.Rewards.Items[0].Index {
-						t.Fatal("Mortal alias could not obtain its reset compound")
-					}
-					w.onUseItem(p.Session, useItemPacket(0, 0))
-					if coordinated {
-						awaitCriticalWrite(t, base.entered)
-						awaitReadyCriticalResults(t, q, 1)
-						w.processCriticalCompletions(1)
-					}
-					if p.Char.Inv[0].Index != 0 || p.Char.LearnedSkill&0x00ffffff != 0 {
-						t.Fatal("real reset compound did not clear Mortal skills")
-					}
-				})
+		for _, quest := range quests.Quests {
+			if quest.NPC != "Priest_Kruno" && quest.NPC != "Priest_Ameria" {
+				continue
 			}
+			t.Run(fmt.Sprintf("%s/%s", quest.NPC, evolution), func(t *testing.T) {
+				w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
+				w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
+				w.questsByNPC = map[string]*model.QuestDef{model.NormalizeQuestNPC(quest.NPC): &quest}
+				p.Char.Evolution = evolution
+				p.Char.Score.Level = quest.Requires.MinLevel
+				p.Char.Exp = mortalNextLevel[p.Char.Score.Level]
+				p.Char.LearnedSkill = 0x00ffffff
+				p.Char.Score.Mastery[1] = 80
+				p.Char.Inv[0] = model.Item{Index: quest.Consumes[0].Index, UID: "compound-fragment"}
+				w.recalcPlayer(p.Char)
+				m := &Mob{ID: 1450, X: p.X + 1, Y: p.Y, HP: 100, GenerIndex: -1, Def: definitions[quest.NPC]}
+				w.registerMobSpatial(m)
+				p.show(m.ID)
+				packet := useNPCPacket(m.ID)
+				binary.LittleEndian.PutUint32(packet[16:20], 1)
+				w.onUseNPC(p.Session, packet)
+				awaitCriticalWrite(t, base.entered)
+				release()
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+
+				if p.Char.Inv[0].Index != quest.Rewards.Items[0].Index {
+					t.Fatal("Mortal alias could not obtain its reset compound")
+				}
+				w.onUseItem(p.Session, useItemPacket(0, 0))
+				awaitCriticalWrite(t, base.entered)
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+
+				if p.Char.Inv[0].Index != 0 || p.Char.LearnedSkill&0x00ffffff != 0 {
+					t.Fatal("real reset compound did not clear Mortal skills")
+				}
+			})
 		}
 	}
 }
@@ -406,6 +379,7 @@ func TestDismissSummonsPreservesOtherOwnersAndKinds(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	observer, _ := networkedTestPlayer(2, "Observer", p.X, p.Y)
 	w.players[observer.Session] = observer
+	claimPlayers(w)
 	for i, kind := range []byte{summonKindBM, summonKindContract, summonKindMount, summonKindBM} {
 		owner := p.ID
 		if i == 3 {

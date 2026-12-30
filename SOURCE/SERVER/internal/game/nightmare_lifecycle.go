@@ -45,7 +45,7 @@ func prepareNightmareEntry(inst *ItemInstance) {
 	}
 	inst.HardDeadline = inst.ScheduleEnd.Add(nightmareCombatDuration)
 	inst.Remaining = 0
-	setInstanceCombatDeadline(inst, inst.ScheduleEnd)
+	inst.CombatDeadline = inst.ScheduleEnd
 }
 
 func instanceDisplayedMobCount(inst *ItemInstance) uint32 {
@@ -107,24 +107,10 @@ func (w *World) planNightmareProtectors(inst *ItemInstance, tiles map[criticalTe
 		if def == nil || def.IsMonster() || def.Score == nil || def.Score.MaxHP == 0 || spawn.Count != 1 {
 			return nil, errors.New("A Nightmare protected NPC is not configured.")
 		}
-		x, y, found := spawn.X, spawn.Y, false
-		for radius := 0; radius <= 4 && !found; radius++ {
-			for dy := -radius; dy <= radius && !found; dy++ {
-				for dx := -radius; dx <= radius; dx++ {
-					nx, ny := int(spawn.X)+dx, int(spawn.Y)+dy
-					if nx <= 0 || ny <= 0 || nx > 65535 || ny > 65535 {
-						continue
-					}
-					x, y = uint16(nx), uint16(ny)
-					if _, reserved := tiles[criticalTile(x, y, space)]; reserved ||
-						w.positionOccupiedInGameplaySpace(x, y, space, nil, nil, nil) {
-						continue
-					}
-					found = true
-					break
-				}
-			}
-		}
+		x, y, found := ringSearch(spawn.X, spawn.Y, 0, 4, func(x, y uint16) bool {
+			_, reserved := tiles[criticalTile(x, y, space)]
+			return !reserved && !w.positionOccupiedInGameplaySpace(x, y, space, nil, nil, nil)
+		})
 		if !found {
 			return nil, errors.New("A Nightmare protected NPC position is blocked.")
 		}
@@ -228,7 +214,7 @@ func (w *World) mobAttackNightmareProtector(m, target *Mob, now time.Time) {
 	damage = w.levelingInstanceDamage(m, damage)
 	damage = min(damage, target.HP)
 	target.HP -= damage
-	if inst := w.instanceForMob(target); hellGateVersion2(inst) {
+	if inst := w.instanceForMob(target); isHellGate(inst) {
 		inst.HellGateDionysHP = target.HP
 		w.markInstanceRuntimeDirty(inst.RuntimeID)
 	}
@@ -261,7 +247,7 @@ func (w *World) respawnNightmareMob(inst *ItemInstance, dead *Mob, now time.Time
 	fail := func() {
 		log.Printf("INSTANCE %q: Nightmare monster replacement failed", inst.Config.ID)
 		inst.HardDeadline = now
-		setInstanceCombatDeadline(inst, now)
+		inst.CombatDeadline = now
 	}
 	if !configured || dead.Def == nil || dead.Def.Score == nil {
 		fail()

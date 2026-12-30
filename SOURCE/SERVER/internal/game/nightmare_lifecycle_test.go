@@ -190,6 +190,7 @@ func TestNightmareProtectorsAreMortalAndScaleOriginalExperience(t *testing.T) {
 	nightmareTestProtectors(w, &rule)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil || len(inst.NPCIDs) != 8 || len(inst.MobIDs) != 0 {
 		t.Fatal("admission did not publish exactly eight friendly protectors")
@@ -283,6 +284,7 @@ func TestNightmareScheduledAdmissionThenFifteenMinuteCombat(t *testing.T) {
 					rule := scheduledNightmareTestRule(tier, start)
 					w.volatiles.Items[100] = rule
 					w.onUseItem(leader.Session, useItemPacket(0, 0))
+					settleWrites(w)
 					inst := w.itemInstances[rule.Instance.ID]
 					if inst == nil || !nightmareWaiting(inst) || len(inst.MobIDs) != 0 || inst.Remaining != 0 {
 						t.Fatalf("admission spawned monsters or failed: %+v", inst)
@@ -320,6 +322,7 @@ func TestNightmareScheduledAdmissionThenFifteenMinuteCombat(t *testing.T) {
 					}
 					clock.Advance(time.Second)
 					w.tickItemInstances(clock.Now())
+					settleWrites(w)
 					if w.itemInstances[rule.Instance.ID] != nil || len(w.mobsByID) != 0 {
 						t.Fatal("Nightmare survived its absolute combat deadline")
 					}
@@ -338,6 +341,7 @@ func TestNightmareRespawnPreservesAbsoluteCombatDeadline(t *testing.T) {
 	rule := scheduledNightmareTestRule("normal", 0)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil {
 		t.Fatal("admission failed")
@@ -378,6 +382,7 @@ func TestNightmareIndividualMonstersRespawnUntilTimerEnds(t *testing.T) {
 			rule.Instance.Spawns[0].Count = 2
 			w.volatiles.Items[100] = rule
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances[rule.Instance.ID]
 			if inst == nil {
 				t.Fatal("admission failed")
@@ -445,6 +450,7 @@ func TestNightmareIndividualMonstersRespawnUntilTimerEnds(t *testing.T) {
 				t.Fatal("the combat cutoff must reject the final death and preserve both monsters until cleanup")
 			}
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if len(w.itemInstances) != 0 || len(w.mobsByID) != 0 {
 				t.Fatal("timeout did not remove the remaining population")
 			}
@@ -510,6 +516,7 @@ func TestNightmareLateSoloJoinDoesNotResetSchedule(t *testing.T) {
 	leader.Party, member.Party = nil, nil
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil {
 		t.Fatal("first solo admission failed")
@@ -518,6 +525,7 @@ func TestNightmareLateSoloJoinDoesNotResetSchedule(t *testing.T) {
 	clock.Advance(3 * time.Minute)
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if !itemInstanceHasMember(inst, member.ID) || !inst.HardDeadline.Equal(end) || len(inst.MobIDs) != 0 {
 		t.Fatalf("late entry reset or started the encounter: %+v", inst)
 	}
@@ -527,6 +535,7 @@ func TestNightmareLateSoloJoinDoesNotResetSchedule(t *testing.T) {
 	// A fresh ticket cannot admit another visit after the entry window closes.
 	leader.Char.Inv[1] = model.Item{Index: 100}
 	w.onUseItem(leader.Session, useItemPacket(0, 1))
+	settleWrites(w)
 	if leader.Char.Inv[1].Index != 100 || !inst.HardDeadline.Equal(end) {
 		t.Fatal("closed admission consumed a ticket or extended the encounter")
 	}
@@ -595,6 +604,7 @@ func TestNightmareCriticalAdmissionCommitsOrRejectsWithoutEarlyMobs(t *testing.T
 func nightmareBossTestRule(w *World) model.VolatileRule {
 	rule := scheduledNightmareTestRule("arcane", 0)
 	nightmareTestProtectors(w, &rule)
+	settleWrites(w)
 	w.npcs = append(w.npcs, model.NPCDef{Name: "Lugefer", Tipo: model.TipoMonstro,
 		Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100}})
 	rule.Instance.NightmareBoss = &model.VolatileNightmareBoss{
@@ -610,6 +620,7 @@ func TestNightmareBossIsDelayedOneShotAndDoesNotStopOrdinaryRespawns(t *testing.
 	rule := nightmareBossTestRule(w)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil || len(inst.MobIDs) != 0 || inst.NightmareBossID != 0 {
 		t.Fatal("admission spawned the boss or failed")
@@ -712,6 +723,7 @@ func TestNightmareInvalidBossRejectsBeforeTicketConsumption(t *testing.T) {
 	rule.Instance.NightmareBoss.Spawn.NPC = "MissingBoss"
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || len(w.itemInstances) != 0 || len(w.mobsByID) != 0 {
 		t.Fatal("invalid delayed boss consumed a ticket or published an encounter")
 	}
@@ -725,6 +737,7 @@ func TestNightmareBossDefeatCommitsWithRewards(t *testing.T) {
 			rule := nightmareBossTestRule(w)
 			w.volatiles.Items[100] = rule
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances[rule.Instance.ID]
 			if inst == nil {
 				t.Fatal("admission failed")
@@ -778,12 +791,14 @@ func TestNightmareCombatSpawnFailureClosesWithoutReward(t *testing.T) {
 	rule := scheduledNightmareTestRule("normal", 0)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] == nil {
 		t.Fatal("admission failed")
 	}
 	w.npcs = nil
 	clock.Advance(time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if len(w.itemInstances) != 0 || len(w.mobsByID) != 0 || leader.Char.Inv[0].Index == 3174 {
 		t.Fatal("failed combat spawn left an empty encounter or granted a clear reward")
 	}

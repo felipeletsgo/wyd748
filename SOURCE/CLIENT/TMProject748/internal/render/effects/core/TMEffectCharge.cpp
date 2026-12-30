@@ -75,10 +75,7 @@ int TMEffectCharge::IsVisible()
 
 void TMEffectCharge::SetColor(unsigned int dwColor)
 {
-    m_dwA = (dwColor & 0xFF000000) >> 24;
-    m_dwR = (0xFF0000 & dwColor) >> 16;
-    m_dwG = (dwColor & 0xFF00) >> 8;
-    m_dwB = (unsigned char)dwColor;
+    effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMEffectCharge::FrameMove(unsigned int dwServerTime)

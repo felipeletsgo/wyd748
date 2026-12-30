@@ -353,8 +353,8 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 	if seller == nil || seller.Account == nil || seller.Char == nil || seller.GhostShop != shop {
 		return
 	}
-	if w.criticalWrites != nil && (!seller.InWorld || seller.Session == nil || seller.Session.IsClosed() ||
-		seller.PersistencePoisoned) {
+	if !seller.InWorld || seller.Session == nil || seller.Session.IsClosed() ||
+		seller.PersistencePoisoned {
 		return
 	}
 	if !inView(buyer.X, buyer.Y, shop.X, shop.Y) {
@@ -369,54 +369,34 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Cannot_Buy_From_Own_Shop")))
 		return
 	}
-	if w.criticalWrites != nil {
-		// Recheck the opening rules at the economic boundary. A stale or
-		// invalid listing cannot bypass tradability or seal ownership.
-		_, filled := model.CelestialSealID(shop.Items[req.Pos])
-		if filled || w.validateTradableItem(shop.Items[req.Pos]) != nil {
-			return
-		}
-		if w.criticalTradeReserved(seller) {
-			s.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Sale_Could_Not_Submitted_Please_Try")))
-			return
-		}
+	// Recheck the opening rules at the economic boundary. A stale or
+	// invalid listing cannot bypass tradability or seal ownership.
+	_, filled := model.CelestialSealID(shop.Items[req.Pos])
+	if filled || w.validateTradableItem(shop.Items[req.Pos]) != nil {
+		return
 	}
+	if w.criticalTradeReserved(seller) {
+		s.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Sale_Could_Not_Submitted_Please_Try")))
+		return
+	}
+
 	if w.ghostShopClosing(shop) {
 		return
 	}
 	buyerInv, sellerCargo, buyerGold, sellerCargoGold, buyerSlot, err :=
 		buildGhostShopPurchase(buyer.Char, seller.Account, shop, req.Pos)
 	if err != nil {
-		if err.Error() == "Not enough gold." {
+		if errors.Is(err, errShopNotEnoughGold) {
 			s.Send(wire.MessagePanel(w.msgFor(buyer, "_NN_Not_Enough_Money")))
 		} else {
 			s.Send(wire.MessagePanel(w.tr(err.Error())))
 		}
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueGhostShopPurchase(buyer, seller, shop, req.Pos, buyerInv, sellerCargo, buyerGold, sellerCargoGold, buyerSlot); err != nil {
-			log.Printf("GHOST SHOP submit accounts %q/%q: %v", buyer.Account.Name, seller.Account.Name, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Saved_No_Items")))
-		}
-		return
+	if err := w.queueGhostShopPurchase(buyer, seller, shop, req.Pos, buyerInv, sellerCargo, buyerGold, sellerCargoGold, buyerSlot); err != nil {
+		log.Printf("GHOST SHOP submit accounts %q/%q: %v", buyer.Account.Name, seller.Account.Name, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Saved_No_Items")))
 	}
-
-	oldBuyerInv, oldSellerCargo := buyer.Char.Inv, seller.Account.Cargo
-	oldBuyerGold, oldSellerCargoGold := buyer.Char.Gold, seller.Account.CargoGold
-	buyer.Char.Inv, seller.Account.Cargo = buyerInv, sellerCargo
-	buyer.Char.Gold, seller.Account.CargoGold = buyerGold, sellerCargoGold
-	if err := w.saveTradeAccounts(buyer.Account, seller.Account); err != nil {
-		buyer.Char.Inv, seller.Account.Cargo = oldBuyerInv, oldSellerCargo
-		buyer.Char.Gold, seller.Account.CargoGold = oldBuyerGold, oldSellerCargoGold
-		log.Printf("GHOST SHOP save accounts %q/%q: %v", buyer.Account.Name, seller.Account.Name, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Purchase_Was_Not_Applied")))
-		return
-	}
-
-	item, price, storageSlot := shop.Items[req.Pos], shop.Prices[req.Pos], int(shop.CarryPos[req.Pos])
-	shop.Items[req.Pos], shop.CarryPos[req.Pos], shop.Prices[req.Pos] = model.Item{}, -1, 0
-	w.finishGhostShopPurchase(buyer, seller, shop, req.Pos, item, price, storageSlot, buyerSlot)
 }
 
 // Both accounts and the listing already reflect the durable result. Under the
@@ -435,10 +415,10 @@ func (w *World) finishGhostShopPurchase(buyer, seller *Player, shop *GhostShop, 
 	// Only acknowledge the buyer after the atomic account save succeeded; a
 	// rejected or rolled-back purchase must never display a false success.
 	if !buyer.Session.IsClosed() {
-		buyer.Session.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Item_D_Purchased_D_Gold", item.Index, price)))
+		buyer.Session.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Item_Purchased_Gold", w.itemDisplayName(item.Index), price)))
 	}
 	if !seller.Session.IsClosed() {
-		seller.Session.Send(wire.MessagePanel(w.msgFor(seller, "_WG_Item_D_Sold_D_Gold", item.Index, price)))
+		seller.Session.Send(wire.MessagePanel(w.msgFor(seller, "_WG_Item_Sold_Gold", w.itemDisplayName(item.Index), price)))
 	}
 	log.Printf("[#%d] GHOST SHOP purchase owner=%s buyer=%s item=%d price=%d inv[%d]",
 		buyer.Session.ID, seller.Char.Name, buyer.Char.Name, item.Index, price, buyerSlot)
@@ -450,6 +430,8 @@ func (w *World) finishGhostShopPurchase(buyer, seller *Player, shop *GhostShop, 
 		})
 	}
 }
+
+var errShopNotEnoughGold = clientError("Not enough gold.")
 
 func buildGhostShopPurchase(buyer *model.Char, seller *model.Account, shop *GhostShop, pos int) (
 	buyerInv [64]model.Item, sellerCargo [model.MaxCargo]model.Item,
@@ -474,7 +456,7 @@ func buildGhostShopPurchase(buyer *model.Char, seller *model.Account, shop *Ghos
 	}
 	price := shop.Prices[pos]
 	if buyerGold > maxCharacterGold || price == 0 || buyerGold < price {
-		err = clientError("Not enough gold.")
+		err = errShopNotEnoughGold
 		return
 	}
 	if sellerCargoGold > maxCharacterGold || price > maxCharacterGold-sellerCargoGold {
@@ -499,24 +481,10 @@ func buildGhostShopPurchase(buyer *model.Char, seller *model.Account, shop *Ghos
 }
 
 func (w *World) findGhostShopPosition(x, y uint16) (uint16, uint16, bool) {
-	for radius := 0; radius <= 8; radius++ {
-		for dy := -radius; dy <= radius; dy++ {
-			for dx := -radius; dx <= radius; dx++ {
-				if radius > 0 && absInt(dx) != radius && absInt(dy) != radius {
-					continue
-				}
-				cx, cy := int(x)+dx, int(y)+dy
-				if cx < armiaMinX || cx > armiaMaxX || cy < armiaMinY || cy > armiaMaxY {
-					continue
-				}
-				ux, uy := uint16(cx), uint16(cy)
-				if !w.positionOccupiedExcept(ux, uy, nil, nil) {
-					return ux, uy, true
-				}
-			}
-		}
-	}
-	return 0, 0, false
+	return ringSearch(x, y, 0, 8, func(px, py uint16) bool {
+		return px >= armiaMinX && px <= armiaMaxX && py >= armiaMinY && py <= armiaMaxY &&
+			!w.positionOccupiedExcept(px, py, nil, nil)
+	})
 }
 
 func (w *World) closeGhostShop(owner *Player, reason string) {
@@ -524,7 +492,9 @@ func (w *World) closeGhostShop(owner *Player, reason string) {
 }
 
 func (w *World) closeGhostShopWithCallback(owner *Player, reason string, onClosed func()) {
-	if owner == nil || owner.GhostShop == nil || owner.PersistencePoisoned || w.criticalPlayerWriteReserved(owner) {
+	// A background autosave does not hold the close, and neither does the
+	// pending disconnect of an owner whose last sale is being published.
+	if owner == nil || owner.GhostShop == nil || owner.PersistencePoisoned || w.criticalPlayerInputConflict(owner) != noConflict {
 		return
 	}
 	shop := owner.GhostShop

@@ -63,6 +63,7 @@ func TestQuestZoneTimerExitAndResetClearOnce(t *testing.T) {
 		questTimerPackets(t, p)
 		if reset {
 			w.tickQuestZoneReset(w.now())
+			settleWrites(w)
 			if !nearRecall(p) || p.QuestZoneEntry != "" {
 				t.Fatal("global reset did not recall and revoke quest entry")
 			}
@@ -135,6 +136,7 @@ func TestGameRoomClearAreaShowsResetCountdownAndRecalls(t *testing.T) {
 		t.Fatalf("unchanged deadline was resent: %v", values)
 	}
 	w.tickQuestZoneReset(w.now())
+	settleWrites(w)
 	if !nearRecall(p) {
 		t.Fatalf("reset left the player in the Game Room at (%d,%d)", p.X, p.Y)
 	}

@@ -7,7 +7,7 @@ func instanceHasCombatCutoff(inst *ItemInstance) bool {
 }
 
 func instanceBeforeCombatCutoff(inst *ItemInstance, now time.Time) bool {
-	deadline := instanceCombatDeadline(inst)
+	deadline := inst.CombatDeadline
 	return (deadline.IsZero() || now.Before(deadline)) &&
 		(inst.HardDeadline.IsZero() || now.Before(inst.HardDeadline)) &&
 		(instanceAdmissionOnlySchedule(inst) || inst.ScheduleEnd.IsZero() || now.Before(inst.ScheduleEnd))

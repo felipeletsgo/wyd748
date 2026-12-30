@@ -201,6 +201,7 @@ opcode	names	native_size	native_recv	native_send	native_send_sizes	native_recv_f
 0xE79	OpShopControl		0	0				True	True	24	24	True	24	True	B
 0xE7A	OpShopBrowse		0	0				True	False	208		False		True	B
 0xE7B	OpRecruitFee		0	0				True	True	24	24	True	24	True	B
+0xE7C	OpGuildInvitation		0	0				True	True	56	24	True	24	True	B
 0xED7	MSG_UseDeclarationOfWar_Opcode, OpDeclareServerWar		0	1	16		FUN_004662c5	False	True		16	True	16	False	
 0xED8	MSG_UseRefuseServerWar_Opcode, OpRefuseServerWar		0	1	16		FUN_004662c5	False	True		16	True	16	False	
 0xFAA	MSG_ReqTransper_Opcode, OpCharacterTransfer	52	1	1	52	FUN_004a626e	FUN_004a32dd	True	True	52	52	True	52	True	

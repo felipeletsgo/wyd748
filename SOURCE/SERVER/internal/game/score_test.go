@@ -25,7 +25,7 @@ func TestPossessedUsesWideMaxHPWithoutAccumulating(t *testing.T) {
 	ch.Affects[0] = model.Affect{
 		Type: 14, Level: 200, Value: 10, ExpiresAt: time.Now().Add(time.Minute),
 	}
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.recalcPlayer(ch)
 	firstMax := playerMaxHP(ch)
 	w.recalcPlayer(ch)
@@ -54,7 +54,7 @@ func TestExtendedMagicAttackScalesSkillDamage(t *testing.T) {
 		return ch
 	}
 	skill := model.SkillDef{Index: 24, InstanceType: 1, InstanceValue: 100}
-	w := &World{}
+	w := inlineWorld(&World{})
 	low := w.baseSkillDamage(newChar(0), skill)
 	high := w.baseSkillDamage(newChar(300_000), skill)
 	if high <= low {
@@ -79,7 +79,7 @@ func TestApplyBonusConsumesExtendedPointsAndRaisesWideAttribute(t *testing.T) {
 	if !applyBonus(ch, 0, 0) {
 		t.Fatal("bonus STR wide recusado")
 	}
-	(&World{}).recalcPlayer(ch)
+	(inlineWorld(&World{})).recalcPlayer(ch)
 	if ch.Score.Str != 112 || ch.Score.Attack != 0 ||
 		ch.Score.StatusPts != 3_272 || playerAttack(ch) == 0 {
 		t.Fatalf("bonus wide incorreto: STR=%d ATK=%d pontos=%d",
@@ -97,7 +97,7 @@ func TestExtendedAttributesUpdateDerivedResources(t *testing.T) {
 	if !applyBonus(ch, 0, 1) { // +100 INT
 		t.Fatal("bonus INT wide recusado")
 	}
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.recalcPlayer(ch)
 	if playerInt(ch) != 115 || playerMagicAttack(ch) != 301 || playerMaxMP(ch) != 1_365 {
 		t.Fatalf("INT nao seguiu formula 7.59/MP wide: stats=%+v runtime=%+v",

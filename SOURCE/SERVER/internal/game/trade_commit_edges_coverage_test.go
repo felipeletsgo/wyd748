@@ -1,12 +1,10 @@
 package game
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 
 	"wydgo/internal/model"
-	"wydgo/internal/store"
 )
 
 func confirmedTradeForPlayers(a, b *Player) {
@@ -204,24 +202,5 @@ func TestTransferTradeCapsulesRejectsUnavailableAndMissingReceivedSeal(t *testin
 	offered[0] = secondSeal
 	if err := w.transferTradeCapsules(a, b, offered); err == nil {
 		t.Fatal("capsule without a received seal accepted")
-	}
-}
-
-type accountOnlyTradeStore struct {
-	store.Store
-	err error
-}
-
-func (s accountOnlyTradeStore) SaveAccount(*model.Account) error { return s.err }
-
-func TestSaveTradeAccountsRequiresAtomicBatchForMultipleAccounts(t *testing.T) {
-	storeErr := errors.New("save failed")
-	w := &World{store: accountOnlyTradeStore{err: storeErr}}
-	a, b := &model.Account{Name: "seller"}, &model.Account{Name: "buyer"}
-	if err := w.saveTradeAccounts(a, b); err == nil {
-		t.Fatal("multi-account save without an atomic store was accepted")
-	}
-	if err := w.saveTradeAccounts(a); !errors.Is(err, storeErr) {
-		t.Fatalf("single-account failure=%v, want %v", err, storeErr)
 	}
 }

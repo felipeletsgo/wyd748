@@ -17,7 +17,8 @@ func criticalGateQueueFixture(t *testing.T) (*World, *Player, *GroundItem, *crit
 	}
 	w.groundItems = make(map[uint16]*GroundItem)
 	gate := &GroundItem{ID: 10000, Item: model.Item{Index: 458}, X: p.X, Y: p.Y, Permanent: true, State: gateClosed}
-	w.groundItems[gate.ID] = gate
+	w.registerGroundItem(gate)
+	settleWrites(w)
 	p.Char.Inv[0] = model.Item{Index: 451, UID: "critical-gate-key"}
 	return w, p, gate, backend, queue, release
 }
@@ -169,7 +170,8 @@ func TestCriticalContractSummonAdmissionResyncsRejectedItem(t *testing.T) {
 	w, p, backend, queue, release := criticalCelestialQueueFixture(t, 399)
 	p.Char.Inv[0] = model.Item{Index: 900, UID: "contract-token"}
 	key := p.Char.Inv[0]
-	w.admitContractSummon(p, 0, model.VolatileRule{}) // Missing template is rejected before persistence.
+	w.admitContractSummon(p, 0, model.VolatileRule{})
+	settleWrites(w) // Missing template is rejected before persistence.
 	if p.Session.QueuedPacketsForTest() == 0 || len(queue.pending) != 0 || len(backend.entered) != 0 || p.Char.Inv[0] != key {
 		t.Fatal("invalid contract summon did not return its item without a write")
 	}

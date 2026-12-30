@@ -9,12 +9,12 @@ import (
 
 func TestHandlePremiumEventClearsPollAndInstallsOnlyChangedCatalog(t *testing.T) {
 	const availableItem = uint16(501)
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{availableItem: {Index: availableItem}},
 		premiumCatalog: store.PremiumCatalog{Version: 1, Entries: []store.PremiumCatalogEntry{
 			{Slot: 1, Item: model.Item{Index: availableItem}, Price: 5},
 		}},
-	}
+	})
 	w.premiumPolling.Store(true)
 	changed := store.PremiumCatalog{Version: 2, Entries: []store.PremiumCatalogEntry{
 		{Slot: 1, Item: model.Item{Index: availableItem}, Price: 7},

@@ -8,10 +8,9 @@ import (
 	"wydgo/internal/model"
 )
 
-// SaveCriticalAccounts is the certified account-only adapter for the World
-// coordinator. Unlike legacy SaveAccount/SaveAccounts, it distinguishes a
-// definite transaction rejection from an unknown outcome. It shares their
-// ledger transaction and autosave fences; it never falls back to separate saves.
+// SaveCriticalAccounts is the account-only adapter for the World coordinator.
+// It distinguishes a definite transaction rejection from an unknown outcome and
+// never splits its accounts.
 func (s *PostgresStore) SaveCriticalAccounts(accounts ...*model.Account) (err error) {
 	writeStarted := false
 	defer func() {
@@ -30,7 +29,6 @@ func (s *PostgresStore) SaveCriticalAccounts(accounts ...*model.Account) (err er
 			return errors.New("store: critical account write has a nil participant")
 		}
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -42,7 +40,7 @@ func (s *PostgresStore) SaveCriticalAccounts(accounts ...*model.Account) (err er
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
 	writeStarted = true
 	return s.withGatedCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		return s.persistAccountSnapshots(ctx, tx, snapshots, false)

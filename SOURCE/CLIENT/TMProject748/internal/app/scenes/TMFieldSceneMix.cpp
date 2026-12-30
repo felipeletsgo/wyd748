@@ -380,7 +380,6 @@ void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 
 		ClearNativeMix(mixIndex);
 		panel->SetVisible(1);
-		if (g_pDevice) g_pDevice->m_nWidthShift = 0;
 		// Native 7.48 uses odd Carry types 13..23 for ItemMix1..6. The modern
 		// enum names at these values are unrelated and must not drive dispatch.
 		SetInventoryGridType(static_cast<TMEGRIDTYPE>(mixIndex * 2 + 11));
@@ -397,7 +396,6 @@ void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 		ClearNativeMix(mixIndex);
 		if (m_pInvenPanel && m_pInvenPanel->IsVisible())
 			m_pInvenPanel->SetVisible(0);
-		if (g_pDevice) g_pDevice->m_nWidthShift = 0;
 	}
 
 	GetSoundAndPlay(51, 0, 0);

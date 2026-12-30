@@ -19,7 +19,6 @@ import (
 func TestColosseumAccessBetweenCleanupAttempts(t *testing.T) {
 	st := newRemL3RefundStore()
 	w, _, q := remL3RefundWorld(t, st, time.Unix(1700000000, 0), 1, 8)
-	w.criticalAccountContainment = true
 	c := &colosseumRuntime{stage: 2, runID: 81, runToken: "run:81", paid: make(map[*Player]*model.Char)}
 	w.colosseum = c
 	var payers []*Player

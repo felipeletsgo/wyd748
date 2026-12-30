@@ -40,12 +40,15 @@ func circleServiceFixture(t *testing.T, name string) (*World, *Player, *craftSto
 	origin := spawn.Segments[0]
 	p.X, p.Y = origin.X-1, origin.Y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	m := &Mob{ID: 1100, X: origin.X, Y: origin.Y, Def: npcs[name]}
 	w.registerMobSpatial(m)
+	settleWrites(w)
 	p.show(m.ID)
 	p.Char.Score.Level = 400
 	p.Char.Gold = 10_000_000
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	packet := useNPCPacket(m.ID)
 	// Both Jeffi's direct click and Shaman's confirmed client dialog send 0.
 	binary.LittleEndian.PutUint32(packet[16:20], 0)
@@ -79,6 +82,7 @@ func TestOfficialJeffiCircleCreation(t *testing.T) {
 			before.Eff = [6]byte{7, 3, 8, 4, 9, 5}
 			p.Char.Equip[13] = before
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			want := before
 			want.Index = source + 1 + uint16(variant)
 			cost := uint32(1_000_000)
@@ -108,6 +112,7 @@ func TestOfficialJeffiConvertsAllGroupsWithOneFee(t *testing.T) {
 	hidden := circleTestItem(419, 20)
 	p.Char.Inv[60] = hidden
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	for index, want := range map[uint16]uint32{419: 20, 412: 170, 420: 5, 413: 2, 3327: 0, 3326: 4} {
 		if got := countCircleItems(p.Char.Inv, index); got != want {
 			t.Fatalf("item %d quantity %d, want %d", index, got, want)
@@ -149,6 +154,7 @@ func TestOfficialJeffiIngredientAdmission(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if tc.want == 0 {
 				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || st.saves != 0 {
 					t.Fatal("rejected conversion mutated or persisted the account")
@@ -188,6 +194,7 @@ func TestOfficialCircleServicesRejectWithoutMutation(t *testing.T) {
 				}
 				before := accountStateSnapshot(p.Account)
 				w.onUseNPC(p.Session, packet)
+				settleWrites(w)
 				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
 					t.Fatal("rejected operation changed character state")
 				}
@@ -230,6 +237,7 @@ func TestOfficialShamanResetsSelectedTreeAndShortcuts(t *testing.T) {
 			w.recalcPlayer(p.Char)
 			p.Char.Gold = 0 // Shaman does not charge a second circle fee.
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			wantMastery := [4]uint32{200, 80, 0, 0}
 			if first == 693 {
 				wantMastery[1] = 30
@@ -277,6 +285,7 @@ func TestOfficialShamanAllowsRepeatedFullCircle(t *testing.T) {
 	p.Char.Score.Mastery = [4]uint32{200, 200, 200, 0}
 	p.Char.Equip[13] = circleTestItem(693, 1)
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	if p.Char.Score.Mastery != [4]uint32{100, 100, 100, 0} || st.saves != 1 || p.Char.Equip[13].Index != 0 {
 		t.Fatal("an existing full-circle flag incorrectly blocked another full circle")
 	}
@@ -311,7 +320,8 @@ func TestOfficialCircleServicesWaitForDurableAcknowledgement(t *testing.T) {
 			if reflect.DeepEqual(write.accounts[0], before) || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || !w.criticalTradeReserved(p) || p.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 {
 				t.Fatalf("%s exposed an uncommitted operation", name)
 			}
-			w.onUseNPC(p.Session, packet) // A duplicate cannot charge or consume twice.
+			w.onUseNPC(p.Session, packet)
+			settleWrites(w) // A duplicate cannot charge or consume twice.
 			select {
 			case <-backend.entered:
 				t.Fatal("duplicate admitted while account was reserved")

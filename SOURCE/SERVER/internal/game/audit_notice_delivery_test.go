@@ -76,9 +76,10 @@ func BenchmarkAuditNoticeFanout(b *testing.B) {
 				w.messages, w.language = catalog, language
 				send := func() {
 					w.broadcast(func() []byte { return wire.MessagePanel(w.tr(message)) })
+					settleWrites(w)
 				}
 				if localizedOnce {
-					send = func() { w.broadcastPanel(w.tr(message)) }
+					send = func() { w.broadcastPanel(w.tr(message)); settleWrites(w) }
 				}
 				b.ReportAllocs()
 				b.ResetTimer()

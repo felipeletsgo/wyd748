@@ -25,6 +25,7 @@ func TestPotionDelayIsSharedAndAcceptsEarlyPackets(t *testing.T) {
 				setPlayerCurHP(p.Char, 100)
 				setPlayerCurMP(p.Char, 100)
 				w.onUseItem(p.Session, useItemPacket(0, 0))
+				settleWrites(w)
 				return playerCurHP(p.Char) != 100 || playerCurMP(p.Char) != 100
 			}
 			if !use() || use() {
@@ -55,6 +56,8 @@ func TestContinuousPotionUseKeepsTheRate(t *testing.T) {
 	setPlayerCurHP(p.Char, 100)
 	for range 1000 {
 		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
+		drainPlayerPackets(p)
 		clock.Advance(10 * time.Millisecond)
 	}
 	if got := playerCurHP(p.Char) - 100; got < 20 || got > 21 {

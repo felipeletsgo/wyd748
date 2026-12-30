@@ -10,7 +10,7 @@ import (
 )
 
 func TestAuthenticatedClientLimitAllowsFourPerIP(t *testing.T) {
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 	var sessions []*gameNet.Session
 	for id := int64(1); id <= 4; id++ {
 		s := gameNet.NewTestSessionWithRemoteIP(id, 1, "198.51.100.20")
@@ -35,7 +35,7 @@ func TestAuthenticatedClientLimitAllowsFourPerIP(t *testing.T) {
 }
 
 func TestAuthenticatedClientLimitReclaimsClosedSession(t *testing.T) {
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}})
 	closed := gameNet.NewTestSessionWithRemoteIP(1, 1, "203.0.113.9")
 	if !w.claimAuthenticatedClientSlot(closed) {
 		t.Fatal("primeira janela foi recusada")
@@ -48,12 +48,12 @@ func TestAuthenticatedClientLimitReclaimsClosedSession(t *testing.T) {
 }
 
 func TestDisconnectReleasesAuthenticatedClientSlot(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1},
 		players:     make(map[*gameNet.Session]*Player),
 		authPending: make(map[*gameNet.Session]bool),
 		security:    make(map[*gameNet.Session]*securityState),
-	}
+	})
 	first := gameNet.NewTestSessionWithRemoteIP(1, 1, "203.0.113.20")
 	if !w.claimAuthenticatedClientSlot(first) {
 		t.Fatal("primeira janela foi recusada")
@@ -66,12 +66,12 @@ func TestDisconnectReleasesAuthenticatedClientSlot(t *testing.T) {
 }
 
 func TestDisconnectReleasesAuthenticatedNetworkSlot(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4},
 		players:     make(map[*gameNet.Session]*Player),
 		authPending: make(map[*gameNet.Session]bool),
 		security:    make(map[*gameNet.Session]*securityState),
-	}
+	})
 	WithNetworkAdmission(model.NetworkAdmissionFile{
 		Version: model.NetworkAdmissionVersion,
 		Rules: []model.NetworkAdmissionRule{{
@@ -90,7 +90,7 @@ func TestDisconnectReleasesAuthenticatedNetworkSlot(t *testing.T) {
 }
 
 func TestAuthenticatedClientIPCanonicalizesIPv4MappedIPv6(t *testing.T) {
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}})
 	v4 := gameNet.NewTestSessionWithRemoteIP(1, 1, "192.0.2.80")
 	mapped := gameNet.NewTestSessionWithRemoteIP(2, 1, "::ffff:192.0.2.80")
 	if !w.claimAuthenticatedClientSlot(v4) {
@@ -102,7 +102,7 @@ func TestAuthenticatedClientIPCanonicalizesIPv4MappedIPv6(t *testing.T) {
 }
 
 func TestAuthenticatedClientLimitGroupsIPv6Prefix(t *testing.T) {
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 1}})
 	first := gameNet.NewTestSessionWithRemoteIP(1, 1, "2001:db8:10:20::1")
 	sameNetwork := gameNet.NewTestSessionWithRemoteIP(2, 1, "2001:db8:10:20::abcd")
 	otherNetwork := gameNet.NewTestSessionWithRemoteIP(3, 1, "2001:db8:10:21::1")
@@ -122,7 +122,7 @@ func TestNetworkAdmissionUsesMostSpecificRule(t *testing.T) {
 		{CIDR: netip.MustParsePrefix("203.0.113.0/24"), Action: model.NetworkAdmissionDeny, Reason: "hosting"},
 		{CIDR: netip.MustParsePrefix("203.0.113.8/32"), Action: model.NetworkAdmissionAllow, Reason: "whitelist"},
 	}}
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 	WithNetworkAdmission(file)(w)
 	blocked := gameNet.NewTestSessionWithRemoteIP(1, 1, "203.0.113.7")
 	allowed := gameNet.NewTestSessionWithRemoteIP(2, 1, "203.0.113.8")
@@ -138,7 +138,7 @@ func TestNetworkAdmissionCanReduceClientLimit(t *testing.T) {
 	file := model.NetworkAdmissionFile{Version: model.NetworkAdmissionVersion, Rules: []model.NetworkAdmissionRule{
 		{CIDR: netip.MustParsePrefix("198.51.100.0/24"), Action: model.NetworkAdmissionLimit, MaxClients: 1},
 	}}
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 	WithNetworkAdmission(file)(w)
 	first := gameNet.NewTestSessionWithRemoteIP(1, 1, "198.51.100.10")
 	second := gameNet.NewTestSessionWithRemoteIP(2, 1, "198.51.100.11")
@@ -168,7 +168,7 @@ func TestNetworkAdmissionAggregatesIPv6CIDRLimits(t *testing.T) {
 				Rules: []model.NetworkAdmissionRule{{
 					CIDR: netip.MustParsePrefix(test.cidr), Action: model.NetworkAdmissionLimit, MaxClients: 1,
 				}}}
-			w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+			w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 			WithNetworkAdmission(file)(w)
 			first := gameNet.NewTestSessionWithRemoteIP(1, 1, test.first)
 			second := gameNet.NewTestSessionWithRemoteIP(2, 1, test.second)
@@ -188,7 +188,7 @@ func TestNetworkAdmissionSpecificLimitUsesIndependentBucket(t *testing.T) {
 		{CIDR: netip.MustParsePrefix("2001:db8:100::/48"), Action: model.NetworkAdmissionLimit, MaxClients: 1},
 		{CIDR: netip.MustParsePrefix("2001:db8:100:1::/64"), Action: model.NetworkAdmissionLimit, MaxClients: 2},
 	}}
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 	WithNetworkAdmission(file)(w)
 	for id, ip := range []string{"2001:db8:100:1::1", "2001:db8:100:1::2"} {
 		if !w.claimAuthenticatedClientSlot(gameNet.NewTestSessionWithRemoteIP(int64(id+1), 1, ip)) {
@@ -210,7 +210,7 @@ func TestNetworkAdmissionCannotRaiseGlobalClientLimit(t *testing.T) {
 	file := model.NetworkAdmissionFile{Version: model.NetworkAdmissionVersion, Rules: []model.NetworkAdmissionRule{
 		{CIDR: netip.MustParsePrefix("198.51.100.0/24"), Action: model.NetworkAdmissionLimit, MaxClients: 10},
 	}}
-	w := &World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}}
+	w := inlineWorld(&World{operational: OperationalConfig{MaxAuthenticatedClientsPerIP: 4}})
 	WithNetworkAdmission(file)(w)
 	for id := int64(1); id <= 4; id++ {
 		ip := "198.51.100." + strconv.FormatInt(id+9, 10)
@@ -225,11 +225,11 @@ func TestNetworkAdmissionCannotRaiseGlobalClientLimit(t *testing.T) {
 
 func TestDeniedNetworkDoesNotStartAuthentication(t *testing.T) {
 	session := gameNet.NewTestSessionWithRemoteIP(1, 4, "203.0.113.10")
-	w := &World{
+	w := inlineWorld(&World{
 		players:     make(map[*gameNet.Session]*Player),
 		authPending: make(map[*gameNet.Session]bool),
 		operational: DefaultOperationalConfig(),
-	}
+	})
 	WithNetworkAdmission(model.NetworkAdmissionFile{
 		Version: model.NetworkAdmissionVersion,
 		Rules: []model.NetworkAdmissionRule{{
@@ -247,10 +247,10 @@ func TestDeniedNetworkDoesNotStartAuthentication(t *testing.T) {
 
 func TestInvalidRemoteIPFailsClosedBeforeAuthentication(t *testing.T) {
 	session := gameNet.NewTestSessionWithRemoteIP(1, 4, "invalid-origin")
-	w := &World{
+	w := inlineWorld(&World{
 		players: make(map[*gameNet.Session]*Player), authPending: make(map[*gameNet.Session]bool),
 		operational: DefaultOperationalConfig(),
-	}
+	})
 	pkt := make([]byte, 116)
 	copy(pkt[12:28], "account")
 	w.onLogin(session, pkt)

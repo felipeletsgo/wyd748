@@ -141,10 +141,10 @@ func TestImportedVisibleNameSurvivesSpawnRecoveryAndReentry(t *testing.T) {
 				binary.LittleEndian.PutUint16(request[12:14], m.ID)
 				for _, p := range []*Player{first, second} {
 					for _, action := range []func(){
-						func() { w.showMob(p, m) },
-						func() { w.onREQMobByID(p.Session, request) },
-						func() { w.hideMob(p, m, 0); w.showMob(p, m) },
-						func() { p.hide(m.ID); w.onREQMobByID(p.Session, request) },
+						func() { w.showMob(p, m); settleWrites(w) },
+						func() { w.onREQMobByID(p.Session, request); settleWrites(w) },
+						func() { w.hideMob(p, m, 0); settleWrites(w); w.showMob(p, m); settleWrites(w) },
+						func() { p.hide(m.ID); w.onREQMobByID(p.Session, request); settleWrites(w) },
 					} {
 						action()
 						creates := 0

@@ -15,18 +15,21 @@ import (
 func BenchmarkOptimizationAutosaveSlice(b *testing.B) {
 	w, _, queue := inputFenceFixture()
 	w.players = make(map[*net.Session]*Player, 900)
+	claimPlayers(w)
 	queue.pending[1] = &criticalPersistencePending{}
 	for id := int64(1); id <= 900; id++ {
 		name := fmt.Sprintf("autosave-%d", id)
 		account := &model.Account{Name: name, Chars: make([]model.Char, 4)}
 		for slot := range account.Chars {
 			account.Chars[slot].UID = fmt.Sprintf("%s-%d", name, slot)
+			claimPlayers(w)
 		}
 		if accountAutoSaveBucket(name) == 0 {
 			queue.accounts[name] = 1
 		}
 		session := &net.Session{ID: id}
 		w.players[session] = &Player{Session: session, Account: account, Char: &account.Chars[0], InWorld: true}
+		claimPlayers(w)
 	}
 	now := time.Unix(1_700_000_000, 0)
 	b.ReportAllocs()
@@ -34,6 +37,7 @@ func BenchmarkOptimizationAutosaveSlice(b *testing.B) {
 	for range b.N {
 		w.autoSaveBucket = 0
 		w.autoSaveAccounts(now)
+		settleWrites(w)
 	}
 }
 
@@ -51,38 +55,34 @@ func BenchmarkOptimizationAccountWriteFence(b *testing.B) {
 }
 
 func BenchmarkOptimizationTimedItemSweep(b *testing.B) {
-	for _, staged := range []bool{false, true} {
-		b.Run(map[bool]string{false: "legacy", true: "staged"}[staged], func(b *testing.B) {
-			w, _, _ := inputFenceFixture()
-			if !staged {
-				w.criticalWrites = nil
-			}
-			w.players = make(map[*net.Session]*Player, 64)
-			now := time.Unix(1_700_000_000, 0)
-			for id := int64(1); id <= 64; id++ {
-				account := &model.Account{Name: fmt.Sprintf("timed-%d", id), Chars: make([]model.Char, 4)}
-				for slot := range account.Chars {
-					ch := &account.Chars[slot]
-					ch.Score = &model.Score{}
-					ch.Inv[1] = model.Item{Index: 3, ExpiresUnix: now.Unix() + 3600}
-				}
-				session := &net.Session{ID: id}
-				w.players[session] = &Player{Session: session, Account: account, Char: &account.Chars[0], InWorld: true}
-			}
-			b.ReportAllocs()
-			b.ResetTimer()
-			for range b.N {
-				w.nextTimedItemSweep = time.Time{}
-				w.tickTimedItems(now)
-			}
-		})
+	w, _, _ := inputFenceFixture()
+	w.players = make(map[*net.Session]*Player, 64)
+	claimPlayers(w)
+	now := time.Unix(1_700_000_000, 0)
+	for id := int64(1); id <= 64; id++ {
+		account := &model.Account{Name: fmt.Sprintf("timed-%d", id), Chars: make([]model.Char, 4)}
+		for slot := range account.Chars {
+			ch := &account.Chars[slot]
+			ch.Score = &model.Score{}
+			ch.Inv[1] = model.Item{Index: 3, ExpiresUnix: now.Unix() + 3600}
+		}
+		session := &net.Session{ID: id}
+		w.players[session] = &Player{Session: session, Account: account, Char: &account.Chars[0], InWorld: true}
+		claimPlayers(w)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		w.nextTimedItemSweep = time.Time{}
+		w.tickTimedItems(now)
+		settleWrites(w)
 	}
 }
 
 func BenchmarkOptimizationGuildWarIdleEconomy(b *testing.B) {
 	const sunday = "2026-11-29"
 	local := time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
-	w := &World{guilds: &model.GuildRegistry{FameResetDay: sunday, Guilds: make([]model.Guild, 100)}}
+	w := inlineWorld(&World{guilds: &model.GuildRegistry{FameResetDay: sunday, Guilds: make([]model.Guild, 100)}})
 	w.guilds.Wars.FameResetDay = sunday
 	w.guilds.Wars.Cities = model.CityWarState{Phase: "finished", FameBids: true}
 	for i := range w.guilds.Guilds {
@@ -106,8 +106,10 @@ func optimizationAdmissionFixture(b *testing.B, reciprocal bool) (*World, *Playe
 	for _, participant := range []*Player{p, peer} {
 		active := *participant.Char
 		participant.Account.Chars = make([]model.Char, 4)
+		claimPlayers(w)
 		participant.Account.Chars[0] = active
 		participant.Char = &participant.Account.Chars[0]
+		claimPlayers(w)
 		if !w.claimAccountSession(participant.Session, participant.Account.Name) {
 			b.Fatal("failed to claim benchmark account")
 		}
@@ -116,7 +118,7 @@ func optimizationAdmissionFixture(b *testing.B, reciprocal bool) (*World, *Playe
 		p.Trade, peer.Trade = &TradeState{OpponentID: peer.ID}, &TradeState{OpponentID: p.ID}
 	}
 	_, _, q := inputFenceFixture()
-	q.store = &criticalBatchTestStore{&criticalTestStore{}}
+	q.store = certified(&criticalBatchTestStore{&criticalTestStore{}})
 	q.capacity = 1
 	q.jobs = make(chan criticalPersistenceJob, 1)
 	w.criticalWrites = newCriticalPersistenceOwner(q)
@@ -146,18 +148,22 @@ func BenchmarkOptimizationPotionAdmission(b *testing.B) {
 			switch scenario {
 			case "cancellation":
 				p.Char.Affects[0] = model.Affect{Type: affectCancellation, ExpiresAt: w.now().Add(time.Minute)}
+				settleWrites(w)
 			case "cooldown":
 				p.PotionReadyAt = w.now().Add(potionCooldown)
+				settleWrites(w)
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
 				err := w.queueBasicConsumable(p, 0, rule, model.ItemDef{})
+				settleWrites(w)
 				if scenario == "accepted" {
 					if err != nil {
 						b.Fatal(err)
 					}
 					resetOptimizationAdmission(b, w, q)
+					settleWrites(w)
 				} else {
 					var rejection *nativeConsumableRejection
 					if !errors.As(err, &rejection) {
@@ -194,6 +200,7 @@ func BenchmarkOptimizationAccountMutationAdmission(b *testing.B) {
 			b.ResetTimer()
 			for range b.N {
 				err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "benchmark", "", apply, nil, false, hooks)
+				settleWrites(w)
 				if tc.reject {
 					if !errors.Is(err, errCriticalPersistenceIdentity) || len(q.pending) != 0 {
 						b.Fatalf("expected a producer refusal without a pending write, got %v", err)
@@ -204,17 +211,18 @@ func BenchmarkOptimizationAccountMutationAdmission(b *testing.B) {
 					b.Fatal(err)
 				}
 				resetOptimizationAdmission(b, w, q)
+				settleWrites(w)
 			}
 		})
 	}
 }
 
 func optimizationMobDropFixture() (*World, *Player, *Mob) {
-	w := &World{channel: 1, items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{channel: 1, items: map[uint16]model.ItemDef{
 		820: {Index: 820, Pos: 64},
 		821: {Index: 821, Pos: 64, Grade: 5},
 		823: {Index: 823},
-	}}
+	}})
 	p := &Player{Char: &model.Char{
 		Class: 3, LearnedSkill: 1 << (91 - 72), Citizenship: 1, Exp: 400_000_000,
 		Score: testScore(model.Score{Mastery: [4]uint32{0, 0, 0, 40}}),

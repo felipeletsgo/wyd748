@@ -2,7 +2,6 @@ package game
 
 import (
 	"wydgo/internal/model"
-	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -30,16 +29,6 @@ func cloneCharacterState(ch *model.Char) model.Char {
 	return clone
 }
 
-// expRewardOutcome distinguishes a capped reward from a persistence failure.
-// Both outcomes leave the character and item unchanged in the legacy path.
-type expRewardOutcome struct {
-	Levels int
-	Exp    uint32
-	Gold   uint32
-	OK     bool
-	Err    error
-}
-
 // MODERNIZACAO_COMPATIVEL: Fairy Dust grants one level in every evolution,
 // using its own EXP table without bypassing progression locks or level caps.
 func nextLevelItemExperience(ch *model.Char) (uint32, bool) {
@@ -53,60 +42,6 @@ func nextLevelItemExperience(ch *model.Char) (uint32, bool) {
 	return next - ch.Exp, true
 }
 
-// grantItemExpReward is the synchronous nil-owner reward transaction. Callers
-// validate requirements and calculate raw or rate/buff-adjusted experience.
-// The coordinated path prepares the same changes in queueItemExperience.
-func (w *World) grantItemExpReward(s *net.Session, p *Player, item *model.Item,
-	slot byte, exp, gold uint32, consume bool) expRewardOutcome {
-	snapshot := cloneCharacterState(p.Char)
-	// Preserve buffed resources across grantExp's unmodified score calculation.
-	oldHP, oldMP := playerCurHP(p.Char), playerCurMP(p.Char)
-
-	levels, applied := grantExp(p.Char, exp)
-	if applied == 0 {
-		// The cap granted nothing; restore runtime fields and resync the item.
-		*p.Char = snapshot
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return expRewardOutcome{}
-	}
-	cytheraChanged := levels > 0 && updateCelestialCythera(p.Char)
-
-	goldApplied := goldReward(p.Char.Gold, gold)
-	p.Char.Gold = goldAfterCredit(p.Char.Gold, goldApplied)
-	if consume {
-		consumeOne(item)
-	}
-
-	// Reapply equipment and affects, then restore resources before persistence.
-	w.recalcPlayer(p.Char)
-	if oldHP > 0 {
-		setPlayerCurHP(p.Char, minU32(oldHP, playerMaxHP(p.Char)))
-	}
-	if oldMP > 0 {
-		setPlayerCurMP(p.Char, minU32(oldMP, playerMaxMP(p.Char)))
-	}
-
-	if err := w.saveAccount(p.Account); err != nil {
-		*p.Char = snapshot
-		s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-		return expRewardOutcome{Err: err}
-	}
-
-	w.syncPlayerVitals(p)
-	w.updatePartyMember(p)
-	if levels > 0 {
-		s.Send(playerScorePacket(p))
-		w.syncPlayerChaos(p)
-	}
-	if cytheraChanged {
-		s.Send(wire.SendItem(p.ID, placeEquip, 1, p.Char.Equip[1]))
-		w.refreshAppearance(p)
-	}
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-	return expRewardOutcome{Levels: levels, Exp: applied, Gold: goldApplied, OK: true}
-}
-
 func questRewardAllowed(ch *model.Char, rule model.VolatileRule) bool {
 	if ch == nil || ch.Score == nil {
 		return false
@@ -116,16 +51,6 @@ func questRewardAllowed(ch *model.Char, rule model.VolatileRule) bool {
 	}
 	level := ch.Score.Level
 	return level >= rule.MinLevel && level < rule.MaxLevelExclusive
-}
-
-// Resolve the same authoritative source for inline and queued quest rewards.
-func (w *World) useQuestReward(s *net.Session, p *Player, item *model.Item, slot byte,
-	rule model.VolatileRule, code int) {
-	if p == nil || p.Session != s || p.Char == nil || int(slot) >= model.PlayerCarrySlots ||
-		item != &p.Char.Inv[slot] || w.criticalTradeReserved(p) {
-		return
-	}
-	w.admitItemExperience(p, slot, rule, code)
 }
 
 // Displayed level 350 is the last eligible level. The next milestone

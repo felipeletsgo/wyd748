@@ -1,6 +1,5 @@
 #pragma once
 
-#include "AdapterQuirks.h"
 #include <d3d11.h>
 #include <dxgi1_4.h>
 #include <wrl/client.h>
@@ -18,7 +17,7 @@ public:
 
     HRESULT Open(HWND window, D3D_DRIVER_TYPE driver);
     void Close();
-    const adapter_quirks::Detected& AdapterQuirks() const { return quirks_; }
+    UINT VendorId() const { return vendorId_; }
 
     // S_FALSE skips the frame while the window is hidden or minimized.
     HRESULT BeginFrame(const float (&clearColor)[4]);
@@ -37,7 +36,7 @@ private:
     HRESULT CreateTargets();
     void ReleaseTargets();
 
-    adapter_quirks::Detected quirks_{};
+    UINT vendorId_ = 0;
     HWND window_ = nullptr;
     UINT width_ = 0;
     UINT height_ = 0;

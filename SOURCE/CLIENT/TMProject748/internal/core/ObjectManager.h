@@ -43,7 +43,6 @@ public:
 	virtual void OnCharEvent(char nCharCode, int lParam);
 	virtual void OnChangeIME();
 	virtual void OnIMEEvent(char* ipComposeString);
-	virtual void OnDataEvent(unsigned int wParam, int lParam);
 	virtual void FrameMove(unsigned int dwServerTime);
 	virtual void CountActiveEffects(TreeNode* pNode);
 	virtual TreeNode* GetNodeByID(unsigned int dwID);
@@ -62,6 +61,14 @@ private:
 
 	public:
 	void DeleteObject(TreeNode* pNode);
+	// Queues an object for deletion and clears the pointer of its owner.
+	template <typename Object>
+	void Release(Object*& object)
+	{
+		if (object)
+			DeleteObject(object);
+		object = nullptr;
+	}
 	void DeleteObject(unsigned int dwID);
 
 	virtual void DisconnectEffectFromMob(TMHuman* pMob);
@@ -108,9 +115,7 @@ public:
 	TMCamera* m_pCamera;
 	TMScene* m_pPreviousScene;
 	int m_bCleanUp;
-	int m_bBilling;
 	stMemo m_stMemo[100];
-	int m_bTvControl;
 	// Scenes replaced before m_pPreviousScene was deleted (C-13).
 	RetiredScenes<TMScene> m_retiredScenes;
 

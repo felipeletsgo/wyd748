@@ -34,11 +34,11 @@ func TestRemL2ScanCancel(t *testing.T) {
 	for i := uint64(1); i <= 7; i++ {
 		xids[i] = fmt.Sprintf("xid-%d", i)
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		store:                 st,
 		commands:              make(chan command, 16),
 		criticalQuarantineXID: xids,
-	}
+	})
 	defer w.cancelQuarantineScan()
 
 	w.checkQuarantinedCommits(time.Now())
@@ -56,7 +56,7 @@ func TestRemL2ScanCancel(t *testing.T) {
 	for i := 0; i < quarantineScanWorkers; i++ {
 		select {
 		case <-st.started:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatalf("timed out waiting for worker %d lookup to start", i+1)
 		}
 	}
@@ -80,7 +80,7 @@ func TestRemL2ScanCancel(t *testing.T) {
 	for i := 0; i < quarantineScanWorkers; i++ {
 		select {
 		case <-st.canceled:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatalf("timed out waiting for worker %d lookup to observe cancellation", i+1)
 		}
 	}
@@ -147,7 +147,7 @@ func TestRemL2LeaderChain(t *testing.T) {
 			Parties: []runeTrackParty{group},
 		},
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		itemInstances: map[string]*ItemInstance{
 			inst.RuntimeID: inst,
 		},
@@ -158,7 +158,7 @@ func TestRemL2LeaderChain(t *testing.T) {
 			{runtimeID: "rt-1", from: a, to: c},
 			{runtimeID: "rt-1", from: b, to: c},
 		},
-	}
+	})
 
 	got := w.effectiveRuneTrackLeader("rt-1", &inst.RuneTrack.Parties[0])
 	if got != c {

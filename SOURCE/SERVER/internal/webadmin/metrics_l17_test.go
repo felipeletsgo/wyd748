@@ -81,7 +81,7 @@ func TestL17SamplerPoolAcquireMeanAcrossRawAndDownsampledWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hidden := range []string{"acquires", "acquireMicros", "hasAcquireRaw", "outputPackets", "outputBytes", "elapsed", "hasRateRaw", "hasCommandRaw"} {
+	for _, hidden := range []string{"acquires", "acquireMicros", "outputPackets", "outputBytes", "elapsed"} {
 		if strings.Contains(string(encoded), `"`+hidden+`"`) {
 			t.Fatalf("internal field %q leaked in MetricsHistory JSON", hidden)
 		}

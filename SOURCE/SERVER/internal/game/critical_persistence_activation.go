@@ -18,17 +18,7 @@ func WithCriticalPersistence(workers, capacity int) WorldOption {
 }
 
 var errCriticalPersistenceStoreUnsupported = errors.New(
-	"critical persistence requires certified account, character-state, instance and game-state adapters")
-
-// criticalStoreCertified reports whether a store can serve every write form
-// the migrated producers submit, without any legacy fallback.
-func criticalStoreCertified(w *World) bool {
-	_, accounts := w.store.(criticalAccountStore)
-	_, states := w.store.(playerStateBatchStore)
-	_, instances := w.store.(criticalInstanceStore)
-	_, game := w.store.(criticalGameStateStore)
-	return accounts && states && instances && game
-}
+	"critical persistence requires a store with every certified write form")
 
 func (w *World) startCriticalPersistence() error {
 	if w.cluster != nil && w.cluster.owner != nil {
@@ -39,10 +29,11 @@ func (w *World) startCriticalPersistence() error {
 	if w.criticalPersistenceWorkers <= 0 {
 		return nil
 	}
-	if !criticalStoreCertified(w) {
+	backend, ok := w.store.(criticalStore)
+	if !ok {
 		return errCriticalPersistenceStoreUnsupported
 	}
-	queue, err := newCriticalPersistence(w.store, w.criticalPersistenceWorkers, w.criticalPersistenceCapacity)
+	queue, err := newCriticalPersistence(backend, w.criticalPersistenceWorkers, w.criticalPersistenceCapacity)
 	if err != nil {
 		return fmt.Errorf("critical persistence: %w", err)
 	}
@@ -56,7 +47,7 @@ func (w *World) startCriticalPersistence() error {
 		w.cluster.owner = w.criticalWrites
 		w.cluster.enter(w)
 	}
-	log.Printf("critical persistence: %d worker(s), capacity %d, account containment=%t",
-		w.criticalPersistenceWorkers, w.criticalPersistenceCapacity, w.criticalAccountContainment)
+	log.Printf("critical persistence: %d worker(s), capacity %d",
+		w.criticalPersistenceWorkers, w.criticalPersistenceCapacity)
 	return nil
 }

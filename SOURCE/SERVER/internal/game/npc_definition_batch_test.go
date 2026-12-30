@@ -111,7 +111,7 @@ func TestNPCBothChannelsCommitAndAcknowledgeSeparately(t *testing.T) {
 			stop := make(chan struct{})
 			stopped := make(chan struct{}, 2)
 			for _, w := range []*World{first, second} {
-				go func() { defer func() { stopped <- struct{}{} }(); runStaffQueue(w, stop) }()
+				go func() { defer func() { stopped <- struct{}{} }(); runStaffQueue(w, stop); settleWrites(w) }()
 			}
 			calls := 0
 			result, err := first.SaveNPCDefinition(ctx, "editor", cmd, func() bool { calls++; return mode != "revoked" || calls == 1 })

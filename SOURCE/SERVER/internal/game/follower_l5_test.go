@@ -363,6 +363,7 @@ func TestPassiveHatchlingAcrossInstalledGuildBorders(t *testing.T) {
 			for range route {
 				clock.Advance(movementStepInterval(owner))
 				w.advancePlayerMovement(owner, clock.Now())
+				settleWrites(w)
 			}
 			if owner.X != tx || owner.Y != ty {
 				t.Fatal("the owner could not complete the public route")

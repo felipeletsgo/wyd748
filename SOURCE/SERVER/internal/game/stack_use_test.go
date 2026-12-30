@@ -19,7 +19,7 @@ func TestEachUseSpendsOneUnitOfAStack(t *testing.T) {
 	if volatiles.Repliction, err = data.LoadRepliction("../../data/content/repliction.json", catalog.Items); err != nil {
 		t.Fatal(err)
 	}
-	probe := &World{items: catalog.Items}
+	probe := inlineWorld(&World{items: catalog.Items})
 	var ids []uint16
 	for id := range catalog.Items {
 		// Entry tickets have their own test below.
@@ -32,52 +32,47 @@ func TestEachUseSpendsOneUnitOfAStack(t *testing.T) {
 	used, unused := map[string]int{}, map[uint16]bool{}
 	for _, id := range ids {
 		rule, _, _ := volatiles.Rule(id)
-		for _, coordinated := range []bool{false, true} {
-			w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
-			release()
-			if !coordinated {
-				w.criticalWrites = nil
-			}
-			w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
-			w.gameplay = model.DefaultGameplayConfig()
-			p.Char.Score.Level = 200
-			if rule.Action == "quest_reward" {
-				p.Char.Evolution, p.Char.Score.Level = "mortal", rule.MinLevel
-			}
-			p.Char.Exp = progressionTable(p.Char)[p.Char.Score.Level]
-			packet := prepareStackUse(w, p, id, rule)
-			p.Char.Inv[0] = model.Item{Index: id, UID: "stack-source", Eff: [6]byte{effectAmount, stackUseAmount}}
-			w.recalcPlayer(p.Char)
-			setPlayerCurHP(p.Char, 1)
-			setPlayerCurMP(p.Char, 1)
-			if rule.CustomPattern {
-				w.onUsePremiumFirework(p.Session, premiumFireworkPacket(0, p.X, p.Y, [16]byte{1}))
-			} else {
-				w.onUseItem(p.Session, packet)
-			}
-			if coordinated {
-				deadline := time.Now().Add(2 * time.Second)
-				for len(q.pending) != 0 && time.Now().Before(deadline) {
-					w.processCriticalCompletions(1)
-					time.Sleep(100 * time.Microsecond)
-				}
-				if len(q.pending) != 0 {
-					t.Fatalf("item %d has no save result", id)
-				}
-				for len(base.entered) > 0 {
-					<-base.entered
-				}
-			}
-			left := itemStackAmount(p.Char.Inv[0])
-			switch {
-			case p.Char.Inv[0].Index == id && left == stackUseAmount-1:
-				used[rule.Action]++
-			case p.Char.Inv[0].Index == id && left == stackUseAmount:
-				unused[id] = true
-			default:
-				t.Errorf("one use of %d %s (%s, coordinated %t) leaves item %d x%d", id, catalog.Items[id].Name,
-					rule.Action, coordinated, p.Char.Inv[0].Index, left)
-			}
+		w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
+		release()
+
+		w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
+		w.gameplay = model.DefaultGameplayConfig()
+		p.Char.Score.Level = 200
+		if rule.Action == "quest_reward" {
+			p.Char.Evolution, p.Char.Score.Level = "mortal", rule.MinLevel
+		}
+		p.Char.Exp = progressionTable(p.Char)[p.Char.Score.Level]
+		packet := prepareStackUse(w, p, id, rule)
+		p.Char.Inv[0] = model.Item{Index: id, UID: "stack-source", Eff: [6]byte{effectAmount, stackUseAmount}}
+		w.recalcPlayer(p.Char)
+		setPlayerCurHP(p.Char, 1)
+		setPlayerCurMP(p.Char, 1)
+		if rule.CustomPattern {
+			w.onUsePremiumFirework(p.Session, premiumFireworkPacket(0, p.X, p.Y, [16]byte{1}))
+		} else {
+			w.onUseItem(p.Session, packet)
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for len(q.pending) != 0 && time.Now().Before(deadline) {
+			w.processCriticalCompletions(1)
+			time.Sleep(100 * time.Microsecond)
+		}
+		if len(q.pending) != 0 {
+			t.Fatalf("item %d has no save result", id)
+		}
+		for len(base.entered) > 0 {
+			<-base.entered
+		}
+
+		left := itemStackAmount(p.Char.Inv[0])
+		switch {
+		case p.Char.Inv[0].Index == id && left == stackUseAmount-1:
+			used[rule.Action]++
+		case p.Char.Inv[0].Index == id && left == stackUseAmount:
+			unused[id] = true
+		default:
+			t.Errorf("one use of %d %s (%s) leaves item %d x%d", id, catalog.Items[id].Name,
+				rule.Action, p.Char.Inv[0].Index, left)
 		}
 	}
 	t.Logf("%d items, uses %v", len(ids), used)
@@ -160,6 +155,7 @@ func TestEntryTicketSpendsOneUnitOfAStack(t *testing.T) {
 		w.volatiles.Items[100] = scheduledNightmareTestRule(tier, 0)
 		leader.Char.Inv[0] = stack
 		w.onUseItem(leader.Session, useItemPacket(0, 0))
+		settleWrites(w)
 		if got := leader.Char.Inv[0]; got.Index != 100 || itemStackAmount(got) != stackUseAmount-1 {
 			t.Errorf("%s ticket leaves item %d x%d", tier, got.Index, itemStackAmount(got))
 		}

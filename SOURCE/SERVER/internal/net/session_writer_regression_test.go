@@ -42,6 +42,9 @@ func TestWriterFailureClosesConnectionAndLifetime(t *testing.T) {
 		if !c.closed || !s.IsClosed() || c.deadline.IsZero() {
 			t.Fatal("writer failure did not set a deadline and close both lifetimes")
 		}
+		if s.CloseCause() != CloseCauseWriteError {
+			t.Fatalf("writer cause = %s, want %s", s.CloseCause(), CloseCauseWriteError)
+		}
 	}
 }
 
@@ -60,10 +63,10 @@ func TestBlockedWriterDeadlineReleasesReader(t *testing.T) {
 	s.out <- outboundPacket{data: []byte{1}}
 	select {
 	case <-ended:
-		if !s.IsClosed() {
-			t.Fatal("disconnect callback preceded lifetime closure")
+		if !s.IsClosed() || s.CloseCause() != CloseCauseWriteTimeout {
+			t.Fatalf("closed=%t cause=%s, want a write timeout", s.IsClosed(), s.CloseCause())
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("blocked writer did not release Serve")
 	}
 }

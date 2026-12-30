@@ -16,11 +16,7 @@ func (w *World) dismissBMSummons(p *Player) {
 		}
 	}
 	for _, m := range owned {
-		for _, viewer := range w.players {
-			w.hideMob(viewer, m, 0)
-		}
-		m.Dead = true
-		w.removeMobInstance(m)
+		w.despawnMob(m)
 	}
 	p.Session.Send(w.projectMessage(452))
 }

@@ -15,6 +15,7 @@ func requestStone(t *testing.T, w *World, p *Player) ([]byte, []byte) {
 	b := wire.Build(wire.OpCelestialDecision, p.ID, 36)
 	b[12], b[16] = 1, 42
 	w.onCelestialDecision(p.Session, b)
+	settleWrites(w)
 	frames := readPvPTestPackets(t, p)
 	if len(frames) != 1 || len(frames[0]) != 48 || wire.ParseHeader(frames[0]).Type != wire.OpCelestialQuote {
 		t.Fatalf("quote frames %x", frames)

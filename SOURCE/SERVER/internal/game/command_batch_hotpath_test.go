@@ -27,7 +27,7 @@ func TestPreparedCommandBatchPreservesRoundRobinFIFO(t *testing.T) {
 		commandBatchTestCommand(b, 5),
 		commandBatchTestCommand(a, 6),
 	}
-	w := &World{}
+	w := inlineWorld(&World{})
 	order := w.prepareCommandBatchQueues(batch)
 	if len(order) != 3 || order[0] != a || order[1] != b || order[2] != c {
 		t.Fatalf("ordem de sessoes inesperada: %#v", order)
@@ -73,7 +73,7 @@ func TestPreparedCommandBatchRequeueMatchesLegacyOrdering(t *testing.T) {
 		commandBatchTestCommand(b, 5),
 		commandBatchTestCommand(a, 6),
 	}
-	w := &World{pendingCommands: []command{commandBatchTestCommand(oldPending, 99)}}
+	w := inlineWorld(&World{pendingCommands: []command{commandBatchTestCommand(oldPending, 99)}})
 	order := w.prepareCommandBatchQueues(batch)
 
 	// Simula uma rodada completa antes de o budget/tick interromper o lote.
@@ -99,7 +99,7 @@ func TestPreparedCommandBatchRequeueMatchesLegacyOrdering(t *testing.T) {
 func TestReleaseCommandBatchScratchDropsReferences(t *testing.T) {
 	session := &netpkg.Session{ID: 1}
 	batch := []command{{s: session, pkt: []byte{1, 2, 3}}}
-	w := &World{}
+	w := inlineWorld(&World{})
 	order := w.prepareCommandBatchQueues(batch)
 	w.releaseCommandBatchScratch(batch, order)
 
@@ -118,7 +118,7 @@ func TestPrepareCommandBatchQueuesReusesSchedulerScratch(t *testing.T) {
 		sessions[i] = &netpkg.Session{ID: int64(i + 1)}
 	}
 	batch := make([]command, worldCommandBatchLimit)
-	w := &World{}
+	w := inlineWorld(&World{})
 
 	fill := func() {
 		for i := range batch {
@@ -145,7 +145,7 @@ func BenchmarkPrepareCommandBatchQueues(b *testing.B) {
 		sessions[i] = &netpkg.Session{ID: int64(i + 1)}
 	}
 	batch := make([]command, worldCommandBatchLimit)
-	w := &World{}
+	w := inlineWorld(&World{})
 	fill := func() {
 		for i := range batch {
 			batch[i] = command{s: sessions[i%len(sessions)]}
@@ -153,13 +153,17 @@ func BenchmarkPrepareCommandBatchQueues(b *testing.B) {
 	}
 	fill()
 	order := w.prepareCommandBatchQueues(batch)
+	settleWrites(w)
 	w.releaseCommandBatchScratch(batch, order)
+	settleWrites(w)
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		fill()
 		order := w.prepareCommandBatchQueues(batch)
+		settleWrites(w)
 		w.releaseCommandBatchScratch(batch, order)
+		settleWrites(w)
 	}
 }

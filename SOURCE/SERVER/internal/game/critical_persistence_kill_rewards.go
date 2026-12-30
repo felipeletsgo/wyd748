@@ -81,7 +81,7 @@ func (w *World) kefraDefeatProposal(plans []*killRewardPlan) (*killRewardPlan, *
 		}
 		proposed.Wars.Kefra = state
 		proposed = proposed.Clone()
-		guildPlan := newCriticalGuildPlan(registry, retained, proposed, w.criticalGuildRowsSupported())
+		guildPlan := newCriticalGuildPlan(registry, retained, proposed)
 		if guildID != 0 {
 			guildPlan.readGuild(guildID)
 		} else if killerName != "" {
@@ -134,7 +134,7 @@ func (w *World) resurrectPendingKillMobs(plans []*killRewardPlan) {
 			if m.HP > m.Def.Score.MaxHP {
 				m.HP = m.Def.Score.MaxHP
 			}
-			w.sendToMobViewProtocol(m, func(*Player) []byte {
+			w.sendToMobView(m, func() []byte {
 				return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, m.Def.Score.MaxMP, m.Def.Score.MaxMP)
 			})
 			w.publishRegisteredMobSpawn(m)
@@ -308,18 +308,16 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 	}
 	if len(outcomeRooms) > 0 {
 		if guildPlan == nil && w.criticalWrites != nil {
-			if _, rows := w.criticalWrites.queue.store.(criticalInstanceRowsStore); rows {
-				outcomeFilter = make(map[string]uint64, len(outcomeRooms))
-				for runtimeID := range outcomeRooms {
-					outcomeFilter[runtimeID] = 1
+			outcomeFilter = make(map[string]uint64, len(outcomeRooms))
+			for runtimeID := range outcomeRooms {
+				outcomeFilter[runtimeID] = 1
+			}
+			instanceKeys = slices.Clone(outcomeKeys)
+			for _, key := range retainedRooms {
+				if !slices.Contains(instanceKeys, key) {
+					instanceKeys = append(instanceKeys, key)
 				}
-				instanceKeys = slices.Clone(outcomeKeys)
-				for _, key := range retainedRooms {
-					if !slices.Contains(instanceKeys, key) {
-						instanceKeys = append(instanceKeys, key)
-					}
-					outcomeFilter[key.RuntimeID] = 1
-				}
+				outcomeFilter[key.RuntimeID] = 1
 			}
 		}
 		instanceBefore = w.instanceRowsSnapshotForActions(at, outcomeFilter, outcomeTimes)

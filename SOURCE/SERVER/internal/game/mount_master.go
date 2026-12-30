@@ -34,6 +34,9 @@ func (w *World) speakMountMaster(m *Mob, message string) {
 	}
 }
 
+// mountMasterMaxLoss is the most life points that one revival can remove.
+const mountMasterMaxLoss = 2
+
 // handleMountMasterNPC ports the MOUNT_MASTER branch of _MSG_Quest.cpp. The
 // client only requests the operation; mount, HP, price, gold and outcome are
 // always resolved from authoritative World state.
@@ -56,6 +59,10 @@ func (w *World) handleMountMasterNPC(s *net.Session, p *Player, m *Mob, clickOk 
 		s.Send(wire.MessagePanel(w.msg("_WG_Mount_Not_Registered_By_Server")))
 		return true
 	}
+	if mount.MountLongev() == 0 {
+		w.speakMountMaster(m, "This mount has no life points left. I cannot revive it.")
+		return true
+	}
 	price := def.Price
 	if clickOk != 1 {
 		name := def.Name
@@ -63,6 +70,9 @@ func (w *World) handleMountMasterNPC(s *net.Session, p *Player, m *Mob, clickOk 
 			name = fmt.Sprintf("mount %d", mount.Index)
 		}
 		w.speakMountMaster(m, fmt.Sprintf("Reviving %s costs %d Gold.", name, price))
+		if mount.MountLongev() <= mountMasterMaxLoss {
+			w.speakMountMaster(m, "Warning: this mount can be lost forever in the treatment.")
+		}
 		return true
 	}
 	if p.Char.Gold < price {
@@ -72,7 +82,7 @@ func (w *World) handleMountMasterNPC(s *net.Session, p *Player, m *Mob, clickOk 
 
 	images := criticalPreimages(p)
 	p.Char.Gold = goldAfterCost(p.Char.Gold, price)
-	longevity := mount.MountLongev() - w.intn(3)
+	longevity := mount.MountLongev() - w.intn(mountMasterMaxLoss+1)
 	if longevity > 0 {
 		mount.SetMountLongev(longevity)
 		mount.SetMountHP(mountMasterReviveHP)

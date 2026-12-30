@@ -2,8 +2,6 @@ package webadmin
 
 import (
 	"context"
-	"errors"
-	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,47 +11,8 @@ import (
 )
 
 func (h *Handler) npcDefinitionStaff(w http.ResponseWriter, r *http.Request) (session, func() bool, bool) {
-	s, ok := h.authorized(w, r)
-	if !ok {
-		return session{}, nil, false
-	}
-	entries, err := h.cfg.Staff()
-	if err != nil {
-		writeError(w, 503, "staff_unavailable")
-		return session{}, nil, false
-	}
-	staff := entries[s.Actor]
-	if staff.fingerprint() != s.StaffFingerprint || !staff.permits(control.NPCDefinitionCapability) {
-		h.audit(r, "npc.definition", s.Actor, "forbidden")
-		writeError(w, 403, "capability_required")
-		return session{}, nil, false
-	}
-	if h.cfg.NPCDefinitions == nil {
-		writeError(w, 503, "npc_unavailable")
-		return session{}, nil, false
-	}
-	if !h.allow("npc-definition:"+s.Actor, 30) {
-		writeError(w, 429, "rate_limited")
-		return session{}, nil, false
-	}
-	if isReadMethod(r.Method) {
-		return s, nil, true
-	}
-	key, csrfSession, ok := h.csrf(w, r)
-	if !ok {
-		return session{}, nil, false
-	}
-	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint {
-		writeError(w, 403, "staff_revoked")
-		return session{}, nil, false
-	}
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		writeError(w, 415, "invalid_content_type")
-		return session{}, nil, false
-	}
-	authorize := h.recheck(key, s, h.peer(r), control.NPCDefinitionCapability)
-	return s, authorize, true
+	return h.commandGate(w, r, commandRoute{event: "npc.definition", capability: control.NPCDefinitionCapability,
+		quota: "npc-definition", available: h.cfg.NPCDefinitions != nil, unavailable: "npc_unavailable"})
 }
 
 func staffNPCChannel(r *http.Request) (uint8, bool) {
@@ -80,11 +39,7 @@ func (h *Handler) npcDefinitions(w http.ResponseWriter, r *http.Request) {
 		}
 		view, err := h.cfg.NPCDefinitions.NPCDefinitions(ctx, channel)
 		if err != nil {
-			if errors.Is(err, control.ErrBusy) {
-				writeError(w, 429, "control_busy")
-			} else {
-				writeError(w, 503, "server_unavailable")
-			}
+			staffTransportError(w, err)
 			return
 		}
 		writeJSON(w, 200, view)
@@ -103,11 +58,7 @@ func (h *Handler) npcDefinitions(w http.ResponseWriter, r *http.Request) {
 	result, err := h.cfg.NPCDefinitions.SaveNPCDefinition(ctx, s.Actor, cmd, authorize)
 	if err != nil {
 		h.audit(r, "npc.definition", s.Actor, "outcome_unknown", "npc", cmd.Name, "channel", cmd.Channel)
-		if errors.Is(err, control.ErrBusy) {
-			writeError(w, 429, "control_busy")
-		} else {
-			writeError(w, 503, "server_unavailable")
-		}
+		staffTransportError(w, err)
 		return
 	}
 	h.audit(r, "npc.definition", s.Actor, result.Code, "npc", cmd.Name, "channel", cmd.Channel, "version", result.NPC.Version)

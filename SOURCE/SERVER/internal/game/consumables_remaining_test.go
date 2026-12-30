@@ -17,6 +17,7 @@ func TestLootBoxMaterializesRewardAndRollsBack(t *testing.T) {
 	w.items[200] = model.ItemDef{Index: 200, Name: "Reward"}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 200 || p.Char.Inv[0].UID == "" || st.saves != 1 {
 		t.Fatalf("caixa: item=%+v saves=%d", p.Char.Inv[0], st.saves)
 	}
@@ -24,6 +25,7 @@ func TestLootBoxMaterializesRewardAndRollsBack(t *testing.T) {
 	p.Char.Inv[0] = model.Item{Index: 100}
 	st.err = errors.New("disk")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 {
 		t.Fatal("falha de persistencia consumiu a caixa")
 	}
@@ -34,6 +36,7 @@ func TestLootBoxKeepsSourceWhenNoRewardIsConfigured(t *testing.T) {
 	before := p.Char.Inv[0]
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Inv[0] != before || st.saves != 0 {
 		t.Fatalf("empty reward list consumed or persisted the source: item=%+v saves=%d", p.Char.Inv[0], st.saves)
@@ -52,6 +55,7 @@ func TestLootBoxRestoresSourceWhenInventoryIsFull(t *testing.T) {
 	before := p.Char.Inv[0]
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Inv[0] != before || st.saves != 0 {
 		t.Fatalf("full inventory did not restore the source stack: item=%+v saves=%d", p.Char.Inv[0], st.saves)
@@ -67,6 +71,7 @@ func TestLootBoxPlacesRewardInEarlierFreeSlot(t *testing.T) {
 	p.Char.Inv[0] = model.Item{}
 
 	w.onUseItem(p.Session, useItemPacket(1, 1))
+	settleWrites(w)
 
 	if p.Char.Inv[0].Index != 200 || p.Char.Inv[0].UID == "" || p.Char.Inv[1].Index != 0 || st.saves != 1 {
 		t.Fatalf("reward was not committed to the earlier free slot: inv0=%+v inv1=%+v saves=%d",
@@ -82,6 +87,7 @@ func TestLootBoxInitializesFreshMountReward(t *testing.T) {
 	w.rng = fixedRNG{value: 4}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	reward := p.Char.Inv[0]
 	if reward.Index != model.MountAdultBase || reward.UID == "" || reward.MountHP() != model.MountMaxHP ||
@@ -98,14 +104,13 @@ func TestLootAndMountItemsRespectCriticalAccountFence(t *testing.T) {
 		w.items[200] = model.ItemDef{Index: 200, Name: "Reward"}
 		fenceConsumableAccount(w, p)
 		before := p.Char.Inv[0]
-		packets := p.Session.QueuedPacketsForTest()
-
 		w.onUseItem(p.Session, useItemPacket(0, 0))
-		w.useLootBox(p.Session, p, &p.Char.Inv[0], 0, model.VolatileRule{
+		settleWrites(w)
+		w.admitItemReward(p, 0, model.VolatileRule{
 			Action: "loot_box", Consume: true, RewardItems: []uint16{200},
 		})
-
-		if p.Char.Inv[0] != before || st.saves != 0 || p.Session.QueuedPacketsForTest() != packets {
+		refusalPackets(t, p)
+		if p.Char.Inv[0] != before || st.saves != 0 {
 			t.Fatalf("fenced loot-box use changed state or published packets: item=%+v saves=%d",
 				p.Char.Inv[0], st.saves)
 		}
@@ -119,15 +124,14 @@ func TestLootAndMountItemsRespectCriticalAccountFence(t *testing.T) {
 		w.items[mount.Index] = model.ItemDef{Index: mount.Index, Price: 100}
 		fenceConsumableAccount(w, p)
 		before := p.Char.Inv[0]
-		packets := p.Session.QueuedPacketsForTest()
-
 		w.onUseItem(p.Session, useItemPacket(0, 0))
-		w.useMountRevive(p.Session, p, &p.Char.Inv[0], 0, model.VolatileRule{
+		settleWrites(w)
+		w.admitItemReward(p, 0, model.VolatileRule{
 			Action: "mount_revive", Consume: true,
 		})
-
+		refusalPackets(t, p)
 		if p.Char.Inv[0] != before || p.Char.Equip[mountSlot] != mount || p.Char.Gold != 1_000 ||
-			st.saves != 0 || p.Session.QueuedPacketsForTest() != packets {
+			st.saves != 0 {
 			t.Fatalf("fenced mount revival changed state or published packets: mount=%+v item=%+v gold=%d saves=%d",
 				p.Char.Equip[mountSlot], p.Char.Inv[0], p.Char.Gold, st.saves)
 		}
@@ -139,7 +143,7 @@ func TestLootBoxUsesCriticalPersistenceAdmission(t *testing.T) {
 	rule, _ := configureCriticalConsumableSettlement(w, p, "loot_box")
 	before := accountStateSnapshot(p.Account)
 
-	w.useLootBox(p.Session, p, &p.Char.Inv[0], 0, rule)
+	w.admitItemReward(p, 0, rule)
 	proposal := awaitCriticalWrite(t, base.entered)
 	prepared := proposal.accounts[0].Chars[p.CharSlot]
 	if prepared.Inv[0].Index != 901 || prepared.Inv[0].UID == "" ||
@@ -161,7 +165,7 @@ func TestMountReviveUsesCriticalPersistenceAdmission(t *testing.T) {
 	rule, _ := configureCriticalConsumableSettlement(w, p, "mount_revive")
 	before := accountStateSnapshot(p.Account)
 
-	w.useMountRevive(p.Session, p, &p.Char.Inv[0], 0, rule)
+	w.admitItemReward(p, 0, rule)
 	proposal := awaitCriticalWrite(t, base.entered)
 	prepared := proposal.accounts[0].Chars[p.CharSlot]
 	if prepared.Inv[0].Index != 0 || prepared.Equip[mountSlot].MountHP() <= 0 || prepared.Gold != p.Char.Gold-100 ||
@@ -191,6 +195,7 @@ func TestMountReviveCapsRestoredHPAtTypeMaximum(t *testing.T) {
 	w.rng = fixedRNG{value: 0}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	got := p.Char.Equip[mountSlot]
 	if got.MountHP() != 10_000 || got.MountFood() < 5 || p.Char.Gold != 900 || st.saves != 1 {
@@ -225,6 +230,7 @@ func TestMountReviveRejectsInvalidTargetAndInsufficientGold(t *testing.T) {
 			beforeItem := p.Char.Inv[0]
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Equip[mountSlot] != beforeMount || p.Char.Inv[0] != beforeItem ||
 				p.Char.Gold != tt.gold || st.saves != 0 {
@@ -244,6 +250,7 @@ func TestMountReviveRemovesMountWhenLastLifePointIsSpent(t *testing.T) {
 	w.rng = fixedRNG{value: 2}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Equip[mountSlot] != (model.Item{}) || p.Char.Inv[0].Index != 0 || p.Char.Gold != 900 || st.saves != 1 {
 		t.Fatalf("last-life revival outcome: mount=%+v item=%+v gold=%d saves=%d",
@@ -261,6 +268,7 @@ func TestMountReviveRestoresStateWhenSaveFails(t *testing.T) {
 	st.err = errors.New("database unavailable")
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Equip[mountSlot] != mount || p.Char.Inv[0].Index != 100 || p.Char.Gold != 1_000 || st.saves != 1 {
 		t.Fatalf("failed save did not restore mount, item and gold: mount=%+v item=%+v gold=%d saves=%d",
@@ -292,6 +300,7 @@ func TestTimedAccessDoesNotConsumeDuplicateAndRollsBack(t *testing.T) {
 	w.clock = clock
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	want := uint32(clock.Now().Add(time.Hour).Unix())
 	if p.Char.Inv[0].Index != 0 ||
 		p.SpecialCoins[accessCounterPrefix+"hidden_ruins"] != want {
@@ -300,6 +309,7 @@ func TestTimedAccessDoesNotConsumeDuplicateAndRollsBack(t *testing.T) {
 
 	p.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 || st.saves != 1 {
 		t.Fatal("acesso duplicado consumiu/persistiu o item")
 	}
@@ -307,6 +317,7 @@ func TestTimedAccessDoesNotConsumeDuplicateAndRollsBack(t *testing.T) {
 	p.SpecialCoins = nil
 	st.err = errors.New("disk")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 || p.SpecialCoins != nil {
 		t.Fatal("falha de persistencia deixou acesso/item alterado")
 	}
@@ -328,6 +339,7 @@ func TestTimedAccessRejectsExpiryOutsidePersistedRange(t *testing.T) {
 			before := p.Char.Inv[0]
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0] != before || p.SpecialCoins != nil || st.saves != 0 {
 				t.Fatalf("invalid expiry changed item or counters: item=%+v counters=%v saves=%d",
@@ -343,7 +355,7 @@ func TestTimedAccessDoesNotMutateWhenCriticalAccountIsFenced(t *testing.T) {
 	fenceConsumableAccount(w, p)
 	before := p.Char.Inv[0]
 
-	w.useTimedAccess(p.Session, p, &p.Char.Inv[0], 0, rule)
+	w.admitSidecarConsumable(p, 0, rule)
 
 	if p.Char.Inv[0] != before || p.SpecialCoins != nil || st.saves != 0 {
 		t.Fatalf("fenced timed access changed item or counters: item=%+v counters=%v saves=%d",
@@ -360,6 +372,7 @@ func TestCounterUnlockRewardsOnce(t *testing.T) {
 	w.items[200] = model.ItemDef{Index: 200, Name: "Pass"}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.SpecialCoins["event_pass"] != 1 || p.Char.Inv[0].Index != 200 ||
 		p.Char.Inv[0].UID == "" || st.saves != 1 {
 		t.Fatalf("unlock incorreto: counters=%v inv=%+v saves=%d",
@@ -368,6 +381,7 @@ func TestCounterUnlockRewardsOnce(t *testing.T) {
 
 	p.Char.Inv[1] = model.Item{Index: 100}
 	w.onUseItem(p.Session, useItemPacket(1, 1))
+	settleWrites(w)
 	if p.Char.Inv[1].Index != 100 || st.saves != 1 {
 		t.Fatal("unlock repetido consumiu/persistiu o segundo item")
 	}
@@ -378,7 +392,8 @@ func TestCounterUnlockFallbackPreservesStateOnCapacityAndStoreFailure(t *testing
 		w, p, st := useItemWorld(model.VolatileRule{})
 		before := p.Char.Inv[0]
 
-		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 1)
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 
 		if p.Char.Inv[0] != before || st.saves != 0 {
 			t.Fatalf("empty counter rule changed item or saved: item=%+v saves=%d", p.Char.Inv[0], st.saves)
@@ -386,7 +401,7 @@ func TestCounterUnlockFallbackPreservesStateOnCapacityAndStoreFailure(t *testing
 	})
 
 	t.Run("full inventory", func(t *testing.T) {
-		rule := model.VolatileRule{
+		rule := model.VolatileRule{Action: "grant_counter_once",
 			Consume: false, Counters: map[string]uint32{"event_pass": 1}, RewardItems: []uint16{200},
 		}
 		w, p, st := useItemWorld(rule)
@@ -395,7 +410,8 @@ func TestCounterUnlockFallbackPreservesStateOnCapacityAndStoreFailure(t *testing
 		}
 		before := p.Char.Inv
 
-		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, rule, 1)
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 
 		if !reflect.DeepEqual(p.Char.Inv, before) || counterBalance(p, "event_pass") != 0 || st.saves != 0 {
 			t.Fatalf("full inventory changed state: item=%d counter=%d saves=%d",
@@ -404,14 +420,15 @@ func TestCounterUnlockFallbackPreservesStateOnCapacityAndStoreFailure(t *testing
 	})
 
 	t.Run("persistence failure", func(t *testing.T) {
-		rule := model.VolatileRule{
+		rule := model.VolatileRule{Action: "grant_counter_once",
 			Consume: true, Counters: map[string]uint32{"event_pass": 1}, RewardItems: []uint16{200},
 		}
 		w, p, st := useItemWorld(rule)
 		st.err = errors.New("database unavailable")
 		beforeChar, beforeCounters := cloneCharacterState(p.Char), copyCounters(p)
 
-		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, rule, 1)
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 
 		if !reflect.DeepEqual(*p.Char, beforeChar) || !reflect.DeepEqual(p.SpecialCoins, beforeCounters) || st.saves != 1 {
 			t.Fatalf("failed save was not rolled back: item=%d counter=%d saves=%d",

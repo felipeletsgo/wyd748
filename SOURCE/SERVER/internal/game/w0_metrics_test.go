@@ -37,7 +37,7 @@ func lagBucket(t *testing.T, channel string, label string) int64 {
 // The cluster ticks every channel back to back on one goroutine. A shared
 // previous-tick value measured the gap between channels and hid real lag.
 func TestClusterTicksKeepPerChannelLagAndSummedGauges(t *testing.T) {
-	first, second := &World{channel: 241}, &World{channel: 242}
+	first, second := inlineWorld(&World{channel: 241}), inlineWorld(&World{channel: 242})
 	start := time.Now()
 	first.observeTick(start, time.Millisecond)
 	second.observeTick(start.Add(time.Millisecond), time.Millisecond)

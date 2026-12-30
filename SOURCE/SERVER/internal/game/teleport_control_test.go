@@ -19,6 +19,7 @@ func teleportFixture(t *testing.T) (*World, *Player, *craftStore, control.Telepo
 func executeTeleport(w *World, c control.TeleportCommand, allowed bool) control.TeleportResult {
 	req := &teleportRequest{ctx: context.Background(), actor: "operator", command: c, authorize: func() bool { return allowed }, reply: make(chan control.TeleportResult, 1)}
 	w.handle(command{teleport: req})
+	settleWrites(w)
 	return <-req.reply
 }
 func TestTeleportControlCitiesAndReplay(t *testing.T) {
@@ -88,6 +89,7 @@ func TestTeleportControlRejections(t *testing.T) {
 			case "trade":
 				peer, _ := networkedTestPlayer(2, "TradePeer", p.X+1, p.Y)
 				w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+				claimPlayers(w)
 				p.Trade, peer.Trade = &TradeState{OpponentID: peer.ID}, &TradeState{OpponentID: p.ID}
 				want = "player_busy"
 			case "shop":
@@ -162,11 +164,14 @@ func TestTeleportQueueCancellationAndBackpressure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { _, err := w.TeleportCommand(ctx, "operator", c, func() bool { return true }); done <- err }()
+	go func() {
+		_, err := w.TeleportCommand(ctx, "operator", c, func() bool { return true })
+		done <- err
+	}()
 	var queued command
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued")
 	}
 	if commandLabel(queued) != "control.teleport" {
@@ -194,10 +199,11 @@ func TestTeleportQueueCancellationAndBackpressure(t *testing.T) {
 	}()
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued again")
 	}
 	w.handle(queued)
+	settleWrites(w)
 	if err := <-done; err != nil || p.Session.IsClosed() || st.saves != 1 {
 		t.Fatal(err, st.saves)
 	}

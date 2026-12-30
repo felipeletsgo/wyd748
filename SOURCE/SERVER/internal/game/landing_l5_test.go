@@ -130,6 +130,7 @@ func verifyQuestTravelCapacity(t *testing.T, terrain model.TerrainMap, zones []m
 	w := worldWithNetworkedPlayers(append(travelers, observer)...)
 	w.terrain, w.questZones = terrain, zones
 	claimCriticalTestPlayers(t, w, travelers...)
+	settleWrites(w)
 	gate, release := criticalGate(t)
 	backend := &criticalTestStore{entered: make(chan criticalWrite, len(travelers)), release: gate}
 	queue := newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 2, len(travelers))
@@ -167,6 +168,7 @@ func verifyQuestTravelCapacity(t *testing.T, terrain model.TerrainMap, zones []m
 			t.Fatalf("quest fixture is ineligible: %s", reason)
 		}
 		w.executeQuest(p.Session, p, nil, quest)
+		settleWrites(w)
 		if w.criticalPlayerReserved(p) != (i < free) || !reflect.DeepEqual(*p.Char, before[p]) ||
 			len(p.SpecialCoins) != 0 || p.QuestZoneEntry != "" {
 			t.Fatalf("traveler %d was admitted incorrectly or changed state before acknowledgement", i+1)
@@ -201,6 +203,7 @@ func verifyQuestTravelCapacity(t *testing.T, terrain model.TerrainMap, zones []m
 	}
 	for _, completion := range completions {
 		w.applyCriticalCompletion(completion)
+		settleWrites(w)
 	}
 	seen := make(map[uint16]int)
 	for _, pkt := range readPvPTestPackets(t, observer) {

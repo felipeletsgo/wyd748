@@ -64,6 +64,9 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Selected_Player_No_Longer_Nearby")))
 		return
 	}
+	if target.ChallengeFrom == challenger.ID && w.now().Before(target.ChallengeUntil.Add(playerInviteCooldown-playerChallengeTTL)) {
+		return // The window of this challenge has just opened.
+	}
 	id := nextChallengeID.Add(1)
 	if !target.Session.TrySendOptional(0, challengeFrame(wire.SceneField, challenger.ID, mode, id)) {
 		return
@@ -73,7 +76,6 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	target.ChallengeSession = challenger.Session
 	target.ChallengeMode = mode
 	target.ChallengeUntil = w.now().Add(playerChallengeTTL)
-
 }
 
 func (w *World) acceptPlayerChallenge(s *net.Session, target *Player, challengerID uint16) {

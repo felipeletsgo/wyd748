@@ -51,6 +51,7 @@ func BenchmarkL18RepairKeys(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					w.refreshGuildRoster(batch)
+					settleWrites(w)
 				}
 			})
 		}
@@ -59,6 +60,7 @@ func BenchmarkL18RepairKeys(b *testing.B) {
 
 func previousGuildTeam(w *World, leader *Player) []*Player {
 	g, _ := w.guildOf(leader.Char)
+	settleWrites(w)
 	members := []*Player{leader}
 	for _, p := range w.playersByID {
 		if got, _ := w.guildOf(p.Char); got == g && p != leader && w.challengeAvailable(p) {
@@ -79,9 +81,12 @@ func BenchmarkL18Selection(b *testing.B) {
 					var got []*Player
 					if old {
 						got = previousGuildTeam(w, leader)
+						settleWrites(w)
 					} else {
 						g, _ := w.guildOf(leader.Char)
+						settleWrites(w)
 						got = w.challengeRoster(leader, 3, g)
+						settleWrites(w)
 					}
 					if len(got) != 50 {
 						b.Fatal(len(got))
@@ -138,6 +143,7 @@ func TestL18GuildSelectionIdentity(t *testing.T) {
 	next, _ := networkedTestPlayer(old.ID, old.Char.Name, 2100, 2100)
 	delete(w.players, old.Session)
 	w.players[next.Session], w.playersByID[next.ID] = next, next
+	claimPlayers(w)
 	check()
 	if w.playersByName[normalizeCharacterNameKey(next.Char.Name)] != next {
 		t.Fatal("stale index retained")
@@ -284,10 +290,12 @@ func TestL18CityCapAndSealEligibility(t *testing.T) {
 		g := w.guilds.FindByID(2)
 		g.Members = append(g.Members, model.GuildMember{Character: p.Char.Name, Account: p.Account.Name, Rank: model.GuildRankMember})
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.indexPlayerCharacter(p)
 		w.updatePlayerSpatial(p)
 	}
 	w.summonCityFighters()
+	settleWrites(w)
 	for id := uint16(3); id <= 32; id++ {
 		_, ok := w.cityFighters[w.playersByID[id]]
 		if ok != (id <= 27) {
@@ -388,16 +396,21 @@ func BenchmarkL18RefreshAndTick(b *testing.B) {
 			w.clock = newFakeClock(time.Date(2026, 12, 16, 2, 0, 0, 0, time.UTC))
 			w.rng = fixedRNG{}
 			w.nextQuestZoneGuard = w.now().Add(time.Hour)
+			settleWrites(w)
 			w.nextQuestZoneReset = w.nextQuestZoneGuard
 			w.nextAutoSave = w.now().Add(accountAutoSaveSliceInterval)
+			settleWrites(w)
 			durations := make([]time.Duration, 0, 256)
 			b.ReportAllocs()
 			for b.Loop() {
 				p := ps[100+len(durations)%92]
 				p.InWorld = !p.InWorld
+				claimPlayers(w)
 				start := time.Now()
 				w.refreshGuildRoster(batch)
+				settleWrites(w)
 				w.tick()
+				settleWrites(w)
 				durations = append(durations, time.Since(start))
 				if w.shuttingDown {
 					b.Fatal("unexpected shutdown")

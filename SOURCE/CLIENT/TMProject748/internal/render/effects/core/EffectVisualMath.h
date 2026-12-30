@@ -36,6 +36,14 @@ inline bool TryWeaponSparkColor(unsigned char packed, unsigned int& color)
     color = (red << 16) | (green << 8) | blue;
     return true;
 }
+inline void SplitArgb(unsigned int color, unsigned int& alpha, unsigned int& red, unsigned int& green, unsigned int& blue)
+{
+    alpha = color >> 24;
+    red = (color >> 16) & 0xFF;
+    green = (color >> 8) & 0xFF;
+    blue = color & 0xFF;
+}
+
 inline unsigned int FadeArgb(unsigned int alpha, unsigned int red, unsigned int green,
     unsigned int blue, float progress)
 {

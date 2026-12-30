@@ -27,18 +27,23 @@ func TestCriticalPlayerInputReservationEquivalentByUID(t *testing.T) {
 				switch slot {
 				case "detached-same-uid":
 					p.Char = &model.Char{UID: p.Char.UID}
+					claimPlayers(w)
 				case "active-not-in-list":
 					p.Char = &model.Char{UID: "detached"}
+					claimPlayers(w)
 				case "empty-uid":
 					p.Char.UID = ""
+					claimPlayers(w)
 				case "stale-slot":
 					p.CharSlot = -1
 				case "other-slot":
 					p.CharSlot = 0
 				case "no-active":
 					p.Char = nil
+					claimPlayers(w)
 				case "no-account":
 					p.Account = nil
+					claimPlayers(w)
 				}
 				q.pending[1] = &criticalPersistencePending{}
 				q.pending[2] = &criticalPersistencePending{background: true}
@@ -76,6 +81,7 @@ func BenchmarkCriticalPlayerInputReservedUID(b *testing.B) {
 			switch scenario {
 			case "missing-uid":
 				p.Char = &model.Char{UID: "detached"}
+				claimPlayers(w)
 			case "account-fenced":
 				q.accounts["account"] = 1
 			}
@@ -83,6 +89,7 @@ func BenchmarkCriticalPlayerInputReservedUID(b *testing.B) {
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
 				_ = w.criticalPlayerInputReserved(p)
+				settleWrites(w)
 			}
 		})
 	}

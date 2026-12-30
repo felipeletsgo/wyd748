@@ -21,6 +21,7 @@ func TestBossShieldsAndThresholdsApplyToIndirectDamage(t *testing.T) {
 					w, mob, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
 					owner := addZonePlayer(w, 1, 2099, 2100, 1000)
 					owner.Char.UID = "indirect-damage-owner"
+					claimPlayers(w)
 					w.indexPlayerCharacter(owner)
 					owner.show(mob.ID)
 					w.rng = fixedRNG{value: 0}
@@ -49,6 +50,7 @@ func TestIndirectBossDeathSettlesOnceForOwner(t *testing.T) {
 			w, mob, _, clock := newBossTestWorld(t, testBossProfile(t), 1000)
 			owner := addZonePlayer(w, 1, 2099, 2100, 1000)
 			owner.Char.UID = "indirect-kill-owner"
+			claimPlayers(w)
 			w.indexPlayerCharacter(owner)
 			w.rng, w.gameplay = fixedRNG{value: 0}, model.DefaultGameplayConfig()
 			mob.HP, mob.Def.Gold = 20, 11
@@ -76,6 +78,7 @@ func TestIndirectDamageCreditsCrystalOwner(t *testing.T) {
 			w.UnregisterBoss(mob.ID)
 			owner := addZonePlayer(w, 1, 2099, 2100, 1000)
 			owner.Char.UID = "indirect-crystal-owner"
+			claimPlayers(w)
 			w.indexPlayerCharacter(owner)
 			w.rng = fixedRNG{value: 0}
 			mob.crystalRole = crystalLarge
@@ -96,28 +99,30 @@ func TestIndirectDamageCreditsCrystalOwner(t *testing.T) {
 func bossIndirectHit(t *testing.T, w *World, owner *Player, mob *Mob, source string) (func(), uint32) {
 	t.Helper()
 	now := w.now()
+	settleWrites(w)
 	switch source {
 	case "summon":
 		summon := criticalSummonFixture(w, owner)
+		settleWrites(w)
 		owner.CombatTargetID = mob.ID
 		owner.show(summon.ID)
-		return func() { w.tickSummonCombat(now) }, mobPhysicalHitMobAt(summon, mob, w.intn, now)
+		return func() { w.tickSummonCombat(now); settleWrites(w) }, mobPhysicalHitMobAt(summon, mob, w.intn, now)
 	case "poison":
 		mob.Affects[1] = model.Affect{
 			Type: 20, Value: 100, OwnerID: owner.ID, OwnerCharacterUID: owner.Char.UID,
 			ExpiresAt: now.Add(time.Minute), NextTick: now,
 		}
 		w.activeMobs[mob.ID] = mob
-		return func() { w.tickMobAffects(now, 0, 1) }, 100
+		return func() { w.tickMobAffects(now, 0, 1); settleWrites(w) }, 100
 	case "lightning storm":
 		owner.Char.Class = 1
 		owner.Char.Score.MagicAttack = 300
 		applyScore(owner.Char)
 		w.skills = map[int]model.SkillDef{33: {Index: 33, InstanceType: 2, InstanceValue: 100}}
-		return func() { w.tickAreaDamageAffect(owner, &model.Affect{Type: 22}, 37) },
+		return func() { w.tickAreaDamageAffect(owner, &model.Affect{Type: 22}, 37); settleWrites(w) },
 			w.lightningStormTickDamage(owner, mob, now)
 	case "elemental stream":
-		return func() { w.tickAreaDamageAffect(owner, &model.Affect{Type: 23, Value: 100}, 54) }, 100
+		return func() { w.tickAreaDamageAffect(owner, &model.Affect{Type: 23, Value: 100}, 54); settleWrites(w) }, 100
 	default:
 		t.Fatalf("unknown damage source %q", source)
 		return nil, 0

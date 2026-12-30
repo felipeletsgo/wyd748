@@ -24,25 +24,6 @@ func CloneNPCs(source []model.NPCDef) []model.NPCDef {
 	return result
 }
 
-// ValidateNPCGenerators rejects enabled spawn records without an exact template.
-func ValidateNPCGenerators(npcs []model.NPCDef, generators []model.NPCGener) error {
-	known := make(map[string]bool, len(npcs))
-	for _, npc := range npcs {
-		known[npc.Name] = true
-	}
-	for _, g := range generators {
-		if !g.Enabled {
-			continue
-		}
-		for _, name := range []string{g.Leader, g.Follower} {
-			if !known[name] {
-				return fmt.Errorf("NPCGener[%d]: missing template %q", g.Index, name)
-			}
-		}
-	}
-	return nil
-}
-
 // NPCStockError preserves the original diagnostic and the one-based stock position.
 type NPCStockError struct {
 	Slot  int

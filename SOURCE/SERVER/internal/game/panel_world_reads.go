@@ -40,39 +40,35 @@ func (w *World) MapSnapshot(ctx context.Context, x, y uint16, radius int) (contr
 // mapCandidates retains earlier cells in spatial order. Only the cell that
 // overflows the buffer competes for its remaining positions.
 func mapCandidates[T any](cells map[uint32]map[uint16]*T, x, y uint16, radius int, rows []*T, eligible func(*T) bool, compare func(*T, *T) int) ([]*T, bool) {
-	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
-	cr := radius/spatialCellSize + 1
-	for yy := max(0, cy-cr); yy <= cy+cr; yy++ {
-		for xx := max(0, cx-cr); xx <= cx+cr; xx++ {
-			start := len(rows)
-			overflow := false
-			for _, v := range cells[uint32(xx)<<16|uint32(yy)] {
-				if v == nil || !eligible(v) {
-					continue
-				}
-				if len(rows) < cap(rows) {
-					rows = append(rows, v)
-					continue
-				}
-				if start == len(rows) {
-					return rows, true
-				}
-				boundary := rows[start:]
-				if !overflow {
-					slices.SortFunc(boundary, compare)
-					overflow = true
-				}
-				last := len(boundary) - 1
-				if compare(v, boundary[last]) >= 0 {
-					continue
-				}
-				pos, _ := slices.BinarySearchFunc(boundary, v, compare)
-				copy(boundary[pos+1:], boundary[pos:last])
-				boundary[pos] = v
+	for cell := range cellsNear(cells, x, y, radius) {
+		start := len(rows)
+		overflow := false
+		for _, v := range cell {
+			if v == nil || !eligible(v) {
+				continue
 			}
-			if overflow {
+			if len(rows) < cap(rows) {
+				rows = append(rows, v)
+				continue
+			}
+			if start == len(rows) {
 				return rows, true
 			}
+			boundary := rows[start:]
+			if !overflow {
+				slices.SortFunc(boundary, compare)
+				overflow = true
+			}
+			last := len(boundary) - 1
+			if compare(v, boundary[last]) >= 0 {
+				continue
+			}
+			pos, _ := slices.BinarySearchFunc(boundary, v, compare)
+			copy(boundary[pos+1:], boundary[pos:last])
+			boundary[pos] = v
+		}
+		if overflow {
+			return rows, true
 		}
 	}
 	return rows, false
@@ -160,8 +156,8 @@ func (w *World) instancesView() control.InstancesView {
 			X: inst.Config.X, Y: inst.Config.Y, AreaRadius: inst.Config.AreaRadius, State: inst.State, Stage: inst.CurrentStage,
 			Members: []control.InstanceMember{}, Mobs: len(inst.MobIDs), Remaining: inst.Remaining,
 			BossSpawned: inst.BossSpawned, RewardGranted: inst.RewardGranted, MaxPlayers: inst.Config.MaxPlayers,
-			CombatEnds: optionalTime(inst.CombatDeadline), TransitionAt: optionalTime(inst.TransitionDeadline),
-			QuizEnds: optionalTime(inst.QuizDeadline), ExitAt: optionalTime(inst.ExitDeadline),
+			CombatEnds: optionalTime(inst.CombatDeadline), TransitionAt: optionalTime(inst.TransitionAt),
+			QuizEnds: optionalTime(inst.QuizAt), ExitAt: optionalTime(inst.ExitAt),
 			HardDeadline: optionalTime(inst.HardDeadline), ScheduleEnd: optionalTime(inst.ScheduleEnd)}
 		for _, id := range inst.MemberIDs {
 			name := "(offline)"

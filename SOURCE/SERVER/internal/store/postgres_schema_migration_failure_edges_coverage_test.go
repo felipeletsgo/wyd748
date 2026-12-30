@@ -3,51 +3,21 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
+// newSchemaBootstrapPool opens an empty schema, before the server creates its tables.
 func newSchemaBootstrapPool(t *testing.T) (*pgxpool.Pool, context.Context) {
 	t.Helper()
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
-	}
+	pool := dbtest.Pool(t, dbtest.Schema(t), 4)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-
-	admin, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal("could not connect to isolated test database")
-	}
-	t.Cleanup(func() { _ = admin.Close(context.Background()) })
-	schema := fmt.Sprintf("wyd_schema_failure_%x", time.Now().UnixNano())
-	identifier := pgx.Identifier{schema}.Sanitize()
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
-		t.Fatal("could not create isolated schema")
-	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE") })
-
-	config, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal("could not parse isolated pool configuration")
-	}
-	if config.ConnConfig.RuntimeParams == nil {
-		config.ConnConfig.RuntimeParams = make(map[string]string)
-	}
-	config.ConnConfig.RuntimeParams["search_path"] = schema
-	config.MaxConns = 1
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		t.Fatal("could not open isolated schema")
-	}
-	t.Cleanup(pool.Close)
 	return pool, ctx
 }
 

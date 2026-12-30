@@ -117,28 +117,11 @@ func (w *World) spawnHellGateWave(inst *ItemInstance, spawns []model.VolatileIns
 
 func findHellGatePosition(w *World, instanceID string, baseX, baseY uint16, distance int,
 	reserved map[uint32]struct{}) (uint16, uint16, bool) {
-	if distance < 0 {
-		distance = 0
-	}
-	for dy := -distance; dy <= distance; dy++ {
-		for dx := -distance; dx <= distance; dx++ {
-			if distance > 0 && absInt(dx) != distance && absInt(dy) != distance {
-				continue
-			}
-			nx, ny := int(baseX)+dx, int(baseY)+dy
-			if nx <= 0 || ny <= 0 || nx > 65535 || ny > 65535 {
-				continue
-			}
-			x, y := uint16(nx), uint16(ny)
-			key := uint32(x)<<16 | uint32(y)
-			if _, used := reserved[key]; used || w.findMobPositionOccupied(instanceID, x, y) ||
-				!w.terrain.Walkable(x, y) || !w.terrain.LineOfSight(baseX, baseY, x, y) {
-				continue
-			}
-			return x, y, true
-		}
-	}
-	return 0, 0, false
+	return ringSearch(baseX, baseY, distance, max(0, distance), func(x, y uint16) bool {
+		_, used := reserved[uint32(x)<<16|uint32(y)]
+		return !used && !w.findMobPositionOccupied(instanceID, x, y) &&
+			w.terrain.Walkable(x, y) && w.terrain.LineOfSight(baseX, baseY, x, y)
+	})
 }
 
 func (w *World) findMobPositionOccupied(instanceID string, x, y uint16) bool {
@@ -209,7 +192,7 @@ func (w *World) spawnHellGateQuadrants(inst *ItemInstance, now time.Time) bool {
 		if deadline.IsZero() && inst.Config.ActiveDurationSeconds > 0 {
 			deadline = now.Add(time.Duration(inst.Config.ActiveDurationSeconds) * time.Second)
 		}
-		setInstanceCombatDeadline(inst, deadline)
+		inst.CombatDeadline = deadline
 	}
 	w.sendItemInstanceStageStatus(inst)
 	return true
@@ -263,10 +246,7 @@ func (w *World) spawnHellGateFinal(inst *ItemInstance, now time.Time) bool {
 		return false
 	}
 	w.removeHellGateMobs(inst)
-	inst.State = "final"
-	if hellGateVersion2(inst) {
-		inst.State = "protection"
-	}
+	inst.State = "protection"
 	for _, spawn := range hellGateFinalSpawns(inst) {
 		if !w.spawnHellGateDefenseGroup(inst, spawn) {
 			w.removeHellGateMobs(inst)
@@ -301,12 +281,10 @@ func (w *World) spawnHellGateFinal(inst *ItemInstance, now time.Time) bool {
 				return false
 			}
 			hp := def.Score.MaxHP
-			if hellGateVersion2(inst) {
-				if inst.HellGateDionysHP == 0 {
-					inst.HellGateDionysHP = hp
-				}
-				hp = min(hp, inst.HellGateDionysHP)
+			if inst.HellGateDionysHP == 0 {
+				inst.HellGateDionysHP = hp
 			}
+			hp = min(hp, inst.HellGateDionysHP)
 			mob := &Mob{ID: id, Def: def, X: x, Y: y, HP: hp,
 				GenerIndex: -1, InstanceID: inst.RuntimeID}
 			w.appendMobInstance(mob)
@@ -323,19 +301,14 @@ func (w *World) spawnHellGateFinal(inst *ItemInstance, now time.Time) bool {
 	for id := range inst.MobIDs {
 		w.recomputeMobActive(w.mobsByID[id])
 	}
-	if inst.Remaining == 0 && !hellGateVersion2(inst) {
-		w.completeItemInstance(inst, now)
-	} else {
-		w.sendItemInstanceStageStatus(inst)
-	}
+	w.sendItemInstanceStageStatus(inst)
 	return true
 }
 
 // onHellGateMobKilled consumes deaths before the linear room engine. A Lich
 // cannot unlock the gate twice, and the client cannot select the valid pair.
 func (w *World) onHellGateMobKilled(inst *ItemInstance, mob *Mob, now time.Time) bool {
-	cfg, ok := hellGateInstance(inst)
-	if !ok || mob == nil {
+	if !isHellGate(inst) || mob == nil {
 		return false
 	}
 	if _, exists := inst.MobIDs[mob.ID]; !exists {
@@ -347,67 +320,6 @@ func (w *World) onHellGateMobKilled(inst *ItemInstance, mob *Mob, now time.Time)
 	}
 	quadrant := inst.MobQuadrants[mob.ID]
 	delete(inst.MobQuadrants, mob.ID)
-	if hellGateVersion2(inst) {
-		w.onHellGateVersion2Killed(inst, mob, quadrant, now)
-		return true
-	}
-	if inst.State == "entry" && strings.EqualFold(mob.Def.Name, cfg.ControllerNPC) {
-		inst.HellGateVariant = w.intn(2) + 1
-		if inst.HellGateVariant == 1 {
-			inst.HellGateValidLichMask = hellGateBit(2) | hellGateBit(4)
-		} else {
-			inst.HellGateValidLichMask = hellGateBit(1) | hellGateBit(3)
-		}
-		if !w.spawnHellGateQuadrants(inst, now) {
-			setInstanceCombatDeadline(inst, now)
-		}
-		return true
-	}
-	if inst.State == "lich_puzzle" && quadrant != 0 {
-		lichID, isLich := inst.HellGateLichIDs[quadrant]
-		if isLich && lichID == mob.ID {
-			inst.HellGateClearedMask |= hellGateBit(quadrant)
-			if hellGateBit(quadrant)&inst.HellGateValidLichMask == 0 {
-				// Keep the diagnostic flag for logging/state replication, but do
-				// not make it a permanent lock. The configured gate opens when
-				// the two authoritatively selected Liches are defeated; killing an
-				// unselected Lich does not change that selected pair.
-				inst.HellGateWrongLich = true
-			}
-			if inst.HellGateClearedMask&inst.HellGateValidLichMask == inst.HellGateValidLichMask {
-				if !w.spawnHellGateFinal(inst, now) {
-					setInstanceCombatDeadline(inst, now)
-				}
-				return true
-			}
-		} else {
-			remainingQuadrant := false
-			for id, q := range inst.MobQuadrants {
-				if q == quadrant {
-					remainingQuadrant = true
-					_ = id
-					break
-				}
-			}
-			if !remainingQuadrant && inst.HellGateLichSpawnedMask&hellGateBit(quadrant) == 0 {
-				if !w.spawnHellGateLich(inst, quadrant) {
-					setInstanceCombatDeadline(inst, now)
-				}
-			}
-		}
-		w.sendItemInstanceStageStatus(inst)
-		return true
-	}
-	if inst.State == "final" && inst.Remaining == 0 {
-		w.completeItemInstance(inst, now)
-		return true
-	}
+	w.onHellGateStageKilled(inst, mob, quadrant, now)
 	return true
-}
-
-// hellGateAcceptsFinalState lets tickItemInstances finish the encounter even
-// though the zone itself remains alive until ScheduleEnd for other entrants.
-func hellGateAcceptsFinalState(inst *ItemInstance) bool {
-	return inst != nil && !hellGateVersion2(inst) && strings.EqualFold(strings.TrimSpace(inst.Config.StateMachine), "hell_gate") &&
-		inst.State == "final" && inst.Remaining == 0
 }

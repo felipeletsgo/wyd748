@@ -51,12 +51,12 @@ func TestGroundMaskBitsMatchClientSource(t *testing.T) {
 }
 
 func TestClosedGroundMaskRejectsRouteUntilOpened(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{458: {Index: 458,
 			StaticEffects: []model.StaticEffect{{Name: "EF_GROUND", Value: 1}}}},
 		terrain: model.TerrainMap{Height: make([]byte, model.TerrainCells),
 			Attribute: make([]byte, model.AttributeCells)},
-	}
+	})
 	gate := &GroundItem{Item: model.Item{Index: 458}, X: 100, Y: 100, Rotate: 0}
 	w.applyGroundItemHeight(gate)
 	if w.terrain.RouteHeightCompatible(100, 99, 100, 100) {
@@ -80,14 +80,13 @@ func TestGatePersistenceControlsTerrainTransition(t *testing.T) {
 	player, session := playerWithKey(w, 451, 100, 100)
 	w.store = &craftStore{err: errors.New("storage unavailable")}
 
-	if w.openGateWithKey(session, player, gate, 0, true, 3) {
-		t.Fatal("gate opened despite failed persistence")
-	}
+	w.openGateWithKey(session, player, gate, 0, true, 3)
+	settleWrites(w)
 	if gate.State != gateClosed || w.terrain.RouteHeightCompatible(100, 99, 100, 100) {
 		t.Fatal("failed persistence changed the gate or its collision")
 	}
 	w.store = &craftStore{}
-	if !w.openGateWithKey(session, player, gate, 0, true, 3) {
+	if !settled(w, w.openGateWithKey(session, player, gate, 0, true, 3)) {
 		t.Fatal("gate did not open after successful persistence")
 	}
 	if gate.State != gateOpen || !w.terrain.RouteHeightCompatible(100, 99, 100, 100) {
@@ -138,8 +137,8 @@ func TestCSVFixturesUpdateServerTerrainLikeClient(t *testing.T) {
 			base.Height[y*model.TerrainWidth+x] = 173 // Signed terrain height -83.
 		}
 	}
-	w := &World{items: catalog.Items, terrain: base, initItems: objects,
-		groundItems: make(map[uint16]*GroundItem), nextItemID: 10000}
+	w := inlineWorld(&World{items: catalog.Items, terrain: base, initItems: objects,
+		groundItems: make(map[uint16]*GroundItem), nextItemID: 10000})
 	if err := w.spawnInitItems(); err != nil {
 		t.Fatal(err)
 	}

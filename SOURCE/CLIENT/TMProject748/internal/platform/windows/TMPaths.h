@@ -13,7 +13,6 @@ constexpr const char* ItemHelp_Path = "itemhelp.dat";
 constexpr const char* MusicConfig_Path = "Music.txt";
 constexpr const char* MixHelp_Path = "Mixhelp.dat";
 constexpr const char* FontConfig_Path = "font.txt";
-constexpr const char* ItemPrice_Path = "ItemPrice.bin";
 constexpr const char* ItemName_Path = "Itemname.bin";
 constexpr const char* SkillData_Path = "SkillData.bin";
 
@@ -39,11 +38,6 @@ constexpr const char* ValidIndex_Path = "Mesh\\ValidIndex.bin";
 
 //Env Related
 constexpr const char* EnvTextureList_Path = "Env\\EnvTextureList3.bin";
-
-/* Some random defines */
-constexpr const char* DSSound_1_Path = "Mesh\\tn.dat";
-constexpr const char* DSSound_2_Path = "Mesh\\ed.dat"; //We need to know for what reason those files are loaded...
-
 
 /* File Formats */
 constexpr const char* TextureList_FileFormat = ".wys";

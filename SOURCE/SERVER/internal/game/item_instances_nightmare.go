@@ -65,40 +65,6 @@ func nightmareEligibleMembers(members []*Player, cfg *model.VolatileInstance) ([
 	return eligible, nil
 }
 
-type nightmareEntryCharge struct {
-	player   *Player
-	previous uint32
-}
-
-// chargeNightmareEntries reserva a entrada NT somente depois que todas as
-// validacoes de sala passaram. O snapshot permite restaurar o saldo quando o
-// primeiro spawn ou a persistencia falhar.
-func chargeNightmareEntries(members []*Player, cfg *model.VolatileInstance) []nightmareEntryCharge {
-	if cfg == nil || !strings.EqualFold(strings.TrimSpace(cfg.NightmareTier), "arcane") {
-		return nil
-	}
-	charges := make([]nightmareEntryCharge, 0, len(members))
-	for _, member := range members {
-		if member == nil || member.Char == nil || !isCelestial(member.Char) ||
-			member.Char.NightmareTickets == 0 {
-			continue
-		}
-		charges = append(charges, nightmareEntryCharge{
-			player: member, previous: member.Char.NightmareTickets,
-		})
-		member.Char.NightmareTickets--
-	}
-	return charges
-}
-
-func restoreNightmareEntries(charges []nightmareEntryCharge) {
-	for _, charge := range charges {
-		if charge.player != nil && charge.player.Char != nil {
-			charge.player.Char.NightmareTickets = charge.previous
-		}
-	}
-}
-
 // The native counter resets at each admission window. Key it by occurrence
 // so that separate windows do not share their party run limits.
 func nightmarePartyRunKey(cfg *model.VolatileInstance, now time.Time) string {

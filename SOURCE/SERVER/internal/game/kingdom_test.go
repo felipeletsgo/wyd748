@@ -64,22 +64,6 @@ func TestCharacterKingdomUsesOnlyCapeSlot(t *testing.T) {
 	}
 }
 
-func TestOnlyGuildLeaderChangesGuildKingdom(t *testing.T) {
-	w := guildTestWorld(guildWithMembers(1, "Alfa",
-		member("Lider", "c1", model.GuildRankLeader),
-		member("Membro", "c2", model.GuildRankMember)))
-	if w.setLeaderGuildKingdom(&model.Char{Name: "Membro"}, model.KingdomAkelonia) {
-		t.Fatal("membro comum alterou o reino da guild")
-	}
-	if w.guilds.Guilds[0].Kingdom != model.KingdomNeutral {
-		t.Fatal("reino mudou pelo membro")
-	}
-	if !w.setLeaderGuildKingdom(&model.Char{Name: "Lider"}, model.KingdomHekalotia) ||
-		w.guilds.Guilds[0].Kingdom != model.KingdomHekalotia {
-		t.Fatal("lider nao atualizou o reino da guild")
-	}
-}
-
 func kingdomTestChar(level uint32, evolution string, cape uint16) *model.Char {
 	ch := &model.Char{Evolution: evolution, Score: &model.Score{Version: 2, Level: level}}
 	ch.Equip[model.CapeSlot] = model.Item{Index: cape, Eff: [6]byte{54, 16}}

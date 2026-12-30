@@ -457,7 +457,6 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 	switch {
 	case state.Present && (state.Version > local || recreated):
 		if recreated && index >= 0 {
-			w.clearGuildInvitations(state.GuildID)
 		}
 		if index >= 0 {
 			w.guilds.Guilds[index] = state.Guild
@@ -470,7 +469,6 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 		w.guildVersions[state.GuildID] = state.Version
 		metricGuildSync.Add("installed", 1)
 	case !state.Present && (known || index >= 0):
-		w.clearGuildInvitations(state.GuildID)
 		if index >= 0 {
 			w.guilds.Guilds = slices.Delete(w.guilds.Guilds, index, index+1)
 		}

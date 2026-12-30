@@ -108,7 +108,7 @@ func TestGuildRowsStayConsistentAcrossProcessesPostgres(t *testing.T) {
 				proposed.Guilds[i].Fame = value
 			}
 		}
-		plan := newCriticalGuildPlan(w.guilds, retained, proposed, true)
+		plan := newCriticalGuildPlan(w.guilds, retained, proposed)
 		done := make(chan error, 1)
 		_, err := w.criticalWrites.submitWrite(criticalWrite{guilds: plan.proposed, guildKeys: plan.keys()}, false,
 			func(result criticalPersistenceResult) error {

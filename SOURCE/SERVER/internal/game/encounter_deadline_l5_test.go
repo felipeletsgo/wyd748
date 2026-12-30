@@ -11,7 +11,7 @@ func TestL5CutoffWaterExitOwnsDeadline(t *testing.T) {
 	w, leader, _, inst, backend, queue, release := criticalWaterItemRewardFixture(t)
 	clock := w.clock.(*fakeClock)
 	cutoff := clock.Now().Add(time.Second)
-	setInstanceCombatDeadline(inst, cutoff)
+	inst.CombatDeadline = cutoff
 	inst.HardDeadline = cutoff
 	w.completeItemInstance(inst, clock.Now())
 	proposal := awaitCriticalWrite(t, backend.entered)
@@ -47,7 +47,7 @@ func TestL5CutoffWaterAcceptedKillPersistsClear(t *testing.T) {
 		t.Fatal("fixture has no Water mob")
 	}
 	hit := clock.Now()
-	setInstanceCombatDeadline(inst, hit.Add(time.Second))
+	inst.CombatDeadline = hit.Add(time.Second)
 	w.killMobStateAt(leader, mob, mob.HP, mob.HP, hit)
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if len(proposal.instances.Instances) != 1 || !proposal.instances.Instances[0].ClearedAt.Equal(hit) {
@@ -76,6 +76,7 @@ func TestL5CutoffCrystalDirectAndPeriodicAdmission(t *testing.T) {
 	w, clock, mob := crystalTestWorld(t)
 	p := addZonePlayer(w, 1, mob.X+1, mob.Y, 1000)
 	p.Char.UID = "cutoff-crystal"
+	claimPlayers(w)
 	w.indexPlayerCharacter(p)
 	p.Char.Score.Attack, p.Char.Score.Accuracy = 1000, 1000
 	applyScore(p.Char)
@@ -88,6 +89,7 @@ func TestL5CutoffCrystalDirectAndPeriodicAdmission(t *testing.T) {
 	clock.Advance(time.Second)
 	before := mob.HP
 	w.onAttack(p.Session, physicalAttackPacket(1000, mob.ID, mob.X, mob.Y))
+	settleWrites(w)
 	tick, _ := bossIndirectHit(t, w, p, mob, "poison")
 	tick()
 	if mob.HP != before || mob.pendingDefeat || len(w.groundItems) != 0 {
@@ -114,6 +116,7 @@ func TestL5CutoffCrystalRetiredClaimDoesNotOwnNextWeek(t *testing.T) {
 	w.onCrystalMobKilled(old, true, clock.Now())
 	before := len(w.groundItems)
 	w.onCrystalMobKilled(old, true, clock.Now())
+	settleWrites(w)
 	if event.phase != crystalLarge || event.live[newActor.ID] != newActor ||
 		len(event.retired) != 0 || before != 20 || len(w.groundItems) != before {
 		t.Fatal("old callback advanced the new claim or duplicated its powder")
@@ -123,7 +126,7 @@ func TestL5CutoffCrystalRetiredClaimDoesNotOwnNextWeek(t *testing.T) {
 func TestL5CutoffTimedRoomTargetUsesRuntime(t *testing.T) {
 	w, leader, _, inst, _, _, _ := criticalWaterItemRewardFixture(t)
 	cutoff := w.now().Add(time.Second)
-	setInstanceCombatDeadline(inst, cutoff)
+	inst.CombatDeadline = cutoff
 	var mob *Mob
 	for id := range inst.MobIDs {
 		mob = w.mobsByID[id]

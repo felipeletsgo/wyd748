@@ -283,9 +283,9 @@ func (w *World) equipmentDamage(ch *model.Char) int {
 		} else if ch.Class == 3 && learnedLocal(ch, 82-72) {
 			multi += 10
 		}
-		return value + maxInt(ldam, rdam) + minInt(ldam, rdam)*multi/100
+		return value + max(ldam, rdam) + min(ldam, rdam)*multi/100
 	}
-	return value + maxInt(ldam, rdam)
+	return value + max(ldam, rdam)
 }
 
 func (w *World) equipmentDefense(ch *model.Char) int {
@@ -499,10 +499,10 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	// summing accessories and every piece artificially inflated the range.
 	rangeValue := int(base.Range)
 	for i := range equipped {
-		rangeValue = maxInt(rangeValue, itemAbility(equipped[i].item, equipped[i].def, "EF_RANGE"))
+		rangeValue = max(rangeValue, itemAbility(equipped[i].item, equipped[i].def, "EF_RANGE"))
 	}
-	runtime.Range = extendedValue(int64(maxInt(1, rangeValue)))
-	runtime.SaveMana = uint32(minInt(99, int(base.SaveMana)+int(total("EF_SAVEMANA"))))
+	runtime.Range = extendedValue(int64(max(1, rangeValue)))
+	runtime.SaveMana = uint32(min(99, int(base.SaveMana)+int(total("EF_SAVEMANA"))))
 	runtime.MagicAmp = extendedValue(magicAmp)
 	runtime.RegenHP = minU32(extendedValue(int64(base.RegenHP)+total("EF_REGENHP")), maxRegenIndex)
 	runtime.RegenMP = minU32(extendedValue(int64(base.RegenMP)+total("EF_REGENMP")), maxRegenIndex)
@@ -557,10 +557,10 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	runtime.CurMP = minU32(oldMP, runtime.MaxMP)
 	ch.RuntimeScore = &runtime
 
-	runSpeed := minInt(15, int(base.AttackRun&0x0F)+int(total("EF_RUNSPEED")))
+	runSpeed := min(15, int(base.AttackRun&0x0F)+int(total("EF_RUNSPEED")))
 	if mRun > runSpeed {
 		// The mount imposes a speed floor (riding is faster).
-		runSpeed = minInt(15, mRun)
+		runSpeed = min(15, mRun)
 	}
 	if premium.runSpeed != 0 {
 		// For premium mounts EF_RUNSPEED is the final mounted speed, not an
@@ -574,11 +574,9 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	w.applyPassiveSkills(ch)
 	affectAttackSpeed := w.applyAffectStats(ch)
 	attackSpeedPoints := int(ch.RuntimeScore.Dex/5) + int(total("EF_ATTSPEED")) + affectAttackSpeed
-	ch.RuntimeAttackSpeedPercent = maxInt(100+attackSpeedPoints, 0)
+	ch.RuntimeAttackSpeedPercent = max(100+attackSpeedPoints, 0)
 	ch.RuntimeScore.AttackRun = packedAttackSpeed(attackSpeedPoints) | ch.RuntimeScore.AttackRun&0x0F
-	fixedSoul := mortalSoulCharacter(ch) && ch.LearnedSkill&celestialSoulBit == 0 &&
-		activePlayerAffectAt(ch, 29, w.now()) != nil
-	if heldExperiencePenaltyActive(ch) && !fixedSoul {
+	if heldExperiencePenaltyActive(ch) {
 		ch.RuntimeScore.MaxHP /= 2
 	}
 
@@ -631,6 +629,11 @@ func (w *World) canEquip(ch *model.Char, item model.Item, pos byte) bool {
 	classMask := staticAbility(def, "EF_CLASS")
 	advanced := isArch(ch) || isCelestialEvolution(ch)
 	weapon := pos == 6 || pos == 7
+	if !weaponPairAllowed(def, w.items[ch.Equip[13-min(pos, 13)].Index], pos) ||
+		advanced && pos == 1 && !advancedHelmet(item.Index) ||
+		!advanced && def.Unique < 40 && def.Unique%10 == 9 {
+		return false
+	}
 	if classMask != 0 && !(advanced && weapon) {
 		equipClass, validClass := equipmentBodyClass(ch)
 		if !validClass || classMask&(1<<equipClass) == 0 {
@@ -665,6 +668,29 @@ func (w *World) canEquip(ch *model.Char, item model.Item, pos byte) bool {
 		playerInt(ch) >= intReq && playerDex(ch) >= dexReq && playerCon(ch) >= conReq
 }
 
+const throwingWeaponUnique = 46
+
+// weaponPairAllowed ports the hand rule of BASE_CanEquip (WYD 7.48). A
+// two-handed weapon leaves the other hand empty. Only a throwing weapon
+// accepts a shield.
+func weaponPairAllowed(def, other model.ItemDef, pos byte) bool {
+	const twoHands, shield = 1 << 6, 1 << 7
+	if pos != 6 && pos != 7 || other.Index == 0 || def.Pos != twoHands && other.Pos != twoHands {
+		return true
+	}
+	return def.Unique == throwingWeaponUnique && other.Pos == shield ||
+		other.Unique == throwingWeaponUnique && def.Pos == shield
+}
+
+// advancedHelmet lists the head items that BASE_CanEquip accepts after Mortal.
+func advancedHelmet(index uint16) bool {
+	switch index {
+	case 747, 3303, 3500, 3501, 3502, 3507:
+		return true
+	}
+	return false
+}
+
 // equipmentBodyClass returns the visual class that governs armor.
 //
 // Arch stores in Equip[0] the face computed as `MortalFace + 5 + Sephiroth`.
@@ -685,18 +711,6 @@ func equipmentBodyClass(ch *model.Char) (byte, bool) {
 	return byte(bodyClass), true
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
 func clampInt(v, min, max int) int {
 	if v < min {
 		return min

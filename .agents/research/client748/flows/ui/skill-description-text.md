@@ -227,7 +227,7 @@ Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `3F38F354E4108FDE1C24BE15E456DF2B77D9536429E16DC13C8CAF2B192A5429`.
 
 Published together as client patch 10030; see the
-[launcher receipt](../../../../../DOCS/client/launcher.md#published-patch-10030-2026-10-15).
+[launcher receipt](../../../../../DOCS/client/launcher-history.md#published-patch-10030-2026-10-15).
 Fresh HTTP/HTTPS ZIP downloads matched the candidate, required skill asset
 and all remaining payload entries. No game server restart, local runtime
 replacement, client launch or running-process termination was performed.

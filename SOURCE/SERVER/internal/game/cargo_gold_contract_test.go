@@ -34,6 +34,7 @@ func cargoGoldContractWorld(t *testing.T) (*World, *Player, *cargoGoldContractSt
 		Name: "Cargo", Tipo: model.TipoNPC, Score: &model.Score{Merchant: 2},
 	}}
 	w.registerMobSpatial(banker)
+	settleWrites(w)
 	p.show(banker.ID)
 	p.CargoNPC = banker.ID
 	p.Char.Gold, p.Account.CargoGold = 1000, 500
@@ -98,6 +99,7 @@ func TestCargoGoldContractPersistenceAndPublication(t *testing.T) {
 				gold, cargo = 800, 700
 			}
 			w.onCargoGold(p.Session, request, deposit)
+			settleWrites(w)
 			if store.saves != 1 || store.gold != gold || store.cargo != cargo ||
 				p.Char.Gold != gold || p.Account.CargoGold != cargo {
 				t.Fatal("committed balances differ from the persisted snapshot")
@@ -106,6 +108,7 @@ func TestCargoGoldContractPersistenceAndPublication(t *testing.T) {
 			// The native request has no transaction ID: repetition is a new
 			// transfer, not an idempotent replay. Each one must persist first.
 			w.onCargoGold(p.Session, request, deposit)
+			settleWrites(w)
 			if deposit {
 				gold, cargo = 600, 900
 			} else {
@@ -133,17 +136,17 @@ func TestCargoGoldContractRollbackAndRetry(t *testing.T) {
 			request := cargoGoldRequest(deposit, 200)
 			for attempt := 1; attempt <= 2; attempt++ {
 				w.onCargoGold(p.Session, request, deposit)
-				if !reflect.DeepEqual(*p.Char, before) || p.Account.CargoGold != 500 || store.saves != attempt ||
-					p.Session.QueuedPacketsForTest() != 1 {
+				settleWrites(w)
+				if !reflect.DeepEqual(*p.Char, before) || p.Account.CargoGold != 500 || store.saves != attempt {
 					t.Fatal("failed persistence changed balances or published success")
 				}
-				packet, ok := p.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpMessagePanel {
-					t.Fatal("failure must publish only a message panel, not a transfer")
+				if refusalPackets(t, p) == 0 {
+					t.Fatal("failure must publish a notice, not a transfer")
 				}
 			}
 			store.err = nil
 			w.onCargoGold(p.Session, request, deposit)
+			settleWrites(w)
 			gold, cargo := uint32(1200), uint32(300)
 			if deposit {
 				gold, cargo = 800, 700
@@ -197,6 +200,7 @@ func TestCargoGoldContractRejections(t *testing.T) {
 				}
 				before, cargo := *p.Char, p.Account.CargoGold
 				w.onCargoGold(p.Session, request, deposit)
+				settleWrites(w)
 				if !reflect.DeepEqual(*p.Char, before) || p.Account.CargoGold != cargo || store.saves != 0 {
 					t.Fatal("rejected transfer mutated or persisted account state")
 				}

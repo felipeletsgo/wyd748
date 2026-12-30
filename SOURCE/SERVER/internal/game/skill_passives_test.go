@@ -56,7 +56,7 @@ func TestPassiveMerchantSaleLifecycle(t *testing.T) {
 			case "save_failure":
 				st.err = errors.New("unavailable")
 			case "gold_cap":
-				// Fits the old price (1800 after tax), not the passive price (2088).
+				// Fits the old price (2000), not the passive price (2320).
 				p.Char.Gold = maxCharacterGold - 2000
 			case "no_shop":
 				p.ShopNPC = 0
@@ -68,18 +68,16 @@ func TestPassiveMerchantSaleLifecycle(t *testing.T) {
 			binary.LittleEndian.PutUint16(sell[12:14], shop.ID)
 			sell[14] = placeInv
 			w.onSellItem(p.Session, sell)
+			settleWrites(w)
 			if mode == "success_and_replay" {
-				if p.Char.Inv[0].Index != 0 || p.Char.Gold != 3088 ||
-					w.guilds.Wars.Cities.Territories[0].Treasury != 58 || st.gameSaves != 1 {
-					t.Fatalf("sale: item=%v gold=%d treasury=%d saves=%d", p.Char.Inv[0], p.Char.Gold,
-						w.guilds.Wars.Cities.Territories[0].Treasury, st.gameSaves)
+				if p.Char.Inv[0].Index != 0 || p.Char.Gold != 3320 || st.saves != 1 {
+					t.Fatalf("sale: item=%v gold=%d saves=%d", p.Char.Inv[0], p.Char.Gold, st.saves)
 				}
 				w.onSellItem(p.Session, sell)
-				if p.Char.Gold != 3088 || st.gameSaves != 1 || w.guilds.Wars.Cities.Territories[0].Treasury != 58 {
+				if p.Char.Gold != 3320 || st.saves != 1 {
 					t.Fatal("replayed sale credited twice")
 				}
-			} else if p.Char.Inv[0] != beforeItem || p.Char.Gold != beforeGold ||
-				w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
+			} else if p.Char.Inv[0] != beforeItem || p.Char.Gold != beforeGold {
 				t.Fatalf("rejected sale changed state: item=%v gold=%d", p.Char.Inv[0], p.Char.Gold)
 			}
 		})

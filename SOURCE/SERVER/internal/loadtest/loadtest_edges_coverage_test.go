@@ -140,17 +140,6 @@ func TestLoadtestCohortEndpointIPAndWriteHelpers(t *testing.T) {
 	if err := shortBot.write([]byte{1, 2, 3, 4}); !errors.Is(err, io.ErrShortWrite) || shortBot.counters.bytesSent.Load() != 3 {
 		t.Fatalf("short write err=%v bytesSent=%d", err, shortBot.counters.bytesSent.Load())
 	}
-
-	b := &bot{}
-	b.setPendingMove(15, 25)
-	b.clearPendingMove(16, 25)
-	if b.lastMoveTarget != (targetPosition{x: 15, y: 25}) {
-		t.Fatalf("mismatched clearPendingMove cleared target: %+v", b.lastMoveTarget)
-	}
-	b.clearPendingMove(15, 25)
-	if b.lastMoveTarget != (targetPosition{}) {
-		t.Fatalf("matching clearPendingMove retained target: %+v", b.lastMoveTarget)
-	}
 }
 
 func TestGroundItemFramesReadLoopDispatchAndIntegrityBranches(t *testing.T) {
@@ -565,10 +554,7 @@ func TestBotRunActivityAndMovementEdgeBranches(t *testing.T) {
 			t.Fatalf("nearestTarget outside spawn location returned %d", targetID)
 		}
 
-		b.targets[1000] = targetPosition{x: 116, y: 100}
 		b.applyServerPosition(105, 100)
-		b.spawnAnchor.Store(loadtestMoveKey(95, 100))
-		b.targets[1000] = targetPosition{x: 111, y: 100}
 		b.config.RouteMaxSteps = 10
 		b.spawnAnchor.Store(loadtestMoveKey(105, 100))
 		b.targets[1000] = targetPosition{x: 121, y: 100}
@@ -636,11 +622,11 @@ func TestBotRunActivityAndMovementEdgeBranches(t *testing.T) {
 		if got := loadtestRouteStepCode(0, 0); got != 0 {
 			t.Fatalf("loadtestRouteStepCode(0,0)=%d", got)
 		}
-		if got := orderedMoveCandidates(0, 0); len(got) != 0 {
-			t.Fatalf("orderedMoveCandidates(0,0)=%v", got)
+		if _, got := orderedMoveCandidates(0, 0); got != 0 {
+			t.Fatalf("orderedMoveCandidates(0,0)=%d", got)
 		}
-		if got := orderedMoveCandidates(1, 0); len(got) != 4 {
-			t.Fatalf("orderedMoveCandidates(1,0) len=%d, want 4", len(got))
+		if _, got := orderedMoveCandidates(1, 0); got != 4 {
+			t.Fatalf("orderedMoveCandidates(1,0) len=%d, want 4", got)
 		}
 		if _, _, _, ok := loadtestClientRouteAvoidingGround(model.TerrainMap{}, 0, 10, 20, 20, 5, nil, nil, false); ok {
 			t.Fatal("zero origin accepted")

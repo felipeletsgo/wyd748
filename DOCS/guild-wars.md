@@ -298,11 +298,9 @@ these arenas, so no visual object was invented.
   unowned while any city is unowned. If all cities are empty and the old
   castle owner is nonzero, that owner is retained. The
   [Noatum runtime](#noatum-and-player-challenge-runtime) runs its own battle.
-- Wars do not tax shop transactions, credit gold treasuries, or permit gold
-  withdrawals. This is enforced from startup while fame wars are enabled,
-  and remains enforced after the fame migration marker exists even if the
-  schedule is disabled. Legacy treasury values remain loadable and untouched;
-  no conversion, checks, individual fame or gold payout is introduced.
+- Shops have no city tax, and there is no gold treasury to collect. The owner
+  removed both on 2026-12-29 ([BUG-129](bug-register.md#bug-129--full-audit-corrections)).
+  Saved treasury values remain loadable and untouched.
 - Player mutation and guild/war records form one logical transaction when
   both are affected. A persistence failure rolls back all affected state.
 - `/guildfame` and the established `/famaguild` alias query guild fame.
@@ -445,9 +443,7 @@ not be removed merely because equivalent code was not found in this body.
 Collector dispatch at `N:48924` and confirmation at `N:49100-49114` also
 distinguish registration, status, and treasury collection by event phase.
 The recovered withdrawal branch is gated to the fight day and an eligible
-owner/leader; the current rule permits collection on every non-registration
-day. Variable tax policy and all treasury branches need their own trace before
-changing the current fixed 10% rule. The fifth territory includes castle
+owner/leader. WYD-Go has no tax and no treasury collection. The fifth territory includes castle
 dependencies; it is not permission to add a fifth ordinary city arena.
 
 ### Tower kingdoms, fame, rewards, and treasury

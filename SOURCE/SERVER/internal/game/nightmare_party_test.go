@@ -47,6 +47,7 @@ func TestNightmarePartyAdmissionToNewAndExistingZone(t *testing.T) {
 			rule := scheduledNightmareTestRule(tier, 0)
 			w.volatiles.Items[100] = rule
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances[instanceRuntimeKey(rule.Instance)]
 			assertNightmarePartyAdmission(t, w, inst, leader, member)
 			deadline := inst.HardDeadline
@@ -57,6 +58,7 @@ func TestNightmarePartyAdmissionToNewAndExistingZone(t *testing.T) {
 			otherMember.Party = otherLeader.Party
 			for _, p := range []*Player{otherLeader, otherMember} {
 				w.players[p.Session], w.playersByID[p.ID] = p, p
+				claimPlayers(w)
 				w.updatePlayerSpatial(p)
 				p.MovePublished, p.AirMoveActive = true, true
 				p.MoveAuthorityRoute = []byte{1, 1}
@@ -64,6 +66,7 @@ func TestNightmarePartyAdmissionToNewAndExistingZone(t *testing.T) {
 			otherLeader.Char.Inv[0] = model.Item{Index: 100}
 			clock.Advance(time.Minute)
 			w.onUseItem(otherLeader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			assertNightmarePartyAdmission(t, w, inst, otherLeader, otherMember)
 			if len(w.itemInstances) != 1 || len(inst.MemberIDs) != 4 || !inst.HardDeadline.Equal(deadline) ||
 				otherLeader.Char.Inv[0].Index != 0 || otherMember.Party != otherLeader.Party {
@@ -95,7 +98,7 @@ func TestNightmarePartyCriticalAdmissionWaitsForCommit(t *testing.T) {
 					w.itemInstances[runtimeID] = inst
 					peer.X, peer.Y = rule.Instance.X+3, rule.Instance.Y
 					peer.Char.X, peer.Char.Y = peer.X, peer.Y
-					w.indexInstanceMembers(inst)
+					indexMembers(w, inst)
 					w.updatePlayerSpatial(peer)
 				}
 				for _, p := range []*Player{leader, member} {
@@ -146,12 +149,14 @@ func TestNightmareSoloTicketDoesNotTransportParty(t *testing.T) {
 			// Solo entry is permitted for a non-leader but must not pull the leader.
 			member.Char.Inv[0] = model.Item{Index: 100}
 			w.onUseItem(member.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances[instanceRuntimeKey(rule.Instance)]
 			if inst == nil || len(inst.MemberIDs) != 1 || !itemInstanceHasMember(inst, member.ID) ||
 				w.gameplaySpaceForPlayer(leader) != "" || leader.Char.Inv[0].Index != 100 {
 				t.Fatal("solo ticket transported or charged another party member")
 			}
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			assertNightmarePartyAdmission(t, w, inst, leader, member)
 			if len(w.itemInstances) != 1 || len(inst.MemberIDs) != 2 {
 				t.Fatal("separate solo admissions changed the shared Nightmare runtime")

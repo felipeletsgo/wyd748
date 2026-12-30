@@ -1,5 +1,4 @@
 #pragma once
-#include "ExtractedFlow.h"
 
 #include "SControl.h"
 #include "GeomObject.h"
@@ -27,13 +26,11 @@ enum class TMEGRIDTYPE
     GRID_ITEMMIX4 = 14,
     GRID_TRADEINV6 = 15,
     GRID_TRADEINV8 = 16,
-    GRID_CUBEBOX = 17,
     GRID_QUICKSLOAT1 = 18,
     GRID_QUICKSLOAT2 = 19,
     GRID_QUICKSLOAT3 = 20,
     GRID_QUICKSLOAT4 = 21,
     GRID_QUICKSLOAT5 = 22,
-    GRID_DELETE = 23,
     GRID_ITEMMIXRESULT = 24,
 };
 
@@ -87,9 +84,15 @@ public:
     void RButton(int nCellX, int nCellY, int bPtInRect);
     int SetItemOnGrid(STRUCT_ITEM* item, int CellIndexX, int CellIndexY);
     static void RefreshDynamicTooltip(TMFieldScene& scene, unsigned int now);
-    char AutoSellShowPrice(char* Price);
+    bool AutoSellShowPrice(char (&price)[128]);
     char automove(int nCellX, int nCellY);
     int Check_ItemRightClick(int nType, int nItemSIndex);
+    void QuickEquip(SGridControlItem& item, TMFieldScene& scene);
+    int InsertItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY, bool skillSize);
+    SGridControlItem* RemoveItem(int index);
+    bool HoldsOneItem() const;
+    template <typename Hit>
+    SGridControlItem* FindOver(Hit hit);
 
 public:
     TMEITEMTYPE m_eItemType;
@@ -109,6 +112,8 @@ public:
 public:
     static inline short m_sLastMouseOverIndex{-1};
     static SGridControlItem* m_pLastMouseOverItem;
+    // Clears the hover, drag and sell aliases of an item that left its grid.
+    static void ForgetItem(const SGridControlItem* item);
     static SGridControlItem* m_pLastAttachedItem;
     static SGridControlItem* m_pSellItem;
     static char* m_szParamString[49];
@@ -117,32 +122,28 @@ private:
 	std::optional<unsigned int> m_lastBuyTime;
 	short GetEquipmentDropSlot(SGridControlItem& item);
 	// Helpers extracted from SGridControl::RButton.
-	ExtractedFlow RButtonUseItemType11Or13(int& nCellX, int& nCellY, int& nType, const short& nativeCarryPos, TMFieldScene*& pFScene, SGridControlItem*& pItem, TMHuman*& pMyHuman);
+	bool RButtonUseItemType11Or13(int nCellX, int nCellY, int nType, short nativeCarryPos, TMFieldScene* pFScene, SGridControlItem* pItem, TMHuman* pMyHuman);
 	// Helpers extracted from SGridControl::MouseOver.
-	int MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, int& nCellX, int& nCellY);
-	ExtractedFlow DescribeItem3443(SGridControlItem*& pItem, SText*& pParamText, int& extractedResult);
+	int MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, int nCellX, int nCellY);
+	std::optional<int> DescribeItem3443(SGridControlItem* pItem, SText* pParamText);
 	void UpdateCapsuleInfo(const MSG_CAPSULEINFO& info);
-	ExtractedFlow DescribeItem3444(TMFieldScene*& pFScene, SGridControlItem*& pItem, SText*& pParamText, int& extractedResult);
-	int DescribeItem4147(int& nLineId, TMFieldScene*& pFScene, SGridControlItem*& pItem, char (&szDesc)[128]);
-	int DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamText);
+	std::optional<int> DescribeItem3444(TMFieldScene* pFScene, SGridControlItem* pItem, SText* pParamText);
+	int DescribeOutsideShop(SGridControlItem* pItem, SText* pParamText);
 	// Helpers extracted from SGridControl::OnMouseEvent.
-	ExtractedFlow OnLeftButtonDown(bool& bClick, int& bPtInRect, int& nCellX, int& nCellY, int& extractedResult);
-	ExtractedFlow OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, int& nCellVWidth, int& nCellX, int& nCellY, TMFieldScene*& pFScene, unsigned int& wParam, int& extractedResult);
-	ExtractedFlow OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, int& nCellY, TMFieldScene*& pFScene, int& extractedResult);
+	std::optional<int> OnLeftButtonDown(bool& bClick, int bPtInRect, int nCellX, int nCellY);
+	std::optional<int> OnLeftButtonUp(int bPtInRect, int nCellVHeight, int nCellVWidth, int nCellX, int nCellY, TMFieldScene* pFScene, unsigned int wParam);
+	std::optional<int> OnShiftLeftButtonDown(int bPtInRect, int nCellX, int nCellY, TMFieldScene* pFScene);
 	// Helpers extracted from SGridControl::SellItem.
-	ExtractedFlow SellItemOnShop(TMFieldScene*& pScene, int& extractedResult);
-	ExtractedFlow SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFieldScene*& pScene, int& extractedResult);
-	ExtractedFlow SellItemOnOtherGrid(int& nCellX, int& nCellY, unsigned int& dwFlags, unsigned int& wParam, TMFieldScene*& pScene, int& extractedResult);
+	std::optional<int> SellItemOnShop(TMFieldScene* pScene);
+	std::optional<int> SellItemOnSkillBelt(int nCellX, int nCellY, TMFieldScene* pScene);
+	std::optional<int> SellItemOnOtherGrid(int nCellX, int nCellY, unsigned int dwFlags, unsigned int wParam, TMFieldScene* pScene);
 	// Helpers extracted from SGridControl::TradeItem.
-	int TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
-	int TradeItemOnTradeInv2(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
-	int TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
-	int TradeItemOnTradeMy(TMFieldScene*& pFScene);
-	int TradeItemOnItemMix(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
-	int TradeItemOnItemMix4(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
-	int TradeItemOnTradeMy2(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
+	int TradeItemOnTradeInv(int nCellX, int nCellY, TMFieldScene* pFScene);
+	int TradeItemOnTradeInv2(int nCellX, int nCellY, TMFieldScene* pFScene);
+	int TradeItemOnTradeMy(TMFieldScene* pFScene);
+	int TradeItemOnTradeMy2(int nCellX, int nCellY, TMFieldScene* pFScene);
 	// Helpers extracted from SGridControl::MouseOver.
-	void DescribeItemName(SGridControlItem*& pItem, SText*& pDescNameText, int& nSanc);
+	void DescribeItemName(SGridControlItem* pItem, SText* pDescNameText, int nSanc);
 	void DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, unsigned int& dwColor, int& nLineId, char (&szDesc)[128]);
 	void DescribeTimedItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, int& nLineId, char (&szDesc)[128]);
 	void DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, unsigned int& dwColor, unsigned int& nItemPos, int& nLineId, int& nWeaponType, STRUCT_MOB*& pMobData, char (&szDesc)[128], int lineLimit);

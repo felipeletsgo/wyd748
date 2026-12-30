@@ -4,13 +4,9 @@
 
 namespace skill_cooldown
 {
-    // WYD-Go validates catalog seconds without the newer client's equipment reductions.
-    inline int DelaySeconds(int catalog, bool compatible, int sanc, bool jewel)
+    // The server validates the catalog seconds. Equipment does not reduce them.
+    inline int DelaySeconds(int catalog)
     {
-        if (!compatible) {
-            if (sanc >= 9 && catalog >= 2) --catalog;
-            if (jewel) --catalog;
-        }
         return catalog < 1 ? 1 : catalog;
     }
 

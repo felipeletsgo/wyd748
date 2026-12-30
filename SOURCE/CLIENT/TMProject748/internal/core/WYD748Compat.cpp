@@ -61,7 +61,6 @@ static_assert(offsetof(MSG_REQArray, Category) == 0x0C, "7.48 animation-array ca
 static_assert(offsetof(MSG_REQArray, ByteOffset) == 0x10, "7.48 animation-array byte offset changed");
 static_assert(offsetof(MSG_REQArray, Value) == 0x14, "7.48 animation-array value offset changed");
 static_assert(sizeof(MSG_SwapItem) == 20, "7.48 swap request must remain 20 bytes");
-static_assert(sizeof(MSG_REQShopList) == 16, "7.48 shop request must remain 16 bytes");
 static_assert(sizeof(MSG_MessageChat) == 108, "7.48 bidirectional chat must remain 108 bytes");
 static_assert(sizeof(MSG_MessageWhisper) == 128, "7.48 whisper must remain 128 bytes");
 static_assert(sizeof(MSG_MessagePanel) == 108, "7.48 message panel must remain 108 bytes");

@@ -22,7 +22,7 @@ func (r *capeEmblemRNG) Intn(n int) int {
 func TestCapeEmblemDrawRangeAndNoReroll(t *testing.T) {
 	for value := 0; value < model.CapeEmblemCount; value++ {
 		rng := &capeEmblemRNG{value: value}
-		w := &World{rng: rng}
+		w := inlineWorld(&World{rng: rng})
 		ch := &model.Char{Citizenship: 1}
 		if w.ensureCapeEmblem(ch) || rng.calls != 0 {
 			t.Fatal("cape-less character drew an emblem")
@@ -184,14 +184,18 @@ func TestCapeEmblemLegacyGrantRollbackAndPromotion(t *testing.T) {
 	w.rng = rng
 	store.err = criticalCertifiedRejection(t)
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	if p.Char.CapeEmblem != 0 || p.Char.Equip[15].Index != 0 || sapphireCount(p.Char) != 25 {
 		t.Fatal("failed grant did not roll back")
 	}
 	store.err = nil
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	symbol, calls := p.Char.CapeEmblem, rng.calls
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	w.leaveKingdom(p.Session, p, time.Date(2026, 7, 27, 12, 0, 0, 0, time.UTC))
+	settleWrites(w)
 	if symbol != 5 || p.Char.CapeEmblem != symbol || p.Char.Citizenship != 1 || rng.calls != calls {
 		t.Fatal("promotion/broker rerolled or changed citizenship")
 	}

@@ -1,9 +1,7 @@
 package game
 
 import (
-	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"wydgo/internal/model"
@@ -173,15 +171,6 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 
 func (w *World) admitSidecarConsumable(p *Player, slot byte, rule model.VolatileRule) {
 	if err := w.queueSidecarConsumable(p, slot, rule); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
-		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
+		w.refuseConsumable(p, slot, err, rule.Action, "_WG_Item_Use_Unavailable_Please_Try_Again")
 	}
 }

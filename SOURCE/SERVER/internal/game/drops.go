@@ -63,10 +63,6 @@ func (w *World) rollDropRate(rate, percent int) bool {
 	return w.intn(rate*100) < percent
 }
 
-func (w *World) rollMobDrops(p *Player, m *Mob) {
-	w.publishPlannedDrops(w.planMobDrops(p, m))
-}
-
 // planMobDrops mutates only the authoritative inventory. Ground publication
 // and client packets are deferred until the enclosing kill transaction has
 // committed.

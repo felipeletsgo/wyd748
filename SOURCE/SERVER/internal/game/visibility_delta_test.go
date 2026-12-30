@@ -97,7 +97,7 @@ func TestIncrementalPlayerVisibilityHandlesSameCellPvPBoundary(t *testing.T) {
 	entering := newPlayer(3, 133, 100) // distance 33 -> 32
 	stable := newPlayer(4, 101, 101)
 
-	w := &World{
+	w := inlineWorld(&World{
 		players: map[*net.Session]*Player{
 			mover.Session:    mover,
 			leaving.Session:  leaving,
@@ -110,7 +110,7 @@ func TestIncrementalPlayerVisibilityHandlesSameCellPvPBoundary(t *testing.T) {
 			entering.ID: entering,
 			stable.ID:   stable,
 		},
-	}
+	})
 	w.updatePlayerSpatial(mover)
 	w.updatePlayerSpatial(leaving)
 	w.updatePlayerSpatial(entering)
@@ -152,13 +152,13 @@ func TestIncrementalGroundItemVisibilityProjectsClientGateState(t *testing.T) {
 		ID: 1, Session: s, InWorld: true, X: 101, Y: 100,
 		Visible: make(map[uint16]struct{}),
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{
 			458: {Index: 458, StaticEffects: []model.StaticEffect{
 				{Name: "EF_GROUND", Value: 1}, {Name: "EF_KEYID", Value: 2},
 			}},
 		},
-	}
+	})
 	w.registerGroundItem(&GroundItem{
 		ID: 10000, Item: model.Item{Index: 458}, X: 133, Y: 100,
 		Rotate: 2, Permanent: true, State: gateClosed,

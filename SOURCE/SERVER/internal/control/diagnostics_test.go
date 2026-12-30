@@ -2,6 +2,7 @@ package control
 
 import (
 	"expvar"
+	"math"
 	"testing"
 	"time"
 
@@ -56,12 +57,12 @@ func TestIntervalDiagnosticsUsesDeltasAndGauges(t *testing.T) {
 
 func TestMergeDiagnosticsSumsCountsAndKeepsPeaks(t *testing.T) {
 	points := []MetricsPoint{
-		{Transport: TransportPoint{Closes: map[string]int64{"write_timeout": 1}, OutputPacketsPerSecond: 10, WaitP99Micros: 1000},
-			Pool:     PoolPoint{Acquired: 8, AcquireMeanMicros: 100, EmptyAcquires: 2},
+		{Transport: TransportPoint{Closes: map[string]int64{"write_timeout": 1}, outputPackets: 100, elapsed: 10 * time.Second, WaitP99Micros: 1000},
+			Pool:     PoolPoint{Acquired: 8, acquires: 1, acquireMicros: 100, EmptyAcquires: 2},
 			Critical: CriticalPoint{Pending: 3, Outcomes: map[string]int64{"committed": 2}, AdmissionRejected: map[string]int64{"busy": 1}},
 			Channels: []ChannelPoint{{Channel: 2, TickP99Micros: 5000}, {Channel: 1, Players: 9}}},
-		{Transport: TransportPoint{Closes: map[string]int64{"write_timeout": 2}, OutputPacketsPerSecond: 30, WaitP99Micros: 250000},
-			Pool:     PoolPoint{Acquired: 2, AcquireMeanMicros: 300, EmptyAcquires: 1},
+		{Transport: TransportPoint{Closes: map[string]int64{"write_timeout": 2}, outputPackets: 300, elapsed: 10 * time.Second, WaitP99Micros: 250000},
+			Pool:     PoolPoint{Acquired: 2, acquires: 1, acquireMicros: 300, EmptyAcquires: 1},
 			Critical: CriticalPoint{Pending: 1, Outcomes: map[string]int64{"committed": 1}, AdmissionRejected: map[string]int64{"busy": 3}},
 			Channels: []ChannelPoint{{Channel: 1, Players: 12, HeartbeatAgeMicros: 700}}},
 	}
@@ -111,6 +112,18 @@ func TestBucketIntervalHelpersHandleEmptyAndDecreasingCounters(t *testing.T) {
 	}
 	if got := bucketQuantile([]int64{2, 4, 8}, []int64{3, 102, 9}, bounds); got != 20 {
 		t.Fatalf("99th percentile bound=%d, want 20", got)
+	}
+	// Counters that wrap around still give a bound: the last one.
+	if got := bucketQuantile([]int64{0, 0, 0}, []int64{1, math.MaxInt64, 100_000_000_000_000_000}, bounds); got != 30 {
+		t.Fatalf("wrapped quantile=%d, want 30", got)
+	}
+	var previous, current [len(DurationBucketLabels)]int64
+	if got := BucketP99(previous, current); got != 0 {
+		t.Fatalf("empty duration quantile=%d, want 0", got)
+	}
+	current[0], current[1], current[2] = 1, math.MaxInt64, 100_000_000_000_000_000
+	if got := BucketP99(previous, current); got != OverflowMicros {
+		t.Fatalf("wrapped duration quantile=%d, want %d", got, OverflowMicros)
 	}
 	if got := bucketMax([]int64{2, 4, 8}, []int64{3, 102, 9}, bounds); got != 30 {
 		t.Fatalf("maximum bucket bound=%d, want 30", got)

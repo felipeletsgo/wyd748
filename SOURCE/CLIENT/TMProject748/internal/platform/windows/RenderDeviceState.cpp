@@ -58,7 +58,7 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 		m_light[0].Direction = WydVECTOR3(1.0f, -1.0f, -1.0f);
 		m_light[1].Direction = WydVECTOR3(0.0f, 0.0f, 1.0f);
 
-		if (g_pDevice->m_iVGAID == 1)
+		if (g_pDevice->m_bNVIDIA)
 		{
 			if (g_pDevice->m_dwBitCount == 32)
 				SetRenderState(D3DRS_ALPHAREF, 0xFF000000);
@@ -119,7 +119,7 @@ HRESULT RenderDevice::SetProjectionMatrix()
 {
 	WydMatrixPerspectiveFovLH(&m_matProj,
 		RenderDevice::m_fFOVY * WydToRadian(180),
-		(float)((float)(m_dwScreenWidth - m_nWidthShift) / (float)(m_dwScreenHeight - m_nHeightShift)) * 1.0f,
+		(float)((float)(m_dwScreenWidth) / (float)(m_dwScreenHeight)) * 1.0f,
 		g_ClipNear * 1.4f,
 		g_ClipFar);
 
@@ -152,8 +152,8 @@ int RenderDevice::SetMatrixForUI()
 
 bool RenderDevice::GetPickRayVector(WydVECTOR3& origin, WydVECTOR3& direction) const
 {
-	const auto width = static_cast<std::int64_t>(m_dwScreenWidth) - m_nWidthShift;
-	const auto height = static_cast<std::int64_t>(m_dwScreenHeight) - m_nHeightShift;
+	const auto width = static_cast<std::int64_t>(m_dwScreenWidth);
+	const auto height = static_cast<std::int64_t>(m_dwScreenHeight);
 	const float projectionX = m_matProj.m[0][0];
 	const float projectionY = m_matProj.m[1][1];
 	if (!g_pCursor || width <= 0 || height <= 0 || projectionX == 0.0f || projectionY == 0.0f ||

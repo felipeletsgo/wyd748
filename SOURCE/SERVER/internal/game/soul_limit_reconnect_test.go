@@ -51,7 +51,7 @@ func TestSoulLimitReconnectRestoresOneEffectWithoutEviction(t *testing.T) {
 						expiry = now.Add(3 * time.Minute)
 						state.Affects = append(state.Affects, model.PersistedAffect{Type: 29, ExpiresUnix: expiry.Unix()})
 					}
-					if err := pg.SaveCharState(p.Char.UID, state); err != nil {
+					if err := pg.SavePlayerState(nil, p.Account, p.Char.UID, state); err != nil {
 						t.Fatal(err)
 					}
 					wantScore := cloneCharacterState(p.Char)
@@ -59,7 +59,7 @@ func TestSoulLimitReconnectRestoresOneEffectWithoutEviction(t *testing.T) {
 						wantScore.Affects[0] = model.Affect{Type: 29, ExpiresAt: expiry}
 					}
 					w.recalcPlayer(&wantScore)
-					if err := w.loadCharStateInto(p); err != nil {
+					if err := loadSidecar(w, p); err != nil {
 						t.Fatal(err)
 					}
 					w.recalcPlayer(p.Char)
@@ -67,6 +67,7 @@ func TestSoulLimitReconnectRestoresOneEffectWithoutEviction(t *testing.T) {
 					assertRestoredSoulLimit(t, p, scenario.hasSoul, expiry, playerStr(&wantScore))
 
 					w.onSkillAttack(p, skillCastRequest{Skill: skill.Index, TargetID: p.ID})
+					settleWrites(w)
 
 					if scenario.hasSoul {
 						expiry = now.Add(time.Duration(soulLimitAffectTime(skill, p.Char)*8) * time.Second)

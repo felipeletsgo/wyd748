@@ -81,25 +81,18 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	}
 	if (dwFlags == 513)
 	{
-		int extractedResult{};
 		if (bPtInRect && pFScene && this == pFScene->m_pGridInv &&
 			m_eGridType == TMEGRIDTYPE::GRID_DEFAULT && g_pEventTranslator && g_pEventTranslator->m_bShift &&
 			g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND && !g_pCursor->m_pAttachedItem)
-		{
-			const auto split = OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene, extractedResult);
-			return split == ExtractedFlow::Return ? extractedResult : 1;
-		}
-		const ExtractedFlow extractedFlow = OnLeftButtonDown(bClick, bPtInRect, nCellX, nCellY, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+			return OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene).value_or(1);
+		if (const auto result = OnLeftButtonDown(bClick, bPtInRect, nCellX, nCellY))
+			return *result;
 	}
 
 	else if (dwFlags == 514)
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = OnLeftButtonUp(bPtInRect, nCellVHeight, nCellVWidth, nCellX, nCellY, pFScene, wParam, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = OnLeftButtonUp(bPtInRect, nCellVHeight, nCellVWidth, nCellX, nCellY, pFScene, wParam))
+			return *result;
 	}
 	if (!bClick && dwFlags == 512)
 	{
@@ -130,136 +123,92 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 		if (m_eGridType == TMEGRIDTYPE::GRID_CARGO || this == pFScene->m_pCargoGrid)
 			return 1;
 
-		if (pItem)
-		{
-			if (pItem->m_GCObj.dwColor != 0xFFFF0000)
-			{
-				unsigned int NewItemPos = BASE_GetItemAbility(pItem->m_pItem, 17);
-				int NewItemPosConv;
-				for (NewItemPosConv = 0; ; ++NewItemPosConv)
-				{
-					NewItemPos /= 2;
-					if (!NewItemPos)
-						break;
-				}
-
-				NewItemPos = BASE_GetItemAbility(pItem->m_pItem, 17);
-				if (NewItemPos <= 1)
-					return 1;
-
-				int sDestType = CheckType(pItem->m_pGridControl->m_eItemType, pItem->m_pGridControl->m_eGridType);
-				int sDestPos = CheckPos(pItem->m_pGridControl->m_eItemType);
-				int nAX = pItem->m_nCellIndexX;
-				int nAY = pItem->m_nCellIndexY;
-				auto pMobData = &g_pObjectManager->m_stMobData;
-				const int sourceSlot = sDestPos == -1
-					? WYD748_ResolveWireSlot(pFScene, this, static_cast<short>(sDestType), nAX, nAY)
-					: sDestPos;
-				if (pItem->m_pGridControl != this || !item_shortcuts::ValidSlot(sDestType, sourceSlot))
-					return 1;
-
-				if (sDestPos == -1)
-				{
-					if (!BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore, sDestPos, pMobData->Equip[0].sIndex, pMobData->Equip,
-						g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()))
-						return 1;
-
-					if (NewItemPos >= 64 && NewItemPos <= 192)
-					{
-						STRUCT_ITEM itemL{};
-						STRUCT_ITEM itemR{};
-
-						itemL.sIndex = g_pCurrentScene->m_pMyHuman->m_sLeftIndex;
-						itemR.sIndex = g_pCurrentScene->m_pMyHuman->m_sRightIndex;
-						unsigned int nWeaponLPos = BASE_GetItemAbility(&itemL, 17);
-						unsigned int nWeaponRPos = BASE_GetItemAbility(&itemR, 17);
-
-
-						if (nWeaponLPos == 64 && nWeaponRPos == 128 && NewItemPos != 128)
-							NewItemPosConv = 6;
-						if (nWeaponLPos == 64 && NewItemPos == 192)
-							NewItemPosConv = 6;
-						if (nWeaponLPos == 192 && nWeaponRPos == 192 && NewItemPos != 128 && NewItemPos != 192)
-							return 1;
-						if (nWeaponRPos == 128 && NewItemPosConv == 7)
-							NewItemPosConv = 6;
-
-						if (!BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore,	6, pMobData->Equip[0].sIndex, pMobData->Equip,
-							g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()) &&
-							NewItemPos != 128)
-						{
-							return 1;
-						}
-					}
-
-					MSG_SwapItem stSwapItem{};
-					if (!item_shortcuts::ValidSlot(0, NewItemPosConv))
-						return 1;
-					stSwapItem.Header.ID = g_pObjectManager->m_dwCharID;
-					stSwapItem.Header.Type = MSG_SwapItem_Opcode;
-					stSwapItem.SourType = 0;
-					stSwapItem.SourPos = NewItemPosConv;
-					stSwapItem.DestType = sDestType;
-					stSwapItem.TargetID = TMFieldScene::m_dwCargoID;
-
-					// Native 7.48 serializes Carry cells as x + 9*y.
-					stSwapItem.DestPos = sDestType ? nAX + 9 * nAY : sDestPos;
-
-					if (stSwapItem.DestPos != stSwapItem.SourPos || stSwapItem.SourType != stSwapItem.DestType)
-					{
-						SendOneMessage((char*)&stSwapItem, 20);
-						pFScene->m_pMouseOverHuman = 0;
-					}
-					return 1;
-				}
-
-				IVector2 vecGrid{};
-
-				auto pMyGrid = pFScene->m_pGridInv;
-				if (!pMyGrid)
-					return 1;
-
-				int nGridIndex = BASE_GetItemAbility(pItem->m_pItem, 33);
-				if (nGridIndex > 7 || nGridIndex < 0)
-					nGridIndex = 0;
-
-				vecGrid = pMyGrid->CanAddItemInEmpty(g_pItemGridXY[nGridIndex][0], g_pItemGridXY[nGridIndex][1]);
-				if (vecGrid.x == -1 || !item_shortcuts::ValidSlot(1,
-					pFScene->GetCarrySlotForCell(pMyGrid, vecGrid.x, vecGrid.y)))
-					return 1;
-
-				MSG_SwapItem Msg{};
-				Msg.Header.ID = g_pObjectManager->m_dwCharID;
-				Msg.Header.Type = MSG_SwapItem_Opcode;
-				Msg.SourType = 1;
-				// The 7.48 server contract consumes the one-grid Carry slot directly.
-				Msg.SourPos = vecGrid.x + 9 * vecGrid.y;
-				Msg.DestType = sDestType;
-				Msg.DestPos = sDestPos;
-				Msg.TargetID = TMFieldScene::m_dwCargoID;
-
-				if ((unsigned char)sDestPos != (unsigned char)Msg.SourPos || Msg.SourType != Msg.DestType)
-				{
-					SendOneMessage((char*)&Msg, 20);
-					pFScene->m_pMouseOverHuman = nullptr;
-				}
-				return 1;
-			}
-		}
+		if (pItem && pItem->m_GCObj.dwColor != 0xFFFF0000)
+			QuickEquip(*pItem, *pFScene);
+		return 1;
 	}
 
 	return shortcut == item_shortcuts::Action::Equipment ? 1 : 0;
 }
 
-// Extracted from SGridControl::OnMouseEvent; behavior is unchanged.
-ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& nCellX, int& nCellY, int& extractedResult)
+// Ctrl right click: Carry items go to their equipment slot, and equipment goes
+// to the first free Carry cell. The server decides the swap.
+void SGridControl::QuickEquip(SGridControlItem& item, TMFieldScene& scene)
+{
+	const unsigned int mask = BASE_GetItemAbility(item.m_pItem, EF_POS);
+	if (mask <= 1)
+		return;
+
+	const int place = CheckType(item.m_pGridControl->m_eItemType, item.m_pGridControl->m_eGridType);
+	const int equipSlot = CheckPos(item.m_pGridControl->m_eItemType);
+	const int sourceSlot = equipSlot == -1
+		? WYD748_ResolveWireSlot(&scene, this, static_cast<short>(place), item.m_nCellIndexX, item.m_nCellIndexY)
+		: equipSlot;
+	if (item.m_pGridControl != this || !item_shortcuts::ValidSlot(place, sourceSlot))
+		return;
+
+	const auto send = [&](int sourceType, int source, int destination)
+	{
+		if ((unsigned char)source == (unsigned char)destination && sourceType == place)
+			return;
+		MSG_SwapItem swap{};
+		swap.Header.ID = g_pObjectManager->m_dwCharID;
+		swap.Header.Type = MSG_SwapItem_Opcode;
+		swap.SourType = sourceType;
+		swap.SourPos = source;
+		swap.DestType = place;
+		swap.DestPos = destination;
+		swap.TargetID = TMFieldScene::m_dwCargoID;
+		SendOneMessage((char*)&swap, sizeof(swap));
+		scene.m_pMouseOverHuman = nullptr;
+	};
+
+	if (equipSlot == -1)
+	{
+		auto& mob = g_pObjectManager->m_stMobData;
+		const auto canEquip = [&](int slot)
+		{
+			return BASE_CanEquip(item.m_pItem, &mob.CurrentScore, slot, mob.Equip[0].sIndex, mob.Equip,
+				g_pObjectManager->SelectedCharFaceIndex(), mob.HasSoulSkill()) != 0;
+		};
+		if (!canEquip(-1))
+			return;
+
+		STRUCT_ITEM left{};
+		STRUCT_ITEM right{};
+		left.sIndex = scene.m_pMyHuman->m_sLeftIndex;
+		right.sIndex = scene.m_pMyHuman->m_sRightIndex;
+		const int slot = item_shortcuts::QuickEquipSlot(mask, BASE_GetItemAbility(&left, EF_POS), BASE_GetItemAbility(&right, EF_POS));
+		if (mask >= 64 && mask <= 192 && mask != 128 && !canEquip(6))
+			return;
+		if (!item_shortcuts::ValidSlot(0, slot))
+			return;
+		// Native 7.48 serializes Carry cells as x + 9*y.
+		send(0, slot, place ? item.m_nCellIndexX + 9 * item.m_nCellIndexY : equipSlot);
+		return;
+	}
+
+	auto* carry = scene.m_pGridInv;
+	if (!carry)
+		return;
+	int shape = BASE_GetItemAbility(item.m_pItem, EF_GRID);
+	if (shape > 7 || shape < 0)
+		shape = 0;
+	const IVector2 cell = carry->CanAddItemInEmpty(g_pItemGridXY[shape][0], g_pItemGridXY[shape][1]);
+	if (cell.x == -1 || !item_shortcuts::ValidSlot(1, scene.GetCarrySlotForCell(carry, cell.x, cell.y)))
+		return;
+	// The 7.48 server contract consumes the one-grid Carry slot directly.
+	send(1, cell.x + 9 * cell.y, equipSlot);
+}
+
+std::optional<int> SGridControl::OnLeftButtonDown(bool& bClick, int bPtInRect, int nCellX, int nCellY)
 {
 	if (const auto* attached = g_pCursor->m_pAttachedItem)
 	{
 		if (attached->m_nCellIndexX < 0 || attached->m_nCellIndexX > 16 ||
 			attached->m_nCellIndexY < 0 || attached->m_nCellIndexY > 16)
 		{
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return 0;
 		}
 	}
 	// Keep the outer click state used by the common event tail.  The previous
@@ -271,7 +220,7 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 			m_eGridType == TMEGRIDTYPE::GRID_SKILLM || m_eGridType == TMEGRIDTYPE::GRID_TRADEMY2;
 		const auto now = buyGrid ? g_pTimerManager->GetServerTime() : 0u;
 		if (buyGrid && m_lastBuyTime && field_time::Before(now, *m_lastBuyTime, 500))
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return 0;
 
 		// The 7.48 AutoTrade customer grid buys with the ordinary left click.
 		// Route that intent through TradeItem so it emits MSG_ReqBuy instead of
@@ -281,7 +230,7 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 			const int nHandled = TradeItem(nCellX, nCellY);
 			if (nHandled)
 				m_lastBuyTime = now;
-			{ extractedResult = nHandled; return ExtractedFlow::Return; }
+			return nHandled;
 		}
 
 
@@ -291,7 +240,7 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 			m_eGridType == TMEGRIDTYPE::GRID_TRADEINV2
 			|| m_eGridType == TMEGRIDTYPE::GRID_TRADEINV3)
 		{
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return 0;
 		}
 		if (buyGrid)
 		{
@@ -299,11 +248,10 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 			m_lastBuyTime = now;
 		}
 	}
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
-// Extracted from SGridControl::OnMouseEvent; behavior is unchanged.
-ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, int& nCellVWidth, int& nCellX, int& nCellY, TMFieldScene*& pFScene, unsigned int& wParam, int& extractedResult)
+std::optional<int> SGridControl::OnLeftButtonUp(int bPtInRect, int nCellVHeight, int nCellVWidth, int nCellX, int nCellY, TMFieldScene* pFScene, unsigned int wParam)
 {
 	if (g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND)
 	{
@@ -316,15 +264,15 @@ ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, in
 					pFScene->OnKeyShortSkill(48, 0);
 				else
 					pFScene->OnKeyShortSkill(nCellX + 49, 0);
-				{ extractedResult = 1; return ExtractedFlow::Return; }
+				return 1;
 			}
 
 			if (m_eGridType == TMEGRIDTYPE::GRID_TRADENONE || m_eGridType == TMEGRIDTYPE::GRID_TRADEOP)
-				{ extractedResult = 1; return ExtractedFlow::Return; }
+				return 1;
 
 			int nRet = TradeItem(nCellX, nCellY);
 			if (nRet != 2)
-				{ extractedResult = nRet; return ExtractedFlow::Return; }
+				return nRet;
 			g_pCursor->m_pAttachedItem = nullptr;
 		}
 	}
@@ -336,7 +284,7 @@ ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, in
 			{
 				int nRet = SellItem(nCellX, nCellY, 514, wParam);
 				if (nRet != 2)
-					{ extractedResult = nRet; return ExtractedFlow::Return; }
+					return nRet;
 			}
 		}
 	}
@@ -348,29 +296,29 @@ ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, in
 		STRUCT_ITEM dst{};
 		SwapItem(nCellX, nCellY, nCellVWidth, nCellVHeight, &dst);
 	}
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
-ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, int& nCellY, TMFieldScene*& pFScene, int& extractedResult)
+std::optional<int> SGridControl::OnShiftLeftButtonDown(int bPtInRect, int nCellX, int nCellY, TMFieldScene* pFScene)
 {
 	if (!pFScene || !pFScene->m_pControlContainer)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return 0;
 	// Mouse events are broadcast to visible controls. Only the clicked
 	// Carry grid may select a split source; rounded cell coordinates alone
 	// do not prove that the pointer is inside this grid.
 	if (!bPtInRect || this != pFScene->m_pGridInv || m_eGridType != TMEGRIDTYPE::GRID_DEFAULT)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return 0;
 	auto pText = (SText*)pFScene->m_pControlContainer->FindControl(65888);
 	auto pEdit = (SEditableText*)pFScene->m_pControlContainer->FindControl(65889);
 	auto pInputGold = (SPanel*)pFScene->m_pControlContainer->FindControl(65885);
 	if (!pText || !pEdit || !pInputGold)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return 0;
 	// This shared prompt may already own a price, quantity, or gold intent.
 	if (pInputGold->IsVisible())
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return 0;
 	auto pItem = SelectItem(nCellX, nCellY);
 	if (pFScene->GetCarrySplitSlot(pItem) < 0 || BASE_GetItemAmount(pItem->m_pItem) <= 1)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return 0;
 
 	pItem->m_GCObj.dwColor = 0xFFFF00FF;
 
@@ -386,7 +334,7 @@ ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, i
 	pInputGold->SetVisible(1);
 
 	SGridControl::m_pSellItem = pItem;
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
 
@@ -647,8 +595,7 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		}
 		if (nType == 11 || nType == 13)
 		{
-			const ExtractedFlow extractedFlow = RButtonUseItemType11Or13(nCellX, nCellY, nType, nativeCarryPos, pFScene, pItem, pMyHuman);
-			if (extractedFlow == ExtractedFlow::Return)
+			if (RButtonUseItemType11Or13(nCellX, nCellY, nType, nativeCarryPos, pFScene, pItem, pMyHuman))
 				return;
 		}
 		if (nItemSIndex == 3336 && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
@@ -782,8 +729,7 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 	}
 }
 
-// Extracted from SGridControl::RButton; behavior is unchanged.
-ExtractedFlow SGridControl::RButtonUseItemType11Or13(int& nCellX, int& nCellY, int& nType, const short& nativeCarryPos, TMFieldScene*& pFScene, SGridControlItem*& pItem, TMHuman*& pMyHuman)
+bool SGridControl::RButtonUseItemType11Or13(int nCellX, int nCellY, int nType, short nativeCarryPos, TMFieldScene* pFScene, SGridControlItem* pItem, TMHuman* pMyHuman)
 {
 	short SourPos = CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
@@ -794,7 +740,7 @@ ExtractedFlow SGridControl::RButtonUseItemType11Or13(int& nCellX, int& nCellY, i
 		if (pMyHuman &&
 			pMyHuman->m_fProgressRate < 0.89999998f && pMyHuman->m_fProgressRate > 0.0f)
 		{
-			return ExtractedFlow::Return;
+			return true;
 		}
 
 		pFScene->m_dwGetItemTime = g_pTimerManager->GetServerTime();
@@ -834,7 +780,7 @@ ExtractedFlow SGridControl::RButtonUseItemType11Or13(int& nCellX, int& nCellY, i
 
 	if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
 		pFScene->UpdateScoreUI();
-	return ExtractedFlow::Next;
+	return false;
 }
 
 
@@ -936,189 +882,5 @@ int SGridControl::Check_ItemRightClick(int nType, int nItemSIndex)
 		if (route != native_volatile::Route::Unknown)
 			return native_volatile::AllowsRightClick(route) ? 1 : 0;
 	}
-	switch (nType)
-	{
-	case 1:
-		return 1;
-	case 12:
-		return 1;
-	case 6:
-		return 1;
-	case 7:
-		return 1;
-	case 8:
-		return 1;
-	case 10:
-		return 1;
-	case 15:
-		return 1;
-	case 18:
-		return 1;
-	case 140:
-		return 1;
-	case 170:
-		return 1;
-	case 171:
-		return 1;
-	case 172:
-		return 1;
-	case 200:
-		return 1;
-	case 201:
-		return 1;
-	case 202:
-		return 1;
-	case 173:
-		return 1;
-	case 174:
-		return 1;
-	case 175:
-		return 1;
-	case 176:
-		return 1;
-	case 177:
-		return 1;
-	case 178:
-		return 1;
-	case 203:
-		return 1;
-	case 204:
-		return 1;
-	case 205:
-		return 1;
-	case 188:
-		return 1;
-	case 189:
-		return 1;
-	case 191:
-		return 1;
-	case 192:
-		return 1;
-	case 193:
-		return 1;
-	case 194:
-		return 1;
-	case 197:
-		return 1;
-	case 198:
-		return 1;
-	case 206:
-		return 1;
-	case 210:
-		return 1;
-	case 208:
-		return 1;
-	}
-
-	if (nType >= 19 && nType <= 28)
-		return 1;
-	if (nType == 30)
-		return 1;
-	if (nType >= 31 && nType <= 36)
-		return 1;
-	if (nType >= 40 && nType <= 58)
-		return 1;
-	if (nType >= 60 && nType <= 69)
-		return 1;
-	if (nType >= 70 && nType < 90)
-		return 1;
-	if (nType >= 131 && nType < 139)
-		return 1;
-	if (nType >= 161 && nType < 169)
-		return 1;
-	if (nType >= 184 && nType < 186)
-		return 1;
-
-	switch (nItemSIndex)
-	{
-	case 4146:
-		return 1;
-	case 4147:
-		return 1;
-	case 5338:
-		return 1;
-	case 3451:
-	case 3452:
-		return 1;
-	case 3453:
-	case 3454:
-		return 1;
-	case 5137:
-		return 1;
-	case 5453:
-		return 1;
-	case 5454:
-		return 1;
-	case 646:
-		return 1;
-	case 647:
-		return 1;
-	case 3378:
-		return 1;
-	case 4030:
-		return 1;
-	case 4031:
-		return 1;
-	case 4014:
-		return 1;
-	case 3020:
-		return 1;
-	case 1773:
-		return 1;
-	case 4148:
-		return 1;
-	case 4044:
-		return 1;
-	case 4045:
-		return 1;
-	case 4046:
-		return 1;
-	case 4047:
-		return 1;
-	case 415:
-		return 1;
-	case 679:
-		return 1;
-	case 3478:
-		return 1;
-	case 241:
-		return 1;
-	case 3473:
-		return 1;
-	case 3475:
-		return 1;
-	case 473:
-		return 1;
-	case 4149:
-		return 1;
-	case 489:
-		return 1;
-	case 3479:
-		return 1;
-	case 3480:
-		return 1;
-	case 3210:
-		return 1;
-	}
-
-	if (nItemSIndex >= 3021 && nItemSIndex <= 3026)
-		return 1;
-	if (nItemSIndex >= 3445 && nItemSIndex <= 3448)
-		return 1;
-	if (nItemSIndex >= 3200 && nItemSIndex < 3300)
-		return 1;
-	if (nItemSIndex >= 3457 && nItemSIndex <= 3459)
-		return 1;
-	if (nItemSIndex == 4048)
-		return 1;
-	if (nItemSIndex == 4049)
-		return 1;
-	if (nItemSIndex >= 1777 && nItemSIndex <= 1779)
-		return 1;
-	if (nItemSIndex >= 4900 && nItemSIndex <= 4910)
-		return 1;
-	if (nItemSIndex >= 4911 && nItemSIndex <= 4915)
-		return 1;
-
-	return 0;
+	return item_shortcuts::UsedByRightClick(nType, nItemSIndex) ? 1 : 0;
 }

@@ -1,89 +1,55 @@
-import { checkReceipt, commandCopy, validQuiz } from './command-status';
+import { validQuiz } from './command-status';
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, confirmedCommands, el, text } from './panel';
 type Status = components['schemas']['QuizStatus'];
 type Command = components['schemas']['QuizCommand'];
-type Result = components['schemas']['QuizResult'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
-export function setupQuiz(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
-  let status: Status | undefined;
-  const copy = commandCopy();
-  let pending: Command | undefined;
-  let busy = false;
-  let generation = 0;
+export function setupQuiz(api: API, explain: Explain) {
   const messages: Record<string, string> = {
-    ok: 'Operation confirmed by the server.',
-    stale_event: 'The event or server process changed. Check the current state before sending another operation.',
-    event_active: 'An event is already active. End it before starting another.',
-    event_inactive: 'This event has already ended.',
-    unknown_item: 'Item ID not found in the server catalog.',
-    invalid_command: 'Invalid configuration. Check the item, quantity, duration, and reason.',
-    operation_conflict: 'Identifier already used with a different configuration. Check the current state.',
-    operation_capacity: 'Operation limit reached for this process. New events are blocked; the active event can still be ended.',
-    capability_required: 'This session no longer has permission to control this event.',
-    event_id_unavailable: 'Could not generate an event identifier. Try a new operation.',
-    server_maintenance: 'The server is under maintenance and does not accept changes.',
+    ok: 'Operação confirmada pelo servidor.',
+    stale_event: 'O evento ou o servidor mudou. Confira o estado atual antes de enviar outra operação.',
+    event_active: 'Já existe um evento ativo. Encerre antes de iniciar outro.',
+    event_inactive: 'Este evento já acabou.',
+    event_busy: 'Um prêmio ainda está sendo salvo. Aguarde e tente encerrar de novo.',
+    unknown_item: 'ID do item não existe no catálogo do servidor.',
+    invalid_command: 'Configuração inválida. Confira o item, a quantidade, a duração e o motivo.',
+    operation_conflict: 'Identificador já usado com outra configuração. Confira o estado atual.',
+    operation_capacity: 'Limite de operações desta execução atingido. Não dá para iniciar outro evento; o ativo ainda pode ser encerrado.',
+    capability_required: 'Esta sessão não tem mais permissão para controlar este evento.',
+    event_id_unavailable: 'Não foi possível gerar o identificador do evento. Tente uma nova operação.',
+    server_maintenance: 'O servidor está em manutenção e não aceita mudanças.',
+    channel_unavailable: 'Um canal não respondeu, então o evento não começou. Confira os canais e atualize.',
   };
   function buttons() {
-    el<HTMLFieldSetElement>('quiz-settings').disabled = busy || !!pending || !status || status.active;
-    el<HTMLButtonElement>('quiz-start').disabled = busy || !!pending || !status || status.active;
-    el<HTMLButtonElement>('quiz-stop').disabled = busy || !!pending || !status?.active;
-    el<HTMLButtonElement>('quiz-refresh').disabled = busy;
-    el<HTMLButtonElement>('quiz-retry').hidden = !pending;
-    el<HTMLButtonElement>('quiz-retry').disabled = busy;
-    el<HTMLInputElement>('quiz-reason').disabled = busy || !!pending;
+    el<HTMLFieldSetElement>('quiz-settings').disabled = panel.locked || !panel.status || panel.status.active;
+    el<HTMLButtonElement>('quiz-start').disabled = panel.locked || !panel.status || panel.status.active;
+    el<HTMLButtonElement>('quiz-stop').disabled = panel.locked || !panel.status?.active;
+    el<HTMLButtonElement>('quiz-refresh').disabled = panel.busy;
+    el<HTMLButtonElement>('quiz-retry').hidden = !panel.pending;
+    el<HTMLButtonElement>('quiz-retry').disabled = panel.busy;
+    el<HTMLInputElement>('quiz-reason').disabled = panel.locked;
   }
   function render(value: Status) {
     if (!validQuiz(value)) throw new Error('Invalid status');
-    const ended = { time: 'time limit reached', quantity: 'quantity limit reached', manual: 'ended by staff', '': '' };
-    text('quiz-state', value.active ? 'Active' : value.eventId ? `Ended · ${ended[value.endedBy] ?? value.endedBy}` : 'No event started');
-    text('quiz-item', value.itemId ? `${value.itemId} · ${value.itemName} · ${value.rewardQuantity} unit(s) per correct answer` : '—');
-    text('quiz-count', `${value.rounds} questions · ${value.correct} correct · ${value.rewarded} rewarded · ${value.deliveryFailures} delivery failures`);
-    text('quiz-end', value.endsAt ? new Date(value.endsAt).toLocaleString('en-US') : '—');
-    text('quiz-next', value.active && value.nextRoundAt ? new Date(value.nextRoundAt).toLocaleTimeString('en-US') : '—');
-    text('quiz-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}${value.actor ? ` · started by ${value.actor}` : ''}. Use Check event to refresh.`);
-    status = value;
+    const ended = { time: 'acabou o tempo', quantity: 'acabou a quantidade', manual: 'encerrado pela equipe', '': '' };
+    const missing = value.missingChannels?.length ? ` · sem resposta do canal ${value.missingChannels.join(', ')}` : '';
+    const active = value.channels?.length ? `Ativo no canal ${value.channels.join(', ')}` : 'Ativo';
+    text('quiz-state', (value.active ? active : value.eventId ? `Encerrado · ${ended[value.endedBy] ?? value.endedBy}` : 'Nenhum evento iniciado') + missing);
+    text('quiz-item', value.itemId ? `${value.itemId} · ${value.itemName} · ${value.rewardQuantity} por resposta certa` : '—');
+    text('quiz-count', `${value.rounds} perguntas · ${value.correct} certas · ${value.rewarded} premiadas · ${value.deliveryFailures} falhas de entrega`);
+    text('quiz-end', value.endsAt ? new Date(value.endsAt).toLocaleString('pt-BR') : '—');
+    text('quiz-next', value.active && value.nextRoundAt ? new Date(value.nextRoundAt).toLocaleTimeString('pt-BR') : '—');
+    text('quiz-asof', `Leitura de ${new Date(value.asOf).toLocaleString('pt-BR')}${value.actor ? ` · iniciado por ${value.actor}` : ''}. Use Atualizar para ler de novo.`);
+    panel.status = value;
     buttons();
   }
-  async function refresh() {
-    if (busy) return;
-    busy = true; buttons();
-    const current = generation;
-    try {
-      const value = await api<Status>('/staff/events/quiz');
-      if (current !== generation) return;
-      render(value);
-      if (!pending) text('quiz-message', 'State retrieved.');
-    } catch (error) {
-      if (current !== generation) return;
-      status = undefined;
-      text('quiz-state', 'Event data unavailable');
-      text('quiz-message', pending ? copy.retry : explain(error));
-    } finally { if (current === generation) { busy = false; buttons(); } }
-  }
-  async function send() {
-    if (!pending || busy) return;
-    const command = pending;
-    const current = generation;
-    busy = true; buttons();
-    text('quiz-message', 'Waiting for server confirmation…');
-    try {
-      const result = await api<Result>('/staff/events/quiz', 'POST', command);
-      if (current !== generation) return;
-      checkReceipt(result, command.operationId, messages);
-      if (typeof result.replayed !== 'boolean') throw new Error('Invalid replay flag');
-      render(result.status);
-      pending = undefined;
-      text('quiz-message', `${messages[result.code]}${result.replayed ? ' Outcome recovered without repeating the operation.' : ''}`);
-    } catch (error) {
-      if (current !== generation) return;
-      text('quiz-message', copy.retry);
-    } finally { if (current === generation) { busy = false; buttons(); } }
-  }
+  const panel = confirmedCommands<Status, Command>({ api, explain, messages, path: '/staff/events/quiz', prefix: 'quiz',
+    loaded: 'Estado lido.', replayed: 'Resultado recuperado sem repetir a operação.',
+    controls: buttons, show: render, unavailable: () => text('quiz-state', 'Dados do evento indisponíveis') });
+
   function prepare(action: 'start' | 'stop') {
-    if (busy || pending || !status) return;
+    const { status } = panel;
+    if (panel.locked || !status) return;
     const reason = el<HTMLInputElement>('quiz-reason');
     if (!reason.reportValidity()) return;
     const number = (id: string) => Number(el<HTMLInputElement>(id).value);
@@ -92,19 +58,19 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
     if (action === 'start') {
       c.itemId = number('quiz-item-id'); c.rewardQuantity = number('quiz-quantity'); c.durationSeconds = number('quiz-minutes') * 60;
     }
-    const detail = action === 'start' ? `Start a quiz for ${c.durationSeconds / 60} minutes?\nReward per correct answer: ${c.rewardQuantity} unit(s) of item ${c.itemId}. One question per minute, with 10 seconds to answer.` : `End the quiz and close the active question?`;
-    if (!window.confirm(`${detail}\nReason: ${c.reason}`)) return;
-    pending = c; void send();
+    const detail = action === 'start' ? `Iniciar um quiz de ${c.durationSeconds / 60} minutos?\nPrêmio por resposta certa: ${c.rewardQuantity} unidade(s) do item ${c.itemId}. Uma pergunta por minuto, com 10 segundos para responder.` : `Encerrar o quiz e fechar a pergunta atual?`;
+    if (!window.confirm(`${detail}\nMotivo: ${c.reason}`)) return;
+    void panel.send(c);
   }
   el<HTMLFormElement>('quiz-form').addEventListener('submit', event => { event.preventDefault(); prepare('start'); });
   el('quiz-stop').addEventListener('click', () => prepare('stop'));
-  el('quiz-refresh').addEventListener('click', () => void refresh());
-  el('quiz-retry').addEventListener('click', () => void send());
-  return { refresh, reset() {
-    generation++; status = undefined; pending = undefined; busy = false;
-    text('quiz-state', 'Waiting for a query');
+  el('quiz-refresh').addEventListener('click', () => void panel.refresh());
+  el('quiz-retry').addEventListener('click', () => void panel.send());
+  return { refresh: panel.refresh, reset() {
+    panel.reset();
+    text('quiz-state', 'Aguardando consulta');
     for (const id of ['quiz-item', 'quiz-count', 'quiz-end', 'quiz-next']) text(id, '—');
-    text('quiz-asof', 'No automatic updates.'); text('quiz-message', '');
+    text('quiz-asof', 'Sem atualização automática.');
     buttons();
   } };
 }

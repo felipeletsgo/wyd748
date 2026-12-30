@@ -73,7 +73,7 @@ func TestInstanceMobAreaAndStageRejectMissingInstances(t *testing.T) {
 	}
 	inst := &ItemInstance{RuntimeID: "room", CurrentStage: 0,
 		Config: model.VolatileInstance{X: 2100, Y: 2200, AreaRadius: 2}}
-	world := &World{itemInstances: map[string]*ItemInstance{"room": inst}}
+	world := inlineWorld(&World{itemInstances: map[string]*ItemInstance{"room": inst}})
 	mob := &Mob{ID: 9, InstanceID: "room", X: 2102, Y: 2200}
 	if world.instanceForMob(nil) != nil || world.instanceForMob(&Mob{}) != nil || world.instanceMobInsideArea(nil) {
 		t.Fatal("missing mob instance identity resolved a room")

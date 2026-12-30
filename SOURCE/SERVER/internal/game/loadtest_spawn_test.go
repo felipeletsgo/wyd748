@@ -7,7 +7,7 @@ import (
 )
 
 func TestLoadtestSpawnPointsCoverPublicMonsterSectors(t *testing.T) {
-	w := &World{mobs: []*Mob{
+	w := inlineWorld(&World{mobs: []*Mob{
 		{Def: &model.NPCDef{Tipo: model.TipoMonstro}, X: 100, Y: 100, HP: 500},
 		{Def: &model.NPCDef{Tipo: model.TipoMonstro}, X: 120, Y: 120, HP: 500}, // same sector
 		{Def: &model.NPCDef{Tipo: model.TipoMonstro}, X: 256, Y: 100, HP: 500},
@@ -15,7 +15,7 @@ func TestLoadtestSpawnPointsCoverPublicMonsterSectors(t *testing.T) {
 		{Def: &model.NPCDef{Tipo: model.TipoMonstro}, X: 2221, Y: 3666, HP: 500}, // access requires a pass
 		{Def: &model.NPCDef{Tipo: model.TipoNPC}, X: 512, Y: 100, HP: 500},
 		{Def: &model.NPCDef{Tipo: model.TipoMonstro}, X: 640, Y: 100, Dead: true, HP: 0},
-	}}
+	}})
 	points := w.publicMonsterSpawnPoints()
 	if len(points) != 2 || points[0] != (model.CharacterSpawn{X: 100, Y: 100}) ||
 		points[1] != (model.CharacterSpawn{X: 256, Y: 100}) {

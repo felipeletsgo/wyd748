@@ -63,12 +63,12 @@ func TestScheduledGuildChangeAcrossChannels(t *testing.T) {
 				cluster.enter(other)
 				other.processCriticalCompletions(1)
 				if outcome == "identity-change" {
-					if !w.shuttingDown || !other.shuttingDown || published {
-						t.Fatal("real identity divergence did not contain both channels")
+					if !contained(w) || other.shuttingDown || !other.criticalGuildReserved() || published {
+						t.Fatal("real identity divergence did not fence the shared guilds")
 					}
 					return
 				}
-				if w.shuttingDown || other.shuttingDown || len(q.pending) != 0 {
+				if contained(w) || contained(other) || len(q.pending) != 0 {
 					t.Fatal("scheduled change failed to settle across channel rotation")
 				}
 				cluster.enter(w)

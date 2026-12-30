@@ -86,7 +86,6 @@ func TestBossGuardCastWaitsForKillSettlement(t *testing.T) {
 			}
 			queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 2)
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
-			w.criticalAccountContainment = true
 			w.onAttack(player.Session, physicalAttackPacket(1000, mob.ID, mob.X, mob.Y))
 			if !mob.Dead || !w.criticalAccountReserved(player.Account.Name) {
 				t.Fatal("the shielded boss did not enter kill settlement")
@@ -125,6 +124,7 @@ func testLethalBossHit(t *testing.T, attack string, reject bool, prepare func(*P
 		t.Fatal(err)
 	}
 	boss := w.bossFor(mob.ID)
+	settleWrites(w)
 	w.skills = map[int]model.SkillDef{24: {
 		Index: 24, InstanceType: 2, InstanceValue: 100, Range: 6, MaxTarget: 2, Aggressive: 1,
 	}}
@@ -141,7 +141,9 @@ func testLethalBossHit(t *testing.T, attack string, reject bool, prepare func(*P
 		other = &Mob{ID: mob.ID + 1, HP: otherHP, GenerIndex: -1,
 			X: mob.X, Y: mob.Y + 1, Def: bossTestNPC("other", otherHP)}
 		w.appendMobInstance(other)
+		settleWrites(w)
 		w.registerMobSpatial(other)
+		settleWrites(w)
 		player.show(other.ID)
 	}
 
@@ -158,17 +160,20 @@ func testLethalBossHit(t *testing.T, attack string, reject bool, prepare func(*P
 		backend = &criticalBatchTestStore{stub}
 	}
 	claimCriticalTestPlayers(t, w, player)
+	settleWrites(w)
 	queue := newCriticalTestQueue(t, backend, 1, 2)
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
-	w.criticalAccountContainment = true
 	beforePlayerHP, beforeGold := playerCurHP(player.Char), player.Char.Gold
 	switch attack {
 	case "physical":
 		w.onAttack(player.Session, physicalAttackPacket(1000, mob.ID, mob.X, mob.Y))
+		settleWrites(w)
 	case "iron-spear":
 		w.onAttack(player.Session, physicalAttackTwoPacket(1000, other.ID, other.X, other.Y, mob.ID))
+		settleWrites(w)
 	case "skill-batch":
 		w.onSkillAttack(player, skillCastRequest{Skill: 24, TargetID: mob.ID, SecondaryTargetID: other.ID})
+		settleWrites(w)
 	}
 	if !mob.Dead || mob.HP != 0 || !w.criticalAccountReserved(player.Account.Name) ||
 		(attack == "skill-batch" && !other.Dead) {
@@ -189,6 +194,7 @@ func testLethalBossHit(t *testing.T, attack string, reject bool, prepare func(*P
 		t.Fatalf("unexpected settlement: %v", result.err)
 	}
 	w.applyCriticalCompletion(result)
+	settleWrites(w)
 	assertNoReaction()
 	if reject {
 		if mob.Dead || mob.HP != mob.Def.Score.MaxHP || w.bossFor(mob.ID) != boss ||
@@ -207,6 +213,7 @@ func testLethalBossHit(t *testing.T, attack string, reject bool, prepare func(*P
 	}
 	if reject {
 		damageBoss(w, mob, 50, player.ID)
+		settleWrites(w)
 		if boss.Phase != phaseIDFor(0) || activeMobAffectAt(mob, bossShieldAffect, w.now()) == nil ||
 			playerCurHP(player.Char) >= beforePlayerHP {
 			t.Fatal("the next nonlethal hit did not trigger the shield and caster response")

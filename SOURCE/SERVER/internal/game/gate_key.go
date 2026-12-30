@@ -89,49 +89,12 @@ func (w *World) openGateWithKey(s *net.Session, p *Player, gate *GroundItem, slo
 		int(slot) >= model.PlayerCarrySlots || gate.State == gateOpen {
 		return false
 	}
-	item := &p.Char.Inv[slot]
-	if w.criticalWrites != nil {
-		if err := w.queueGateKey(p, gate, slot, consume, code); err != nil {
-			resyncUsedItem(s, p, slot)
-			s.Send(groundItemUpdatePacket(gate))
-			return false
-		}
-		return true // Admission only; this caller has no success-dependent effects.
-	}
-	keyDef, keyOK := w.items[item.Index]
-	gateDef, gateOK := w.items[gate.Item.Index]
-	keyID := staticEffect(keyDef, "EF_KEYID")
-	if !keyOK || !gateOK || !playerGateKeyID(keyID) ||
-		!playerGateKeyID(staticEffect(gateDef, "EF_KEYID")) ||
-		staticEffect(gateDef, "EF_KEYID") != keyID {
+	if err := w.queueGateKey(p, gate, slot, consume, code); err != nil {
+		resyncUsedItem(s, p, slot)
+		s.Send(groundItemUpdatePacket(gate))
 		return false
 	}
-
-	previous := *item
-	if consume {
-		consumeOne(item)
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		*item = previous
-		log.Printf("[#%d] failed to save use of key %d: %v", s.ID, previous.Index, err)
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return false
-	}
-
-	gate.State = gateOpen
-	w.applyGroundItemHeight(gate)
-	w.scheduleGateRelock(gate)
-	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-	// The gate belongs to the world, not the player. Everyone seeing it must
-	// receive the update; later arrivals receive its state in CreateItem.
-	for _, observer := range w.nearbyWorldPlayers(gate.X, gate.Y, viewHalfX) {
-		if observer.hasVisible(gate.ID) {
-			observer.Session.Send(groundItemUpdatePacket(gate))
-		}
-	}
-	log.Printf("[#%d] opened gate %d (item %d, keyid %d) with key %d volatile=%d",
-		s.ID, gate.ID, gate.Item.Index, keyID, previous.Index, code)
-	return true
+	return true // Admission only; this caller has no success-dependent effects.
 }
 
 func (w *World) gateKeySlot(p *Player, keyID int) int {

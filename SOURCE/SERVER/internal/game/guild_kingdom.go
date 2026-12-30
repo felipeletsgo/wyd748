@@ -41,7 +41,7 @@ func (w *World) guildKingdomAccounts(actor *Player, proposedActor *model.Account
 		}
 		for i := range p.Account.Chars {
 			if guild, _ := w.guildOf(&p.Account.Chars[i]); guild != nil && guild.ID == guildID {
-				if w.criticalWrites != nil && len(seeds) == criticalPersistenceMaxAccounts {
+				if len(seeds) == criticalPersistenceMaxAccounts {
 					return nil, nil, errGuildAccountLimit
 				}
 				seeds = append(seeds, p)

@@ -34,6 +34,7 @@ func newAscensionWorld(t *testing.T) (*World, *Player, *craftStore) {
 	p := &Player{ID: 1, Session: session, Account: acc, Char: &acc.Chars[0],
 		InWorld: true, X: 2100, Y: 2100, Visible: map[uint16]struct{}{}}
 	w.players[session] = p
+	claimPlayers(w)
 	w.playersByID[1] = p
 	return w, p, st
 }
@@ -104,6 +105,7 @@ func TestSefirotConsumesStonesAndGold(t *testing.T) {
 		p.Char.Gold = sefirotGoldCost + 500
 
 		w.craftSefirot(p.Session, p, class)
+		settleWrites(w)
 
 		if p.Char.Gold != 500 {
 			t.Errorf("classe %d: gold=%d, quer 500", class, p.Char.Gold)
@@ -128,6 +130,7 @@ func TestSefirotRollbackOnSaveFailure(t *testing.T) {
 	before := cloneCharacterState(p.Char)
 
 	w.craftSefirot(p.Session, p, 0)
+	settleWrites(w)
 
 	if p.Char.Gold != before.Gold {
 		t.Errorf("gold=%d, quer %d apos falha de save", p.Char.Gold, before.Gold)
@@ -190,6 +193,7 @@ func TestEternalStoneConsumesEverything(t *testing.T) {
 	p.Char.Inv[2] = model.Item{Index: model.SapphirePack} // vale dez
 
 	w.craftEternalStone(p.Session, p)
+	settleWrites(w)
 
 	if !inventoryHasItem(p.Char, eternalStoneItem) {
 		t.Fatal("a Pedra Eterna nao foi entregue")
@@ -278,7 +282,7 @@ func TestArchCreatedKeepsMortalAndName(t *testing.T) {
 	mortalUID := p.Char.UID
 	charID := p.ID
 
-	if !w.createArch(p.Session, p) {
+	if !settled(w, w.createArch(p.Session, p)) {
 		t.Fatal("a ascensao deveria ser tratada")
 	}
 
@@ -321,7 +325,7 @@ func TestArchSeparatesMortalBodyFromSephirothClass(t *testing.T) {
 	prepareArchCandidate(p, 0)
 	p.Char.Equip[sefirotSlot] = model.Item{Index: sefirotFirstItem + 3}
 
-	if !w.createArch(p.Session, p) {
+	if !settled(w, w.createArch(p.Session, p)) {
 		t.Fatal("a ascensao deveria ser tratada")
 	}
 	arch := &p.Account.Chars[1]
@@ -345,6 +349,7 @@ func TestArchFaceMatchesClassBlock(t *testing.T) {
 		prepareArchCandidate(p, class)
 
 		w.createArch(p.Session, p)
+		settleWrites(w)
 
 		arch := p.Account.Chars[1]
 		if arch.Equip[0].Index != want[class] {
@@ -359,9 +364,10 @@ func TestArchRollbackOnSaveFailure(t *testing.T) {
 	st.err = errors.New("disco indisponivel")
 
 	w.createArch(p.Session, p)
+	settleWrites(w)
 
-	if len(p.Account.Chars) != 1 {
-		t.Errorf("o Arch nao pode sobreviver a falha de save: %d personagens", len(p.Account.Chars))
+	if storedCharacters(p.Account) != 1 {
+		t.Errorf("o Arch nao pode sobreviver a falha de save: %d personagens", storedCharacters(p.Account))
 	}
 	if p.Char.Equip[eternalStoneSlot].Index != eternalStoneItem {
 		t.Error("a Pedra deveria voltar apos falha de save")
@@ -445,6 +451,7 @@ func TestArchCreationAnnouncesToWorld(t *testing.T) {
 	antes := outro.Session.QueuedPacketsForTest()
 
 	w.createArch(p.Session, p)
+	settleWrites(w)
 
 	if depois := outro.Session.QueuedPacketsForTest(); depois <= antes {
 		t.Fatalf("os demais jogadores nao receberam o aviso (%d -> %d)", antes, depois)
@@ -460,6 +467,7 @@ func TestFailedAscensionDoesNotAnnounce(t *testing.T) {
 	antes := outro.Session.QueuedPacketsForTest()
 
 	w.createArch(p.Session, p)
+	settleWrites(w)
 
 	if depois := outro.Session.QueuedPacketsForTest(); depois != antes {
 		t.Fatalf("ascensao que falhou nao pode anunciar (%d -> %d)", antes, depois)

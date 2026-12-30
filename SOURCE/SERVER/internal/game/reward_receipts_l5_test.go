@@ -35,18 +35,18 @@ func TestL5ReceiptsMedalDeferredRecipient(t *testing.T) {
 		{Event: "rotation", Account: b.Account.Name, CharacterUID: b.Char.UID, Item: model.WarMedalGold},
 	}
 	back.err = errors.New("injected rejection")
-	if err := w.deliverWarMedal(); err == nil {
-		t.Fatal("expected save refusal")
+	if err := settled(w, w.deliverWarMedal()); err != nil || len(w.guilds.Wars.Medals) != 2 {
+		t.Fatal("a refused save consumed the claim", err)
 	}
 	back.err = nil
-	if err := w.deliverWarMedal(); err != nil || len(w.guilds.Wars.Medals) != 1 || b.Char.Inv[0].Index != model.WarMedalGold || a.Char.Inv[0].Index == model.WarMedalRed {
+	if err := settled(w, w.deliverWarMedal()); err != nil || len(w.guilds.Wars.Medals) != 1 || b.Char.Inv[0].Index != model.WarMedalGold || a.Char.Inv[0].Index == model.WarMedalRed {
 		t.Fatalf("eligible recipient skipped: %v", err)
 	}
 	if err := w.deliverWarMedal(); err != nil || len(w.guilds.Wars.Medals) != 1 {
 		t.Fatalf("backoff bypassed: %v", err)
 	}
 	clock.Advance(time.Second)
-	if err := w.deliverWarMedal(); err != nil || len(w.guilds.Wars.Medals) != 0 || a.Char.Inv[0].Index != model.WarMedalRed {
+	if err := settled(w, w.deliverWarMedal()); err != nil || len(w.guilds.Wars.Medals) != 0 || a.Char.Inv[0].Index != model.WarMedalRed {
 		t.Fatalf("claim not recovered: %v", err)
 	}
 }

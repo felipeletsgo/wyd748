@@ -1,19 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
-
-function transpile(relPath) {
-  return ts.transpileModule(readFileSync(new URL(relPath, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-}
-
-const sources = {
-  runtimeCharts: transpile('../src/scripts/runtime-charts.ts'),
-  worldMap: transpile('../src/scripts/world-map.ts'),
-};
+import { loadPanel } from './panel-script.mjs';
 
 const flush = async () => {
   await new Promise(resolve => setImmediate(resolve));
@@ -27,7 +15,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function createDom(lang = 'en') {
+function createDom() {
   const nodes = new Map();
   const drawCalls = [];
   let canvasRect = { left: 0, top: 0, width: 1026, height: 1026 };
@@ -90,7 +78,7 @@ function createDom(lang = 'en') {
   };
 
   const document = {
-    documentElement: { lang },
+    documentElement: { lang: 'pt-BR' },
     getElementById: node,
     createElement: makeElement,
     createElementNS: (_ns, tag) => makeElement(tag),
@@ -108,7 +96,7 @@ function createDom(lang = 'en') {
   };
 }
 
-function loadModule(code, dom) {
+function loadModule(name, dom) {
   const images = [];
   class MockImage {
     constructor() {
@@ -118,8 +106,7 @@ function loadModule(code, dom) {
       images.push(this);
     }
   }
-  const context = {
-    exports: {},
+  const page = {
     document: dom.document,
     navigator: { language: dom.document.documentElement.lang },
     window: { getComputedStyle: dom.getComputedStyle },
@@ -127,8 +114,7 @@ function loadModule(code, dom) {
     URLSearchParams,
     Image: MockImage,
   };
-  vm.runInNewContext(code, context);
-  return { exports: context.exports, images };
+  return { exports: loadPanel(name, page), images };
 }
 
 function makePoint(overrides = {}) {
@@ -247,10 +233,10 @@ test('L15 monitoring WEB-07 generation-bound range switches, both arrival orders
   const playersByWindow = { '15m': 15, '1h': 60, '6h': 360, '24h': 1440 };
 
   for (const reverseOrder of [false, true]) {
-    const dom = createDom('en');
+    const dom = createDom();
     dom.node('runtime-window').value = '1h';
     const requests = [];
-    const mod = loadModule(sources.runtimeCharts, dom);
+    const mod = loadModule('runtime-charts', dom);
     const panel = mod.exports.setupRuntimeCharts(async path => {
       const d = deferred();
       requests.push({ path, d });
@@ -294,7 +280,7 @@ test('L15 monitoring WEB-07 generation-bound range switches, both arrival orders
 
         const cards = dom.node('runtime-grid').children;
         assert.equal(cards.length, 12);
-        assert.equal(cards[0].children[0].children[1].textContent, playersByWindow[to].toLocaleString('en-US'));
+        assert.equal(cards[0].children[0].children[1].textContent, playersByWindow[to].toLocaleString('pt-BR'));
         assert.equal(dom.node('runtime-breaker').hidden, true);
       }
     }
@@ -326,135 +312,133 @@ test('L15 monitoring WEB-07 generation-bound range switches, both arrival orders
     dom.node('runtime-window').dispatch('change');
     const inFlight = requests.at(-1);
     panel.reset();
-    assert.equal(dom.node('runtime-status').textContent, 'Not queried.');
+    assert.equal(dom.node('runtime-status').textContent, 'Não consultado.');
     inFlight.d.resolve(makeHistory('15m', [makePoint({ players: 99 })]));
     await flush();
     assert.equal(dom.node('runtime-grid').children.length, 0);
-    assert.equal(dom.node('runtime-status').textContent, 'Not queried.');
+    assert.equal(dom.node('runtime-status').textContent, 'Não consultado.');
   }
 });
 
 test('L15 monitoring WEB-08 aggregation span, operators and incomplete final groups across windows', async () => {
-  for (const lang of ['en', 'pt-BR']) {
-    const dom = createDom(lang);
-    const mod = loadModule(sources.runtimeCharts, dom);
-    let reply;
-    const panel = mod.exports.setupRuntimeCharts(async () => reply, () => 'error');
+  const dom = createDom();
+  const mod = loadModule('runtime-charts', dom);
+  let reply;
+  const panel = mod.exports.setupRuntimeCharts(async () => reply, () => 'error');
 
-    // 1. Raw readings (15m / post-restart)
-    dom.node('runtime-window').value = '15m';
-    reply = makeHistory('15m', [makePoint({ samples: 1, spanSeconds: 10 })], {
-      aggregation: {
-        rawSamples: 1,
-        groupSize: 1,
-        downsampled: false,
-        groupSpanSeconds: 10,
-        lastGroupSamples: 1,
-        lastGroupSpanSeconds: 10,
-        partialLastGroup: false,
-        seriesOperators: {
-          players: 'raw',
-          'transport.closes': 'raw',
-          'pool.acquireMeanMicros': 'raw',
-          'channels.heartbeatAgeMicros': 'raw',
-        },
+  // 1. Raw readings (15m / post-restart)
+  dom.node('runtime-window').value = '15m';
+  reply = makeHistory('15m', [makePoint({ samples: 1, spanSeconds: 10 })], {
+    aggregation: {
+      rawSamples: 1,
+      groupSize: 1,
+      downsampled: false,
+      groupSpanSeconds: 10,
+      lastGroupSamples: 1,
+      lastGroupSpanSeconds: 10,
+      partialLastGroup: false,
+      seriesOperators: {
+        players: 'raw',
+        'transport.closes': 'raw',
+        'pool.acquireMeanMicros': 'raw',
+        'channels.heartbeatAgeMicros': 'raw',
       },
-    });
-    await panel.refresh();
-    const rawCards = dom.node('runtime-grid').children;
-    assert.equal(rawCards[0].getAttribute('data-operator'), 'raw');
-    assert.equal(rawCards[0].getAttribute('data-partial-last'), 'false');
-    assert.match(rawCards[0].children[0].children[3].textContent, lang === 'en' ? /Raw reading · 10s/ : /Leitura bruta · 10s/);
+    },
+  });
+  await panel.refresh();
+  const rawCards = dom.node('runtime-grid').children;
+  assert.equal(rawCards[0].getAttribute('data-operator'), 'raw');
+  assert.equal(rawCards[0].getAttribute('data-partial-last'), 'false');
+  assert.match(rawCards[0].children[0].children[3].textContent, /Leitura bruta · 10s/);
 
-    // 2. Partially filled ring in 6h with incomplete final group (groupSize=2, trailing 1 sample = 10s)
-    dom.node('runtime-window').value = '6h';
-    reply = makeHistory('6h', [
-      makePoint({ at: '2026-12-16T12:00:00Z', samples: 2, spanSeconds: 20 }),
-      makePoint({ at: '2026-12-16T12:00:10Z', samples: 1, spanSeconds: 10 }),
-    ], {
-      aggregation: {
-        rawSamples: 361,
-        groupSize: 2,
-        downsampled: true,
-        groupSpanSeconds: 20,
-        lastGroupSamples: 1,
-        lastGroupSpanSeconds: 10,
-        partialLastGroup: true,
-        seriesOperators: {
-          players: 'max',
-          loopLagP99Micros: 'max',
-          'transport.closes': 'sum',
-          'transport.closes.output_overflow': 'sum',
-          'pool.acquireMeanMicros': 'mean',
-          'channels.heartbeatAgeMicros': 'max',
-        },
+  // 2. Partially filled ring in 6h with incomplete final group (groupSize=2, trailing 1 sample = 10s)
+  dom.node('runtime-window').value = '6h';
+  reply = makeHistory('6h', [
+    makePoint({ at: '2026-12-16T12:00:00Z', samples: 2, spanSeconds: 20 }),
+    makePoint({ at: '2026-12-16T12:00:10Z', samples: 1, spanSeconds: 10 }),
+  ], {
+    aggregation: {
+      rawSamples: 361,
+      groupSize: 2,
+      downsampled: true,
+      groupSpanSeconds: 20,
+      lastGroupSamples: 1,
+      lastGroupSpanSeconds: 10,
+      partialLastGroup: true,
+      seriesOperators: {
+        players: 'max',
+        loopLagP99Micros: 'max',
+        'transport.closes': 'sum',
+        'transport.closes.output_overflow': 'sum',
+        'pool.acquireMeanMicros': 'mean',
+        'channels.heartbeatAgeMicros': 'max',
       },
-    });
-    await panel.refresh();
-    const mergedCards = dom.node('runtime-grid').children;
-    const bySeries = Object.fromEntries(mergedCards.map(c => [c.getAttribute('data-series'), c]));
-    assert.equal(bySeries.players.getAttribute('data-operator'), 'max');
-    assert.equal(bySeries['transport.closes'].getAttribute('data-operator'), 'sum');
-    assert.equal(bySeries['pool.acquireMeanMicros'].getAttribute('data-operator'), 'mean');
-    assert.equal(bySeries['channels.heartbeatAgeMicros'].getAttribute('data-operator'), 'max');
-    assert.equal(bySeries['transport.closes'].getAttribute('data-partial-last'), 'true');
-    assert.equal(bySeries['transport.closes'].getAttribute('data-group-span'), '20');
-    assert.equal(bySeries['transport.closes'].getAttribute('data-last-group-span'), '10');
-    assert.match(
-      bySeries['transport.closes'].children[0].children[3].textContent,
-      lang === 'en' ? /Total per group · 20s \(2 samples\) · last group partial: 10s \(1 sample\)/ : /Total por grupo · 20s \(2 amostras\) · último grupo parcial: 10s \(1 amostra\)/,
-    );
-    assert.match(
-      bySeries['pool.acquireMeanMicros'].children[0].children[3].textContent,
-      lang === 'en' ? /Mean per group/ : /Média por grupo/,
-    );
-    assert.match(
-      dom.node('runtime-status').textContent,
-      lang === 'en' ? /last group partial: 10s \(1 sample\)/ : /último grupo parcial: 10s \(1 amostra\)/,
-    );
+    },
+  });
+  await panel.refresh();
+  const mergedCards = dom.node('runtime-grid').children;
+  const bySeries = Object.fromEntries(mergedCards.map(c => [c.getAttribute('data-series'), c]));
+  assert.equal(bySeries.players.getAttribute('data-operator'), 'max');
+  assert.equal(bySeries['transport.closes'].getAttribute('data-operator'), 'sum');
+  assert.equal(bySeries['pool.acquireMeanMicros'].getAttribute('data-operator'), 'mean');
+  assert.equal(bySeries['channels.heartbeatAgeMicros'].getAttribute('data-operator'), 'max');
+  assert.equal(bySeries['transport.closes'].getAttribute('data-partial-last'), 'true');
+  assert.equal(bySeries['transport.closes'].getAttribute('data-group-span'), '20');
+  assert.equal(bySeries['transport.closes'].getAttribute('data-last-group-span'), '10');
+  assert.match(
+    bySeries['transport.closes'].children[0].children[3].textContent,
+    /Total por grupo · 20s \(2 amostras\) · último grupo parcial: 10s \(1 amostra\)/,
+  );
+  assert.match(
+    bySeries['pool.acquireMeanMicros'].children[0].children[3].textContent,
+    /Média por grupo/,
+  );
+  assert.match(
+    dom.node('runtime-status').textContent,
+    /último grupo parcial: 10s \(1 amostra\)/,
+  );
 
-    // 3. Full 24h ring with complete 4m groups
-    dom.node('runtime-window').value = '24h';
-    reply = makeHistory('24h', [makePoint({ samples: 24, spanSeconds: 240 })], {
-      aggregation: {
-        rawSamples: 8640,
-        groupSize: 24,
-        downsampled: true,
-        groupSpanSeconds: 240,
-        lastGroupSamples: 24,
-        lastGroupSpanSeconds: 240,
-        partialLastGroup: false,
-        seriesOperators: { players: 'max', 'transport.closes': 'sum', 'pool.acquireMeanMicros': 'mean' },
-      },
-    });
-    await panel.refresh();
-    const dayCards = dom.node('runtime-grid').children;
-    assert.equal(dayCards[0].getAttribute('data-partial-last'), 'false');
-    assert.match(dayCards[0].children[0].children[3].textContent, /4m \(24/);
-  }
+  // 3. Full 24h ring with complete 4m groups
+  dom.node('runtime-window').value = '24h';
+  reply = makeHistory('24h', [makePoint({ samples: 24, spanSeconds: 240 })], {
+    aggregation: {
+      rawSamples: 8640,
+      groupSize: 24,
+      downsampled: true,
+      groupSpanSeconds: 240,
+      lastGroupSamples: 24,
+      lastGroupSpanSeconds: 240,
+      partialLastGroup: false,
+      seriesOperators: { players: 'max', 'transport.closes': 'sum', 'pool.acquireMeanMicros': 'mean' },
+    },
+  });
+  await panel.refresh();
+  const dayCards = dom.node('runtime-grid').children;
+  assert.equal(dayCards[0].getAttribute('data-partial-last'), 'false');
+  assert.match(dayCards[0].children[0].children[3].textContent, /4m \(24/);
 });
 
 test('L15 monitoring WEB-09 typed duration formatting distinguishes p99 overflow from measured durations', async () => {
-  const dom = createDom('en');
-  const mod = loadModule(sources.runtimeCharts, dom);
+  const dom = createDom();
+  const mod = loadModule('runtime-charts', dom);
   const { formatDurationMicros, setupRuntimeCharts } = mod.exports;
 
   // Histogram p99 keeps >1000 ms overflow sentinel
-  assert.equal(formatDurationMicros(1000000, 'histogram-p99', 'en-US'), '1,000 ms');
-  assert.equal(formatDurationMicros(1000001, 'histogram-p99', 'en-US'), '>1000 ms');
-  assert.equal(formatDurationMicros(60000000, 'histogram-p99', 'en-US'), '>1000 ms');
+  assert.equal(formatDurationMicros(1000000, 'histogram-p99', 'pt-BR'), '1.000 ms');
+  assert.equal(formatDurationMicros(1000001, 'histogram-p99', 'pt-BR'), '>1000 ms');
+  assert.equal(formatDurationMicros(60000000, 'histogram-p99', 'pt-BR'), '>1000 ms');
 
   // Measured durations distinguish 1,000.001, 1,500, 9,000 and 60,000 ms
-  assert.equal(formatDurationMicros(1000001, 'measured-duration', 'en-US'), '1,000.001 ms');
-  assert.equal(formatDurationMicros(1500000, 'measured-duration', 'en-US'), '1,500 ms');
-  assert.equal(formatDurationMicros(9000000, 'measured-duration', 'en-US'), '9,000 ms');
-  assert.equal(formatDurationMicros(60000000, 'measured-duration', 'en-US'), '60,000 ms');
+  assert.equal(formatDurationMicros(1000001, 'measured-duration', 'pt-BR'), '1.000,001 ms');
+  assert.equal(formatDurationMicros(1500000, 'measured-duration', 'pt-BR'), '1.500 ms');
+  assert.equal(formatDurationMicros(9000000, 'measured-duration', 'pt-BR'), '9.000 ms');
+  assert.equal(formatDurationMicros(60000000, 'measured-duration', 'pt-BR'), '60.000 ms');
 
   const measuredCases = [
-    { micros: 1000001, expected: '1,000.001 ms' },
-    { micros: 1500000, expected: '1,500 ms' },
-    { micros: 9000000, expected: '9,000 ms' },
-    { micros: 60000000, expected: '60,000 ms' },
+    { micros: 1000001, expected: '1.000,001 ms' },
+    { micros: 1500000, expected: '1.500 ms' },
+    { micros: 9000000, expected: '9.000 ms' },
+    { micros: 60000000, expected: '60.000 ms' },
   ];
 
   dom.node('runtime-window').value = '15m';
@@ -478,10 +462,10 @@ test('L15 monitoring WEB-09 typed duration formatting distinguishes p99 overflow
 });
 
 test('L15 monitoring WEB-18 single active inspection, coalesced latest selection and reset invalidation', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('world-radius').value = '64';
   const calls = [];
-  const mod = loadModule(sources.worldMap, dom);
+  const mod = loadModule('world-map', dom);
   const panel = mod.exports.setupWorldMap(async path => {
     const d = deferred();
     calls.push({ path, d });
@@ -563,96 +547,94 @@ test('L15 monitoring WEB-18 single active inspection, coalesced latest selection
 });
 
 test('L15 monitoring WEB-19 WEB-40 independent terrain/zone/live statuses and unified live categories', async () => {
-  for (const lang of ['en', 'pt-BR']) {
-    const dom = createDom(lang);
-    dom.node('world-radius').value = '64';
-    const queue = [];
-    const mod = loadModule(sources.worldMap, dom);
-    mod.exports.setupWorldMap(async path => {
-      const d = deferred();
-      queue.push({ path, d });
-      return d.promise;
-    }, err => (err instanceof Error ? err.message : 'Request failed'));
+  const dom = createDom();
+  dom.node('world-radius').value = '64';
+  const queue = [];
+  const mod = loadModule('world-map', dom);
+  mod.exports.setupWorldMap(async path => {
+    const d = deferred();
+    queue.push({ path, d });
+    return d.promise;
+  }, err => (err instanceof Error ? err.message : 'Request failed'));
 
-    // 1. Unified single-pass categories + capped partial counts preserved across terrain load & failure
-    dom.node('world-x').value = '2100';
-    dom.node('world-y').value = '2100';
-    dom.node('world-form').dispatch('submit');
-    queue[0].d.resolve(makeZone(2100, 2100));
-    queue[1].d.resolve(makeMapSnapshot(2100, 2100, 64, {
-      truncated: true,
-      players: [
-        { uid: 'u1', name: 'Hero1', account: 'acc1', level: 100, x: 2100, y: 2100, sessionId: 1 },
-        { uid: 'u2', name: 'Hero2', account: 'acc2', level: 200, x: 2101, y: 2101, sessionId: 2 },
-      ],
-      mobs: [
-        { id: 1, name: 'Kefra', x: 2102, y: 2102, hp: 5000, maxHp: 5000, boss: true, npc: false },
-        { id: 2, name: 'BossNpc', x: 2103, y: 2103, hp: 3000, maxHp: 3000, boss: true, npc: true },
-        { id: 3, name: 'Boar', x: 2104, y: 2104, hp: 100, maxHp: 100, boss: false, npc: false },
-        { id: 4, name: 'Merchant', x: 2105, y: 2105, hp: 999, maxHp: 999, boss: false, npc: true },
-        { id: 5, name: 'Guard', x: 2106, y: 2106, hp: 999, maxHp: 999, boss: false, npc: true },
-      ],
-    }));
-    await flush();
+  // 1. Unified single-pass categories + capped partial counts preserved across terrain load & failure
+  dom.node('world-x').value = '2100';
+  dom.node('world-y').value = '2100';
+  dom.node('world-form').dispatch('submit');
+  queue[0].d.resolve(makeZone(2100, 2100));
+  queue[1].d.resolve(makeMapSnapshot(2100, 2100, 64, {
+    truncated: true,
+    players: [
+      { uid: 'u1', name: 'Hero1', account: 'acc1', level: 100, x: 2100, y: 2100, sessionId: 1 },
+      { uid: 'u2', name: 'Hero2', account: 'acc2', level: 200, x: 2101, y: 2101, sessionId: 2 },
+    ],
+    mobs: [
+      { id: 1, name: 'Kefra', x: 2102, y: 2102, hp: 5000, maxHp: 5000, boss: true, npc: false },
+      { id: 2, name: 'BossNpc', x: 2103, y: 2103, hp: 3000, maxHp: 3000, boss: true, npc: true },
+      { id: 3, name: 'Boar', x: 2104, y: 2104, hp: 100, maxHp: 100, boss: false, npc: false },
+      { id: 4, name: 'Merchant', x: 2105, y: 2105, hp: 999, maxHp: 999, boss: false, npc: true },
+      { id: 5, name: 'Guard', x: 2106, y: 2106, hp: 999, maxHp: 999, boss: false, npc: true },
+    ],
+  }));
+  await flush();
 
-    // 2 players + 3 monsters (2 bosses + 1 normal; BossNpc counted with monsters, never double-counted as NPC) + 2 NPCs = 7 rows
-    const liveRows = dom.node('world-live').children;
-    assert.equal(liveRows.length, 7);
-    assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'player').length, 2);
-    assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'boss').length, 2);
-    assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'monster').length, 1);
-    assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'npc').length, 2);
+  // 2 players + 3 monsters (2 bosses + 1 normal; BossNpc counted with monsters, never double-counted as NPC) + 2 NPCs = 7 rows
+  const liveRows = dom.node('world-live').children;
+  assert.equal(liveRows.length, 7);
+  assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'player').length, 2);
+  assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'boss').length, 2);
+  assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'monster').length, 1);
+  assert.equal(liveRows.filter(r => r.getAttribute('data-category') === 'npc').length, 2);
 
-    const cappedLiveStatus = dom.node('world-live-status').textContent;
-    assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'loaded');
-    assert.equal(dom.node('world-live-status').getAttribute('data-capped'), 'true');
-    assert.match(cappedLiveStatus, lang === 'en' ? /partial counts, list capped/ : /contagens parciais, lista limitada/);
-    assert.match(cappedLiveStatus, lang === 'en' ? /2 players, 3 monsters \(incl\. 2 bosses\), 2 NPCs/ : /2 jogadores, 3 monstros \(incl\. 2 bosses\), 2 NPCs/);
-    assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
+  const cappedLiveStatus = dom.node('world-live-status').textContent;
+  assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'loaded');
+  assert.equal(dom.node('world-live-status').getAttribute('data-capped'), 'true');
+  assert.match(cappedLiveStatus, /contagens parciais, lista limitada/);
+  assert.match(cappedLiveStatus, /2 jogadores, 3 monstros \(incl\. 2 chefes\), 2 NPCs/);
+  assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
 
-    // Terrain load succeeds -> terrain status updates independently; live cap notice stays intact!
-    dom.node('world-load').dispatch('click');
-    assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'loading');
-    mod.images.at(-1).onload();
-    assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'loaded');
-    assert.equal(dom.node('world-live-status').textContent, cappedLiveStatus);
-    assert.equal(dom.node('world-live-status').getAttribute('data-capped'), 'true');
+  // Terrain load succeeds -> terrain status updates independently; live cap notice stays intact!
+  dom.node('world-load').dispatch('click');
+  assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'loading');
+  mod.images.at(-1).onload();
+  assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'loaded');
+  assert.equal(dom.node('world-live-status').textContent, cappedLiveStatus);
+  assert.equal(dom.node('world-live-status').getAttribute('data-capped'), 'true');
 
-    // 2. Live failure preserved through terrain failure, while Zone stays loaded
-    dom.node('world-x').value = '2110';
-    dom.node('world-y').value = '2110';
-    dom.node('world-form').dispatch('submit');
-    queue[2].d.resolve(makeZone(2110, 2110));
-    queue[3].d.reject(new Error('rate limited'));
-    await flush();
-    assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
-    assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'unavailable');
-    const failedLiveStatus = dom.node('world-live-status').textContent;
-    assert.match(failedLiveStatus, /rate limited/);
+  // 2. Live failure preserved through terrain failure, while Zone stays loaded
+  dom.node('world-x').value = '2110';
+  dom.node('world-y').value = '2110';
+  dom.node('world-form').dispatch('submit');
+  queue[2].d.resolve(makeZone(2110, 2110));
+  queue[3].d.reject(new Error('rate limited'));
+  await flush();
+  assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
+  assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'unavailable');
+  const failedLiveStatus = dom.node('world-live-status').textContent;
+  assert.match(failedLiveStatus, /rate limited/);
 
-    dom.node('world-load').dispatch('click');
-    mod.images.at(-1).onerror();
-    assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'unavailable');
-    assert.equal(dom.node('world-live-status').textContent, failedLiveStatus);
-    assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
+  dom.node('world-load').dispatch('click');
+  mod.images.at(-1).onerror();
+  assert.equal(dom.node('world-terrain-status').getAttribute('data-state'), 'unavailable');
+  assert.equal(dom.node('world-live-status').textContent, failedLiveStatus);
+  assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'loaded');
 
-    // 3. Independent empty states for Zone and Live
-    dom.node('world-x').value = '10';
-    dom.node('world-y').value = '20';
-    dom.node('world-form').dispatch('submit');
-    queue[4].d.resolve(makeZone(10, 20, { terrainLoaded: false }));
-    queue[5].d.resolve(makeMapSnapshot(10, 20, 64));
-    await flush();
-    assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'empty');
-    assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'empty');
-  }
+  // 3. Independent empty states for Zone and Live
+  dom.node('world-x').value = '10';
+  dom.node('world-y').value = '20';
+  dom.node('world-form').dispatch('submit');
+  queue[4].d.resolve(makeZone(10, 20, { terrainLoaded: false }));
+  queue[5].d.resolve(makeMapSnapshot(10, 20, 64));
+  await flush();
+  assert.equal(dom.node('world-zone-status').getAttribute('data-state'), 'empty');
+  assert.equal(dom.node('world-live-status').getAttribute('data-state'), 'empty');
 });
 
 test('L15 monitoring WEB-65 content-box coordinate transform across widths, zooms, borders and exact form entry', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('world-radius').value = '64';
   const calls = [];
-  const mod = loadModule(sources.worldMap, dom);
+  const mod = loadModule('world-map', dom);
   const { canvasEventToCell, setupWorldMap } = mod.exports;
   setupWorldMap(async path => {
     calls.push(path);
@@ -751,10 +733,10 @@ test('L15 monitoring WEB-36 responsive filter actions and event toolbar layout r
 });
 
 test('L15 revision WEB-65 fractional non-square viewport with unequal borders/padding, exact form coordinates and invalid form', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('world-radius').value = '32';
   const calls = [];
-  const mod = loadModule(sources.worldMap, dom);
+  const mod = loadModule('world-map', dom);
   const { canvasEventToCell, setupWorldMap } = mod.exports;
   setupWorldMap(async path => {
     calls.push(path);
@@ -834,15 +816,15 @@ test('L15 revision WEB-65 fractional non-square viewport with unequal borders/pa
     await flush();
     assert.equal(calls.length, 0);
     assert.equal(dom.node('world-status').getAttribute('data-state'), 'unavailable');
-    assert.equal(dom.node('world-status').textContent, 'Enter a cell from 0 to 4095.');
+    assert.equal(dom.node('world-status').textContent, 'Informe uma célula de 0 a 4095.');
   }
 });
 
 test('L15 scale WEB-65 inherited CSS zoom content-box insets, stale/absent fallback and API URLs', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('world-radius').value = '64';
   const calls = [];
-  const mod = loadModule(sources.worldMap, dom);
+  const mod = loadModule('world-map', dom);
   const { canvasEventToCell, setupWorldMap } = mod.exports;
   setupWorldMap(async path => {
     calls.push(path);

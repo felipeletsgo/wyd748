@@ -66,7 +66,6 @@ func TestDeferredGuildSuccessionMasksObserversAndRespectsQuarantine(t *testing.T
 			member.Char.GuildID, member.Char.GuildRank = guildID, model.GuildRankMember
 			member.GuildDisable = true
 			w := worldWithNetworkedPlayers(member, observer)
-			w.criticalAccountContainment = true
 			claimCriticalTestPlayers(t, w, member)
 
 			gate, release := criticalGate(t)

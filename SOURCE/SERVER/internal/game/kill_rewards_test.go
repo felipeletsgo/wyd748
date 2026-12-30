@@ -58,7 +58,7 @@ func TestLockedCoinBalanceWithoutExperienceShare(t *testing.T) {
 			}
 			plans = append(plans, plan)
 		}
-		if !w.commitKillRewardBatch(p, plans, nil, "coin reward") || st.saves != 1 ||
+		if !settled(w, w.commitKillRewardBatch(p, plans, nil, "coin reward")) || st.saves != 1 ||
 			p.Char.Gold != uint32(71+size*13) || st.queuedAtSave != 0 {
 			t.Fatal("coin credit was not staged once")
 		}
@@ -86,7 +86,6 @@ func (s *killAuditStore) SaveAccounts(accounts ...*model.Account) error {
 	s.saved = accounts
 	return s.err
 }
-func (s *killAuditStore) CharacterNameExists(string) (bool, error) { return false, nil }
 
 func killRewardTestWorld(t *testing.T, storeErr error) (*World, *Player, *Mob, *killAuditStore) {
 	t.Helper()
@@ -107,6 +106,7 @@ func killRewardTestWorld(t *testing.T, storeErr error) (*World, *Player, *Mob, *
 	mob.Def.Carry[11] = model.Item{Index: 500}
 	w.mobs = append(w.mobs, mob)
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	p.show(mob.ID)
 	return w, p, mob, st
 }
@@ -134,8 +134,8 @@ func TestMobKillPersistenceFailureRestoresAllRewardsBeforePublishing(t *testing.
 	if got := p.Session.QueuedPacketsForTest(); got != beforePackets+1 {
 		t.Fatalf("failed reward emitted unexpected packets: got=%d want=%d", got, beforePackets+1)
 	}
-	if !p.PersistencePoisoned || !p.Session.IsClosed() {
-		t.Fatal("account was not isolated after a durable commit failure")
+	if p.PersistencePoisoned || p.Session.IsClosed() {
+		t.Fatal("a certified rejection isolated the account")
 	}
 	if mob.Dead || mob.HP != 37 || w.mobsByID[mob.ID] != mob {
 		t.Fatalf("mob was not restored after reward rollback: dead=%v hp=%d indexed=%v",
@@ -172,6 +172,7 @@ func TestBossDropIsPersistedInsideKillRewardCommit(t *testing.T) {
 func TestInstanceKillPersistenceFailureDoesNotAdvanceRoom(t *testing.T) {
 	w, leader, _, st, _ := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil || inst.Remaining != 1 {
 		t.Fatalf("instancia inicial invalida: %+v", inst)

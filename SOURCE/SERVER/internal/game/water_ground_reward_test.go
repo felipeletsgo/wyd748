@@ -12,7 +12,7 @@ func TestWaterGroundRewardRestoresWhenCarryWasFull(t *testing.T) {
 	for slot := 0; slot < model.PlayerCarrySlots; slot++ {
 		leader.Char.Inv[slot] = model.Item{Index: 100}
 	}
-	if _, ok := w.grantItemInstanceReward(inst, clock.Now()); !ok {
+	if !completeRoom(w, inst, clock.Now()) {
 		t.Fatal("could not complete Water with full Carry")
 	}
 	var original *GroundItem
@@ -82,7 +82,7 @@ func TestL10RestoredScrollAcrossCharacterSelection(t *testing.T) {
 	for i := range model.PlayerCarrySlots {
 		leader.Char.Inv[i] = model.Item{Index: 100}
 	}
-	if _, ok := source.grantItemInstanceReward(inst, clock.Now()); !ok {
+	if !completeRoom(source, inst, clock.Now()) {
 		t.Fatal("grant")
 	}
 	w, owner, member, store, now := instanceTestWorld()
@@ -124,6 +124,7 @@ func TestL10RestoredScrollAcrossCharacterSelection(t *testing.T) {
 	owner.sceneIncomplete, owner.sceneFollowups = true, 14
 	w.waitingChallenge = &challengeDecision{seats: map[*Player]challengeSeat{owner: {id: owner.ID, char: owner.Char, session: owner.Session}}}
 	w.returnToCharacterSelectionAfterCommittedChange(owner, "selection during protection")
+	settleWrites(w)
 	if owner.InWorld || w.waitingChallenge != nil || owner.sceneIncomplete || owner.sceneFollowups != 0 || w.indexedPlayerByCharacterUID(drop.OwnerUID) != nil {
 		t.Fatal("stale character state")
 	}
@@ -133,6 +134,7 @@ func TestL10RestoredScrollAcrossCharacterSelection(t *testing.T) {
 	}
 	now.Advance(drop.ProtectedUntil.Sub(now.Now()))
 	w.onGetItem(member.Session, req)
+	settleWrites(w)
 	if member.Char.Inv[0] != drop.Item || w.groundItems[drop.ID] != nil || w.waterGroundRewards[inst.RuntimeID].Item.Index != 0 {
 		t.Fatal("public transfer failed", member.Char.Inv[0].Index)
 	}

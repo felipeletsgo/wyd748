@@ -86,7 +86,6 @@ extern int g_GameAuto;
 extern unsigned int g_dwStartQuitGameTime;
 
 extern unsigned int g_dwServerTime;
-extern unsigned int g_pLastFixTime;
 
 extern unsigned int CurrentTime;
 extern unsigned int LastSendTime;
@@ -98,7 +97,6 @@ extern float g_fWide;
 extern int g_objectnumber;
 extern int g_effectnumber;
 extern int g_nUpdateGuildName;
-extern int g_bMoveServer;
 
 extern int g_nBattleMaster;
 

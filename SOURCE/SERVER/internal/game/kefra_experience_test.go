@@ -84,6 +84,7 @@ func TestKefraOneHPFixtureDiesInOneSuccessfulAttack(t *testing.T) {
 	}
 	killer.show(boss.ID)
 	w.onAttack(killer.Session, physicalAttackPacket(1000, boss.ID, boss.X, boss.Y))
+	settleWrites(w)
 	if !boss.Dead || boss.HP != 0 || !w.kefraDefeated() {
 		t.Fatalf("one successful attack did not commit the defeat: HP=%d dead=%v", boss.HP, boss.Dead)
 	}
@@ -104,13 +105,14 @@ func TestKefraExperienceBonusFollowsDurableDefeatAndWeeklyReset(t *testing.T) {
 	}
 	check(1000)
 	st.err = errors.New("injected defeat save failure")
-	w.onKefraKilled(killer, boss)
+	killKefra(w, killer, boss)
 	check(1000)
 	restartGuilds(t, w, st)
 	st.err = nil
-	w.onKefraKilled(killer, boss)
+	killKefra(w, killer, boss)
 	check(2000)
-	w.onKefraKilled(killer, boss) // Duplicate notification must not stack the bonus.
+	killKefra(w, killer, boss)
+	settleWrites(w) // Duplicate notification must not stack the bonus.
 	check(2000)
 	restartGuilds(t, w, st)
 	check(2000)
@@ -120,9 +122,11 @@ func TestKefraExperienceBonusFollowsDurableDefeatAndWeeklyReset(t *testing.T) {
 	clock.Advance(time.Minute)
 	st.err = errors.New("injected weekly reset save failure")
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	check(2000)
 	st.err = nil
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	check(1000)
 	restartGuilds(t, w, st)
 	check(1000)
@@ -164,7 +168,7 @@ func TestKefraDefeatNoticeNamesWinningGuildForDistantPlayer(t *testing.T) {
 	w, _, killer, outsider, _, boss := kefraTestWorld(t)
 	outsider.X, outsider.Y = 100, 100
 	drainPlayerPackets(outsider)
-	w.onKefraKilled(killer, boss)
+	killKefra(w, killer, boss)
 	want := []byte("Guild " + w.guilds.FindByID(1).Name + " has defeated Kefra.")
 	found := false
 	for {

@@ -46,6 +46,10 @@ func (w *World) endQuiz(reason string) {
 	s.NextRoundAt = nil
 	log.Printf("[event] quiz id=%q ended=%q rounds=%d rewarded=%d failures=%d", s.EventID, reason, s.Rounds, s.Rewarded, s.DeliveryFailures)
 }
+
+// quizRoundMaxDelay is shorter than a change of channel.
+const quizRoundMaxDelay = 2 * time.Second
+
 func (w *World) tickQuiz(now time.Time) {
 	e := w.quiz
 	if e == nil || !e.status.Active || e.criticalRewards != 0 {
@@ -61,9 +65,16 @@ func (w *World) tickQuiz(now time.Time) {
 	if e.status.NextRoundAt == nil || now.Before(*e.status.NextRoundAt) {
 		return
 	}
-	// Skip catch-up bursts after a stalled tick.
 	w.closeQuizRound()
-	next := now.Add(time.Minute)
+	// Every channel keeps the phase of its start. A round that a pending reward
+	// or a stalled tick delayed is skipped, so the channels do not drift apart
+	// and offer one account two rounds in the same minute.
+	late := now.Sub(*e.status.NextRoundAt)
+	next := e.status.NextRoundAt.Add(late.Truncate(time.Minute) + time.Minute)
+	if late > quizRoundMaxDelay {
+		e.status.NextRoundAt = &next
+		return
+	}
 	deadline := now.Add(wire.QuizRoundTimeoutMs * time.Millisecond)
 	if e.status.EndsAt != nil && deadline.After(*e.status.EndsAt) {
 		e.status.NextRoundAt = nil
@@ -151,7 +162,7 @@ func (w *World) onQuizAnswer(session *net.Session, pkt []byte) {
 		w.retryQuizAnswer(e, participant, p)
 		return
 	}
-	if w.criticalWrites != nil && response.Choice == participant.correct {
+	if response.Choice == participant.correct {
 		w.admitQuizReward(e, participant, p)
 		return
 	}
@@ -160,41 +171,7 @@ func (w *World) onQuizAnswer(session *net.Session, pkt []byte) {
 	participant.answered = true
 	e.claimed[participant.account] = true
 	session.Send(wire.QuizClose(p.ID, participant.token))
-	if response.Choice != participant.correct {
-		session.Send(wire.MessagePanel(w.msg("_WG_Quiz_Incorrect_Answer")))
-		return
-	}
-	e.status.Correct++
-	before := cloneCharacterState(p.Char)
-	drops := make([]plannedDrop, 0, e.status.RewardQuantity)
-	for i := 0; i < e.status.RewardQuantity; i++ {
-		item, err := materializeItem(model.Item{Index: e.status.ItemID})
-		if err != nil {
-			*p.Char = before
-			e.status.DeliveryFailures++
-			session.Send(wire.MessagePanel(w.msg("_WG_Quiz_Reward_Could_Not_Prepared_Contact")))
-			return
-		}
-		pos := addToInv(p.Char, item)
-		if pos < 0 {
-			*p.Char = before
-			e.status.DeliveryFailures++
-			session.Send(wire.MessagePanel(w.msg("_WG_Quiz_Correct_But_Inventory_Full_Make")))
-			return
-		}
-		drops = append(drops, plannedDrop{player: p, inventoryPos: pos, item: item, source: "quiz", sourceSlot: -1})
-	}
-	if err := w.saveAccountsAtomic(p.Account); err != nil {
-		*p.Char = before
-		e.status.DeliveryFailures++
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "quiz reward", err)
-		log.Printf("[event] quiz reward failed event=%q round=%d account=%q error=%v", e.status.EventID, e.status.Rounds, participant.account, err)
-		return
-	}
-	w.publishPlannedDrops(drops)
-	e.status.Rewarded++
-	session.Send(wire.MessagePanel(w.msg("_WG_Quiz_Correct_Answer_Reward_Delivered")))
-	log.Printf("[event] quiz reward event=%q round=%d account=%q item=%d quantity=%d", e.status.EventID, e.status.Rounds, participant.account, e.status.ItemID, e.status.RewardQuantity)
+	session.Send(wire.MessagePanel(w.msg("_WG_Quiz_Incorrect_Answer")))
 }
 
 // Call only before a reward write is admitted for this attempt.

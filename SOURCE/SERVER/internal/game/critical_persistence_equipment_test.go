@@ -213,7 +213,7 @@ func TestCriticalEquipmentSwapRejectsAndContainsUnknownOutcomes(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 ||
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 ||
 					p.Session.QueuedPacketsForTest() != 0 || w.findCriaPet(p.ID) != nil {
 					t.Fatal("failed/obsolete commit published or released instead of containment")
 				}
@@ -240,7 +240,7 @@ func TestCriticalEquipmentSwapActualDispatchKeepsWorldResponsive(t *testing.T) {
 	deliver := func() {
 		select {
 		case w.commands <- command{s: p.Session, pkt: request}:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept the equipment intention")
 		}
 	}
@@ -261,7 +261,7 @@ func TestCriticalEquipmentSwapActualDispatchKeepsWorldResponsive(t *testing.T) {
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() < 4 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}

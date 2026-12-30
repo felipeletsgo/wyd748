@@ -93,6 +93,7 @@ func TestEhreSpiritStoneHandler(t *testing.T) {
 			}
 			packet := buildCombinePacket(req.Items, req.Pos)
 			w.onCombineEhre(session, packet)
+			settleWrites(w)
 			if mode == "rollback" || mode == "forged" || mode == "duplicate" {
 				if p.Char.Inv != before {
 					t.Fatal("rejected composition changed inventory")
@@ -113,6 +114,7 @@ func TestEhreSpiritStoneHandler(t *testing.T) {
 				t.Fatal("failure retained the stone")
 			}
 			w.onCombineEhre(session, packet)
+			settleWrites(w)
 			if store.saves != 1 || rng.calls != 1 {
 				t.Fatal("replay charged or rolled again")
 			}

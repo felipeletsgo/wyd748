@@ -68,6 +68,7 @@ func TestGhostShopOpenBrowseBuyAndAutoClose(t *testing.T) {
 
 	buyerPacketsBefore := buyer.Session.QueuedPacketsForTest()
 	w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+	settleWrites(w)
 	if buyer.Char.Inv[0] != item || buyer.Char.Gold != 4000 ||
 		seller.Account.Cargo[7].Index != 0 || seller.Account.CargoGold != 1000 {
 		t.Fatalf("compra incorreta: buyerItem=%+v buyerGold=%d cargo=%+v cargoGold=%d",
@@ -118,6 +119,7 @@ func TestGhostShopPurchaseRejectionNotices(t *testing.T) {
 			}
 
 			w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+			settleWrites(w)
 
 			if buyer.Char.Inv[0].Index != 0 || buyer.Char.Gold != 999 ||
 				seller.Account.Cargo[10] != item || seller.Account.CargoGold != 0 ||
@@ -149,6 +151,7 @@ func TestGhostShopPurchaseRollsBackOnSaveFailure(t *testing.T) {
 	st.err = errors.New("disk full")
 
 	w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+	settleWrites(w)
 	if buyer.Char.Inv[0].Index != 0 || buyer.Char.Gold != 5000 ||
 		seller.Account.Cargo[9] != item || seller.Account.CargoGold != 0 ||
 		shop.Items[0] != item {
@@ -191,6 +194,7 @@ func TestPlayerTradeInviteOffersAndAtomicCommit(t *testing.T) {
 	aPacketsBeforeCommit := a.Session.QueuedPacketsForTest()
 	bPacketsBeforeCommit := b.Session.QueuedPacketsForTest()
 	w.onTrade(b.Session, tradeOfferPacket(a.ID, b.Char, 200, true, 0))
+	settleWrites(w)
 	if a.Trade != nil || b.Trade != nil {
 		t.Fatal("trade confirmado permaneceu aberto")
 	}
@@ -237,6 +241,7 @@ func TestPlayerTradeRollbackCancelsBothSides(t *testing.T) {
 	w.onTrade(a.Session, tradeOfferPacket(b.ID, a.Char, 100, true, 0))
 	st.err = errors.New("disk full")
 	w.onTrade(b.Session, tradeOfferPacket(a.ID, b.Char, 200, true, 0))
+	settleWrites(w)
 
 	if a.Char.Inv[0].Index != 100 || b.Char.Inv[0].Index != 200 ||
 		a.Char.Gold != 1000 || b.Char.Gold != 2000 {

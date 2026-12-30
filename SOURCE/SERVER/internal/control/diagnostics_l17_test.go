@@ -97,7 +97,7 @@ func TestL17PoolAcquireMeanWeightedAggregationAndJSONShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hidden := range []string{"acquires", "acquireMicros", "hasAcquireRaw", "outputPackets", "outputBytes", "elapsed", "hasRateRaw", "hasCommandRaw"} {
+	for _, hidden := range []string{"acquires", "acquireMicros", "outputPackets", "outputBytes", "elapsed"} {
 		if strings.Contains(string(rawJSON), `"`+hidden+`"`) {
 			t.Fatalf("internal field %q leaked into JSON: %s", hidden, rawJSON)
 		}
@@ -176,18 +176,5 @@ func TestL17WeightedRatesIrregularAndEqualDurations(t *testing.T) {
 	if mergedEqual.CommandsPerSecond != 40 || trEqual.OutputPacketsPerSecond != 80 || trEqual.OutputBytesPerSecond != 20_480 {
 		t.Fatalf("equal duration rates = (%.2f, %.2f, %.2f), want (40, 80, 20480)",
 			mergedEqual.CommandsPerSecond, trEqual.OutputPacketsPerSecond, trEqual.OutputBytesPerSecond)
-	}
-
-	// Legacy precomputed points without raw deltas still merge cleanly.
-	legacy := []MetricsPoint{
-		{SpanSeconds: 10, CommandsPerSecond: 10, Transport: TransportPoint{OutputPacketsPerSecond: 20, OutputBytesPerSecond: 200}},
-		{SpanSeconds: 10, CommandsPerSecond: 30, Transport: TransportPoint{OutputPacketsPerSecond: 60, OutputBytesPerSecond: 600}},
-	}
-	var mergedLegacy MetricsPoint
-	mergedLegacy.MergeCommands(legacy)
-	trLegacy, _, _, _ := MergeDiagnostics(legacy)
-	if mergedLegacy.CommandsPerSecond != 20 || trLegacy.OutputPacketsPerSecond != 40 || trLegacy.OutputBytesPerSecond != 400 {
-		t.Fatalf("legacy rates = (%.2f, %.2f, %.2f), want (20, 40, 400)",
-			mergedLegacy.CommandsPerSecond, trLegacy.OutputPacketsPerSecond, trLegacy.OutputBytesPerSecond)
 	}
 }

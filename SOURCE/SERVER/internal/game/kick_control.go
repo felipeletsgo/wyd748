@@ -2,19 +2,12 @@ package game
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log"
-	"time"
 	"wydgo/internal/control"
 )
 
 // MODERNIZACAO_COMPATIVEL: reuse the normal authoritative disconnect lifecycle.
-type kickReceipt struct {
-	command control.KickCommand
-	result  control.KickResult
-	at      time.Time
-}
+type kickReceipt = commandReceipt[control.KickCommand, control.KickResult]
 type kickRequest struct {
 	ctx       context.Context
 	actor     string
@@ -29,42 +22,22 @@ type kickRequest struct {
 
 // Only called on the World goroutine. A new process invalidates old targets.
 func (w *World) moderationEpoch() string {
-	if w.kickEpoch == "" {
-		var b [16]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			panic(err)
-		}
-		w.kickEpoch = hex.EncodeToString(b[:])
-	}
-	return w.kickEpoch
+	return ensureEpoch(&w.kickEpoch)
 }
 
 func (w *World) KickCommand(ctx context.Context, actor string, c control.KickCommand, authorize func() bool) (control.KickResult, error) {
 	if err := c.Validate(); err != nil {
 		return control.KickResult{}, err
 	}
-	if err := ctx.Err(); err != nil {
+	req := &kickRequest{ctx: ctx, actor: actor, command: c, authorize: authorize, reply: make(chan control.KickResult, 1)}
+	result, err := askActor(w, ctx, &w.kickPending, command{kick: req}, req.reply)
+	if err != nil {
 		return control.KickResult{}, err
 	}
-	if !w.kickPending.CompareAndSwap(false, true) {
-		return control.KickResult{}, control.ErrBusy
+	if req.unmatched && w.remotePeers() > 0 {
+		result = w.remoteKick(ctx, actor, c, result)
 	}
-	req := &kickRequest{ctx: ctx, actor: actor, command: c, authorize: authorize, reply: make(chan control.KickResult, 1)}
-	select {
-	case w.commands <- command{kick: req, queuedAt: time.Now()}:
-	default:
-		w.kickPending.Store(false)
-		return control.KickResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		if req.unmatched && w.remotePeers() > 0 {
-			result = w.remoteKick(ctx, actor, c, result)
-		}
-		return result, nil
-	case <-ctx.Done():
-		return control.KickResult{}, ctx.Err()
-	}
+	return result, nil
 }
 
 func (w *World) handleKick(req *kickRequest) {
@@ -77,12 +50,8 @@ func (w *World) handleKick(req *kickRequest) {
 	c := req.command
 	r := control.KickResult{OperationID: c.OperationID}
 	finish := func(code string) { r.Code = code; req.reply <- r }
-	if c.Validate() != nil {
-		finish("invalid_command")
-		return
-	}
-	if req.actor == "" || req.authorize == nil || !req.authorize() {
-		finish("capability_required")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	if req.ctx.Err() != nil {
@@ -93,31 +62,23 @@ func (w *World) handleKick(req *kickRequest) {
 		return
 	}
 	key := req.actor + ":" + c.OperationID
-	if receipt, exists := w.kickReceipts[key]; exists {
-		if receipt.command != c {
-			finish("operation_conflict")
-			return
-		}
-		r = receipt.result
-		r.Replayed = true
-		req.reply <- r
+	previous, repeated, conflict := repeatedCommand(w.kickReceipts, key, c, w.now())
+	if conflict {
+		finish("operation_conflict")
+		return
+	}
+	if repeated {
+		previous.Replayed = true
+		req.reply <- previous
 		return
 	}
 	if w.shuttingDown {
 		finish("server_maintenance")
 		return
 	}
-	if len(w.kickReceipts) >= 1024 {
-		now := w.now()
-		for k, entry := range w.kickReceipts {
-			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
-				delete(w.kickReceipts, k)
-			}
-		}
-		if len(w.kickReceipts) >= 1024 {
-			finish("operation_capacity")
-			return
-		}
+	if !receiptRoom(w.kickReceipts, w.now()) {
+		finish("operation_capacity")
+		return
 	}
 	r.Code = "stale_target"
 	for _, p := range w.globalPlayers() {
@@ -146,10 +107,7 @@ func (w *World) handleKick(req *kickRequest) {
 		req.reply <- r
 		return
 	}
-	if w.kickReceipts == nil {
-		w.kickReceipts = make(map[string]kickReceipt)
-	}
-	w.kickReceipts[key] = kickReceipt{command: c, result: r, at: w.now()}
+	keepReceipt(&w.kickReceipts, key, c, r, w.now())
 	log.Printf("[web-admin] kick actor=%q operation=%q reason=%q result=%q uid=%q account=%q session=%d", req.actor, c.OperationID, c.Reason, r.Code, c.UID, c.Account, c.ExpectedSessionID)
 	req.reply <- r
 }

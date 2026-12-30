@@ -17,13 +17,13 @@ func TestApplyBonusDoesNotRematerializeMovingPlayer(t *testing.T) {
 		MovePublished: true, MovePublishedTargetX: 2105, MovePublishedTargetY: 2100,
 		Visible: make(map[uint16]struct{}),
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		players:     map[*net.Session]*Player{session: p},
 		playerCells: make(map[uint32]map[uint16]*Player),
 		playerCell:  make(map[uint16]uint32),
 		mobCells:    make(map[uint32]map[uint16]*Mob),
 		activeMobs:  make(map[uint16]*Mob),
-	}
+	})
 	w.updatePlayerSpatial(p)
 	pkt := make([]byte, applyBonusPacketSize)
 	binary.LittleEndian.PutUint16(pkt[12:14], 0)
@@ -56,7 +56,7 @@ func testChar() model.Char {
 
 func TestRecalcExtendedUsesAllAttributes(t *testing.T) {
 	ch := testChar()
-	(&World{}).recalcPlayer(&ch)
+	(inlineWorld(&World{})).recalcPlayer(&ch)
 	e := effectiveScore(&ch)
 	// 7.59 score: 20 + STR 12/3 + DEX 7/8 + level 10; defense 10 + level 10.
 	if e.Attack != 34 {
@@ -72,7 +72,7 @@ func TestRecalcExtendedUsesAllAttributes(t *testing.T) {
 
 func TestApplyStatusConsumesPointAndDoesNotCompound(t *testing.T) {
 	ch := testChar()
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.recalcPlayer(&ch)
 	if !applyBonus(&ch, 0, 3) {
 		t.Fatal("aplicacao recusada")
@@ -98,7 +98,7 @@ func TestBaseHPMPProgressionForAllMortalClasses(t *testing.T) {
 			Str: uint32(stats[0]), Int: uint32(stats[1]),
 			Dex: uint32(stats[2]), Con: uint32(stats[3]),
 		}}
-		(&World{}).recalcPlayer(&ch)
+		(inlineWorld(&World{})).recalcPlayer(&ch)
 		if playerMaxHP(&ch) != want[class][0] || playerMaxMP(&ch) != want[class][1] {
 			t.Fatalf("class=%d HP/MP=%d/%d, want %d/%d", class,
 				playerMaxHP(&ch), playerMaxMP(&ch), want[class][0], want[class][1])
@@ -160,7 +160,7 @@ func TestMasteryCapFollowsEighthAndSecondarySkills(t *testing.T) {
 
 func TestApplySpecialAffectsPhysicalAttack(t *testing.T) {
 	ch := testChar()
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.recalcPlayer(&ch)
 	before := playerAttack(&ch)
 	if !applyBonus(&ch, 1, 0) {
@@ -256,9 +256,9 @@ func TestStatusBudgetRepairsLegacyOverspend(t *testing.T) {
 // TMSRVIN 7.59 score (FUN_004bb4c0): DEX feeds physical damage as DEX/8 and
 // never defense, so a high-DEX amulet must not inflate defense.
 func TestDexterityFollows759Score(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		500: {Index: 500, Pos: 1 << 9, StaticEffects: []model.StaticEffect{{Name: "EF_DEX", Value: 100_000}}},
-	}}
+	}})
 	plain, amulet := testChar(), testChar()
 	amulet.Equip[9] = model.Item{Index: 500}
 	w.recalcPlayer(&plain)
@@ -286,7 +286,7 @@ func TestManaFromIntForEachClass(t *testing.T) {
 				Str: uint32(stats[0]), Int: uint32(stats[1]) + points,
 				Dex: uint32(stats[2]), Con: uint32(stats[3]),
 			}}
-			(&World{}).recalcPlayer(&ch)
+			(inlineWorld(&World{})).recalcPlayer(&ch)
 			return playerMaxMP(&ch)
 		}
 		if got := maxMP(100) - maxMP(0); got != want {

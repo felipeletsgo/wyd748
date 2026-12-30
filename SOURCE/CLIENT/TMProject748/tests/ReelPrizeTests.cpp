@@ -19,22 +19,22 @@ int main()
     ReelPrize panels[2];
     char text[48]{};
     for (int index : {0, 1})
-    for (bool pt : {true, false})
+    for (const char* format : {"Pr\xEAmio: %d", "Prize: %d"})
     for (int amount : {0, 1000, 500931000, 2147483647})
     {
         auto& current = panels[index];
         current.Receive(amount, 17);
-        assert(!panels[1-index].Finish(17, true, false, pt, text));
-        assert(!current.Finish(17, true, true, pt, text));
-        assert(current.Finish(17, true, false, pt, text));
-        assert(std::string(text) == std::string(pt ? "Pr\xEAmio: " : "Prize: ") + std::to_string(amount));
-        assert(!current.Finish(17, true, false, pt, text));
+        assert(!panels[1-index].Finish(17, true, false, format, text));
+        assert(!current.Finish(17, true, true, format, text));
+        assert(current.Finish(17, true, false, format, text));
+        assert(std::string(text) == std::string(format, std::strlen(format) - 2) + std::to_string(amount));
+        assert(!current.Finish(17, true, false, format, text));
         current.Receive(amount, 17);
-        assert(!current.Finish(17, false, true, pt, text));
-        assert(!current.Finish(17, true, false, pt, text));
+        assert(!current.Finish(17, false, true, format, text));
+        assert(!current.Finish(17, true, false, format, text));
         current.Receive(amount, 17);
-        assert(!current.Finish(18, true, false, pt, text));
+        assert(!current.Finish(18, true, false, format, text));
         current.Receive(-1, 18);
-        assert(!current.Finish(18, true, false, pt, text));
+        assert(!current.Finish(18, true, false, format, text));
     }
 }

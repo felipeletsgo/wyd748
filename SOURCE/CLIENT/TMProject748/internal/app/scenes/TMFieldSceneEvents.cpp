@@ -139,8 +139,6 @@ void TMFieldScene::SetVisibleGamble(int bShow, char cType)
 		}
 		m_cGambleType = 0;
 		m_gambleRequestPanel = 0;
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		SetEquipGridState(1);
 	}
 }
@@ -199,7 +197,7 @@ void TMFieldScene::UpdateFieldActionTimeouts()
 		char text[48]{};
 		if (reel && reel->m_prize.Finish(connection, m_pGambleStore && m_pGambleStore->IsVisible() &&
 			reel->IsVisible() && m_pMessagePanel, reel->m_bRoling || reel->m_dwStopTime != 0,
-			client_language::Session() == client_language::Language::Portuguese, text))
+			ui_text::RowOr(g_UIString, ui_text::kPrize, "Prize: %d"), text))
 		{
 			m_pMessagePanel->SetMessage(text, 4000);
 			m_pMessagePanel->SetVisible(1, 1);
@@ -387,89 +385,6 @@ void TMFieldScene::UseFireWork()
 		GetSoundAndPlay(nSoundIndex, 0, 0);
 }
 
-void TMFieldScene::TotoSelect()
-{
-	if (!m_pTotoPanel || !m_pTotoNumber_Edit || !m_pTotoScoreA_Edit ||
-		!m_pTotoScoreB_Edit || !m_pTotoTime_Txt || !m_pTotoTeamA_Txt ||
-		!m_pTotoTeamB_Txt)
-	{
-		m_nTotoNum = 0;
-		return;
-	}
-
-	int totoNumber = 0;
-	const bool validNumber = WYD748_ParseDecimal(m_pTotoNumber_Edit->GetText(), 80, &totoNumber);
-	m_pTotoNumber_Edit->SetText((char*)"");
-	m_pTotoScoreA_Edit->SetText((char*)"");
-	m_pTotoScoreB_Edit->SetText((char*)"");
-
-	if (!validNumber || totoNumber < 1 || totoNumber > 80)
-	{
-		m_nTotoNum = 0;
-		return;
-	}
-
-	STRUCT_TOTOLIST& toto = g_pTOTOList[totoNumber - 1];
-	char matchFallback[96]{};
-	sprintf_s(matchFallback, ui_text::RowOr(g_UIString, ui_text::kTotoMatch, "Match %d"), totoNumber);
-	m_pTotoTime_Txt->SetText(toto.szTime[0] ? toto.szTime : matchFallback, 0);
-	char teamA[64]{}, teamB[64]{};
-	strcpy_s(teamA, toto.szTeamA[0] ? toto.szTeamA : ui_text::RowOr(g_UIString, ui_text::kTotoTeamA, "Team A"));
-	strcpy_s(teamB, toto.szTeamB[0] ? toto.szTeamB : ui_text::RowOr(g_UIString, ui_text::kTotoTeamB, "Team B"));
-	m_pTotoTeamA_Txt->SetText(teamA, 0);
-	m_pTotoTeamB_Txt->SetText(teamB, 0);
-	m_nTotoNum = totoNumber;
-}
-
-void TMFieldScene::TotoBuy()
-{
-	if (!m_pTotoPanel || !m_pTotoScoreA_Edit || !m_pTotoScoreB_Edit ||
-		m_nTotoNum < 1 || m_nTotoNum > 80 ||
-		m_stToto.Header.Size != sizeof(m_stToto) ||
-		m_stToto.Header.Type != MSG_BuyToto_Opcode ||
-		m_stToto.TargetID == 0 || m_stToto.TargetCarryPos < 0 ||
-		m_stToto.MyCarryPos < 0 || m_stToto.MyCarryPos >= 63 ||
-		!g_pSocketManager || !g_pSocketManager->Sock)
-	{
-		return;
-	}
-
-	int scoreA = 0;
-	int scoreB = 0;
-	if (!WYD748_ParseDecimal(m_pTotoScoreA_Edit->GetText(), 127, &scoreA) ||
-		!WYD748_ParseDecimal(m_pTotoScoreB_Edit->GetText(), 127, &scoreB))
-	{
-		return;
-	}
-
-	m_stToto.Gindex = m_nTotoNum;
-	m_stToto.A_Score = scoreA;
-	m_stToto.B_Score = scoreB;
-	SendOneMessage((char*)&m_stToto, sizeof(m_stToto));
-	TotoClose();
-}
-
-void TMFieldScene::TotoClose()
-{
-	if (!m_pTotoPanel)
-		return;
-
-	if (m_pTotoPanel->IsVisible())
-	{
-		if (m_pControlContainer)
-			m_pControlContainer->SetFocusedControl(nullptr);
-
-		m_pTotoPanel->SetVisible(0);
-		m_nTotoNum = 0;
-	}
-}
-
-int TMFieldScene::OnPacketClearMenu(MSG_STANDARD* pStd)
-{
-	SetVisibleCargo(0);
-	return 1;
-}
-
 int TMFieldScene::OnPacketCastleState(MSG_STANDARDPARM* pStd)
 {
 	if (!pStd)
@@ -538,7 +453,7 @@ int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)
 	char szText[128]{};
 	// Native 7.48 FUN_00489260 formats 0x3B0 as "%d Left". Nightmare
 	// sends protected NPC survivors here, not a hostile-monster kill quota.
-	sprintf(szText, ui_text::RowOr(g_UIString, ui_text::kTotoRemaining, "%d Left"), pStd->Parm);
+	sprintf(szText, ui_text::RowOr(g_UIString, ui_text::kRemainingCount, "%d Left"), pStd->Parm);
 	if (m_pRemainText)
 	{
 		PositionInstanceCount(*m_pRemainText);
@@ -574,28 +489,6 @@ int TMFieldScene::OnPacketWarInfo(MSG_STANDARDPARM3* pStd)
 		break;
 	}
 
-	return 1;
-}
-
-int TMFieldScene::OnPacketRemainNPCCount(MSG_STANDARDPARM* pStd)
-{
-	if (!pStd)
-		return 0;
-	if (pStd->Parm == 0)
-	{
-		if (m_pRemainText)
-			m_pRemainText->SetVisible(0);
-		return 1;
-	}
-	char szText[128]{};
-	sprintf(szText, "%d / %d", pStd->Parm & 0xFF, pStd->Parm >> 16);
-
-	if (m_pRemainText)
-	{
-		PositionInstanceCount(*m_pRemainText);
-		m_pRemainText->SetText(szText, 0);
-		m_pRemainText->SetVisible(1);
-	}
 	return 1;
 }
 
@@ -783,44 +676,6 @@ int TMFieldScene::OnPacketInstanceQuestion(MSG_STANDARD* packet)
 	if (visible && m_pMessagePanel)
 		m_pMessagePanel->SetVisible(0, 0);
 	m_pInstanceQuestionPanel->SetVisible(visible ? 1 : 0, 1);
-	return 1;
-}
-
-int TMFieldScene::OnPacketRunQuest12Start(MSG_STANDARDPARM* pStd)
-{
-	if (!pStd || !g_pDevice)
-		return 0;
-	if (pStd->Parm)
-	{
-		char szText[128]{};
-		sprintf_s(szText, "0 / %d", static_cast<int>(pStd->Parm));
-		if (m_pRemainText)
-		{
-			m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(130.0f),
-				30.0f * RenderDevice::m_fUIScaleY);
-			m_pRemainText->SetText(szText, 0);
-			m_pRemainText->SetVisible(1);
-		}
-	}
-	else if (m_pRemainText)
-		m_pRemainText->SetVisible(0);
-
-	return 1;
-}
-
-int TMFieldScene::OnPacketRunQuest12Count(MSG_STANDARDPARM2* pStd)
-{
-	if (!pStd || !g_pDevice)
-		return 0;
-	char szText[128]{};
-	sprintf(szText, "%d / %d", pStd->Parm1, pStd->Parm2);
-
-	if (m_pRemainText)
-	{
-		m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(130.0f),
-			30.0f * RenderDevice::m_fUIScaleY);
-		m_pRemainText->SetText(szText, 0);
-	}
 	return 1;
 }
 

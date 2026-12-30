@@ -52,7 +52,7 @@ func TestCubeQuestionPrivatePanelAndExactTenSecondWindow(t *testing.T) {
 	inst, mob := cubeQuestionTestInstance(w, leader, member, clock.Now())
 	oldExp := leader.Char.Exp
 	w.onItemInstanceMobKilled(mob, clock.Now())
-	if !inst.QuizDeadline.Equal(clock.Now().Add(10*time.Second)) || inst.QuizAt != inst.QuizDeadline {
+	if !inst.QuizAt.Equal(clock.Now().Add(10 * time.Second)) {
 		t.Fatal("room clear did not start a full ten-second answer window")
 	}
 	for _, p := range []*Player{leader, member} {
@@ -80,6 +80,7 @@ func TestCubeQuestionPrivatePanelAndExactTenSecondWindow(t *testing.T) {
 	}
 	clock.Advance(time.Millisecond)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	for _, p := range []*Player{leader, member} {
 		packet := nextCubeQuestionPacket(t, p, wire.OpInstanceQuestion)
 		if binary.LittleEndian.Uint32(packet[16:20]) != 0 {
@@ -98,7 +99,7 @@ func TestCubeQuestionRefreshesStaleKillTimestamp(t *testing.T) {
 	killedAt := clock.Now()
 	clock.Advance(3 * time.Second)
 	w.onItemInstanceMobKilled(mob, killedAt)
-	if !inst.QuizDeadline.Equal(clock.Now().Add(10 * time.Second)) {
+	if !inst.QuizAt.Equal(clock.Now().Add(10 * time.Second)) {
 		t.Fatal("kill persistence latency shortened the question window")
 	}
 }
@@ -109,15 +110,14 @@ func TestCubeQuestionSaveFailureDoesNotPublishCloseOrReward(t *testing.T) {
 	w.onItemInstanceMobKilled(mob, clock.Now())
 	drainPlayerPackets(leader)
 	drainPlayerPackets(member)
-	oldExp, deadline := leader.Char.Exp, inst.QuizDeadline
+	oldExp, deadline := leader.Char.Exp, inst.QuizAt
 	oldX, oldY := member.X, member.Y
 	store.err = errors.New("quiz commit unavailable")
 	clock.Advance(10 * time.Second)
-	if w.resolveItemInstanceQuiz(inst, clock.Now()) {
-		t.Fatal("quiz unexpectedly committed")
-	}
+	w.resolveItemInstanceQuiz(inst, clock.Now())
+	settleWrites(w)
 	if leader.Char.Exp != oldExp || member.X != oldX || member.Y != oldY ||
-		inst.QuizDeadline != deadline || len(inst.MemberIDs) != 2 {
+		inst.QuizAt != deadline || len(inst.MemberIDs) != 2 {
 		t.Fatal("failed commit exposed speculative quiz state")
 	}
 	for _, p := range []*Player{leader, member} {

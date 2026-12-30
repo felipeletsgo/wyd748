@@ -9,6 +9,8 @@ updated: 2026-08-31
 
 # Compra e materialização do bilhete TOTO
 
+**Superseded on 2026-12-29.** WYD-Go removed the TOTO ticket. This record is evidence of the native client only.
+
 ## Pergunta
 
 Como o client nativo 7.48 valida uma aposta TOTO, monta e envia o packet

@@ -180,30 +180,6 @@ func (w *World) playersShareGameplaySpace(a, b *Player) bool {
 	return aSpace != "" && aSpace == bSpace
 }
 
-// privateWaterRuntimeIDForPlayer remains as a compatibility-named wrapper for
-// ground-item and legacy visibility code. The underlying lookup is O(1) and
-// now uses the same authoritative gameplay-space index as combat.
-func (w *World) privateWaterRuntimeIDForPlayer(playerID uint16) string {
-	if w == nil || playerID == 0 {
-		return ""
-	}
-	p := w.playersByID[playerID]
-	if p == nil {
-		// Tests and restore paths may not have a live Player object yet. The
-		// runtime index still gives a safe answer for a water-owned ID.
-		runtimeID := w.playerRuntimeInstanceID(playerID)
-		if runtimeID != "" && isDurablePrivateWaterInstance(w.itemInstances[runtimeID]) {
-			return runtimeID
-		}
-		return ""
-	}
-	runtimeID := w.gameplaySpaceForPlayer(p)
-	if runtimeID != "" && isDurablePrivateWaterInstance(w.itemInstances[runtimeID]) {
-		return runtimeID
-	}
-	return ""
-}
-
 // playersVisibleTogether applies the interaction-space boundary
 // symmetrically. Public players continue to see one another normally; members
 // of the same event runtime can see one another; a runtime member never sees
@@ -333,11 +309,6 @@ func playerVisualEquipment(subject *Player) ([]uint16, []byte) {
 		mesh[mountSlot], ancient[mountSlot] = 0, 0
 	}
 	return mesh, ancient
-}
-
-func (w *World) showPlayerPair(a, b *Player) {
-	w.showPlayerTo(a, b)
-	w.showPlayerTo(b, a)
 }
 
 // showPlayerTo creates subject on observer's client once. Each direction of a
@@ -890,56 +861,39 @@ func (w *World) sendToMobView(m *Mob, build func() []byte) {
 	}
 }
 
-// sendToMobViewProtocol is the mixed-client counterpart of sendToMobView. Use
-// it when a payload embeds a protocol-specific structure such as Score; the
-// ordinary helper remains preferable for packets whose ABI is shared.
-func (w *World) sendToMobViewProtocol(m *Mob, build func(*Player) []byte) {
-	if m == nil {
-		return
-	}
-	for _, observer := range w.nearbyWorldPlayers(m.X, m.Y, viewHalfX) {
-		if w.mobVisibleToPlayer(observer, m) && observer.hasVisible(m.ID) {
-			w.combatFrame(observer, build(observer))
-		}
-	}
-}
-
 func (w *World) sendToPlayerView(subject *Player, build func() []byte) {
 	w.publishViewFrames(subject, build, false)
 }
 
 func (w *World) publishViewFrames(subject *Player, build func() []byte, transition bool) {
+	if transition {
+		w.visitObservers(subject, func(p *Player) { p.Session.SendTransition(build()) })
+		return
+	}
+	w.visitObservers(subject, func(p *Player) { w.combatFrame(p, build()) })
+}
+
+// visitObservers visits the subject and every player who sees the subject.
+func (w *World) visitObservers(subject *Player, visit func(*Player)) {
 	if subject == nil || !subject.InWorld {
 		return
 	}
 	subjectSpace := w.gameplaySpaceForPlayer(subject)
 	for _, p := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
-		if p == subject || p.hasVisible(subject.ID) &&
-			w.gameplaySpaceForPlayer(p) == subjectSpace {
-			if transition {
-				p.Session.SendTransition(build())
-			} else {
-				w.combatFrame(p, build())
-			}
+		if p == subject || p.hasVisible(subject.ID) && w.gameplaySpaceForPlayer(p) == subjectSpace {
+			visit(p)
 		}
 	}
 }
 
-// sendToPlayerViewProtocol lets one authoritative mutation fan out different
-// packet layouts to stock and source observers without duplicating gameplay.
-func (w *World) sendToPlayerViewProtocol(subject *Player, build func(*Player) []byte) {
-	if subject == nil || !subject.InWorld {
-		return
-	}
-	subjectSpace := w.gameplaySpaceForPlayer(subject)
-	for _, observer := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
-		if observer == subject || observer.hasVisible(subject.ID) &&
-			w.gameplaySpaceForPlayer(observer) == subjectSpace {
-			if packet := build(observer); packet != nil {
-				w.combatFrame(observer, packet)
-			}
+// sendToEachObserver lets the packet depend on the player who receives it. An
+// empty packet skips that player.
+func (w *World) sendToEachObserver(subject *Player, build func(*Player) []byte) {
+	w.visitObservers(subject, func(p *Player) {
+		if packet := build(p); packet != nil {
+			w.combatFrame(p, packet)
 		}
-	}
+	})
 }
 
 // publishPlayerAffects feeds two distinct 7.48 client channels: 0x336 is
@@ -949,8 +903,8 @@ func (w *World) publishPlayerAffects(subject *Player) {
 	if subject == nil || subject.Char == nil || subject.Session == nil {
 		return
 	}
-	w.sendToPlayerViewProtocol(subject, func(observer *Player) []byte {
-		return observedPlayerScorePacket(observer, subject)
+	w.sendToPlayerView(subject, func() []byte {
+		return observedPlayerScorePacket(subject)
 	})
 	subject.Session.Send(playerAffectsPacketAt(subject, w.now()))
 }
@@ -962,7 +916,7 @@ func (w *World) syncPlayerVitals(subject *Player) {
 	if subject == nil || subject.Char == nil {
 		return
 	}
-	w.sendToPlayerViewProtocol(subject, func(observer *Player) []byte {
+	w.sendToPlayerView(subject, func() []byte {
 		return wire.HpMp(subject.ID, wireScoreState(subject.Char))
 	})
 }
@@ -1000,8 +954,8 @@ func (w *World) syncPlayerScoreAndVitals(subject *Player) {
 	if subject == nil || subject.Char == nil {
 		return
 	}
-	w.sendToPlayerViewProtocol(subject, func(observer *Player) []byte {
-		return observedPlayerScorePacket(observer, subject)
+	w.sendToPlayerView(subject, func() []byte {
+		return observedPlayerScorePacket(subject)
 	})
 }
 
@@ -1013,7 +967,7 @@ func (w *World) syncPlayerChaos(subject *Player) {
 	if subject == nil || !subject.InWorld || subject.Char == nil {
 		return
 	}
-	w.sendToPlayerViewProtocol(subject, func(observer *Player) []byte {
+	w.sendToPlayerView(subject, func() []byte {
 		return playerCreatePacket(subject)
 	})
 }

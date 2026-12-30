@@ -1,7 +1,7 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 type Page = components['schemas']['AuditPage'];
 type Entry = components['schemas']['AuditEntry'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 // Bounded one-line summary; values are rendered as text, never as HTML.
 export function auditSummary(entry: Entry) {
@@ -10,10 +10,8 @@ export function auditSummary(entry: Entry) {
   return summary.length > 240 ? `${summary.slice(0, 239)}…` : summary;
 }
 
-export function setupAuditLog(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
-  const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
+export function setupAuditLog(api: API, explain: Explain) {
+  const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
   let session = 0;
   let requestGeneration = 0;
   let filterGeneration = 0;
@@ -49,9 +47,9 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
       row.append(details);
       return row;
     });
-    if (rows.length) el('audit-rows').replaceChildren(...rows); else empty('No audit entries match this search.');
-    text('audit-status', `Read from PostgreSQL at ${date(value.asOf)}.`);
-    text('audit-page', `${value.entries.length} entr${value.entries.length === 1 ? 'y' : 'ies'} · ${before ? 'older page' : 'newest first'}`);
+    if (rows.length) el('audit-rows').replaceChildren(...rows); else empty('Nenhum registro encontrado nesta busca.');
+    text('audit-status', `Lido do PostgreSQL em ${date(value.asOf)}.`);
+    text('audit-page', `${value.entries.length} registro${value.entries.length === 1 ? '' : 's'} · ${before ? 'página mais antiga' : 'mais recentes primeiro'}`);
     controls();
   }
 
@@ -60,7 +58,7 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
     const current = ++requestGeneration;
     activeRequest = { session: ownSession, request: current, filter: ownFilter, before: nextBefore };
     controls();
-    text('audit-status', 'Querying PostgreSQL…');
+    text('audit-status', 'Consultando o PostgreSQL…');
     try {
       const params = new URLSearchParams({ limit: '50' });
       if (queryFilters.actor) params.set('actor', queryFilters.actor);
@@ -75,9 +73,9 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
       if (ownSession !== session || current !== requestGeneration || ownFilter !== filterGeneration) return;
       page = undefined;
       before = 0;
-      empty('Audit history unavailable.');
+      empty('Histórico indisponível.');
       text('audit-status', explain(error));
-      text('audit-page', 'Newest first · 50 entries per page');
+      text('audit-page', 'Mais recentes primeiro · 50 registros por página');
     } finally {
       if (ownSession === session && current === requestGeneration) {
         activeRequest = undefined;
@@ -90,15 +88,15 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
     event.preventDefault();
     const actor = el<HTMLInputElement>('audit-actor').value.trim().toLowerCase();
     const action = el<HTMLInputElement>('audit-action').value.trim();
-    if (!/^[a-z0-9]{0,12}$/.test(actor) || !/^[a-z0-9._-]{0,64}$/.test(action)) { text('audit-status', 'Invalid filter.'); return; }
+    if (!/^[a-z0-9]{0,12}$/.test(actor) || !/^[a-z0-9._-]{0,64}$/.test(action)) { text('audit-status', 'Filtro inválido.'); return; }
     filterGeneration++;
     requestGeneration++;
     activeRequest = undefined;
     filters = { actor, action };
     page = undefined;
     before = 0;
-    empty('Loading audit entries…');
-    text('audit-page', 'Newest first · 50 entries per page');
+    empty('Carregando registros…');
+    text('audit-page', 'Mais recentes primeiro · 50 registros por página');
     controls();
     void load(0, { actor, action }, filterGeneration);
   });
@@ -119,8 +117,8 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
       session++; requestGeneration++; filterGeneration++;
       activeRequest = undefined; page = undefined; before = 0; filters = { actor: '', action: '' };
       el<HTMLInputElement>('audit-actor').value = ''; el<HTMLInputElement>('audit-action').value = '';
-      text('audit-status', 'Waiting for a query.'); text('audit-page', 'Newest first · 50 entries per page');
-      empty('No query has been made.'); controls();
+      text('audit-status', 'Aguardando consulta.'); text('audit-page', 'Mais recentes primeiro · 50 registros por página');
+      empty('Nenhuma consulta feita.'); controls();
     },
   };
 }

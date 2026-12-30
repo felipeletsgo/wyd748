@@ -9,7 +9,7 @@ import (
 
 func TestObserveTickRecordsLagOnlyWhenLate(t *testing.T) {
 	start := time.Date(2026, 7, 24, 12, 0, 0, 0, time.UTC)
-	w := &World{channel: 250}
+	w := inlineWorld(&World{channel: 250})
 	metricLoopLagMicros.Set(0)
 	metricLoopLagMaxMicros.Set(0)
 
@@ -72,7 +72,7 @@ func TestCommandLabelIsBoundsSafe(t *testing.T) {
 // seguranca recusa framing invalido sem depender do recover do game loop.
 func TestSafeHandleRejectsTruncatedPacketBeforeParsing(t *testing.T) {
 	before := metricPanicsTotal.Value()
-	w := &World{}
+	w := inlineWorld(&World{})
 
 	w.safeHandle(command{pkt: []byte{1, 2, 3}})
 

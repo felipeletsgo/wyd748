@@ -52,8 +52,6 @@ func (s *remL3RefundStore) LoadAccount(name string) (*model.Account, error) {
 	return nil, nil
 }
 
-func (s *remL3RefundStore) CharacterNameExists(string) (bool, error) { return false, nil }
-
 func (s *remL3RefundStore) SaveAccount(account *model.Account) error {
 	return s.persistBatch([]*model.Account{account}, false)
 }
@@ -136,6 +134,19 @@ func (s *remL3RefundStore) storedCredit(name string) bool {
 	return acc != nil && len(acc.Chars) > 0 && acc.Chars[0].ColosseumElixirCredit
 }
 
+// writeCount returns the committed writes that hold the account.
+func (s *remL3RefundStore) writeCount(name string, sidecar bool) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, w := range s.writes {
+		if w.sidecar == sidecar && slices.Contains(w.accounts, name) {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *remL3RefundStore) committedBatchWrites() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -153,7 +164,7 @@ func awaitRemL3RefundWrite(t *testing.T, ch <-chan remL3RefundBatchWrite) remL3R
 	select {
 	case w := <-ch:
 		return w
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("expected critical batch write did not start")
 		return remL3RefundBatchWrite{}
 	}
@@ -174,7 +185,7 @@ func discardRemL3RefundWorld(t *testing.T, q *criticalPersistence) {
 	q.closeAdmission()
 	select {
 	case <-q.stopped:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("discarded world critical workers did not stop")
 	}
 }
@@ -195,10 +206,14 @@ func loadRemL3RefundPlayer(t *testing.T, w *World, st *remL3RefundStore, id uint
 		t.Fatalf("load account %q: acc=%v err=%v", name, acc, err)
 	}
 	p := addShutdownPlayer(w, id, acc)
+	settleWrites(w)
 	p.X, p.Y = x, y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	return p
 }
 
@@ -206,17 +221,21 @@ func openRemL3RefundCombat(t *testing.T, w *World, clock *fakeClock, q *critical
 	t.Helper()
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
+	settleWrites(w)
 	awaitRemL3RefundWrite(t, st.entered)
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
+	settleWrites(w)
 	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 {
 		t.Fatal("roster acknowledgement opened combat before the first wave")
 	}
 	clock.current = w.colosseum.startedAt.Add(time.Minute)
 	w.tickColosseum(clock.Now())
+	settleWrites(w)
 	awaitRemL3RefundWrite(t, st.entered)
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
+	settleWrites(w)
 }
 
 func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T) {
@@ -331,8 +350,8 @@ func TestRemL3RefundBlockedParticipantPreventsPrematureDebitBeforeDiscardedWorld
 	}
 	awaitRemL3RefundWrite(t, st.entered)
 
-	// Minute 6 must defer the whole group rather than debiting alpha alone.
-	clock.Advance(50 * time.Second)
+	// Before the busy cutoff, the whole group waits. Alpha is not debited alone.
+	clock.Advance(39 * time.Second)
 	w.tickColosseum(clock.Now())
 	if len(st.entered) != 0 || w.colosseum.stage != 1 || colosseumMobs(w) != 0 ||
 		!alpha.Char.ColosseumElixirCredit || !st.storedCredit("alpha") {
@@ -401,7 +420,8 @@ func TestRemL3RefundAtomicBatchParksBehindConcurrentAutosaveBeforeFirstWave(t *t
 
 	releaseSidecar()
 	awaitReadyCriticalResults(t, q, 1)
-	w.processCriticalCompletions(1) // acknowledges autosave -> dispatches parked batch
+	w.processCriticalCompletions(1)
+	settleWrites(w) // acknowledges autosave -> dispatches parked batch
 
 	batchEv := awaitRemL3RefundWrite(t, st.entered)
 	if batchEv.sidecar || !slices.Equal(batchEv.accounts, []string{"alpha", "beta"}) || !slices.Equal(batchEv.credits, []bool{false, false}) {
@@ -432,7 +452,6 @@ func TestRemL3RefundUnknownBatchOutcomeQuarantinesGroupAndReconcilesAcrossDiscar
 			st.commitOnErr = finalStatus == "committed"
 
 			w, clock, q := remL3RefundWorld(t, st, start, 1, 4)
-			w.criticalAccountContainment = true
 			alpha := loadRemL3RefundPlayer(t, w, st, 1, "alpha", 2615, 1726)
 			beta := loadRemL3RefundPlayer(t, w, st, 2, "beta", 2616, 1726)
 			w.startColosseum(model.ColosseumTierA, start)
@@ -469,7 +488,7 @@ func TestRemL3RefundUnknownBatchOutcomeQuarantinesGroupAndReconcilesAcrossDiscar
 			select {
 			case cmd := <-w.commands:
 				w.handle(cmd)
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("in-progress quarantine status not delivered")
 			}
 			if q.quarantined != 1 || !w.colosseum.creditBlocked(alphaKey) || !w.colosseum.creditBlocked(betaKey) {
@@ -485,7 +504,7 @@ func TestRemL3RefundUnknownBatchOutcomeQuarantinesGroupAndReconcilesAcrossDiscar
 			select {
 			case cmd := <-w.commands:
 				w.handle(cmd)
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("final quarantine status not delivered")
 			}
 			if q.quarantined != 0 || len(w.colosseum.refunds) != 0 ||

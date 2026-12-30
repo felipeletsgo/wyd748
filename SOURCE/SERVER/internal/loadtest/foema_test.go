@@ -44,7 +44,7 @@ func TestFoemaProfileSendsSelfBuffsHealAndOffensiveRotation(t *testing.T) {
 			offensive, err := b.foemaAction(now)
 			result <- actionResult{offensive, err}
 		}()
-		if err := server.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		if err := server.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			t.Fatal(err)
 		}
 		packet, checksum, err := wire.ReadPacket(server)

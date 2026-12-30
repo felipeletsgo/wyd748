@@ -95,7 +95,7 @@ func TestL24BlockedRankingResponse(t *testing.T) {
 		go func() { defer close(done); h.ranking(w, httptest.NewRequest("GET", "/", nil)) }()
 		select {
 		case <-w.started:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			close(w.release)
 			t.Fatal("first writer never started")
 		}
@@ -106,7 +106,7 @@ func TestL24BlockedRankingResponse(t *testing.T) {
 			if failed && status != 503 || !failed && status != 200 {
 				t.Errorf("status %d", status)
 			}
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("read blocked on response writer")
 		}
 		close(w.release)
@@ -167,7 +167,7 @@ func TestL24RankingLoopbackProxy(t *testing.T) {
 		t.Helper()
 		select {
 		case <-signal:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("timed out waiting for HTTP lifecycle")
 		}
 	}

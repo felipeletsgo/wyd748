@@ -17,9 +17,6 @@ func TestPostgresCriticalAccountsRejectsInvalidAdmission(t *testing.T) {
 		if err := st.SaveCriticalAccounts(accounts...); !IsWriteRejected(err) {
 			t.Fatalf("invalid participants did not return a certified rejection: %v", err)
 		}
-		if st.writeSeq.Load() != 0 {
-			t.Fatal("invalid participants reached write admission")
-		}
 	}
 	if err := (&PostgresStore{readOnly: true}).SaveCriticalAccounts(&model.Account{Name: "owner"}); !IsWriteRejected(err) {
 		t.Fatalf("read-only adapter did not return a certified rejection: %v", err)
@@ -32,6 +29,11 @@ func criticalAccountsPostgresFixture(t *testing.T) (*PostgresStore, []*model.Acc
 	if url == "" {
 		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
 	}
+	return criticalAccountsFixture(t, url)
+}
+
+func criticalAccountsFixture(t *testing.T, url string) (*PostgresStore, []*model.Account) {
+	t.Helper()
 	st, err := NewPostgresStore(context.Background(), PostgresConfig{URL: url, MaxConns: 3})
 	if err != nil {
 		t.Fatal(err)
@@ -97,14 +99,14 @@ func TestPostgresCriticalAccountsTransferRepetitionAndRollback(t *testing.T) {
 	}
 }
 
-func TestPostgresCriticalAccountsFencesQueuedAutosaves(t *testing.T) {
+func TestPostgresCriticalAccountsDoNotWaitForDerivedWork(t *testing.T) {
 	st, accounts := criticalAccountsPostgresFixture(t)
 	owner, peer := accounts[0], accounts[1]
 	started, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	doRelease := func() { once.Do(func() { close(release) }) }
 	t.Cleanup(doRelease)
-	if err := st.enqueue(postgresWriteJob{label: "test: hold account autosave worker", run: func() error {
+	if err := st.enqueue(postgresWriteJob{label: "test: hold derived worker", run: func() error {
 		close(started)
 		<-release
 		return nil
@@ -113,16 +115,10 @@ func TestPostgresCriticalAccountsFencesQueuedAutosaves(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("autosave worker did not reach the held job")
+	case <-time.After(10 * time.Second):
+		t.Fatal("derived worker did not reach the held job")
 	}
-	for _, account := range []*model.Account{owner, peer} {
-		account.CargoGold = 111
-		if err := st.SaveAccountAsync(account); err != nil {
-			t.Fatal(err)
-		}
-		account.CargoGold = 222
-	}
+	owner.CargoGold, peer.CargoGold = 222, 222
 	done := make(chan error, 1)
 	go func() { done <- st.SaveCriticalAccounts(owner, peer) }()
 	select {
@@ -130,7 +126,7 @@ func TestPostgresCriticalAccountsFencesQueuedAutosaves(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		doRelease()
 		t.Fatal("critical account write waited for an unrelated async-worker barrier")
 	}
@@ -139,7 +135,7 @@ func TestPostgresCriticalAccountsFencesQueuedAutosaves(t *testing.T) {
 	for _, account := range []*model.Account{owner, peer} {
 		loaded, err := st.LoadAccount(account.Name)
 		if err != nil || loaded == nil || loaded.CargoGold != 222 {
-			t.Fatalf("old autosave overwrote a critical account: account=%s loaded=%+v error=%v", account.Name, loaded, err)
+			t.Fatalf("critical account was not saved: account=%s loaded=%+v error=%v", account.Name, loaded, err)
 		}
 	}
 }

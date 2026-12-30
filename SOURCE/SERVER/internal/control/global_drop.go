@@ -3,10 +3,7 @@ package control
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 const GlobalDropCapability = "game.event.global-drop"
@@ -27,15 +24,11 @@ type GlobalDropCommand struct {
 }
 
 func (c GlobalDropCommand) Validate() error {
-	if c.Version != 1 || len(c.OperationID) < 16 || len(c.OperationID) > 64 || len(c.Epoch) != 32 || len(c.ExpectedEventID) > 64 ||
-		utf8.RuneCountInString(strings.TrimSpace(c.Reason)) < 3 || utf8.RuneCountInString(c.Reason) > 200 || strings.IndexFunc(c.Reason, unicode.IsControl) >= 0 {
+	if c.Version != 1 || !validOperationID(c.OperationID) || len(c.Epoch) != 32 || len(c.ExpectedEventID) > 64 ||
+		!validReason(c.Reason) {
 		return errors.New("invalid_command")
 	}
-	if strings.IndexFunc(c.OperationID, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-')
-	}) >= 0 {
-		return errors.New("invalid_command")
-	}
+
 	switch c.Action {
 	case "start":
 		if c.ItemID == 0 || c.RatePercent < 1 || c.RatePercent > 100 || c.MaxDrops < 0 || c.MaxDrops > 10000000 || c.DurationSeconds < 0 || c.DurationSeconds > 604800 || c.MaxDrops == 0 && c.DurationSeconds == 0 {
@@ -68,6 +61,10 @@ type GlobalDropStatus struct {
 	EndsAt      *time.Time `json:"endsAt"`
 	EndedBy     string     `json:"endedBy"`
 	Actor       string     `json:"actor"`
+	OperationID string     `json:"operationId,omitempty"`
+	// Channels lists where the event is active; MissingChannels did not reply.
+	Channels        []int `json:"channels,omitempty"`
+	MissingChannels []int `json:"missingChannels,omitempty"`
 }
 
 type GlobalDropResult struct {

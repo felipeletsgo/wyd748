@@ -41,7 +41,7 @@ func TestCriticalMountConsumersWaitForOwnerAcknowledgement(t *testing.T) {
 				} else if scenario == "food-reset" {
 					p.Char.Equip[mountSlot] = model.Item{}
 				}
-				action = func() { w.tickPlayerMounts(now) }
+				action = func() { w.tickPlayerMounts(now); settleWrites(w) }
 				resumed = func() bool {
 					if scenario == "food-reset" {
 						return p.NextMountTick.IsZero()
@@ -118,14 +118,14 @@ func TestCriticalMountConsumersWaitForOwnerAcknowledgement(t *testing.T) {
 			case "hunt-exp":
 				p.Char.Equip[mountSlot] = criticalBabyMount()
 				p.Char.Equip[mountSlot].Eff[5] = 1
-				action = func() { w.grantMountHuntExp(p, mob) }
+				action = func() { w.grantMountHuntExp(p, mob); settleWrites(w) }
 				resumed = func() bool { return p.Char.Equip[mountSlot].MountLevel() == 1 && p.Char.Equip[mountSlot].Eff[5] == 0 }
 			case "absorb-damage":
 				damage := -1
-				action = func() { damage = w.absorbMountDamage(p, 1000) }
+				action = func() { damage = w.absorbMountDamage(p, 1000); settleWrites(w) }
 				resumed = func() bool { return damage == 750 && p.Char.Equip[mountSlot].MountHP() == 750 }
 			case "rider-death":
-				action = func() { w.mountRiderDied(p) }
+				action = func() { w.mountRiderDied(p); settleWrites(w) }
 				resumed = func() bool { return p.Char.Equip[mountSlot].MountLongev() == 27 }
 			case "feed":
 				p.Char.Inv[0] = model.Item{Index: 2420}
@@ -144,8 +144,8 @@ func TestCriticalMountConsumersWaitForOwnerAcknowledgement(t *testing.T) {
 				w.rng = fixedRNG{value: 0}
 				action = func() {
 					if scenario == "accelerate" {
-						w.accelerateHatch(p, p.Session, &p.Char.Inv[0], 0,
-							useItemRequest{dstType: placeEquip, dstPos: mountSlot})
+						w.admitMountConsumable(p, 0, model.VolatileRule{MountAction: "hatch"},
+							useItemRequest{dstType: placeEquip, dstPos: mountSlot}, false)
 					} else {
 						w.incubateEgg(p, p.Session, &p.Char.Inv[0], 0, &p.Char.Equip[mountSlot], placeEquip, mountSlot, 4)
 					}
@@ -175,6 +175,7 @@ func TestCriticalMountConsumersWaitForOwnerAcknowledgement(t *testing.T) {
 					awaitReadyCriticalResults(t, queue, 1)
 				}
 				action()
+				refusalPackets(t, p)
 				assertCriticalCombatUnchanged(t, p, snapshot, 0, time.Time{})
 				if !p.NextMountTick.Equal(foodDeadline) || !p.NextEggIncubationTick.Equal(eggDeadline) ||
 					p.EggIncubationUID != eggUID || len(w.mobs) != mobCount || len(w.summons) != summonCount ||

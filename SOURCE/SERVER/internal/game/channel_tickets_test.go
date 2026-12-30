@@ -49,7 +49,9 @@ func remoteTransferWorld(t *testing.T, failure error) (*World, *Player, *gameNet
 	t.Helper()
 	w, p, s := newEnterWorldPlayer(t, 742, 1000)
 	p.Account.Chars[0].UID = "remote-transfer"
+	claimPlayers(w)
 	w.onEnterWorld(s, enterWorldPacket(0))
+	settleWrites(w)
 	if !p.InWorld {
 		t.Fatal("player did not enter")
 	}
@@ -62,8 +64,11 @@ func remoteTransferWorld(t *testing.T, failure error) (*World, *Player, *gameNet
 	tickets := newFakeTicketStore()
 	w.leases = &AccountLeases{store: newFakeLeaseStore(), tickets: tickets, process: "p1"}
 	WithRemoteChannels(2)(w)
+	settleWrites(w)
 	connectTestChannelArrival(t, w)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	return w, p, s, tickets, base
 }
 
@@ -73,6 +78,7 @@ func connectTestChannelArrival(t *testing.T, source *World) {
 	peer.channel = 2
 	peer.leases = source.leases
 	WithRemoteChannels(source.channel)(peer)
+	settleWrites(peer)
 	source.outbox = &ChannelOutbox{channel: source.channel, queue: make(chan store.ChannelMessage, 1)}
 	peer.outbox = &ChannelOutbox{channel: peer.channel, queue: make(chan store.ChannelMessage, 1)}
 	// Drive both actor endpoints without a database poll interval.
@@ -90,6 +96,7 @@ func connectTestChannelArrival(t *testing.T, source *World) {
 				var payload outboxPayload
 				if message.Kind == outboxArrivalReservation && json.Unmarshal(message.Payload, &payload) == nil {
 					peer.onArrivalReservation(&message, payload)
+					settleWrites(peer)
 					select {
 					case reply := <-peer.outbox.queue:
 						source.outbox.deliverReply(reply.Payload)
@@ -107,7 +114,7 @@ func awaitTicket(t *testing.T, ch chan []byte, what string) []byte {
 	select {
 	case hash := <-ch:
 		return hash
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatalf("ticket was not %s", what)
 		return nil
 	}
@@ -134,6 +141,7 @@ func TestRemoteTransferCancelsTicketWhenFinalWriteFails(t *testing.T) {
 	reserved := awaitTicket(t, tickets.reserved, "reserved")
 	cmd := <-w.commands
 	w.onChannelTicketReserved(cmd.s, cmd.channelTicket)
+	settleWrites(w)
 	awaitCriticalWrite(t, base.entered)
 	if cancelled := awaitTicket(t, tickets.cancelled, "cancelled"); string(cancelled) != string(reserved) {
 		t.Fatal("a different ticket was cancelled")

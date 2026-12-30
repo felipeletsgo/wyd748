@@ -12,8 +12,8 @@ import (
 	"wydgo/internal/wire"
 )
 
-// Admission reports acceptance, not durable success. No legacy save or live
-// instance algorithm is invoked on the critical-owner path.
+// Admission reports acceptance, not durable success. The live room changes only
+// after the commit.
 func (w *World) admitCriticalInstanceTicket(p *Player, slot byte, rule model.VolatileRule, expectedUID string) bool {
 	err := w.queueCriticalInstanceTicket(p, slot, rule, expectedUID)
 	if err != nil && p != nil && p.Char != nil && p.Session != nil && !p.Session.IsClosed() && int(slot) < model.PlayerCarrySlots {
@@ -334,7 +334,7 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 }
 
 func expiredCriticalInstanceEntry(inst *ItemInstance, at time.Time) bool {
-	for _, deadline := range []time.Time{instanceCombatDeadline(inst), inst.HardDeadline, inst.ScheduleEnd} {
+	for _, deadline := range []time.Time{inst.CombatDeadline, inst.HardDeadline, inst.ScheduleEnd} {
 		if !deadline.IsZero() && !at.Before(deadline) {
 			return true
 		}
@@ -362,9 +362,9 @@ func (w *World) publishCriticalInstanceEntryStatus(inst *ItemInstance) {
 		if member == nil || !member.InWorld || member.Session == nil || member.Session.IsClosed() {
 			continue
 		}
-		seconds := remainingInstanceSeconds(instanceCombatDeadline(inst), now)
+		seconds := remainingInstanceSeconds(inst.CombatDeadline, now)
 		if isBigCubeInstance(inst) && stage.Quiz != nil {
-			seconds = remainingInstanceSeconds(inst.QuizDeadline, now)
+			seconds = remainingInstanceSeconds(inst.QuizAt, now)
 		}
 		member.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, uint32(seconds)))
 		member.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, instanceDisplayedMobCount(inst)))
@@ -373,9 +373,9 @@ func (w *World) publishCriticalInstanceEntryStatus(inst *ItemInstance) {
 			name = inst.Config.Name
 		}
 		member.Session.Send(w.instanceStageNamePacket(name))
-		if isBigCubeInstance(inst) && stage.Quiz != nil && inst.QuizDeadline.After(now) {
+		if isBigCubeInstance(inst) && stage.Quiz != nil && inst.QuizAt.After(now) {
 			member.Session.Send(w.instanceQuestionPacket(member.ID, stage.Quiz,
-				uint32(inst.QuizDeadline.Sub(now)/time.Millisecond)))
+				uint32(inst.QuizAt.Sub(now)/time.Millisecond)))
 		}
 	}
 }

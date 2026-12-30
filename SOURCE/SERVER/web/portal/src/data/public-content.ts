@@ -292,23 +292,23 @@ export const changelog = [
     'Initial world-label occlusion change; the remaining actor render path is corrected in 7.48.103.',
     'Show the personal drop bonus separately, clarify base and adjusted chances, and improve search modes, empty results and page controls.',
     'Exclude unused NPC templates from ordinary and global-event drop results; keep configured boss, encounter and instance sources.',
-    'Mandatory launcher update. In-game acceptance remains pending.',
+    'Mandatory launcher update.',
   ], titlePT: "Cliente 7.48.102 — clareza na busca de drops e filtro de fontes", entriesPT: [
     'A correção inicial dos nomes recebeu complemento na versão 7.48.103.',
     'Destaca o bônus pessoal, esclarece as chances e melhora os modos de busca, resultados vazios e paginação.',
     'Remove templates de NPC sem fonte ativa dos resultados comuns e de eventos globais; mantém as fontes configuradas de bosses, encontros e instâncias.',
-    'Atualização obrigatória pelo launcher. Ainda falta confirmar a jogabilidade no jogo.',
+    'Atualização obrigatória pelo launcher.',
   ] },
   { date: '2026-11-07', category: 'Client and server', title: 'Client 7.48.101 — drop search and gameplay corrections', entries: [
     'Press D to search drops by monster or item. View base chances and chances with your current drop bonus.',
     'Correct character-name layout, party feedback and visibility, skill-shop clicks and slot-machine layout.',
     'Restore quest entry tickets, collected-item stacking exclusive to the Golden Fairy, and direct gold-coin conversion.',
-    'Mandatory launcher update. In-game acceptance remains pending.',
+    'Mandatory launcher update.',
   ], titlePT: "Cliente 7.48.101 — busca de drops e correções no jogo", entriesPT: [
     'Aperte D para pesquisar drops por monstro ou item e consultar as chances básicas e com seu bônus atual.',
     'Corrige o campo de nome, mensagens e visualização do grupo, cliques na loja de skills e o layout do caça-níquel.',
     'Restaura os ingressos das quests, o agrupamento exclusivo da Fada Dourada e a conversão de moedas em gold.',
-    'Atualização obrigatória pelo launcher. Ainda falta confirmar a jogabilidade no jogo.',
+    'Atualização obrigatória pelo launcher.',
   ] },
   { date: '2026-11-02', category: 'Client and server', title: 'Client 7.48.100 — native HTTPS baseline', entries: [
     'Download the new full client from Google Drive. The native launcher uses HTTPS with certificate validation. Subsequent updates start at 7.48.101.',
@@ -324,12 +324,12 @@ export const changelog = [
     'A short database delay cancels only the failed action instead of disconnecting the player.',
     'Crowded areas load over a few moments instead of overflowing the connection; the periodic save no longer pauses commands or nearby monsters.',
     'A lost connection is detected in about a minute, and a new sign-in waits for the previous session to close.',
-    'No client update is needed. Gameplay acceptance remains pending.',
+    'No client update is needed.',
   ], titlePT: "Atualização do servidor — menos quedas e jogo mais fluido", entriesPT: [
     'Um atraso curto do banco cancela só a ação que falhou, sem desconectar o jogador.',
     'Áreas cheias carregam em alguns instantes, sem estourar a conexão; o salvamento periódico não pausa mais comandos nem monstros próximos.',
     'Uma conexão perdida é detectada em cerca de um minuto, e um novo login espera a sessão anterior fechar.',
-    'O cliente pode continuar na versão atual. Ainda falta confirmar a jogabilidade no jogo.',
+    'O cliente pode continuar na versão atual.',
   ] },
   { date: '2026-10-31', category: 'Client and server', title: 'Client 7.48.017 — Cube questions and Mystic Land', entries: [
     'Cube: the room name closes after four seconds, and each question appears alone in a panel of the same size.',
@@ -340,7 +340,7 @@ export const changelog = [
     'Cubo: o nome da sala some após quatro segundos, e cada pergunta aparece sozinha num painel do mesmo tamanho.',
     'Terra Mística: os golpes nos monstros que patrulham contam em toda a rota, e cada monstro volta cinco segundos após morrer.',
     'A Pedra Misteriosa mantém a barra de skills de cada forma e usa o ícone do Lactolerium. Empunhar Duas Armas soma 10% + Trade/20, até 26%.',
-    'Atualização obrigatória pelo launcher. Ainda falta confirmar a jogabilidade no jogo.',
+    'Atualização obrigatória pelo launcher.',
   ] },
   { date: '2026-10-30', category: 'Client and server', title: 'Client 7.48.016 — mana, spell effects and item timers', entries: [
     'Preserve high mana values in compact combat updates and correct Phoenix, Inferno, Meteor Storm, Blizzard, Resurrection and Holy Judgement effects.',
@@ -351,38 +351,32 @@ export const changelog = [
     'Preserva valores altos de mana e corrige efeitos de Fênix de Fogo, Inferno, Tempestade de Meteoro, Nevasca, Ressuscitar e Julgamento Divino.',
     'Corrige Canhão Guardião, tooltips no Premium Nell, números de cura e unidades e atualização do temporizador das fadas.',
     'Névoa Venenosa aplica quatro hits em 32 segundos. Lança de Ferro pode acertar um inimigo extra a até uma célula do alvo.',
-    'Atualização obrigatória pelo launcher. Ainda falta confirmar a jogabilidade no jogo.',
+    'Atualização obrigatória pelo launcher.',
   ] },
   { date: '2026-10-30', category: 'Client and server', title: 'Client 7.48.015 — equipment, skills and player reports', entries: [
     'Correct equipment critical stacking, Huntress skills, cape icons and lighting, Resurrection, Holy Judgement, Pursuit and summon area hits.',
     'Clear new Celestial skill bars, enable mount essence right click and add test amulets and 320-point crystals to ShopAmulet.',
     'Restore fast-fail crash dumps through Windows Error Reporting. Every client update is mandatory.',
-    'Automated checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.015 — equipamentos, habilidades e relatos de jogadores", entriesPT: [
     'Corrige crítico dos equipamentos, habilidades da HT, capas, Ressurreição, Julgamento Divino, Perseguição e ataques de área contra evocações.',
     'Corrige a barra do Celestial, permite âmagos com botão direito e adiciona amuletos e cristais de 320 ao ShopAmulet.',
     'Restaura os relatórios de falha imediata pelo Windows Error Reporting. A atualização é obrigatória.',
-    'Os testes automatizados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-30', category: 'Client', title: 'Client 7.48.014 — Apprentice Mantle icon and color', entries: [
     'Correct the Apprentice Mantle inventory icon and keep its green appearance after citizenship.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.014 — ícone e cor do Manto do Aprendiz", entriesPT: [
     'Corrige o ícone do Manto do Aprendiz e mantém a aparência verde depois da cidadania.',
     'Atualização obrigatória: feche o jogo, abra o launcher e aguarde antes de se conectar.',
-    'Os testes automatizados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-30', category: 'Client', title: 'Client 7.48.013 — master cape icons and crash reporting', entries: [
     'Master Hekalotia, Akeronia and Adventurer capes now reuse their matching Elite cape icons in item grids. World appearance and item identity stay unchanged.',
     'Crash diagnostics no longer launch a second process to attach to the game; in-process crash capture remains enabled.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.013 — ícones de capas Mestre e relatórios de falha", entriesPT: [
     'As capas Mestre de Hekalotia, Akeronia e Aventureiro reutilizam o ícone correspondente das capas Elite no inventário e nos equipamentos.',
     'O diagnóstico de falhas não inicia mais um segundo processo anexado ao jogo; a captura de falhas dentro do cliente continua ativa.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes automatizados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-30', category: 'Client and server', title: 'Client 7.48.012 — player report corrections', entries: [
     'Potion and ration macros keep continuous attack; automatic buffs renew on the normal cooldown; Ethereal Explosion uses a one-second delay.',
@@ -390,11 +384,9 @@ export const changelog = [
     'Heal keeps the displayed Hold. Sephira Resurrection is offered on a right click while dead and always revives.',
     'Cube questions and notices follow the selected language. The green cape exchange returns with its Recall Scroll reward.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.012 — correções relatadas por jogadores", entriesPT: [
     'Corrige macros, Explosão Etérea, evocações do BM, PvP em área segura, Hold após Curar, Ressurreição, Cubo em português e a capa verde.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes automatizados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-29', category: 'Client and server', title: 'Client 7.48.011 — skills and combat corrections', entries: [
     'Update class skills, passives and English/Brazilian Portuguese descriptions to the reviewed server rules.',
@@ -402,52 +394,42 @@ export const changelog = [
     'Restore the Berserk weapon effect and the faces of Dancing Girl and Student Set costumes.',
     'Holy Judgement preserves at least 1 HP for a living caster. Cancellation blocks potions or removes Immunity.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.011 — correções de habilidades e combate", entriesPT: [
     'Atualiza habilidades, passivas e descrições EN/PT; corrige transformações, Vinha, Golpe Rápido, ataque contínuo e efeitos visuais.',
     'Julgamento Divino preserva pelo menos 1 HP. Cancelamento bloqueia poções ou remove Imunidade. Atualização obrigatória pelo launcher.',
-    'Os testes automatizados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-28', category: 'Client and server', title: 'Client 7.48.010 — city binding and return teleport', entries: [
     'Bind the last city reached through confirmed movement and use native city bounds and return areas.',
     'Return scrolls and restart use the bound city, with the owning guild territory taking priority.',
     'Correct persistence ordering that could disconnect a player when walking into a city.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated client, server and database checks passed; actual gameplay acceptance remains pending.',
   ], titlePT: "Cliente 7.48.010 — vínculo com cidades e teleporte de retorno", entriesPT: [
     'Corrige a vinculação de cidade, o destino do retorno e a desconexão ao entrar na cidade. Atualização obrigatória pelo launcher.',
-    'Os testes automatizados de cliente, servidor e banco de dados passaram. Ainda falta confirmar a jogabilidade no jogo.',
   ] },
   { date: '2026-10-27', category: 'Client and server', title: 'Client 7.48.009 — Premium Nell opening correction', entries: [
     'Accept the categorized shop catalog in the client packet dispatch so Premium Nell can open its embedded interface.',
     'Preserve the official layout, categories, prices, purchase validation and English/Brazilian Portuguese controls.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated regression checks passed; opening, closing and purchases still require in-game confirmation.',
   ], titlePT: "Cliente 7.48.009 — correção na abertura da Premium Nell", entriesPT: [
     'Corrige o recebimento do catálogo que impedia a abertura do Premium Nell. Atualização obrigatória pelo launcher.',
-    'Os testes de regressão passaram. Ainda falta confirmar a abertura, o fechamento e as compras no jogo.',
   ] },
   { date: '2026-10-26', category: 'Client and server', title: 'Client 7.48.008 — Premium Nell layout and categories', entries: [
     'Use the official store artwork and layout inside the game area, with a close button in the upper-right corner.',
     'Browse six items per page with search and Featured, Armia, Erion and Nifleheim categories, configurable in the catalog panel.',
     'The shop and category controls support English and Brazilian Portuguese; existing items remain in Featured until edited.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; the updated embedded interface and purchases require in-game confirmation.',
   ], titlePT: "Cliente 7.48.008 — layout e categorias da Premium Nell", entriesPT: [
     'Premium Nell ocupa a área do jogo, com arte oficial, botão de fechar e categorias configuráveis no painel: Destaque, Armia, Erion e Nifleheim.',
     'Atualização obrigatória: feche o jogo e abra o launcher. A interface e as compras ainda precisam de confirmação dentro do jogo.',
-    'Os testes automatizados passaram. Ainda falta confirmar a interface integrada e as compras no jogo.',
   ] },
   { date: '2026-10-26', category: 'Client and server', title: 'Client 7.48.007 — Premium Nell startup correction', entries: [
     'Correct Premium Nell opening when WebView2 is installed by allowing its embedded shop page to load.',
     'Record the initialization stage and error code when the embedded interface fails.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; opening, closing and purchases still require in-game confirmation.',
   ], titlePT: "Cliente 7.48.007 — correção na abertura da Premium Nell", entriesPT: [
     'Permite carregar a loja integrada da Premium Nell quando o WebView2 está instalado.',
     'Registra a etapa de inicialização e o código de erro quando a interface integrada falha.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes automatizados passaram. Ainda falta confirmar a abertura, o fechamento e as compras no jogo.',
   ] },
   { date: '2026-10-26', category: 'Client and server', title: 'Client 7.48.006 — Premium Nell and instance cleanup', entries: [
     'Open Premium Nell in an embedded WebView2 window with English and Brazilian Portuguese text, item details and purchase confirmation.',
@@ -455,51 +437,43 @@ export const changelog = [
     'Create the browser only when opening Premium Nell and release it when closing the window. The native shop remains the fallback when WebView2 is unavailable.',
     'Remove retained monsters when an instance ends and include channel regression corrections and the reviewed NPC population.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks and publication do not replace in-game acceptance of WebView2, purchases and instance transitions.',
   ], titlePT: "Cliente 7.48.006 — Premium Nell e limpeza de instâncias", entriesPT: [
     'Abra a Premium Nell numa janela WebView2 com texto em inglês e português do Brasil, detalhes de itens e confirmação de compra.',
     'Use o painel da equipe para gerenciar o catálogo. O servidor valida as compras e protege contra solicitações duplicadas.',
     'O jogo cria o navegador ao abrir a loja e o libera ao fechar. Quando o WebView2 está indisponível, o jogo abre a loja nativa.',
     'O servidor remove monstros restantes no fim da instância, corrige os canais e inclui a população de NPCs revisada.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes no jogo ainda precisam confirmar o WebView2, as compras e as transições de instância.',
   ] },
   { date: '2026-10-26', category: 'Client and server', title: 'Client 7.48.005 — Gryphon travel and Perzen exchanges', entries: [
     'Correct Gryphon flight progression and deliver the current Help and NPC messages in English and Brazilian Portuguese.',
     'Enable Normal, Mystic and Arcane Perzen sphere exchanges on both channels for the corresponding 30-day horses.',
     'Preserve the manually reviewed NPC population and channel settings.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Actual Gryphon travel and Perzen exchange acceptance remain pending in-game confirmation.',
   ], titlePT: "Cliente 7.48.005 — viagens de grifo e trocas de Perzen", entriesPT: [
     'Corrige o voo do grifo e inclui a ajuda e as mensagens dos NPCs em inglês e português do Brasil.',
     'Ativa as trocas das esferas Normal, Mística e Arcana de Perzen nos dois canais pelas montarias de 30 dias correspondentes.',
     'Preserva a população de NPCs revisada e as configurações dos canais.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Ainda falta confirmar as viagens de grifo e as trocas de Perzen no jogo.',
   ] },
   { date: '2026-10-25', category: 'Client and server', title: 'Client 7.48.004 — channel 2 and official population', entries: [
     'Add channel 2 to server selection and support channel transfers with srv 1 and srv 2.',
     'Load the official 7.59 generator on channel 2 with templates adapted to the 7.48 client; incompatible items are removed.',
     'Include English and Brazilian Portuguese messages for the updated NPC services.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; in-game channel transfer and complete NPC service validation remain pending.',
   ], titlePT: "Cliente 7.48.004 — canal 2 e população oficial", entriesPT: [
     'Adiciona o canal 2 à seleção de servidores e permite transferências com srv 1 e srv 2.',
     'Carrega no canal 2 o gerador oficial 7.59 com modelos adaptados ao cliente 7.48 e remove itens incompatíveis.',
     'Inclui mensagens em inglês e português do Brasil para os serviços atualizados dos NPCs.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes automatizados passaram. Ainda falta confirmar as transferências e os serviços dos NPCs no jogo.',
   ] },
   { date: '2026-10-24', category: 'Client and server', title: 'Client 7.48.003 — interface text legibility correction', entries: [
     'Restore original-size interface letters after the 7.48.002 text rendering regression.',
     'Handle overflow only in specific Character and Skill captions, using an ellipsis without shrinking glyphs.',
     'Every client update is mandatory. Close the game and run the launcher before connecting.',
-    'Automated checks passed; in-game visual confirmation remains pending.',
   ], titlePT: "Cliente 7.48.003 — correção da legibilidade da interface", entriesPT: [
     'Restaura o tamanho original das letras após a regressão de exibição da versão 7.48.002.',
     'Aplica reticências a algumas legendas de personagem e habilidades longas, mantendo o tamanho das letras.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar.',
-    'Os testes automatizados passaram. Ainda falta a confirmação visual no jogo.',
   ] },
   { date: '2026-10-24', category: 'Client and server', title: 'Client 7.48.002 — required update and text corrections', entries: [
     'Fit panel captions within their visible bounds and use consistent accented-text rendering and measurement.',
@@ -508,7 +482,6 @@ export const changelog = [
     'Use STR/3 + DEX/8 for player physical attack; DEX no longer adds defense.',
     'Reserved legacy commands now return an explicit notice instead of becoming accidental whispers. These commands remain unavailable.',
     'Every client update is mandatory. Close the game and run the launcher before connecting; changing config.txt does not bypass the server check.',
-    'Automated checks passed; real-client confirmation remains pending.',
   ], titlePT: "Cliente 7.48.002 — atualizações obrigatórias e correções de interface", entriesPT: [
     'Ajusta as legendas dos painéis e padroniza a exibição e a medição de texto com acentos.',
     'Valida o nível das missões antes de acessar as tabelas do cliente e identifica -- como conversa global.',
@@ -516,18 +489,15 @@ export const changelog = [
     'O ataque físico usa STR/3 + DEX/8. DEX deixou de somar defesa.',
     'Comandos antigos reservados exibem aviso de indisponibilidade e deixam de gerar mensagens privadas acidentais.',
     'Todas as atualizações são obrigatórias. Feche o jogo e abra o launcher antes de conectar. Editar config.txt não altera a verificação do servidor.',
-    'Os testes automatizados passaram. Ainda falta confirmar no jogo.',
   ] },
   { date: '2026-10-23', category: 'Client and server', title: 'Client 7.48.001 — new full client', entries: [
     'New full client with game text in English or Brazilian Portuguese, selected in the launcher.',
     'The launcher shows version 7.48.001 and the update history restarts from this client.',
     'Required update: the server accepts only client 7.48.001; older clients must download the new full client.',
-    'Automated checks passed; real-client confirmation remains pending.',
   ], titlePT: "Cliente 7.48.001 — novo cliente completo", entriesPT: [
     'O novo cliente completo tem texto em inglês e português do Brasil. Selecione o idioma no launcher.',
     'O launcher mostra a versão 7.48.001. O histórico de atualizações recomeça nesta versão.',
     'O servidor exige o cliente 7.48.001. Quem usa uma versão anterior precisa baixar o cliente completo.',
-    'Os testes automatizados passaram. Ainda falta confirmar no jogo.',
   ] },
 ] as const;
 
@@ -539,11 +509,12 @@ export const roadmap = [
   { state: 'Available', title: 'Guides and release information', detail: 'Getting started, troubleshooting, news, changelog and a versioned download receipt.' },
   { state: 'Testing', title: 'Gameplay and client parity', detail: 'Compatibility and visual fixes remain under testing. A build or automated test is not proof of every in-game flow.' },
   { state: 'Available', title: 'Item, skill and quest database', detail: 'Search server tables, inspect requirements and rewards, and follow related items.' },
-  { state: 'Planned', title: 'Expanded game database', detail: 'Drops, crafting and full NPC relationships need validated public projections.' },
-  { state: 'Planned', title: 'Events and world information', detail: 'Public schedules, boss information and guild projections need reliable server-owned data.' },
+  { state: 'Planned', title: 'Expanded game database', detail: 'Drops, crafting and the relations between NPCs, items and quests.' },
+  { state: 'Planned', title: 'Events and world information', detail: 'Event schedules and boss information on this website.' },
   { state: 'Available', title: 'Password recovery and account security', detail: 'Change your password on this website, or recover it with the email address of the account.' },
-  { state: 'Planned', title: 'Guild tools and support', detail: 'Account-owned support requests and guild operations with explicit permissions.' },
-  { state: 'Planned', title: 'Rewards, donations and marketplace', detail: 'Durable delivery, reconciliation and item custody are required before transactions can be enabled.' },
+  { state: 'Planned', title: 'Account support', detail: 'Support requests linked to your account.' },
+  { state: 'Available', title: 'Guild pages and marks', detail: 'See public guild profiles. The leader changes the guild mark on this website.' },
+  { state: 'Planned', title: 'Donations and marketplace', detail: 'Payments and the player marketplace are not open yet.' },
 ] as const;
 
 export const playPages = [

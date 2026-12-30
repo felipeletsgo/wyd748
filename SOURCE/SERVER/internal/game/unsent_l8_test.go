@@ -10,7 +10,6 @@ import (
 
 func l8ParkedAutosave(t *testing.T, w *World, p *Player) uint64 {
 	t.Helper()
-	w.criticalAccountContainment = true
 	if err := w.queueAccountAutoSave(p, w.now()); err != nil {
 		t.Fatal(err)
 	}
@@ -28,11 +27,13 @@ func l8RejectParent(t *testing.T, w *World, backend *criticalTestStore, q *criti
 		t.Fatal("missing predecessor failure")
 	}
 	w.applyCriticalCompletion(result)
+	settleWrites(w)
 	child := awaitCriticalResult(t, q)
 	if !store.IsUnsentWrite(child.err) {
 		t.Fatalf("unexpected delivery %v", child.err)
 	}
 	w.applyCriticalCompletion(child)
+	settleWrites(w)
 	if w.shuttingDown || len(backend.entered) != 0 || len(q.pending) != 1 || q.pending[parent] == nil || q.pending[child.id] != nil || q.parked != 0 || q.quarantined != 1 {
 		t.Fatalf("incorrect cancellation pending=%d quarantined=%d", len(q.pending), q.quarantined)
 	}
@@ -65,15 +66,15 @@ func TestL8UnsentGuildScope(t *testing.T) {
 	backend.failure = errors.New("snapshot status unavailable")
 	parent := l8ParkedAutosave(t, w, p)
 	awaitCriticalWrite(t, backend.entered)
-	gold := p.Char.Gold
-	if err := w.withdrawCityTreasury(p, 0); err != nil {
+	gold, fame := p.Char.Gold, w.guilds.Guilds[0].Fame
+	if err := queueGuildGold(w, p, 712); err != nil {
 		t.Fatal(err)
 	}
 	if !w.criticalGuildReserved() {
 		t.Fatal("missing guild fence")
 	}
 	l8RejectParent(t, w, backend, q, release, parent)
-	if w.criticalGuildReserved() || w.guilds.Wars.Cities.Territories[0].Treasury != 712 || p.Char.Gold != gold || !w.criticalAccountReserved(p.Account.Name) {
+	if w.criticalGuildReserved() || w.guilds.Guilds[0].Fame != fame || p.Char.Gold != gold || !w.criticalAccountReserved(p.Account.Name) {
 		t.Fatal("wrong guild cancellation")
 	}
 	if !w.releaseVerifiedQuarantine(parent, "committed") || len(q.pending) != 0 {
@@ -220,6 +221,7 @@ func TestL8UnsentPartyMemberIsolation(t *testing.T) {
 			w, p, mob, _ := killRewardTestWorld(t, nil)
 			peer, _ := networkedTestPlayer(7, "OtherMember", p.X+1, p.Y)
 			w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+			claimPlayers(w)
 			w.updatePlayerSpatial(peer)
 			group := &Party{Members: []*Player{p, peer}}
 			p.Party, peer.Party = group, group

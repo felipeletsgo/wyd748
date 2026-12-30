@@ -8,7 +8,7 @@ func passiveMerchantPurchasePrice(ch *model.Char, price uint64) uint64 {
 	if ch == nil || ch.Class != 3 || !learnedLocal(ch, 83-72) {
 		return price
 	}
-	discount := minInt(26, 6+int(playerMastery(ch, 2))/10)
+	discount := min(26, 6+int(playerMastery(ch, 2))/10)
 	return price * uint64(100-discount) / 100
 }
 
@@ -38,7 +38,7 @@ func passiveMerchantSalePrice(ch *model.Char, item uint16, price uint64) uint64 
 		item == 693 || item == 694 || item == 695 {
 		return price
 	}
-	bonus := minInt(int(playerMastery(ch, 2))/10+6, 26) / 2
+	bonus := min(int(playerMastery(ch, 2))/10+6, 26) / 2
 	return price * uint64(50+bonus) / 50
 }
 
@@ -93,7 +93,7 @@ func (w *World) applyPassiveSkills(ch *model.Char) {
 		// Hunter's Vision increases drops in 7.48; see dropBonusFor.
 		// Improved Range (server bit 19, sub_4BA690): range at least 2.
 		if learnedLocal(ch, 92-72) {
-			e.Range = uint32(maxInt(2, int(e.Range)))
+			e.Range = uint32(max(2, int(e.Range)))
 		}
 	}
 }

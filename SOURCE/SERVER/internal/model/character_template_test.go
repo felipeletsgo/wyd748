@@ -6,7 +6,7 @@ func TestCharacterTemplateCreatesIndependentCleanCharacter(t *testing.T) {
 	tpl := CharacterTemplate{
 		Class:     2,
 		Score:     Score{MaxHP: 70, MaxMP: 55, CurHP: 70, CurMP: 55},
-		Equip:     CharacterEquipment{Rosto: Item{Index: 21}, Arma: Item{Index: 861}},
+		Equip:     Equip{Rosto: Item{Index: 21}, Arma: Item{Index: 861}},
 		Inventory: []Item{{Index: 400}},
 	}
 	ch := tpl.NewCharacter("TesteBM", CharacterSpawn{X: 2112, Y: 2088})

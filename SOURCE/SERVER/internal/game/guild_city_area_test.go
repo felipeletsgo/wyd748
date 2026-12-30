@@ -130,6 +130,7 @@ func TestGuildCityAreaMovementStopsAtIntermediatePrivateCellAndRecalls(t *testin
 			// The destination is public, but intermediate cells 2092-2095 are private.
 			w.beginPlayerMovement(p, p.X, p.Y, 2096, 2145, route, route, 0, now)
 			w.advancePlayerMovement(p, now.Add(3*time.Second))
+			settleWrites(w)
 			if owner {
 				if p.X != 2096 || p.Y != 2145 {
 					t.Fatal("owner route did not cross its private cells")
@@ -149,18 +150,19 @@ func TestGuildCityAreaTeleportAndFreeCellFallback(t *testing.T) {
 	w.terrain = guildCityTerrain()
 	setGuildCityOwner(w, 0, 17)
 	before := accountStateSnapshot(p.Account)
-	if w.teleportPlayer(p, 2092, 2147) || st.saves != 0 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+	if teleportNow(w, p, 2092, 2147) || st.saves != 0 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
 		t.Fatal("rejected private teleport changed state or persisted a position")
 	}
 	blocker, _ := networkedTestPlayer(2, "Blocker", 2091, 2147)
 	w.players[blocker.Session], w.playersByID[blocker.ID] = blocker, blocker
+	claimPlayers(w)
 	w.updatePlayerSpatial(blocker)
 	x, y, ok := w.resolvePlayerTeleportDestination(p, 2091, 2147)
 	if !ok || (x == 2091 && y == 2147) || w.terrain.GuildArea(x, y) {
 		t.Fatal("public teleport fallback chose the adjacent private cell or lost an available public cell")
 	}
 	addGuildCityMember(w, p, 17)
-	if !w.teleportPlayer(p, 2092, 2147) || p.X != 2092 || p.Y != 2147 || st.saves != 1 {
+	if !teleportNow(w, p, 2092, 2147) || p.X != 2092 || p.Y != 2147 || st.saves != 1 {
 		t.Fatal("owning member cannot teleport to its private area")
 	}
 	w.guilds.Guilds = nil
@@ -188,6 +190,7 @@ func TestGuildCityAreaGuardRecallsMembershipAndOwnershipChanges(t *testing.T) {
 				w.guilds.Guilds = nil // Keep the stale denormalized GuildID deliberately.
 			}
 			w.tickGuildCityAreas(w.now())
+			settleWrites(w)
 			w.tickGuildCityAreas(w.now())
 			if w.terrain.GuildArea(p.X, p.Y) || st.saves != 1 || p.MovePublished {
 				t.Fatal("revoked access was retained or guard repeated its recall")
@@ -400,6 +403,7 @@ func TestGuildCityAreaSkillPullUsesTargetMembership(t *testing.T) {
 	w.updatePlayerSpatial(caster)
 	target, _ := networkedTestPlayer(2, "PullTarget", 2090, 2147)
 	w.players[target.Session], w.playersByID[target.ID] = target, target
+	claimPlayers(w)
 	w.updatePlayerSpatial(target)
 	if changed := w.applySupportSkillToTargets(caster, []*Player{target}, model.SkillDef{Index: 42}, 50); len(changed) != 0 || target.X != 2090 {
 		t.Fatal("the caster's ownership authorized an outsider's Teleport skill pull")

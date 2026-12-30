@@ -75,11 +75,15 @@ func TestCriticalCharacterDeletePostgres(t *testing.T) {
 	if err := st.CreateAccount(p.Account); err != nil {
 		t.Fatal(err)
 	}
-	if taken, err := st.CharacterNameExists(name); err != nil || !taken {
+	nameStored := func() (taken bool, err error) {
+		err = conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM character_names WHERE name_key=lower($1))`, name).Scan(&taken)
+		return taken, err
+	}
+	if taken, err := nameStored(); err != nil || !taken {
 		t.Fatalf("PostgreSQL did not reserve the seeded name: taken=%t err=%v", taken, err)
 	}
 	state := &model.CharState{SpecialCoins: map[string]uint32{fameCounter: 1}}
-	if err := st.SaveCharState(uid, state); err != nil {
+	if err := st.SavePlayerState(nil, p.Account, uid, state); err != nil {
 		t.Fatal(err)
 	}
 	queue := newCriticalTestQueue(t, st, 1, 2)
@@ -103,7 +107,7 @@ func TestCriticalCharacterDeletePostgres(t *testing.T) {
 	if saved, err := st.LoadCharState(uid); err != nil || saved != nil {
 		t.Fatalf("PostgreSQL retained the deleted sidecar: %v", err)
 	}
-	if taken, err := st.CharacterNameExists(name); err != nil || taken {
+	if taken, err := nameStored(); err != nil || taken {
 		t.Fatalf("PostgreSQL retained the deleted name: taken=%t err=%v", taken, err)
 	}
 	w.applyCriticalCompletion(result)
@@ -157,7 +161,7 @@ func TestCriticalCelestialSealingCommitsWithPostgres(t *testing.T) {
 	if err := st.CreateAccount(p.Account); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveCharState(uid, buildCharState(p, w.now())); err != nil {
+	if err := st.SavePlayerState(nil, p.Account, uid, buildCharState(p, w.now())); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := st.LoadCharState(uid); err != nil || state == nil {

@@ -22,7 +22,6 @@ func (w *World) criticalInstanceReserved() bool {
 // queueInstanceState is the non-confirming background instance producer. Dirty
 // state already belongs to World; unlike economy proposals, no client success
 // depends on this flush. Only one snapshot can persist through acknowledgement.
-// Disconnect ownership is the exception: it waits for a covering snapshot.
 func (w *World) queueInstanceState() {
 	if w.shuttingDown || w.criticalInstanceAdmissionErr != nil || w.criticalInstanceRetry.waiting(w.now()) {
 		return
@@ -36,22 +35,6 @@ func (w *World) queueInstanceState() {
 	}
 	captured := maps.Clone(w.instanceDirtyRuntimes)
 	generation := w.criticalInstanceGeneration
-	type waiter struct {
-		retained *criticalDisconnect
-		binding  criticalPlayerBinding
-	}
-	waiters := make([]waiter, 0, len(w.criticalDisconnects))
-	for _, retained := range w.criticalDisconnects {
-		if retained.saved && retained.instancesDetached && !retained.instancesSaved && retained.admissionErr == nil {
-			binding := bindCriticalPlayer(retained.player)
-			if !binding.currentIdentity(w, retained.committedRecovery) {
-				w.criticalInstanceAdmissionErr = errCriticalPersistenceIdentity
-				log.Printf("instance persistence admission failed; retaining identity: %v", w.criticalInstanceAdmissionErr)
-				return
-			}
-			waiters = append(waiters, waiter{retained, binding})
-		}
-	}
 	_, err := w.criticalWrites.submitWithRejection(criticalWrite{instances: w.instanceStateSnapshot()},
 		func(result criticalPersistenceResult) error {
 			if result.err != nil {
@@ -60,20 +43,10 @@ func (w *World) queueInstanceState() {
 			if w.shutdownErr != nil {
 				return errors.New("critical persistence: maintenance prevents instance acknowledgement")
 			}
-			// Check every retained identity before changing any waiter or dirty flag.
-			for _, waiting := range waiters {
-				if w.criticalDisconnects[waiting.binding.session] != waiting.retained ||
-					!waiting.binding.currentIdentity(w, waiting.retained.committedRecovery) {
-					return errCriticalPersistenceIdentity
-				}
-			}
 			if w.criticalInstanceGeneration == generation {
 				w.instanceStateDirty = false
 			}
 			w.clearInstanceDirt(captured)
-			for _, waiting := range waiters {
-				waiting.retained.instancesSaved = true
-			}
 			w.settleInstanceSave()
 			return nil
 		}, nil, w.rejectInstanceSave)
@@ -95,11 +68,7 @@ func (w *World) queueInstanceRows() {
 	if w.criticalInstanceRetry.rejections > 0 && len(keys) > 1 {
 		captured, keys = w.nextRejectedInstanceRow(captured, keys)
 	}
-	var rows map[string]uint64
-	if _, ok := w.criticalWrites.queue.store.(criticalInstanceRowsStore); ok {
-		rows = captured
-	}
-	snapshot := w.instanceRowsSnapshotAt(w.now(), rows)
+	snapshot := w.instanceRowsSnapshotAt(w.now(), captured)
 	_, err := w.criticalWrites.submitWithRejection(criticalWrite{instances: snapshot, instanceKeys: keys},
 		func(result criticalPersistenceResult) error {
 			if result.err != nil {

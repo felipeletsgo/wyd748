@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 251.
+Markdown documents: 254.
 
 | Document | Type |
 | --- | --- |
@@ -206,9 +206,11 @@ Markdown documents: 251.
 | [DOCS/client/effects-compatibility-matrix.md](<client/effects-compatibility-matrix.md>) | Canonical (skill-visual-compatibility) |
 | [DOCS/client/full-source-audit-2026-10-03.md](<client/full-source-audit-2026-10-03.md>) | Historical record. [Current owner](<client/port-748.md>) |
 | [DOCS/client/inventory-stack-and-cp-contract.md](<client/inventory-stack-and-cp-contract.md>) | Canonical (inventory-stacks-and-cp) |
+| [DOCS/client/launcher-history.md](<client/launcher-history.md>) | Historical record. [Current owner](<client/launcher.md>) |
 | [DOCS/client/launcher.md](<client/launcher.md>) | Canonical (client-launcher) |
 | [DOCS/client/multilingual-client.md](<client/multilingual-client.md>) | Canonical (client-language-preference) |
 | [DOCS/client/performance-and-visuals-plan.md](<client/performance-and-visuals-plan.md>) | Canonical (client-performance) |
+| [DOCS/client/port-748-history.md](<client/port-748-history.md>) | Historical record. [Current owner](<client/port-748.md>) |
 | [DOCS/client/port-748.md](<client/port-748.md>) | Canonical (client-adaptation) |
 | [DOCS/client/resource-compatibility-matrix.md](<client/resource-compatibility-matrix.md>) | Canonical (client-resource-compatibility) |
 | [DOCS/client/tmproject-source-organization-plan.md](<client/tmproject-source-organization-plan.md>) | Canonical (client-source-organization) |
@@ -249,6 +251,7 @@ Markdown documents: 251.
 | [DOCS/server/kibita-soul.md](<server/kibita-soul.md>) | Canonical (kibita-mortal-soul) |
 | [DOCS/server/operations.md](<server/operations.md>) | Canonical (server-operations) |
 | [DOCS/server/prelaunch-audit-2026-11-26.md](<server/prelaunch-audit-2026-11-26.md>) | Historical record. [Current owner](<current-state.md>) |
+| [DOCS/server/public-launch-history.md](<server/public-launch-history.md>) | Historical record. [Current owner](<server/public-launch.md>) |
 | [DOCS/server/public-launch.md](<server/public-launch.md>) | Canonical (vps-and-portal-operations) |
 | [DOCS/server/rune-track.md](<server/rune-track.md>) | Canonical (rune-track) |
 | [DOCS/server/s2-closure-audit-2026-10-07.md](<server/s2-closure-audit-2026-10-07.md>) | Historical record. [Current owner](<server/critical-persistence-plan.md>) |
@@ -334,7 +337,6 @@ Markdown documents: 251.
 - [.agents/research/client748/inventory/item-data-differences.tsv](<../.agents/research/client748/inventory/item-data-differences.tsv>)
 - [.agents/research/client748/inventory/opcode-delivery.tsv](<../.agents/research/client748/inventory/opcode-delivery.tsv>)
 - [.agents/research/client748/inventory/opcode-matrix.tsv](<../.agents/research/client748/inventory/opcode-matrix.tsv>)
-- [.agents/research/client748/inventory/research-queue.tsv](<../.agents/research/client748/inventory/research-queue.tsv>)
 - [.agents/research/client748/inventory/resource-matrix.tsv](<../.agents/research/client748/inventory/resource-matrix.tsv>)
 - [.agents/research/client748/inventory/source-files.tsv](<../.agents/research/client748/inventory/source-files.tsv>)
 - [.agents/research/client748/inventory/source-symbols.tsv](<../.agents/research/client748/inventory/source-symbols.tsv>)

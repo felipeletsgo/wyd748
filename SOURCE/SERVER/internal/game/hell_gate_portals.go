@@ -115,7 +115,7 @@ func (w *World) handleHellGatePortal(p *Player) bool {
 		return false
 	}
 	inst := w.itemInstances[runtimeID]
-	if inst == nil || !hellGateVersion2(inst) || !itemInstanceHasMember(inst, p.ID) {
+	if inst == nil || !isHellGate(inst) || !itemInstanceHasMember(inst, p.ID) {
 		return false
 	}
 	// A timed-event member owns the request even when the route or phase is invalid.
@@ -160,16 +160,14 @@ func (w *World) handleHellGatePortal(p *Player) bool {
 	}
 	tile := criticalTile(destX, destY, space)
 	reserved := false
-	if w.criticalWrites != nil {
-		if w.criticalTeleportTiles[tile] != nil {
-			return true
-		}
-		if w.criticalTeleportTiles == nil {
-			w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
-		}
-		w.criticalTeleportTiles[tile] = p
-		reserved = true
+	if w.criticalTeleportTiles[tile] != nil {
+		return true
 	}
+	if w.criticalTeleportTiles == nil {
+		w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
+	}
+	w.criticalTeleportTiles[tile] = p
+	reserved = true
 
 	oldX, oldY := p.X, p.Y
 	oldCharX, oldCharY := p.Char.X, p.Char.Y

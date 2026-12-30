@@ -14,7 +14,7 @@ func TestRemoveMobInstanceRemovesOnlyRequestedMob(t *testing.T) {
 	first := &Mob{ID: 1000}
 	dead := &Mob{ID: 1001, Dead: true}
 	last := &Mob{ID: 1002}
-	w := &World{mobs: []*Mob{first, dead, last}}
+	w := inlineWorld(&World{mobs: []*Mob{first, dead, last}})
 
 	w.removeMobInstance(dead)
 
@@ -35,7 +35,7 @@ func TestRemoveMobInstanceRemovesOnlyRequestedMob(t *testing.T) {
 
 func TestRemoveMobInstanceIgnoresUnknownMob(t *testing.T) {
 	only := &Mob{ID: 1000}
-	w := &World{mobs: []*Mob{only}}
+	w := inlineWorld(&World{mobs: []*Mob{only}})
 
 	w.removeMobInstance(&Mob{ID: 2000})
 
@@ -49,7 +49,7 @@ func TestRemoveMobInstanceIgnoresUnknownMob(t *testing.T) {
 // devolvia 0 (que significa "sem ID") e logo em seguida 1000 -- colidindo com um
 // mob ja existente e sobrescrevendo a entrada dele em mobsByID.
 func TestAllocMobIDNeverReturnsPlayerRange(t *testing.T) {
-	w := &World{} // nextMobID zerado, como um World construido direto
+	w := inlineWorld(&World{}) // nextMobID zerado, como um World construido direto
 	seen := make(map[uint16]struct{}, 8)
 	for i := 0; i < 8; i++ {
 		id := w.allocMobID()
@@ -64,7 +64,7 @@ func TestAllocMobIDNeverReturnsPlayerRange(t *testing.T) {
 }
 
 func TestAllocMobIDPreservesSequenceFromInitializedWorld(t *testing.T) {
-	w := &World{nextMobID: 1000} // como NewWorld deixa
+	w := inlineWorld(&World{nextMobID: 1000}) // como NewWorld deixa
 	if got := w.allocMobID(); got != 1000 {
 		t.Fatalf("primeiro ID=%d, quer 1000 (comportamento de producao inalterado)", got)
 	}
@@ -80,10 +80,10 @@ func TestAllocMobIDPreservesSequenceFromInitializedWorld(t *testing.T) {
 // passariam a apontar para a criatura errada.
 func TestAllocMobIDSkipsLiveMobsOnWraparound(t *testing.T) {
 	live := &Mob{ID: 1000}
-	w := &World{
+	w := inlineWorld(&World{
 		nextMobID: ^uint16(0), // proximo passo da a volta
 		mobsByID:  map[uint16]*Mob{1000: live, 1001: {ID: 1001}},
-	}
+	})
 
 	if got := w.allocMobID(); got != 65535 {
 		t.Fatalf("primeiro ID=%d, quer 65535", got)
@@ -102,13 +102,13 @@ func TestAllocMobIDSkipsLiveMobsOnWraparound(t *testing.T) {
 }
 
 func TestAllocGroundItemIDSkipsReservedRangeAndWraps(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		nextItemID: 15001,
 		groundItems: map[uint16]*GroundItem{
 			65535: {ID: 65535},
 			1:     {ID: 1},
 		},
-	}
+	})
 	id, ok := w.allocGroundItemID(400)
 	if !ok || id != 15101 {
 		t.Fatalf("ID comum=%d/%v, esperado 15101 apos pular faixa do canhao", id, ok)
@@ -123,7 +123,7 @@ func TestAllocGroundItemIDCannonExhaustionIsBounded(t *testing.T) {
 	for id := uint16(15001); id <= 15100; id++ {
 		ground[id] = &GroundItem{ID: id}
 	}
-	w := &World{groundItems: ground}
+	w := inlineWorld(&World{groundItems: ground})
 	if id, ok := w.allocGroundItemID(746); ok || id != 0 {
 		t.Fatalf("canhao deveria falhar sem ID: %d/%v", id, ok)
 	}
@@ -138,18 +138,18 @@ func TestAllocGroundItemIDCommonRangeExhaustionIsBounded(t *testing.T) {
 		}
 		ground[id] = &GroundItem{ID: id}
 	}
-	w := &World{groundItems: ground, nextItemID: ^uint16(0)}
+	w := inlineWorld(&World{groundItems: ground, nextItemID: ^uint16(0)})
 	if id, ok := w.allocGroundItemID(400); ok || id != 0 {
 		t.Fatalf("faixa comum esgotada deveria falhar: %d/%v", id, ok)
 	}
 }
 
 func TestGroundDropAtMapEdgeNeverWraps(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		rng:         fixedRNG{value: 0},
 		items:       map[uint16]model.ItemDef{400: {Index: 400}},
 		groundItems: make(map[uint16]*GroundItem),
-	}
+	})
 	drop := w.createGroundDrop(1, 1, model.Item{Index: 400}, false)
 	if drop == nil {
 		t.Fatal("drop nao foi criado")
@@ -163,11 +163,11 @@ func TestGroundDropFallsBackWhenScatteredCellIsBlocked(t *testing.T) {
 	terrain := loadedFlatTerrain()
 	// fixedRNG(0) tenta (99,99); bloqueie apenas a celula de atributo dela.
 	terrain.Attribute[(99/4)*model.AttributeWidth+(99/4)] = 0x02
-	w := &World{
+	w := inlineWorld(&World{
 		rng: fixedRNG{value: 0}, terrain: terrain,
 		items:       map[uint16]model.ItemDef{400: {Index: 400}},
 		groundItems: make(map[uint16]*GroundItem),
-	}
+	})
 	drop := w.createGroundDrop(100, 100, model.Item{Index: 400}, false)
 	if drop == nil || drop.X != 100 || drop.Y != 100 {
 		t.Fatalf("drop deveria conservar origem caminhavel: %+v", drop)
@@ -176,12 +176,12 @@ func TestGroundDropFallsBackWhenScatteredCellIsBlocked(t *testing.T) {
 
 func TestProcessCommandBatchDrainsOlderPendingCommandsFirst(t *testing.T) {
 	s := net.NewTestSession(1, 16)
-	w := &World{
+	w := inlineWorld(&World{
 		commands:    make(chan command, 8),
 		players:     make(map[*net.Session]*Player),
 		authPending: make(map[*net.Session]bool),
 		security:    make(map[*net.Session]*securityState),
-	}
+	})
 	ping := func() []byte {
 		pkt := make([]byte, wire.HeaderSize)
 		binary.LittleEndian.PutUint16(pkt[0:2], wire.HeaderSize)
@@ -211,6 +211,7 @@ func TestHandlerPanicFailsClosedWithoutPersistingPartialAccounts(t *testing.T) {
 		t.Fatal("sessoes permaneceram abertas depois do panic")
 	}
 	w.onDisconnect(first.Session)
+	settleWrites(w)
 	if store.saves != 0 {
 		t.Fatalf("estado potencialmente parcial foi persistido: saves=%d", store.saves)
 	}

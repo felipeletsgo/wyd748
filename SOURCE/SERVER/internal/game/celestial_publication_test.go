@@ -22,6 +22,7 @@ func TestCelestialPublicationAfterAck(t *testing.T) {
 			observer, _ := networkedTestPlayer(2, "Observer", p.X, p.Y)
 			observer.show(p.ID)
 			w.players[observer.Session] = observer
+			claimPlayers(w)
 			w.playersByID[observer.ID] = observer
 			w.updatePlayerSpatial(observer)
 			w.rng = fixedRNG{value: tc.roll}

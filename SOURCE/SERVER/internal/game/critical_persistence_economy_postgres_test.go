@@ -108,6 +108,7 @@ func TestEconomyHistoryFollowsWorldOperations(t *testing.T) {
 	drop := func() *GroundItem {
 		t.Helper()
 		w.onDropItem(a.Session, criticalDropRequest(placeInv, 0))
+		settleWrites(w)
 		g := pendingCriticalDrop(t, w)
 		settleCritical(t, w)
 		if a.Char.Inv[0].Index != 0 {
@@ -122,6 +123,7 @@ func TestEconomyHistoryFollowsWorldOperations(t *testing.T) {
 	clock.Advance(groundItemProtection + time.Second)
 	b.show(g.ID)
 	w.onGetItem(b.Session, criticalPickupRequest(g.ID, 0))
+	settleWrites(w)
 	settleCritical(t, w)
 	if b.Char.Inv[0].UID != uid {
 		t.Fatal("the pickup was not committed")
@@ -163,6 +165,7 @@ func TestEconomyHistoryFollowsWorldOperations(t *testing.T) {
 	configureCriticalGroundCurrency(w, g, 400)
 	b.show(g.ID)
 	w.onGetItem(b.Session, criticalPickupRequest(g.ID, 0))
+	settleWrites(w)
 	settleCritical(t, w)
 	if b.Char.Gold != 750 {
 		t.Fatalf("the currency was not credited: %d", b.Char.Gold)

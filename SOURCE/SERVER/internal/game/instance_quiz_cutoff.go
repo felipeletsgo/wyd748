@@ -20,15 +20,8 @@ type instanceQuizAnswers struct {
 	players  map[*Player]instanceQuizAnswer
 }
 
-func instanceQuizDeadline(inst *ItemInstance) time.Time {
-	if !inst.QuizDeadline.IsZero() {
-		return inst.QuizDeadline
-	}
-	return inst.QuizAt
-}
-
 func (w *World) openInstanceQuiz(inst *ItemInstance, deadline time.Time) {
-	inst.QuizAt, inst.QuizDeadline = deadline, deadline
+	inst.QuizAt = deadline
 	delete(w.instanceQuizAnswers, inst)
 	w.scheduleInstanceQuizCutoff(deadline)
 }
@@ -41,7 +34,7 @@ func (w *World) scheduleInstanceQuizCutoff(deadline time.Time) {
 
 func (answers instanceQuizAnswers) matches(inst *ItemInstance) bool {
 	return answers.players != nil && answers.stage == inst.CurrentStage &&
-		answers.deadline.Equal(instanceQuizDeadline(inst))
+		answers.deadline.Equal(inst.QuizAt)
 }
 
 // Capture before tick, packet or completion effects can move a participant.
@@ -62,7 +55,7 @@ func (w *World) captureDueQuizAnswersAt(now time.Time) {
 		if inst == nil || inst.QuizAt.IsZero() || w.instanceQuizAnswers[inst].matches(inst) {
 			continue
 		}
-		deadline := instanceQuizDeadline(inst)
+		deadline := inst.QuizAt
 		if now.Before(deadline) {
 			w.scheduleInstanceQuizCutoff(deadline)
 			continue
@@ -77,7 +70,7 @@ func (w *World) captureInstanceQuizAnswers(inst *ItemInstance, quiz *model.Volat
 	if answers := w.instanceQuizAnswers[inst]; answers.matches(inst) {
 		return answers
 	}
-	deadline := instanceQuizDeadline(inst)
+	deadline := inst.QuizAt
 	if !deadline.IsZero() && deadline.Before(now) {
 		now = deadline
 	}

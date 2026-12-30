@@ -24,6 +24,7 @@ func TestRestrictRuneBossAccessMovesIntruderButKeepsLeader(t *testing.T) {
 	boss := runeMob(t, w, inst, 5798)
 	boss.X, boss.Y = 3389, 1437
 	w.restrictRuneBossAccess(inst)
+	settleWrites(w)
 
 	if runeInside(member.X, member.Y, [4]uint16{3382, 1426, 3394, 1466}) ||
 		member.X != member.Char.X || member.Y != member.Char.Y {

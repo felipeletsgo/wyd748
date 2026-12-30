@@ -11,7 +11,6 @@
 #include "NativeItemVolatile.h"
 #include "WYD748Assets.h"
 #include "ServerListAsset.h"
-#include "../application/ItemPriceOverride.h"
 #include "../render/world/terrain/HeightWindowBounds.h"
 
 namespace
@@ -39,9 +38,7 @@ int g_nSelServerWeather;
 char g_pMessageStringTable[MAX_STRING][MAX_STRING_LENGTH];
 STRUCT_ITEMLIST g_pItemList[MAX_ITEMLIST];
 STRUCT_SPELL g_pSpell[MAX_SPELL_LIST];
-STRUCT_TOTOLIST g_pTOTOList[80];
 
-static_assert(sizeof(STRUCT_TOTOLIST) == 96, "7.48 TOTO list entry must remain 96 bytes");
 
 STRUCT_GUILDZONE g_pGuildZone[MAX_GUILDZONE] =
 {
@@ -254,32 +251,6 @@ int BASE_InitializeBaseDef()
  * Individual comments cover exceptions; this common contract avoids repeating
  * the same explanation across small functions.
  */
-/** Applies the optional local ItemPrice.bin display overrides. The server owns
- * prices. A09-02: the file is validated as a whole (row size, row count and
- * catalog indexes) before any g_pItemList write; a malformed file changes
- * nothing. An absent file is the shipped case and is a no-op. */
-void BASE_ReadItemPrice()
-{
-    FILE* fp = nullptr;
-    fopen_s(&fp, ItemPrice_Path, "rb");
-    if (!fp)
-        return;
-
-    // One byte more than the largest valid file, so an oversized file fails.
-    unsigned char bytes[MAX_ITEM_PRICE_REPLACE * item_price_override::kRowBytes + 1]{};
-    const std::size_t size = fread(bytes, 1, sizeof(bytes), fp);
-    const bool readFailed = ferror(fp) != 0;
-    fclose(fp);
-    if (readFailed)
-        return;
-
-    item_price_override::Entry entries[MAX_ITEM_PRICE_REPLACE]{};
-    const int count = item_price_override::Parse(bytes, size, MAX_ITEM_PRICE_REPLACE,
-        MAX_ITEMLIST, entries);
-    for (int k = 0; k < count; ++k)
-        g_pItemList[entries[k].index].nPrice = entries[k].price;
-}
-
 void ReadItemName()
 {
     WYD748_LoadItemNames(ItemName_Path, &g_pItemList[0].Name[0],

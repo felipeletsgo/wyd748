@@ -99,56 +99,14 @@ func pinAccountEntryPositions(account *model.Account) {
 	}
 }
 
-// saveAccount is the world's sole persistence boundary. Current position is
-// session state: saves project Char.X/Y to a legacy neutral point in a copy,
-// leaving the live session intact. Reentry city comes from the hometown bits
-// persisted in Score.Merchant.
-func (w *World) saveAccount(account *model.Account) error {
-	save, err := w.prepareAccountSave(account)
-	if err != nil {
-		return err
-	}
-	if err := save(); err != nil {
-		return err
-	}
-	refreshArchMortalLevel(account)
-	return nil
-}
-
 // prepareAccountSave checks ownership and detaches the snapshot on the actor.
 func (w *World) prepareAccountSave(account *model.Account) (func() error, error) {
 	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
 		return nil, conflict.busy()
 	}
-	if err := w.syncPersistenceAllowed("account"); err != nil {
-		return nil, err
-	}
 	snapshot := w.durableAccount(account)
 	w.stampDirectEconomy(snapshot, "", economy(model.EconomyReasonSession, "account save"))
 	return func() error { return w.store.SaveAccount(snapshot) }, nil
-}
-
-// asyncSaveStore exposes asynchronous saves for autosave. Stores without this
-// interface fall back to synchronous saves, leaving fsync on the game loop.
-type asyncSaveStore interface {
-	SaveAccountAsync(acc *model.Account) error
-}
-
-// saveAccountAsync is the legacy nil-owner autosave adapter. Staged autosave
-// submits through queueAccountAutoSave instead of this fallback.
-func (w *World) saveAccountAsync(account *model.Account) error {
-	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
-		return conflict.busy()
-	}
-	if err := w.syncPersistenceAllowed("legacy account autosave"); err != nil {
-		return err
-	}
-	snapshot := accountPersistenceSnapshot(account)
-	pauseDurableLifetimes([]*model.Account{snapshot}, w.now().Truncate(autosavePauseStep))
-	if as, ok := w.store.(asyncSaveStore); ok {
-		return as.SaveAccountAsync(snapshot)
-	}
-	return w.store.SaveAccount(snapshot)
 }
 
 // Player holds a session, account, selected character, and world ID in memory.
@@ -216,7 +174,6 @@ type Player struct {
 	shopQuote      *merchantQuote
 	sealSelection  sealSelection
 	ShopNPC        uint16
-	ShopTax        uint32
 	CraftNPC       uint16
 	CargoNPC       uint16
 	// PremiumNPC is the premium shop opened by this player and PremiumVersion
@@ -224,7 +181,7 @@ type Player struct {
 	PremiumNPC     uint16
 	premiumReceipt premiumPurchaseReceipt
 	PremiumVersion uint32
-	// Ephemeral tax/war collector context. Confirmation 0x28F may reuse only
+	// Ephemeral war collector context. Confirmation 0x28F may reuse only
 	// the NPC the player actually opened, for a few seconds.
 	CityWarNPC          uint16
 	CityWarCity         int
@@ -264,10 +221,8 @@ type Player struct {
 	ChallengeSession    *net.Session
 	ChallengeMode       uint32
 	ChallengeUntil      time.Time
-	// Pending guild invitation. Bind it to the guild incarnation until expiry.
-	GuildInviteFrom     uint16
-	GuildInviteUntil    time.Time
-	guildInviteInstance guildIncarnation
+	// Pending guild invitation. It waits for the answer of this player.
+	guildInvitation *guildInvitation
 	// Native recruitment cooldown (0x3D5). It is ephemeral, resets on character
 	// switch, and is never accepted as client-supplied state.
 	NextGuildInvite time.Time
@@ -279,9 +234,7 @@ type Player struct {
 	// Skills use the native per-skill SkillData.Delay and must not share the
 	// physical swing gate with a normal attack. A shared gate made an auto
 	// attack arriving just before a spell silently discard the spell packet.
-	// Keep a small per-skill tick history for replay/order checks and a global
-	// timestamp only as a packet-flood floor.
-	LastSkillAt    time.Time
+	// Keep a small per-skill tick history for replay and order checks.
 	LastSkillTicks map[int]uint32
 	AttackProgress uint16
 	// The 7.48 client may repeat Action while walking. These fields retain the
@@ -328,6 +281,17 @@ type Player struct {
 	lastInvitation uint64
 	// Session-owned evidence for staff. Character selection does not clear it.
 	activity activityMonitor
+}
+
+// holdsCharSlot reports whether the live character is the one that the account
+// keeps in the selected slot.
+func (p *Player) holdsCharSlot() bool {
+	return p.CharSlot >= 0 && p.CharSlot < len(p.Account.Chars) && p.Char == &p.Account.Chars[p.CharSlot]
+}
+
+// controlsCharacter reports whether the player is in the world with that character.
+func (p *Player) controlsCharacter() bool {
+	return p != nil && p.InWorld && p.Account != nil && p.Char != nil && p.holdsCharSlot()
 }
 
 // Party is World-owned state, never persisted in the account. Members always
@@ -604,14 +568,7 @@ type World struct {
 	// account or character write is reserved. Packets are never discarded.
 	criticalDeferred      map[*net.Session][]deferredCommand
 	criticalDeferredCount int
-	// terminalPersistence permits inline writes only for the final shutdown
-	// snapshot; syncPersistenceRejected logs each unmigrated operation once.
-	terminalPersistence     bool
-	syncPersistenceRejected map[string]bool
-	// criticalAccountContainment isolates failed operations and participants.
-	// Quarantine retains their fences without stopping unrelated admission.
-	criticalAccountContainment bool
-	criticalQuarantine         map[uint64]time.Time
+	criticalQuarantine    map[uint64]time.Time
 	// Exact transactions of account-only quarantines and their status checks
 	// (critical_persistence_quarantine.go).
 	criticalQuarantineXID map[uint64]string
@@ -655,10 +612,6 @@ type World struct {
 	// security aggregates violations per connection at every phase (including
 	// before login), without trusting packet-supplied identity fields.
 	security map[*net.Session]*securityState
-	// charNames is an in-memory lowercase character-name index populated at
-	// startup for legacy non-transactional stores (JSONStore). Transactional
-	// stores (PostgreSQL) enforce uniqueness in the database and leave this nil.
-	charNames map[string]struct{}
 	// charNameClaims tracks temporary in-flight character-name mutations
 	// (create, extract, delete, seal) until each operation reaches a final
 	// outcome, including verified quarantine recovery.
@@ -708,7 +661,6 @@ type World struct {
 	nextPartyGroup         uint32
 	nextAutoSave           time.Time // Startup deadline. Zero lets each delivered tick run a slice.
 	autoSaveBucket         uint8
-	autoSaveScratch        []*Player
 	activationScratch      activationNeighborhood // one recomputeMobsNearCell pass
 	nextTimedItemSweep     time.Time
 	mountDeadlines         map[*Player]int64
@@ -739,6 +691,7 @@ type World struct {
 	clientIntegrity        model.ClientIntegrityFile
 	// guilds is the canonical registry loaded from guilds.json. Char.GuildID
 	// is only a denormalized copy repaired at login.
+	nextGuildInvitation uint64
 	guilds              *model.GuildRegistry
 	warConfig           model.GuildWarConfig
 	warLocation         *time.Location
@@ -943,16 +896,6 @@ func (w *World) allocMobID() uint16 {
 	}
 	log.Printf("ERROR: mob ID range exhausted (%d live mobs, %d ground objects)", len(w.mobsByID), len(w.groundItems))
 	return 0
-}
-
-// NewWorld creates the world and materializes static NPCs as live mobs.
-// NPC ClientIds start at 1000; player IDs start at 1.
-func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, dropRates [model.MaxCarry]int, volatiles model.VolatileCatalog, characterTemplates model.CharacterTemplateFile, terrain model.TerrainMap, options ...WorldOption) (*World, error) {
-	prepared, err := PrepareWorld(npcs, geners, catalog, dropRates, volatiles, characterTemplates, terrain, options...)
-	if err != nil {
-		return nil, err
-	}
-	return prepared.Open(st)
 }
 
 // PreparedWorld contains validated local content. Only Open uses the store.
@@ -1227,20 +1170,6 @@ func (prepared *PreparedWorld) Open(st store.Store, options ...WorldOption) (*Wo
 	if w.guildVersioning {
 		if err := w.loadGuildRowVersions(); err != nil {
 			return nil, fmt.Errorf("load guild row versions: %w", err)
-		}
-	}
-	// Transactional stores (PostgreSQL) enforce cross-account character-name
-	// uniqueness inside each account commit. Only legacy stores without
-	// transactional reservations populate a startup name index.
-	if _, transactional := st.(criticalAccountStore); !transactional {
-		if namer, ok := st.(interface {
-			CharacterNames() (map[string]struct{}, error)
-		}); ok {
-			names, err := namer.CharacterNames()
-			if err != nil {
-				return nil, fmt.Errorf("index character names: %w", err)
-			}
-			w.charNames = names
 		}
 	}
 	if w.cluster != nil {
@@ -1652,39 +1581,13 @@ func (w *World) searchLanding(x, y uint16, radius int, allowed func(uint16, uint
 // remain authoritative blockers.
 func (w *World) findFreePlayerPositionInInstance(x, y uint16, radius int,
 	player *Player, instanceID string) (uint16, uint16) {
-	occupied := func(px, py uint16) bool {
-		return w.positionOccupiedInGameplaySpace(px, py, instanceID, nil, player, nil)
-	}
-	if !occupied(x, y) {
+	nx, ny, ok := w.searchLanding(x, y, radius, func(px, py uint16) bool {
+		return !w.positionOccupiedInGameplaySpace(px, py, instanceID, nil, player, nil)
+	})
+	if !ok {
 		return x, y
 	}
-	if radius < 1 {
-		radius = 1
-	}
-	for distance := 1; distance <= radius; distance++ {
-		offsets := [][2]int{{distance, 0}, {-distance, 0}, {0, distance}, {0, -distance}}
-		for dy := -distance; dy <= distance; dy++ {
-			for dx := -distance; dx <= distance; dx++ {
-				if (dx == 0 && absInt(dy) == distance) ||
-					(dy == 0 && absInt(dx) == distance) ||
-					(absInt(dx) != distance && absInt(dy) != distance) {
-					continue
-				}
-				offsets = append(offsets, [2]int{dx, dy})
-			}
-		}
-		for _, offset := range offsets {
-			nx, ny := int(x)+offset[0], int(y)+offset[1]
-			if nx <= 0 || ny <= 0 || nx > 65535 || ny > 65535 {
-				continue
-			}
-			ux, uy := uint16(nx), uint16(ny)
-			if w.terrain.HeightCompatible(x, y, ux, uy) && !occupied(ux, uy) {
-				return ux, uy
-			}
-		}
-	}
-	return x, y
+	return nx, ny
 }
 
 func (w *World) findFreeGameplayPosition(spaceOwner, exceptPlayer *Player,
@@ -1712,34 +1615,21 @@ func (w *World) findFreeGameplayPosition(spaceOwner, exceptPlayer *Player,
 // new entity is registered in the spatial index.
 func (w *World) findFreeMobPosition(instanceID string, x, y uint16, radius uint16) (uint16, uint16) {
 	instanceID = strings.TrimSpace(instanceID)
-	occupied := func(px, py uint16) bool {
-		return w.positionOccupiedInGameplaySpace(px, py, instanceID, nil, nil, nil)
-	}
-	if !occupied(x, y) {
+	return w.searchMobTile(x, y, max(2, int(radius))+4, func(px, py uint16) bool {
+		return !w.positionOccupiedInGameplaySpace(px, py, instanceID, nil, nil, nil)
+	})
+}
+
+// searchMobTile keeps the requested tile when it is free or when no reachable
+// tile near it is free.
+func (w *World) searchMobTile(x, y uint16, radius int, free func(x, y uint16) bool) (uint16, uint16) {
+	nx, ny, ok := ringSearch(x, y, 0, radius, func(px, py uint16) bool {
+		return (px == x && py == y || w.terrain.HeightCompatible(x, y, px, py)) && free(px, py)
+	})
+	if !ok {
 		return x, y
 	}
-	r := int(radius)
-	if r < 2 {
-		r = 2
-	}
-	for distance := 1; distance <= r+4; distance++ {
-		for dy := -distance; dy <= distance; dy++ {
-			for dx := -distance; dx <= distance; dx++ {
-				if absInt(dx) != distance && absInt(dy) != distance {
-					continue
-				}
-				nx, ny := int(x)+dx, int(y)+dy
-				if nx <= 0 || ny <= 0 || nx >= model.TerrainWidth || ny >= model.TerrainHeight {
-					continue
-				}
-				ux, uy := uint16(nx), uint16(ny)
-				if w.terrain.HeightCompatible(x, y, ux, uy) && !occupied(ux, uy) {
-					return ux, uy
-				}
-			}
-		}
-	}
-	return x, y
+	return nx, ny
 }
 
 // removeMobInstance drops a dead mob from the active list after RemoveMob was
@@ -1803,54 +1693,16 @@ func (w *World) findFreePosition(x, y, radius uint16) (uint16, uint16) {
 }
 
 func (w *World) findFreePositionExcept(x, y, radius uint16, exceptPlayer *Player) (uint16, uint16) {
-	if !w.positionOccupiedExcept(x, y, nil, exceptPlayer) {
-		return x, y
-	}
-	r := int(radius)
-	if r < 2 {
-		r = 2
-	}
-	for d := 1; d <= r+4; d++ {
-		for dy := -d; dy <= d; dy++ {
-			for dx := -d; dx <= d; dx++ {
-				if absInt(dx) != d && absInt(dy) != d {
-					continue
-				}
-				nx, ny := int(x)+dx, int(y)+dy
-				if nx > 0 && ny > 0 && nx <= 65535 && ny <= 65535 &&
-					w.terrain.HeightCompatible(x, y, uint16(nx), uint16(ny)) &&
-					!w.positionOccupiedExcept(uint16(nx), uint16(ny), nil, exceptPlayer) {
-					return uint16(nx), uint16(ny)
-				}
-			}
-		}
-	}
-	return x, y
+	return w.searchMobTile(x, y, max(2, int(radius))+4, func(px, py uint16) bool {
+		return !w.positionOccupiedExcept(px, py, nil, exceptPlayer)
+	})
 }
 
 // findWalkablePosition corrects NPCGener destinations without occupancy checks:
 // multiple mobs may share a segment, but never a blocked terrain cell (127).
 func (w *World) findWalkablePosition(x, y, radius uint16) (uint16, uint16) {
-	if w.terrain.Walkable(x, y) {
-		return x, y
-	}
-	r := int(radius)
-	if r < 2 {
-		r = 2
-	}
-	for d := 1; d <= r+8; d++ {
-		for dy := -d; dy <= d; dy++ {
-			for dx := -d; dx <= d; dx++ {
-				if absInt(dx) != d && absInt(dy) != d {
-					continue
-				}
-				nx, ny := int(x)+dx, int(y)+dy
-				if nx > 0 && ny > 0 && nx < model.TerrainWidth && ny < model.TerrainHeight &&
-					w.terrain.Walkable(uint16(nx), uint16(ny)) {
-					return uint16(nx), uint16(ny)
-				}
-			}
-		}
+	if nx, ny, ok := ringSearch(x, y, 0, max(2, int(radius))+8, w.terrain.Walkable); ok {
+		return nx, ny
 	}
 	return x, y
 }
@@ -2318,34 +2170,6 @@ func (w *World) requestPanicRestart() {
 	go w.staffOps.request(control.ShutdownModeRestart)
 }
 
-// poisonAccountsAfterPersistenceFailure prevents a later save from partially
-// committing a failed economic operation. The database stays authoritative;
-// affected clients reconnect at the last valid commit.
-func (w *World) poisonAccountsAfterPersistenceFailure(accounts []*model.Account, operation string, err error) {
-	if w == nil || len(accounts) == 0 {
-		return
-	}
-	affected := make(map[*model.Account]struct{}, len(accounts))
-	for _, account := range accounts {
-		if account != nil {
-			affected[account] = struct{}{}
-		}
-	}
-	for _, p := range w.players {
-		if p == nil {
-			continue
-		}
-		if _, ok := affected[p.Account]; !ok {
-			continue
-		}
-		p.PersistencePoisoned = true
-		if p.Session != nil {
-			p.Session.CloseWithCause(net.CloseCausePersistence, nil)
-		}
-	}
-	log.Printf("CRITICAL: %s was not persisted (%v); %d account(s) isolated", operation, err, len(affected))
-}
-
 // tick replenishes NPCGener groups at MinuteGenerate intervals (12-second
 // ticks) while MaxNumMob allows. Values -1/0 are startup/manual spawns only.
 func (w *World) tick() {
@@ -2453,6 +2277,7 @@ func (w *World) tick() {
 	w.resumeWaitingLogins(now)
 	w.tickWeather(now)
 	w.tickPremium(now)
+	w.tickSanctionRecheck(now)
 	w.tickNPCDefinitionChanges(now)
 	if !now.Before(w.nextQuestZoneReset) {
 		w.tickQuestZoneReset(now)
@@ -2541,38 +2366,17 @@ func (w *World) autoSaveAccounts(now time.Time) {
 	if w.autoSaveBucket >= uint8(accountAutoSaveBuckets) {
 		w.autoSaveBucket = 0
 	}
-	// World reuses this slice after its first growth instead of allocating a
-	// new []Player for every slice.
-	active := w.autoSaveScratch[:0]
 	for _, p := range w.players {
 		if !p.InWorld || p.Account == nil || p.Char == nil || p.PersistencePoisoned ||
 			accountAutoSaveBucket(p.Account.Name) != bucket || now.Before(p.autoSaveRetryAt) ||
 			w.criticalPlayerReserved(p) || w.criticalPlayerWriteReserved(p) {
 			continue
 		}
-		if w.criticalWrites != nil {
-			if err := w.queueAccountAutoSave(p, now); err != nil &&
-				!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
-				log.Printf("[#%d] ERROR submitting autosave for account %q: %v", p.Session.ID, p.Account.Name, err)
-			}
-			continue
-		}
-		active = append(active, p)
-		// Legacy nil-owner autosave uses the adapter's asynchronous path or
-		// synchronous fallback until production S2 activation is safe.
-		if err := w.saveAccountAsync(p.Account); err != nil {
-			log.Printf("[#%d] ERROR autosaving account %q: %v", p.Session.ID, p.Account.Name, err)
+		if err := w.queueAccountAutoSave(p, now); err != nil &&
+			!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
+			log.Printf("[#%d] ERROR submitting autosave for account %q: %v", p.Session.ID, p.Account.Name, err)
 		}
 	}
-	// Queue character states after accounts in the same slice so the worker
-	// consolidates adjacent snapshots without putting all players on one tick.
-	for _, p := range active {
-		w.saveCharStateAsync(p)
-	}
-	for i := range active {
-		active[i] = nil
-	}
-	w.autoSaveScratch = active[:0]
 
 	// Global instance state retains its previous three-second cadence.
 	if w.autoSaveBucket == 0 {
@@ -2830,8 +2634,6 @@ func (w *World) handle(cmd command) {
 		w.onQuotedBuy(cmd.s, cmd.pkt)
 	case wire.OpPremiumBuy:
 		w.onPremiumBuy(cmd.s, cmd.pkt)
-	case wire.OpBuyToto:
-		w.onBuyToto(cmd.s, cmd.pkt)
 	case wire.OpDoJackpotBet:
 		w.onDoJackpotBet(cmd.s, cmd.pkt)
 	case wire.OpDropListQuery:
@@ -2893,6 +2695,8 @@ func (w *World) handle(cmd command) {
 		w.onRecruitFee(cmd.s, cmd.pkt)
 	case wire.OpInviteGuild:
 		w.onInviteGuild(cmd.s, cmd.pkt)
+	case wire.OpGuildInvitation:
+		w.onGuildInvitationReply(cmd.s, cmd.pkt)
 	case wire.OpGuildAlly:
 		w.onGuildAlly(cmd.s, cmd.pkt)
 	case wire.OpGuildWar:
@@ -2951,15 +2755,6 @@ func (w *World) handle(cmd command) {
 		// per-opcode logging.
 		w.recordSecurityViolation(cmd.s, h.Type, "registered opcode has no handler")
 	}
-}
-
-func (w *World) createGroundDrop(x, y uint16, item model.Item, publish bool) *GroundItem {
-	return w.createGroundDropForInstance(x, y, item, publish, "")
-}
-
-func (w *World) createGroundDropForInstance(x, y uint16, item model.Item,
-	publish bool, instanceID string) *GroundItem {
-	return w.createGroundDropCell(x, y, item, publish, instanceID, groundOwner{})
 }
 
 // createGroundDropCell places a ground item on its origin cell or, when an

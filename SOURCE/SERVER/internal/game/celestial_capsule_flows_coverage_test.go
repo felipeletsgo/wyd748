@@ -128,9 +128,6 @@ func TestCriticalCelestialExtractionSettlesOnlyAfterPersistence(t *testing.T) {
 					t.Fatalf("committed extraction was not installed: inWorld=%v chars=%+v capsules=%+v",
 						p.InWorld, p.Account.Chars, p.Account.CelestialCapsules)
 				}
-				if _, held := w.charNames["restored"]; !held {
-					t.Fatal("committed character name was not retained")
-				}
 				requireCommittedSelectionReturn(t, p, charID)
 				return
 			}
@@ -141,7 +138,7 @@ func TestCriticalCelestialExtractionSettlesOnlyAfterPersistence(t *testing.T) {
 				t.Fatalf("failed extraction did not restore the source seal and character: inWorld=%v chars=%+v capsules=%+v",
 					p.InWorld, p.Account.Chars, p.Account.CelestialCapsules)
 			}
-			if _, held := w.charNames["restored"]; held {
+			if _, held := w.charNameClaims["restored"]; held {
 				t.Fatal("failed extraction left its name reserved")
 			}
 			if p.Session.QueuedPacketsForTest() == 0 {

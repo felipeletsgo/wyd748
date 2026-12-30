@@ -16,7 +16,7 @@ import (
 func honorShopFixture(t *testing.T, honor uint32) (*World, *Player, *criticalTestStore, *criticalPersistence, func()) {
 	t.Helper()
 	w, p, _, shop, backend, queue, release := criticalShopFixture(t, "buy")
-	queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
+	queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{backend}})
 	root := filepath.Join("..", "..", "data")
 	roles, err := LoadNPCRoles(filepath.Join(root, "content", "npc-roles.json"))
 	if err != nil {
@@ -32,6 +32,7 @@ func honorShopFixture(t *testing.T, honor uint32) (*World, *Player, *criticalTes
 		t.Fatal(err)
 	}
 	shop.Def = w.npcTemplate(roles.HonorShop.Template)
+	settleWrites(w)
 	p.Char.Inv = [len(p.Char.Inv)]model.Item{}
 	p.Char.Gold = 7
 	p.SpecialCoins = nil
@@ -106,9 +107,9 @@ func TestHonorShopChargesHonorForTheInstalledStock(t *testing.T) {
 }
 
 func TestHonorShopRejectsWithoutAnyChange(t *testing.T) {
-	for _, reason := range []string{"balance", "no-honor", "inventory", "price-changed", "gold-price", "unpriced", "no-sidecar"} {
+	for _, reason := range []string{"balance", "no-honor", "inventory", "price-changed", "gold-price", "unpriced"} {
 		t.Run(reason, func(t *testing.T) {
-			w, p, backend, queue, _ := honorShopFixture(t, 60)
+			w, p, backend, _, _ := honorShopFixture(t, 60)
 			w.fixtureQuote(p, w.mobsByID[p.ShopNPC])
 			request := inboundPacket(wire.OpMerchantBuyV1, 40)
 			copy(request[6:24], honorShopRequest(p, 0)[6:])
@@ -131,8 +132,6 @@ func TestHonorShopRejectsWithoutAnyChange(t *testing.T) {
 				binary.LittleEndian.PutUint32(request[36:], 0)
 			case "unpriced":
 				delete(prices, 4144)
-			case "no-sidecar":
-				queue.store = backend
 			}
 			w.npcRoles.HonorShop.Prices = prices
 			before, honor := accountStateSnapshot(p.Account), counterBalance(p, honorCounter)

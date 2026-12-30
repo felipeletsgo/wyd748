@@ -30,6 +30,7 @@ func TestArcaneNightmareChargesEveryAdmission(t *testing.T) {
 			nightmareCelestial(p, 2)
 			p.Char.Inv[0] = model.Item{Index: 100}
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if p.Char.Inv[0].Index != 0 || p.Char.NightmareTickets != 1 || w.itemInstanceForPlayer(p.ID) == nil {
 				t.Fatalf("%s: item=%d entries=%d", p.Char.Name, p.Char.Inv[0].Index, p.Char.NightmareTickets)
 			}

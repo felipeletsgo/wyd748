@@ -291,10 +291,6 @@ func AuraOfLifeRecovery(id uint16, hp, displayedHeal uint32) []byte {
 	return b
 }
 
-func UpdateAffects(id uint16, ch model.Char) []byte {
-	return UpdateAffectsWithGuardsAt(id, ch.Affects[:], [2]time.Time{}, time.Now())
-}
-
 // UpdateAffectsWithGuardsAt extends the private 140-byte snapshot with two
 // little-endian uint32 durations in seconds, ordered Asder then Sophia.
 // The base layout also clears both guard timers. No timer is persisted.

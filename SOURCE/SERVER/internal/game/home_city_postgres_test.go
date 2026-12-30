@@ -51,7 +51,6 @@ func TestCriticalHomeCityPostgresMovementAndRecall(t *testing.T) {
 	q := newCriticalTestQueue(t, backend, 1, 2)
 	t.Cleanup(release)
 	w.criticalWrites = newCriticalPersistenceOwner(q)
-	w.criticalAccountContainment = true
 	p.X, p.Y, p.Char.X, p.Char.Y = 3499, 3105, 3499, 3105
 	w.updatePlayerSpatial(p)
 	now, route := w.now(), []byte("66")

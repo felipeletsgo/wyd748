@@ -55,14 +55,6 @@ int RunSingleLineTextLayoutTests(int& checks)
     const font_layout::Rectangle resistanceTitle{169, 115, 90, 16};
     check(font_layout::WithinPanel(resistanceTitle, 227, 2) == 56,
         "resistance title stops inside the panel even when its resource rectangle does not");
-    const font_layout::Rectangle resistanceLabel{127, 148, 67, 16};
-    const font_layout::Rectangle resistanceValue{174, 149, 67, 16};
-    check(font_layout::BeforeNeighbor(resistanceLabel, 67, resistanceValue) == 47,
-        "resistance caption reserves its neighboring numeric field");
-    check(font_layout::BeforeNeighbor(resistanceLabel, 67, {174, 164, 67, 16}) == 67,
-        "a value in the next row cannot shrink the current caption");
-    check(font_layout::BeforeNeighbor(resistanceLabel, 67, {10, 148, 67, 16}) == 67,
-        "a control on the left cannot shrink the caption");
     check(font_layout::WithinPanel({230, 115, 90, 16}, 227, 2) == 0,
         "a caption outside the panel has no drawing budget");
 

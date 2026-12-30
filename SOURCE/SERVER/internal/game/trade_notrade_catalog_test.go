@@ -27,6 +27,7 @@ func TestQuestTicketsCanTradeAndSell(t *testing.T) {
 		for _, confirm := range []bool{false, true} {
 			w.onTrade(a.Session, tradeOfferPacket(b.ID, a.Char, 0, confirm, 0))
 			w.onTrade(b.Session, tradeOfferPacket(a.ID, b.Char, 1000, confirm))
+			settleWrites(w)
 		}
 		if b.Char.Inv[0].Index != id || a.Char.Inv[0].Index != 0 || a.Char.Gold != 1000 || store.batchSaves != 1 {
 			t.Fatalf("trade failed for item %d", id)
@@ -40,6 +41,7 @@ func TestQuestTicketsCanTradeAndSell(t *testing.T) {
 		binary.LittleEndian.PutUint32(list[12:], uint32(b.GhostShop.ID))
 		w.onReqTradeList(a.Session, list)
 		w.onReqBuyAutoTrade(a.Session, ghostBuyPacket(b.GhostShop, 0))
+		settleWrites(w)
 		if a.Char.Inv[0].Index != id || b.Account.Cargo[7].Index != 0 || store.batchSaves != 2 {
 			t.Fatalf("shop sale failed for item %d", id)
 		}
@@ -52,6 +54,7 @@ func TestQuestTicketsCanTradeAndSell(t *testing.T) {
 		binary.LittleEndian.PutUint16(sell[12:], shop.ID)
 		sell[14] = placeInv
 		w.onSellItem(a.Session, sell)
+		settleWrites(w)
 		if a.Char.Inv[0].Index != 0 || a.Char.Gold == 0 {
 			t.Fatalf("merchant sale failed for item %d", id)
 		}
@@ -67,7 +70,7 @@ func TestTradeRefusesNativeNoTradeItemsFromCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{items: catalog.Items}
+	w := inlineWorld(&World{items: catalog.Items})
 	var items [maxTradeItems]model.Item
 	for _, index := range []uint16{3980, 4080, 4106} { // timed horse, emblem, quest crystal
 		items[0] = model.Item{Index: index}

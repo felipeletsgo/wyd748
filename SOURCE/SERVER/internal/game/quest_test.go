@@ -77,14 +77,14 @@ func TestQuestForNPCCasaNomeComUnderscoreEEspaco(t *testing.T) {
 	if err != nil {
 		t.Fatalf("indexQuests: %v", err)
 	}
-	w := &World{questsByNPC: index}
+	w := inlineWorld(&World{questsByNPC: index})
 	if w.questForNPC(&npcs[0]) == nil {
 		t.Fatal("quest deveria casar com o nome usando underscore")
 	}
 }
 
 func TestQuestForNPCIgnoraNPCForaDaAllowlist(t *testing.T) {
-	w := &World{questsByNPC: map[string]*model.QuestDef{}}
+	w := inlineWorld(&World{questsByNPC: map[string]*model.QuestDef{}})
 	npc := questNPC("Qualquer", 43)
 	if w.questForNPC(&npc) != nil {
 		t.Fatal("npc fora do quests.json nunca pode virar quest")
@@ -123,7 +123,7 @@ func questTestPlayer(level uint32, gold uint32) *Player {
 }
 
 func TestQuestRequirementsMet(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 
 	t.Run("nivel minimo", func(t *testing.T) {
 		quest := simpleQuest(1, "X")
@@ -230,6 +230,7 @@ func TestQuestRepetivelNaoMarcaConclusao(t *testing.T) {
 	quest.Rewards.Teleport = &model.QuestTeleport{X: 2398, Y: 2105}
 
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 	if len(p.Char.QuestsDone) != 0 {
 		t.Fatalf("portal repetivel nao deve sujar QuestsDone: %v", p.Char.QuestsDone)
 	}
@@ -260,6 +261,7 @@ func TestCasinoGuideTeleportsFromConfiguredSpawn(t *testing.T) {
 	st := &atomicCharStateMemoryStore{}
 	w.store = st
 	p.Char.UID = "casino-visitor"
+	claimPlayers(w)
 	spawn := model.NPCGener{Leader: guide, Enabled: true, MaxNumMob: 1}
 	spawn.Segments[0] = model.GenerSegment{X: x, Y: y}
 	w.spawnGroup(&generState{def: spawn, leader: &def, follower: &def})
@@ -269,6 +271,7 @@ func TestCasinoGuideTeleportsFromConfiguredSpawn(t *testing.T) {
 	pkt := useNPCPacket(w.mobs[0].ID)
 	pkt[16] = 1
 	w.onUseNPC(p.Session, pkt)
+	settleWrites(w)
 	if p.X != 4059 || p.Y != 3998 || p.Char.Gold != 100 || len(p.Char.QuestsDone) != 0 {
 		t.Fatalf("invalid Casino entry: position=(%d,%d) gold=%d quests=%v", p.X, p.Y, p.Char.Gold, p.Char.QuestsDone)
 	}
@@ -283,11 +286,13 @@ func TestQuestPersistsAccountAndCountersAtomicallyBeforeTeleport(t *testing.T) {
 	w.store = st
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
 	p.Char.UID = "quest-character"
+	claimPlayers(w)
 	quest := simpleQuest(77, "Keeper")
 	quest.Rewards.Counters = map[string]uint32{"kefra_ticket": 3}
 	quest.Rewards.Teleport = &model.QuestTeleport{X: 2200, Y: 2201}
 
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 
 	if st.atomicSaves != 1 || st.syncSaves != 0 || st.saves != 0 {
 		t.Fatalf("quest nao usou fronteira atomica unica: atomic=%d charstate=%d account=%d",
@@ -310,6 +315,7 @@ func TestQuestAtomicFailureRestoresEveryMutation(t *testing.T) {
 	w.store = st
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
 	p.Char.UID = "quest-character"
+	claimPlayers(w)
 	p.Char.Gold = 100
 	p.Char.Inv[0] = model.Item{Index: 700}
 	p.SpecialCoins = map[string]uint32{"entry": 2}
@@ -325,6 +331,7 @@ func TestQuestAtomicFailureRestoresEveryMutation(t *testing.T) {
 	quest.Rewards.Teleport = &model.QuestTeleport{X: 2200, Y: 2201}
 
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 
 	if !reflect.DeepEqual(*p.Char, before) || p.X != 2100 || p.Y != 2100 ||
 		!reflect.DeepEqual(p.SpecialCoins, beforeCounters) {
@@ -575,7 +582,7 @@ func TestDropChanceMultipliesTheRate(t *testing.T) {
 }
 
 func TestDropBonusForUsaCidadaniaDoCanal(t *testing.T) {
-	w := &World{channel: 1}
+	w := inlineWorld(&World{channel: 1})
 	cidadao := &Player{Char: &model.Char{Citizenship: 1}}
 	if got := w.dropBonusFor(cidadao); got != model.CitizenChannelDropBonus {
 		t.Fatalf("cidadao do canal deveria ganhar %d, ganhou %d",

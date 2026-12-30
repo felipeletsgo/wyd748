@@ -163,7 +163,9 @@ func newWarRehearsal(t *testing.T, w *World, clock *fakeClock, build func() *Wor
 		h.st.state.accounts[accountSessionKey(p.Account.Name)] = accountPersistenceSnapshot(p.Account)
 	}
 	h.adopt(w)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, players...)
+	settleWrites(w)
 	return h
 }
 
@@ -171,8 +173,9 @@ func (h *warRehearsal) adopt(w *World) {
 	var backend store.Store = h.st
 	if h.pg != nil {
 		backend = h.pg.open(h.t, w)
+		settleWrites(w)
 	}
-	w.store, w.clock, w.criticalAccountContainment = backend, h.clock, true
+	w.store, w.clock = backend, h.clock
 	w.criticalWrites = newCriticalPersistenceOwner(newCriticalTestQueue(h.t, backend, 1, 256))
 	h.w = w
 }
@@ -184,9 +187,11 @@ func newScheduledRehearsal(t *testing.T, date string, setup func(*World)) *warRe
 	w, _, a, b, clock := scheduledWarWorld(t, date)
 	for i, p := range []*Player{a, b} {
 		p.Char.UID = fmt.Sprintf("%032x", p.ID)
+		claimPlayers(w)
 		p.Char.Gold, p.Account.CargoGold = uint32(1000*(i+1)), 500
 		p.Char.Inv[0] = model.Item{Index: 400, UID: fmt.Sprintf("%032x", 0x400+i)}
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 	}
 	w.guilds.FindByID(1).Fame, w.guilds.FindByID(2).Fame = 2000, 2000
 	w.guilds.FindByID(1).Citizenship, w.guilds.FindByID(2).Citizenship = 1, 1
@@ -198,20 +203,25 @@ func newScheduledRehearsal(t *testing.T, date string, setup func(*World)) *warRe
 	content := func(w *World) {
 		if setup != nil {
 			setup(w)
+			settleWrites(w)
 		}
 	}
 	content(w)
-	return newWarRehearsal(t, w, clock, func() *World {
+	settleWrites(w)
+	return settled(w, newWarRehearsal(t, w, clock, func() *World {
 		fresh, _, x, y, _ := scheduledWarWorld(t, date)
 		content(fresh)
+		settleWrites(fresh)
 		for _, p := range []*Player{x, y} {
 			fresh.unregisterPlayerSpatial(p)
+			settleWrites(fresh)
 			delete(fresh.players, p.Session)
 			delete(fresh.playersByID, p.ID)
 			delete(fresh.playersByCharacterUID, p.Char.UID)
+			delete(fresh.accountSessions, accountSessionKey(p.Account.Name))
 		}
 		return fresh
-	}, a, b)
+	}, a, b))
 }
 
 func (h *warRehearsal) player(i int) *Player {
@@ -316,6 +326,7 @@ func (h *warRehearsal) restart() {
 		}
 	}
 	h.adopt(fresh)
+	settleWrites(fresh)
 }
 
 // contained reports a write that only a restart can resolve.

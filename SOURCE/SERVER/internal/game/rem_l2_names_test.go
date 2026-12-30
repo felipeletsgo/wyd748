@@ -23,8 +23,6 @@ func remL2CertifiedRejectErr(cause string) error {
 type remL2NamesStore struct {
 	mu            sync.Mutex
 	names         map[string]string // lowercase name -> lowercase account
-	staleBoot     map[string]struct{}
-	existsCalls   int
 	entered       chan criticalWrite
 	release       <-chan struct{}
 	nextErr       error
@@ -43,22 +41,6 @@ func newRemL2NamesStore() *remL2NamesStore {
 func (s *remL2NamesStore) LoadAccount(string) (*model.Account, error) { return nil, nil }
 func (s *remL2NamesStore) SaveAccount(acc *model.Account) error {
 	return s.commit(criticalWrite{accounts: []*model.Account{acc}})
-}
-func (s *remL2NamesStore) CharacterNameExists(name string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.existsCalls++
-	_, ok := s.names[strings.ToLower(name)]
-	return ok, nil
-}
-func (s *remL2NamesStore) CharacterNames() (map[string]struct{}, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make(map[string]struct{}, len(s.staleBoot))
-	for k := range s.staleBoot {
-		out[k] = struct{}{}
-	}
-	return out, nil
 }
 func (s *remL2NamesStore) LoadInstanceState() (*model.InstanceStateSnapshot, error) {
 	return &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}, nil
@@ -156,25 +138,24 @@ func remL2World(t *testing.T, backend *remL2NamesStore, channel byte) (*World, *
 	queue := newCriticalTestQueue(t, backend, 1, 8)
 	owner := newCriticalPersistenceOwner(queue)
 	w := &World{
-		store:                      backend,
-		channel:                    channel,
-		commands:                   make(chan command, 16),
-		players:                    make(map[*gameNet.Session]*Player),
-		playersByID:                make(map[uint16]*Player),
-		playersByCharacterUID:      make(map[string]*Player),
-		playersByName:              make(map[string]*Player),
-		accountSessions:            make(map[string]*gameNet.Session),
-		charNameClaims:             make(map[string]*characterNameClaim),
-		itemInstances:              make(map[string]*ItemInstance),
-		playerInstance:             make(map[uint16]string),
-		pendingInstanceMembers:     make(map[string]map[string]struct{}),
-		pendingInstanceLeaders:     make(map[string]string),
-		nightmarePartyRuns:         make(map[string]int),
-		criticalWrites:             owner,
-		criticalAccountContainment: true,
-		clock:                      newFakeClock(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)),
-		charSpawn:                  model.CharacterSpawn{X: 2100, Y: 2100},
-		items:                      map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem}},
+		store:                  backend,
+		channel:                channel,
+		commands:               make(chan command, 16),
+		players:                make(map[*gameNet.Session]*Player),
+		playersByID:            make(map[uint16]*Player),
+		playersByCharacterUID:  make(map[string]*Player),
+		playersByName:          make(map[string]*Player),
+		accountSessions:        make(map[string]*gameNet.Session),
+		charNameClaims:         make(map[string]*characterNameClaim),
+		itemInstances:          make(map[string]*ItemInstance),
+		playerInstance:         make(map[uint16]string),
+		pendingInstanceMembers: make(map[string]map[string]struct{}),
+		pendingInstanceLeaders: make(map[string]string),
+		nightmarePartyRuns:     make(map[string]int),
+		criticalWrites:         owner,
+		clock:                  newFakeClock(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)),
+		charSpawn:              model.CharacterSpawn{X: 2100, Y: 2100},
+		items:                  map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem}},
 	}
 	w.charTemplates[0] = model.CharacterTemplate{
 		Name: "TK", Class: 0,
@@ -189,28 +170,14 @@ func remL2AttachSelectionPlayer(w *World, sessionID int64, accName string, chars
 	acc := &model.Account{Name: accName, PasswordHash: "hash", Chars: chars}
 	p := &Player{Session: s, Account: acc, CharSlot: -1}
 	w.players[s] = p
+	claimPlayers(w)
 	w.accountSessions[accountSessionKey(accName)] = s
 	return p
 }
 
 func TestRemL2NamesTransactionalWorkerConflictPeerChangesAndClusterClaims(t *testing.T) {
 	backend := newRemL2NamesStore()
-	backend.staleBoot = map[string]struct{}{"peerfreed": {}}
 	backend.names["peertaken"] = "peeracc"
-
-	// Open with a transactional store must not load stale charNames.
-	prepared, err := PrepareWorld(nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	opened, err := prepared.Open(backend)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opened.charNames != nil {
-		t.Fatal("transactional store populated a stale startup charNames cache")
-	}
 
 	gate, release := criticalGate(t)
 	backend.release = gate
@@ -218,24 +185,23 @@ func TestRemL2NamesTransactionalWorkerConflictPeerChangesAndClusterClaims(t *tes
 
 	w1, queue := remL2World(t, backend, 1)
 	w2 := &World{
-		store:                      backend,
-		channel:                    2,
-		commands:                   make(chan command, 16),
-		players:                    make(map[*gameNet.Session]*Player),
-		playersByID:                make(map[uint16]*Player),
-		playersByCharacterUID:      make(map[string]*Player),
-		playersByName:              make(map[string]*Player),
-		accountSessions:            make(map[string]*gameNet.Session),
-		itemInstances:              make(map[string]*ItemInstance),
-		playerInstance:             make(map[uint16]string),
-		pendingInstanceMembers:     make(map[string]map[string]struct{}),
-		pendingInstanceLeaders:     make(map[string]string),
-		nightmarePartyRuns:         make(map[string]int),
-		criticalWrites:             w1.criticalWrites,
-		criticalAccountContainment: true,
-		clock:                      w1.clock,
-		charSpawn:                  w1.charSpawn,
-		charTemplates:              w1.charTemplates,
+		store:                  backend,
+		channel:                2,
+		commands:               make(chan command, 16),
+		players:                make(map[*gameNet.Session]*Player),
+		playersByID:            make(map[uint16]*Player),
+		playersByCharacterUID:  make(map[string]*Player),
+		playersByName:          make(map[string]*Player),
+		accountSessions:        make(map[string]*gameNet.Session),
+		itemInstances:          make(map[string]*ItemInstance),
+		playerInstance:         make(map[uint16]string),
+		pendingInstanceMembers: make(map[string]map[string]struct{}),
+		pendingInstanceLeaders: make(map[string]string),
+		nightmarePartyRuns:     make(map[string]int),
+		criticalWrites:         w1.criticalWrites,
+		clock:                  w1.clock,
+		charSpawn:              w1.charSpawn,
+		charTemplates:          w1.charTemplates,
 	}
 	cluster, err := NewChannelCluster(backend)
 	if err != nil {
@@ -252,13 +218,10 @@ func TestRemL2NamesTransactionalWorkerConflictPeerChangesAndClusterClaims(t *tes
 	p1 := remL2AttachSelectionPlayer(w1, 1, "accOne")
 	p2 := remL2AttachSelectionPlayer(w2, 2, "accTwo")
 
-	// 1. Peer-freed name succeeds without blocking on CharacterNameExists.
+	// 1. Peer-freed name succeeds without a name lookup.
 	cluster.enter(w1)
 	w1.onCreateCharacter(p1.Session, remL2CreateCharPacket(0, "PeerFreed", 0))
 	awaitCriticalWrite(t, backend.entered)
-	if backend.existsCalls != 0 {
-		t.Fatalf("world actor scanned CharacterNameExists %d time(s)", backend.existsCalls)
-	}
 	// Concurrent claim on channel 2 for the same name is denied while in flight.
 	cluster.enter(w2)
 	w2.onCreateCharacter(p2.Session, remL2CreateCharPacket(0, "peerfreed", 0))
@@ -291,9 +254,6 @@ func TestRemL2NamesTransactionalWorkerConflictPeerChangesAndClusterClaims(t *tes
 	}
 	if p2.PersistencePoisoned || w2.charNameClaimed("PeerTaken") {
 		t.Fatal("worker name conflict poisoned player or leaked temporary claim")
-	}
-	if backend.existsCalls != 0 {
-		t.Fatalf("world actor called CharacterNameExists %d time(s)", backend.existsCalls)
 	}
 
 	// Peer releases "PeerTaken" directly in PostgreSQL: next attempt succeeds identically.
@@ -432,6 +392,7 @@ func TestRemL2NamesPutoutSealWorkerConflictReleasesClaim(t *testing.T) {
 	s := gameNet.NewTestSession(10, 16)
 	p := &Player{Session: s, Account: acc, Char: &acc.Chars[0], CharSlot: 0, ID: 1, InWorld: true, Visible: map[uint16]struct{}{}}
 	w.players[s] = p
+	claimPlayers(w)
 	w.playersByID[p.ID] = p
 	w.accountSessions[accountSessionKey(acc.Name)] = s
 	w.indexPlayerCharacter(p)
@@ -565,6 +526,7 @@ func TestRemL2NamesDeletionRetiresFrozenAndDeferredHellGateClaims(t *testing.T) 
 		t.Fatalf("recreated character did not get a fresh UID: %+v", recreated)
 	}
 	pDeferred.Char, pDeferred.CharSlot, pDeferred.ID, pDeferred.InWorld = &pDeferred.Account.Chars[0], 0, 5, true
+	claimPlayers(w)
 	w.playersByID[pDeferred.ID] = pDeferred
 	w.indexPlayerCharacter(pDeferred)
 	expBefore := pDeferred.Char.Exp

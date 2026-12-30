@@ -52,7 +52,9 @@ func TestLegacyCriticalArmorVisualNormalization(t *testing.T) {
 			t.Fatalf("legacy affect %+v projected as %d, want 36", affect, got)
 		}
 	}
-	if got := clientAffectType(model.Affect{Type: 24}); got != 24 {
-		t.Fatalf("Samaritan projected as %d, want 24", got)
+	for _, own := range []byte{24, 31} { // Samaritan and HT Coin Armor keep their icons.
+		if got := clientAffectType(model.Affect{Type: own}); got != own {
+			t.Fatalf("affect %d projected as %d", own, got)
+		}
 	}
 }

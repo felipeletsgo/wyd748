@@ -53,9 +53,130 @@ int BASE_GetItemSanc(STRUCT_ITEM* item)
     return sanc;
 }
 
+namespace
+{
+// The requirement or position column of the item list for one ability type.
+int CatalogColumn(const STRUCT_ITEMLIST& entry, char type)
+{
+    switch (type)
+    {
+    case EF_LEVEL: return entry.nReqLvl;
+    case EF_REQ_STR: return entry.nReqStr;
+    case EF_REQ_INT: return entry.nReqInt;
+    case EF_REQ_DEX: return entry.nReqDex;
+    case EF_REQ_CON: return entry.nReqCon;
+    case EF_POS: return entry.nPos;
+    default: return 0;
+    }
+}
+
+// An attack speed of 1 in the item data means 10.
+int EffectAmount(char type, int value)
+{
+    return type == EF_ATTSPEED && value == 1 ? 10 : value;
+}
+
+int SumItemEffects(const STRUCT_ITEM& item, char type)
+{
+    int sum = 0;
+    for (const auto& effect : item.stEffect)
+        if (effect.cEffect == type)
+            sum += EffectAmount(type, effect.cValue);
+    return sum;
+}
+
+// Some bonuses have a second form that replaces the first form.
+char ReplacementType(const STRUCT_ITEM& item, char type, int nPos)
+{
+    const auto uses = [&](int second) {
+        return item.stEffect[1].cEffect == second || item.stEffect[2].cEffect == second;
+    };
+    if (type == EF_CRITICAL && uses(EF_CRITICAL2)) return EF_CRITICAL2;
+    if (type == EF_DAMAGE && nPos == 32 && uses(EF_DAMAGE2)) return EF_DAMAGE2;
+    if (type == EF_MPADD && uses(EF_MPADD2)) return EF_MPADD2;
+    if (type == EF_HPADD && uses(EF_HPADD2)) return EF_HPADD2;
+    if (type == EF_ACADD && uses(EF_ACADD2)) return EF_ACADD2;
+    return type;
+}
+
+// Reads a mount. It returns false when the item is not a mount.
+// lastFixed is the last item index of the mounts with fixed bonuses.
+bool ReadMountAbility(const STRUCT_ITEM& item, char type, int lastFixed, int& value)
+{
+    const int idx = item.sIndex;
+    if (idx >= 2330 && idx < 2390)
+    {
+        switch (type)
+        {
+        case EF_MOUNTHP: value = item.stEffect[0].sValue; return true;
+        case EF_MOUNTSANC: value = item.stEffect[1].cEffect; return true;
+        case EF_MOUNTLIFE: value = item.stEffect[1].cValue; return true;
+        case EF_MOUNTFEED: value = item.stEffect[2].cEffect; return true;
+        case EF_MOUNTKILL: value = item.stEffect[2].cValue; return true;
+        }
+        if (idx < 2362 || item.stEffect[0].sValue <= 0)
+            return true;
+
+        const int level = item.stEffect[1].cEffect;
+        const auto& bonus = g_pMountBonus[idx - 2360];
+        switch (type)
+        {
+        case EF_DAMAGE: value = bonus[0] * (level + 20) / 100; break;
+        case EF_MAGIC: value = bonus[1] * (level + 15) / 100; break;
+        case EF_PARRY: value = bonus[2]; break;
+        case EF_RESISTALL: value = bonus[3]; break;
+        }
+        return true;
+    }
+    if (idx < 3980 || idx > lastFixed)
+        return false;
+    const auto& bonus = g_pMountBonus2[idx - 3980];
+    switch (type)
+    {
+    case EF_DAMAGE: value = bonus[0]; break;
+    case EF_MAGIC: value = bonus[1]; break;
+    case EF_PARRY: value = bonus[2]; break;
+    case EF_RESISTALL: value = bonus[3]; break;
+    }
+    return true;
+}
+
+// The refinement of an item, with one more level for accessories from +9.
+int AbilitySanc(STRUCT_ITEM* item)
+{
+    const int sanc = BASE_GetItemSanc(item);
+    return sanc >= 9 && g_pItemList[item->sIndex].nPos & 0xF00 ? sanc + 1 : sanc;
+}
+
+int RefinedValue(int value, int sanc, char type)
+{
+    if (!sanc)
+        return value;
+    switch (type)
+    {
+    case EF_GRID: case EF_CLASS: case EF_POS: case EF_WTYPE: case EF_RANGE:
+    case EF_LEVEL: case EF_REQ_STR: case EF_REQ_INT: case EF_REQ_DEX: case EF_REQ_CON:
+    case EF_VOLATILE: case EF_INCUBATE: case EF_INCUDELAY: case EF_PREVBONUS:
+        return value;
+    }
+    if (sanc <= 10)
+        return value * (sanc + 10) / 10;
+
+    constexpr int percent[] = { 0, 220, 250, 280, 320, 370, 400 };
+    const int level = sanc - 10;
+    return (level <= 6 ? percent[level] : level) * 10 * value / 100 / 10;
+}
+
+int RunSpeed(int value, int sanc)
+{
+    if (value >= 3)
+        value = 2;
+    return value > 0 && sanc >= 9 ? value + 1 : value;
+}
+}
+
 int BASE_GetItemAbility(STRUCT_ITEM* item, char Type)
 {
-    int value = 0;
     int idx = item->sIndex;
 
     if (idx <= 0 || idx >= MAX_ITEMLIST)
@@ -65,222 +186,41 @@ int BASE_GetItemAbility(STRUCT_ITEM* item, char Type)
         return native_item_volatile::GetAbility(idx, g_pItemList[idx].stEffect, item->stEffect);
 
     int nUnique = g_pItemList[idx].nUnique;
-    int nPos = g_pItemList[idx].nPos;
-
     if ((Type == EF_DAMAGEADD || Type == EF_MAGICADD) && (nUnique < 41 || nUnique > 50))
         return 0;
 
-    if (Type == EF_CRITICAL && (item->stEffect[1].cEffect == EF_CRITICAL2 || item->stEffect[2].cEffect == EF_CRITICAL2))
-        Type = EF_CRITICAL2;
-
-    if (Type == EF_DAMAGE && nPos == 32 && (item->stEffect[1].cEffect == EF_DAMAGE2 || item->stEffect[2].cEffect == EF_DAMAGE2))
-        Type = EF_DAMAGE2;
-
-    if (Type == EF_MPADD && (item->stEffect[1].cEffect == EF_MPADD2 || item->stEffect[2].cEffect == EF_MPADD2))
-        Type = EF_MPADD2;
-
-    if (Type == EF_HPADD && (item->stEffect[1].cEffect == EF_HPADD2 || item->stEffect[2].cEffect == EF_HPADD2))
-        Type = EF_HPADD2;
-
-    if (Type == EF_ACADD && (item->stEffect[1].cEffect == EF_ACADD2 || item->stEffect[2].cEffect == EF_ACADD2))
-        Type = EF_ACADD2;
-
-    if (Type == EF_LEVEL)
-        value = g_pItemList[idx].nReqLvl;
-
-    if (Type == EF_REQ_STR)
-        value += g_pItemList[idx].nReqStr;
-
-    if (Type == EF_REQ_INT)
-        value += g_pItemList[idx].nReqInt;
-
-    if (Type == EF_REQ_DEX)
-        value += g_pItemList[idx].nReqDex;
-
-    if (Type == EF_REQ_CON)
-        value += g_pItemList[idx].nReqCon;
-
-    if (Type == EF_POS)
-        value += g_pItemList[idx].nPos;
-
+    Type = ReplacementType(*item, Type, g_pItemList[idx].nPos);
+    int value = CatalogColumn(g_pItemList[idx], Type);
     if (Type != EF_INCUBATE)
     {
-        for (int i = 0; i < 12; ++i)
+        for (const auto& effect : g_pItemList[idx].stEffect)
         {
-            if (g_pItemList[idx].stEffect[i].sEffect == Type ||
-                g_pItemList[idx].stEffect[i].sEffect == EF_HPADD && Type == EF_HPADD2)
-            {
-                int tvalue = g_pItemList[idx].stEffect[i].sValue;
-
-                if (Type == EF_ATTSPEED && tvalue == 1)
-                    tvalue = 10;
-
-                value += tvalue;
-            }
+            if (effect.sEffect == Type || effect.sEffect == EF_HPADD && Type == EF_HPADD2)
+                value += EffectAmount(Type, effect.sValue);
         }
     }
 
-    if (item->sIndex >= 2330 && item->sIndex < 2390)
+    if (ReadMountAbility(*item, Type, 3999, value))
+        return value;
+
+    value += SumItemEffects(*item, Type);
+    const int sanc = idx <= 40 ? 0 : AbilitySanc(item);
+
+    switch (Type)
     {
-        switch (Type)
-        {
-        case EF_MOUNTHP:
-            return item->stEffect[0].sValue;
-        case EF_MOUNTSANC:
-            return item->stEffect[1].cEffect;
-        case EF_MOUNTLIFE:
-            return item->stEffect[1].cValue;
-        case EF_MOUNTFEED:
-            return item->stEffect[2].cEffect;
-        case EF_MOUNTKILL:
-            return item->stEffect[2].cValue;
-        }
-
-        if (item->sIndex < 2362 || item->sIndex >= 2390 || item->stEffect[0].sValue <= 0)
-            return value;
-
-        int lv = item->stEffect[1].cEffect;
-        int cd = item->sIndex - 2360;
-
-        switch (Type)
-        {
-        case EF_DAMAGE:
-            value = g_pMountBonus[cd][0] * (lv + 20) / 100;
-            break;
-        case EF_MAGIC:
-            value = g_pMountBonus[cd][1] * (lv + 15) / 100;
-            break;
-        case EF_PARRY:
-            value = g_pMountBonus[cd][2];
-            break;
-        case EF_RESISTALL:
-            value = g_pMountBonus[cd][3];
-            break;
-        default:
-            break;
-        }
+    case EF_REGENMP: case EF_REGENHP:
+        return value * sanc;
+    case EF_TRANS: case EF_REFLEVEL: case EF_GAMEROOM: case EF_FAME:
+        return value;
+    case EF_HWORDGUILD: case EF_LWORDGUILD:
+        return static_cast<unsigned char>(RefinedValue(value, sanc, Type));
+    case EF_GRID:
+        return value < 0 || value > 7 ? 0 : value;
+    case EF_RUNSPEED:
+        return RunSpeed(RefinedValue(value, sanc, Type), sanc);
+    default:
+        return RefinedValue(value, sanc, Type);
     }
-    else if (item->sIndex >= 3980 && item->sIndex < 4000)
-    {
-        int cd = item->sIndex - 3980;
-
-        switch (Type)
-        {
-        case EF_DAMAGE:
-            value = g_pMountBonus2[cd][0];
-            break;
-        case EF_MAGIC:
-            value = g_pMountBonus2[cd][1];
-            break;
-        case EF_PARRY:
-            value = g_pMountBonus2[cd][2];
-            break;
-        case EF_RESISTALL:
-            value = g_pMountBonus2[cd][3];
-            break;
-        default:
-            break;
-        }
-    }
-    else
-    {
-        for (int j = 0; j < 3; ++j)
-        {
-            if (item->stEffect[j].cEffect == Type)
-            {
-                int tvalue = item->stEffect[j].cValue;
-
-                if (Type == EF_ATTSPEED && tvalue == 1)
-                    tvalue = 10;
-
-                value += tvalue;
-            }
-        }
-
-        int sanc = BASE_GetItemSanc(item);
-
-        if (item->sIndex <= 40)
-            sanc = 0;
-
-        if (sanc >= 9 && nPos & 0xF00)
-            sanc++;
-
-        if (sanc
-            && Type != EF_GRID
-            && Type != EF_CLASS
-            && Type != EF_POS
-            && Type != EF_WTYPE
-            && Type != EF_RANGE
-            && Type != EF_LEVEL
-            && Type != EF_REQ_STR
-            && Type != EF_REQ_INT
-            && Type != EF_REQ_DEX
-            && Type != EF_REQ_CON
-            && Type != EF_VOLATILE
-            && Type != EF_INCUBATE
-            && Type != EF_INCUDELAY
-            && Type != EF_PREVBONUS
-            && Type != EF_TRANS
-            && Type != EF_REFLEVEL
-            && Type != EF_GAMEROOM
-            && Type != EF_REGENMP
-            && Type != EF_REGENHP
-            && Type != EF_FAME)
-        {
-            if (sanc > 10)
-            {
-                int UpSanc = sanc - 10;
-
-                switch (UpSanc)
-                {
-                case 1:
-                    UpSanc = 220;
-                    break;
-                case 2:
-                    UpSanc = 250;
-                    break;
-                case 3:
-                    UpSanc = 280;
-                    break;
-                case 4:
-                    UpSanc = 320;
-                    break;
-                case 5:
-                    UpSanc = 370;
-                    break;
-                case 6:
-                    UpSanc = 400;
-                    break;
-                }
-
-                value = UpSanc * 10 * value / 100 / 10;
-            }
-            else
-            {
-                value = value * (sanc + 10) / 10;
-            }
-        }
-
-        if (Type == EF_RUNSPEED)
-        {
-            if (value >= 3)
-                value = 2;
-
-            if (value > 0 && sanc >= 9)
-                value++;
-        }
-
-        if (Type == EF_HWORDGUILD || Type == EF_LWORDGUILD)
-            value = static_cast<unsigned char>(value);
-
-        if (Type == EF_REGENMP || Type == EF_REGENHP)
-            value *= sanc;
-
-        if (Type == EF_GRID && (value < 0 || value > 7))
-            value = 0;
-    }
-
-	return value;
 }
 
 int BASE_GetSubGuild(int item)
@@ -294,175 +234,33 @@ int BASE_GetSubGuild(int item)
 
 int BASE_GetStaticItemAbility(STRUCT_ITEM* item, char Type)
 {
-    int value = 0;
     int idx = item->sIndex;
 
     if (idx <= 0 || idx >= MAX_ITEMLIST)
-        return value;
+        return 0;
 
     if (idx >= 3200 && idx <= 3300)
         return 0;
 
-    int nPos = g_pItemList[idx].nPos;
-
-    if (Type == EF_LEVEL)
-        value += g_pItemList[idx].nReqLvl;
-
-    if (Type == EF_REQ_STR)
-        value += g_pItemList[idx].nReqStr;
-
-    if (Type == EF_REQ_INT)
-        value += g_pItemList[idx].nReqInt;
-
-    if (Type == EF_REQ_DEX)
-        value += g_pItemList[idx].nReqDex;
-
-    if (Type == EF_REQ_CON)
-        value += g_pItemList[idx].nReqCon;
-
-    if (Type == EF_POS)
-        value += g_pItemList[idx].nPos;
-
+    int value = CatalogColumn(g_pItemList[idx], Type);
     if (Type != EF_INCUBATE)
     {
-        for (int i = 0; i < 12; i++)
+        for (const auto& effect : g_pItemList[idx].stEffect)
         {
-            if (g_pItemList[idx].stEffect[i].sEffect != Type)
-                continue;
-
-            int tvalue = g_pItemList[idx].stEffect[i].sValue;
-
-            if (Type == EF_ATTSPEED && tvalue == 1)
-                tvalue = 10;
-
-            value += tvalue;
+            if (effect.sEffect == Type)
+                value += EffectAmount(Type, effect.sValue);
         }
     }
 
-    if (idx >= 2330 && idx < 2390)
-    {
-        if (Type == EF_MOUNTHP)
-            return item->stEffect[0].sValue;
+    if (ReadMountAbility(*item, Type, 3994, value))
+        return value;
 
-        else if (Type == EF_MOUNTSANC)
-            return item->stEffect[1].cEffect;
+    const int sanc = AbilitySanc(item);
+    if (Type == EF_REGENMP || Type == EF_REGENHP)
+        return sanc > 0 ? value * sanc : value;
 
-        else if (Type == EF_MOUNTLIFE)
-            return item->stEffect[1].cValue;
-
-        else if (Type == EF_MOUNTFEED)
-            return item->stEffect[2].cEffect;
-
-        else if (Type == EF_MOUNTKILL)
-            return item->stEffect[2].cValue;
-
-        if (idx < 2362 || idx >= 2390 || item->stEffect[0].sValue <= 0)
-            return value;
-
-        int lv = item->stEffect[1].cEffect;
-        int cd = item->sIndex - 2360;
-
-        if (Type == EF_DAMAGE)
-            return g_pMountBonus[cd][0] * (lv + 20) / 100;
-
-        else if (Type == EF_MAGIC)
-            return g_pMountBonus[cd][1] * (lv + 15) / 100;
-
-        else if (Type == EF_PARRY)
-            return g_pMountBonus[cd][2];
-
-        else if (Type == EF_RESISTALL)
-            return g_pMountBonus[cd][3];
-        else
-            return value;
-    }
-
-    if (idx >= 3980 && idx <= 3994)
-    {
-
-        if (Type == EF_DAMAGE)
-            return g_pMountBonus2[idx - 3980][0];
-
-        else if (Type == EF_MAGIC)
-            return g_pMountBonus2[idx - 3980][1];
-
-        else if (Type == EF_PARRY)
-            return g_pMountBonus2[idx - 3980][2];
-
-        else if (Type == EF_RESISTALL)
-            return g_pMountBonus2[idx - 3980][3];
-        else
-            return value;
-    }
-
-    int sanc = BASE_GetItemSanc(item);
-
-    if (sanc >= 9 && nPos & 0xF00)
-        sanc++;
-
-    if (sanc
-        && Type != EF_GRID
-        && Type != EF_CLASS
-        && Type != EF_POS
-        && Type != EF_WTYPE
-        && Type != EF_RANGE
-        && Type != EF_LEVEL
-        && Type != EF_REQ_STR
-        && Type != EF_REQ_INT
-        && Type != EF_REQ_DEX
-        && Type != EF_REQ_CON
-        && Type != EF_VOLATILE
-        && Type != EF_INCUBATE
-        && Type != EF_INCUDELAY
-        && Type != EF_PREVBONUS
-        && Type != EF_REGENMP
-        && Type != EF_REGENHP)
-    {
-        if (sanc > 10)
-        {
-            int UpSanc = sanc - 10;
-            switch (UpSanc)
-            {
-            case 1:
-                UpSanc = 220;
-                break;
-            case 2:
-                UpSanc = 250;
-                break;
-            case 3:
-                UpSanc = 280;
-                break;
-            case 4:
-                UpSanc = 320;
-                break;
-            case 5:
-                UpSanc = 370;
-                break;
-            case 6:
-                UpSanc = 400;
-                break;
-            }
-            value = UpSanc * 10 * value / 100 / 10;
-        }
-        else
-        {
-            value = value * (sanc + 10) / 10;
-        }
-    }
-
-    if (Type == EF_RUNSPEED)
-    {
-        if (value >= 3)
-            value = 2;
-
-        if (value > 0 && sanc >= 9)
-            value++;
-    }
-
-    if ((Type == EF_REGENMP || Type == EF_REGENHP) && sanc > 0)
-        value *= sanc;
-
-    return value;
+    value = RefinedValue(value, sanc, Type);
+    return Type == EF_RUNSPEED ? RunSpeed(value, sanc) : value;
 }
 
 int BASE_GetItemAmount(STRUCT_ITEM* item)
@@ -600,56 +398,16 @@ int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, ST
     return TRUE;
 }
 
-int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)
+int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* score, int Class, int OriginalFace, bool hasSoulLimitSkill)
 {
     if (!req)
         return 0;
-    req->Class = 0;
-    req->Level = 0;
-    req->Str = 0;
-    req->Int = 0;
-    req->Dex = 0;
-    req->Con = 0;
+    *req = {};
     int idx = item->sIndex;
 
     if (idx <= 0 || idx >= 6500)
         return 0;
     int nUnique = g_pItemList[idx].nUnique;
-    if (Pos == 15)
-        return 0;
-    if (Pos != -1)
-    {
-        int nPos = BASE_GetItemAbility(item, 17);
-        if (!((nPos >> Pos) & 1))
-            return 0;
-
-        if (Pos == 6 || Pos == 7)
-        {
-            int OtherPos = Pos == 6 ? 7 : 6;
-            int OtherIdx = pBaseEquip[OtherPos].sIndex;
-
-            if (OtherIdx > 0 && OtherIdx < 6500)
-            {
-                int nUnique2 = g_pItemList[OtherIdx].nUnique;
-                int otherpos = BASE_GetItemAbility(&pBaseEquip[OtherPos], 17);
-                if (nPos == 64 || otherpos == 64)
-                {
-                    if (nUnique == 46)
-                    {
-                        if (otherpos != 128)
-                            return 0;
-                    }
-                    else
-                    {
-                        if (nUnique2 != 46)
-                            return 0;
-                        if (nPos != 128)
-                            return 0;
-                    }
-                }
-            }
-        }
-    }
 
     if (Class >= 22 && Class <= 25 || Class == 32)
         Class = OriginalFace;
@@ -657,16 +415,14 @@ int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* scor
     if (idx >= 2300 && idx < 2390)
         mount = (idx - 2300) % 30;
     int  trans = Class % 10;
-    if (Pos == 1 && item->sIndex != 747 && trans > 5)
-        return 0;
     if ((mount == 19 || mount == 20) && trans <= 5)
         return 0;
     req->Class = 1;
     if (!MeetsItemTransformation(BASE_GetItemAbility(item, EF_TRANS), trans, hasSoulLimitSkill))
         req->Class = 0;
 
-    int cls = (BASE_GetItemAbility(item, 18) >> Class / 10) & 1;
-    int tpos = BASE_GetItemAbility(item, 17);
+    int cls = (BASE_GetItemAbility(item, EF_CLASS) >> Class / 10) & 1;
+    int tpos = BASE_GetItemAbility(item, EF_POS);
     if (!cls)
     {
         if (trans > 5)
@@ -684,20 +440,11 @@ int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* scor
     if (nUnique % 10 >= 9 && nUnique < 40 && trans < 6)
         req->Class = 0;
 
-    int lvl = BASE_GetItemAbility(item, 1);
-    int str = BASE_GetItemAbility(item, 22);
-    int spt = BASE_GetItemAbility(item, 23);
-    int agi = BASE_GetItemAbility(item, 24);
-    int con = BASE_GetItemAbility(item, 25);
-    if (Pos == 7)
-    {
-        const int weaponType = BASE_GetItemAbility(item, EF_WTYPE);
-        lvl = BASE_GetOffhandRequirement(lvl, weaponType);
-        str = BASE_GetOffhandRequirement(str, weaponType);
-        spt = BASE_GetOffhandRequirement(spt, weaponType);
-        agi = BASE_GetOffhandRequirement(agi, weaponType);
-        con = BASE_GetOffhandRequirement(con, weaponType);
-    }
+    int lvl = BASE_GetItemAbility(item, EF_LEVEL);
+    int str = BASE_GetItemAbility(item, EF_REQ_STR);
+    int spt = BASE_GetItemAbility(item, EF_REQ_INT);
+    int agi = BASE_GetItemAbility(item, EF_REQ_DEX);
+    int con = BASE_GetItemAbility(item, EF_REQ_CON);
 
     const bool bypassStats = trans >= 5;
     req->Level = bypassStats || static_cast<long long>(score->Level) >= lvl;
@@ -723,265 +470,40 @@ int BASE_GetBonusItemAbilityNosanc(STRUCT_ITEM* item, char Type)
     if (item->sIndex >= 3980 && item->sIndex < 4000)
         return 0;
 
-    int value = 0;
-
-    for (int i = 0; i < 3; i++)
-    {
-        if (item->stEffect[i].cEffect != Type)
-            continue;
-
-        int tvalue = item->stEffect[i].cValue;
-
-        if (Type == EF_ATTSPEED && tvalue == 1)
-            tvalue = 10;
-
-        value += tvalue;
-    }
-
-    return value;
+    return SumItemEffects(*item, Type);
 }
 
 int BASE_GetBonusItemAbility(STRUCT_ITEM* item, char Type)
 {
-    if (item->sIndex <= 0 || item->sIndex >= MAX_ITEMLIST)
-        return 0;
-
-    if (item->sIndex >= 3200 && item->sIndex <= 3300)
-        return 0;
-
-    if (item->sIndex >= 2330 && item->sIndex < 2390)
-        return 0;
-
-    if (item->sIndex >= 3980 && item->sIndex < 4000)
-        return 0;
-
-    int value = 0;
-
-    int nPos = g_pItemList[item->sIndex].nPos;
-
-    for (int i = 0; i < 3; ++i)
-    {
-        if (item->stEffect[i].cEffect == Type)
-        {
-            int tvalue = item->stEffect[i].cValue;
-
-            if (Type == EF_ATTSPEED && tvalue == 1)
-                tvalue = 10;
-
-            value += tvalue;
-        }
-    }
-
-    int sanc = BASE_GetItemSanc(item);
-
-    if (sanc >= 9 && nPos & 0xF00)
-        sanc++;
-
-    if (sanc
-        && Type != EF_GRID
-        && Type != EF_CLASS
-        && Type != EF_POS
-        && Type != EF_WTYPE
-        && Type != EF_RANGE
-        && Type != EF_LEVEL
-        && Type != EF_REQ_STR
-        && Type != EF_REQ_INT
-        && Type != EF_REQ_DEX
-        && Type != EF_REQ_CON
-        && Type != EF_VOLATILE
-        && Type != EF_INCUBATE
-        && Type != EF_INCUDELAY
-        && Type != EF_PREVBONUS)
-    {
-        if (sanc > 10)
-        {
-            int UpSanc = sanc - 10;
-            switch (UpSanc)
-            {
-            case 1:
-                UpSanc = 220;
-                break;
-            case 2:
-                UpSanc = 250;
-                break;
-            case 3:
-                UpSanc = 280;
-                break;
-            case 4:
-                UpSanc = 320;
-                break;
-            case 5:
-                UpSanc = 370;
-                break;
-            case 6:
-                UpSanc = 400;
-                break;
-            }
-            value = UpSanc * 10 * value / 100 / 10;
-        }
-        else
-        {
-            value = value * (sanc + 10) / 10;
-        }
-    }
-    return value;
+    // Only an index of the item list gives a value.
+    const int value = BASE_GetBonusItemAbilityNosanc(item, Type);
+    return value ? RefinedValue(value, AbilitySanc(item), Type) : 0;
 }
 
 int BASE_GetItemAbilityNosanc(STRUCT_ITEM* item, char type)
 {
     int itemId = item->sIndex;
-    int value = 0;
-
     if (itemId < 0 || itemId >= MAX_ITEMLIST)
-        return value;
+        return 0;
 
     int nUnique = g_pItemList[itemId].nUnique;
-    int nPos = g_pItemList[itemId].nPos;
+    if ((type == EF_DAMAGEADD || type == EF_MAGICADD) && (nUnique < 41 || nUnique > 50))
+        return 0;
 
-    if (type == EF_DAMAGEADD || type == EF_MAGICADD)
+    type = ReplacementType(*item, type, g_pItemList[itemId].nPos);
+    int value = CatalogColumn(g_pItemList[itemId], type);
+    if (type != EF_INCUBATE && type != EF_HPADD && type != EF_HPADD2)
     {
-        if (nUnique < 41 || nUnique > 50)
-            return value;
-    }
-
-    if (type == EF_CRITICAL)
-    {
-        if (item->stEffect[1].cEffect == EF_CRITICAL2 || item->stEffect[2].cEffect == EF_CRITICAL2)
-            type = EF_CRITICAL2;
-    }
-
-    if (type == EF_DAMAGE && nPos == 32)
-    {
-        if (item->stEffect[1].cEffect == EF_DAMAGE2 || item->stEffect[2].cEffect == EF_DAMAGE2)
-            type = EF_DAMAGE2;
-    }
-
-    if (type == EF_MPADD)
-    {
-        if (item->stEffect[1].cEffect == EF_MPADD2 || item->stEffect[2].cEffect == EF_MPADD2)
-            type = EF_MPADD2;
-    }
-
-    if (type == EF_HPADD)
-    {
-        if (item->stEffect[1].cEffect == EF_HPADD2 || item->stEffect[2].cEffect == EF_HPADD2)
-            type = EF_HPADD2;
-    }
-
-    if (type == EF_ACADD)
-    {
-        if (item->stEffect[1].cEffect == EF_ACADD2 || item->stEffect[2].cEffect == EF_ACADD2)
-            type = EF_ACADD2;
-    }
-
-    if (type == EF_LEVEL)
-        value += g_pItemList[itemId].nReqLvl;
-
-    if (type == EF_REQ_STR)
-        value += g_pItemList[itemId].nReqStr;
-
-    if (type == EF_REQ_INT)
-        value += g_pItemList[itemId].nReqInt;
-
-    if (type == EF_REQ_DEX)
-        value += g_pItemList[itemId].nReqDex;
-
-    if (type == EF_REQ_CON)
-        value += g_pItemList[itemId].nReqCon;
-
-    if (type == EF_POS)
-        value += g_pItemList[itemId].nPos;
-
-    if (type != EF_INCUBATE)
-    {
-        for (int i = 0; i < 12; i++)
+        for (const auto& effect : g_pItemList[itemId].stEffect)
         {
-            if (g_pItemList[itemId].stEffect[i].sEffect != type)
-                continue;
-
-            if (g_pItemList[itemId].stEffect[i].sEffect == EF_HPADD || g_pItemList[itemId].stEffect[i].sEffect == EF_HPADD2)
-                continue;
-
-            int tvalue = g_pItemList[itemId].stEffect[i].sValue;
-
-            // A09-10: compare the ability type, as the other helpers do; the
-            // item index matched item 26 instead of the attack-speed ability.
-            if (type == EF_ATTSPEED && tvalue == 1)
-                tvalue = 10;
-
-            value += tvalue;
+            if (effect.sEffect == type)
+                value += EffectAmount(type, effect.sValue);
         }
     }
 
-    if (itemId >= 2330 && itemId < 2390)
-    {
-        if (type == EF_MOUNTHP)
-            return item->stEffect[0].sValue;
-
-        else if (type == EF_MOUNTSANC)
-            return item->stEffect[1].cEffect;
-
-        else if (type == EF_MOUNTLIFE)
-            return item->stEffect[1].cValue;
-
-        else if (type == EF_MOUNTFEED)
-            return item->stEffect[2].cEffect;
-
-        else if (type == EF_MOUNTKILL)
-            return item->stEffect[2].cValue;
-
-        if (itemId < 2362 || itemId >= 2390 || item->stEffect[0].sValue <= 0)
-            return value;
-
-        int lv = item->stEffect[1].cEffect;
-        int cd = item->sIndex - 2360;
-
-        if (type == EF_DAMAGE)
-            return g_pMountBonus[cd][0] * (lv + 20) / 100;
-
-        else if (type == EF_MAGIC)
-            return g_pMountBonus[cd][1] * (lv + 15) / 100;
-
-        else if (type == EF_PARRY)
-            return g_pMountBonus[cd][2];
-
-        else if (type == EF_RESISTALL)
-            return g_pMountBonus[cd][3];
-        else
-            return value;
-    }
-
-    if (itemId >= 3980 && itemId <= 3994)
-    {
-
-        if (type == EF_DAMAGE)
-            return g_pMountBonus2[itemId - 3980][0];
-
-        else if (type == EF_MAGIC)
-            return g_pMountBonus2[itemId - 3980][1];
-
-        else if (type == EF_PARRY)
-            return g_pMountBonus2[itemId - 3980][2];
-
-        else if (type == EF_RESISTALL)
-            return g_pMountBonus2[itemId - 3980][3];
-        else
-            return value;
-    }
-
-    for (int i = 0; i < 3; i++)
-    {
-        if (item->stEffect[i].cEffect == type)
-        {
-            int total = item->stEffect[i].cValue;
-            if (type == EF_ATTSPEED && total == 1)
-                total = 10;
-
-            value += total;
-        }
-    }
-
-    return value;
+    if (ReadMountAbility(*item, type, 3994, value))
+        return value;
+    return value + SumItemEffects(*item, type);
 }
 
 /**

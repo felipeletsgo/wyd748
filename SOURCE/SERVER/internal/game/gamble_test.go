@@ -38,7 +38,6 @@ type gambleStore struct {
 
 func (s *gambleStore) LoadAccount(string) (*model.Account, error) { return nil, errors.New("not used") }
 func (s *gambleStore) SaveAccount(*model.Account) error           { return errors.New("not used") }
-func (s *gambleStore) CharacterNameExists(string) (bool, error)   { return false, nil }
 func (s *gambleStore) LoadInstanceState() (*model.InstanceStateSnapshot, error) {
 	return s.load, nil
 }
@@ -122,7 +121,7 @@ func TestNoPrizeGambleStopsUsesDeterministicFallbackAfterFifteenWins(t *testing.
 		values = append(values, int(winning[0]), int(winning[1]), int(winning[2]))
 	}
 	rng := &gambleSequenceRNG{values: values}
-	w := &World{rng: rng}
+	w := inlineWorld(&World{rng: rng})
 	stops := w.noPrizeGambleStops()
 	if prize := gamblePrize(gambleMinBet, gambleResults(stops)); prize != 0 {
 		t.Fatalf("fallback stops %v still pay %d", stops, prize)
@@ -181,6 +180,7 @@ func TestGamblePersistsBeforePublishing(t *testing.T) {
 	w.gamblePool = 200
 
 	w.onDoJackpotBet(p.Session, gambleBetPacket(1, 1_000_000))
+	settleWrites(w)
 
 	if p.Char.Gold != 1_000_000 || w.gambleJackpot != 100_100 || w.gamblePool != 30_200 {
 		t.Fatalf("authoritative state incorrect: gold=%d jackpot=%d pool=%d", p.Char.Gold, w.gambleJackpot, w.gamblePool)
@@ -208,6 +208,7 @@ func TestGambleJackpotPaysAndResets(t *testing.T) {
 	wantPrize := uint32(gamblePrize(1_000, result) + 7_777)
 
 	w.onDoJackpotBet(p.Session, gambleBetPacket(2, 1_000))
+	settleWrites(w)
 
 	if w.gambleJackpot != 0 || p.Char.Gold != 9_000+wantPrize {
 		t.Fatalf("jackpot state incorrect: jackpot=%d gold=%d wantGold=%d result=%v",
@@ -244,22 +245,16 @@ func TestGambleRejectsInvalidRequestsAndUnavailableStore(t *testing.T) {
 			p.Char.Gold = tt.gold
 			beforeGold, beforeInv := p.Char.Gold, p.Char.Inv
 			w.onDoJackpotBet(p.Session, tt.pkt)
+			settleWrites(w)
 			if p.Char.Gold != beforeGold || p.Char.Inv != beforeInv || store.saves != 0 || p.Session.QueuedPacketsForTest() != 1 {
 				t.Fatalf("rejection changed state: saves=%d packets=%d", store.saves, p.Session.QueuedPacketsForTest())
 			}
 		})
 	}
 
-	w, p, _ := gambleHandlerWorld(t, losing)
-	w.store = nonAtomicInstanceStore{}
-	beforeGold, beforeInv := p.Char.Gold, p.Char.Inv
-	w.onDoJackpotBet(p.Session, gambleBetPacket(1, 1_000))
-	if p.Char.Gold != beforeGold || p.Char.Inv != beforeInv || p.Session.QueuedPacketsForTest() != 1 {
-		t.Fatal("store without mixed transaction did not fail closed")
-	}
-
 	w, p, store := gambleHandlerWorld(t, losing)
 	w.onDoJackpotBet(p.Session, gambleBetPacket(1, 1_000)[:19])
+	settleWrites(w)
 	if store.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("short packet reached Gamble state mutation")
 	}
@@ -273,6 +268,7 @@ func TestGambleRollsBackAccountAndPoolsOnFailure(t *testing.T) {
 	beforeGold, beforeInv := p.Char.Gold, p.Char.Inv
 
 	w.onDoJackpotBet(p.Session, gambleBetPacket(1, 1_000))
+	settleWrites(w)
 
 	if p.Char.Gold != beforeGold || p.Char.Inv != beforeInv || w.gambleJackpot != 77 || w.gamblePool != 88 || store.saves != 1 {
 		t.Fatalf("rollback incomplete: gold=%d jackpot=%d pool=%d saves=%d",
@@ -294,6 +290,7 @@ func TestGambleInventoryFailureRollsBackBeforePersisting(t *testing.T) {
 	beforeGold, beforeInv := p.Char.Gold, p.Char.Inv
 
 	w.onDoJackpotBet(p.Session, gambleBetPacket(1, 1_000))
+	settleWrites(w)
 
 	if p.Char.Gold != beforeGold || p.Char.Inv != beforeInv || w.gambleJackpot != gambleJackpotMax || store.saves != 0 {
 		t.Fatalf("inventory failure changed state: gold=%d jackpot=%d saves=%d", p.Char.Gold, w.gambleJackpot, store.saves)
@@ -307,15 +304,15 @@ func TestGambleOutcomeSaturatesSignedWirePrize(t *testing.T) {
 	jackpotStops := findGambleStops(t, func(result [5]byte) bool { return result[1] == 14 })
 	// Exercise the defensive signed-wire clamp even though the persisted pool
 	// is normally bounded below MaxInt32 by restore and every bet update.
-	w := &World{gambleJackpot: math.MaxUint32,
-		rng: &gambleSequenceRNG{values: []int{99, int(jackpotStops[0]), int(jackpotStops[1]), int(jackpotStops[2])}}}
-	if got := w.rollGamble(1, gambleMaxBet).prize; got != math.MaxInt32 {
+	w := inlineWorld(&World{gambleJackpot: math.MaxUint32,
+		rng: &gambleSequenceRNG{values: []int{99, int(jackpotStops[0]), int(jackpotStops[1]), int(jackpotStops[2])}}})
+	if got := w.rollGambleWithJackpot(gambleMaxBet, w.gambleJackpot).prize; got != math.MaxInt32 {
 		t.Fatalf("signed wire saturation=%d, want %d", got, math.MaxInt32)
 	}
 }
 
 func TestGamblePoolsSnapshotAndRestoreAreBounded(t *testing.T) {
-	w := &World{gambleJackpot: 123, gamblePool: 456}
+	w := inlineWorld(&World{gambleJackpot: 123, gamblePool: 456})
 	snapshot := w.instanceStateSnapshot()
 	if snapshot.GambleJackpot != 123 || snapshot.GamblePool != 456 {
 		t.Fatalf("snapshot lost Gamble pools: %+v", snapshot)
@@ -324,7 +321,7 @@ func TestGamblePoolsSnapshotAndRestoreAreBounded(t *testing.T) {
 	store := &gambleStore{load: &model.InstanceStateSnapshot{
 		Version: model.InstanceStateVersion, GambleJackpot: math.MaxUint32, GamblePool: math.MaxUint64,
 	}}
-	restored := &World{store: store, nightmarePartyRuns: make(map[string]int)}
+	restored := inlineWorld(&World{store: store, nightmarePartyRuns: make(map[string]int)})
 	if err := restored.restoreInstanceState(); err != nil {
 		t.Fatal(err)
 	}

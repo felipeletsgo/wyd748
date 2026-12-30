@@ -72,11 +72,8 @@ func (w *World) removeRuneTrackReward(uid string) {
 // runeTrackRewardsSaved reports that the globals row holds every chosen award.
 // Otherwise it starts the save. A rejected save stays dirty for the next tick.
 func (w *World) runeTrackRewardsSaved() bool {
-	if w.criticalWrites == nil {
-		w.flushInstanceStateIfDirty()
-	}
 	version, dirty := w.instanceDirtyRuntimes[""]
-	if dirty && w.criticalWrites != nil && !w.criticalInstanceRuntimeReserved("") {
+	if dirty && !w.criticalInstanceRuntimeReserved("") {
 		if err := w.queueHellGateRewardCheckpoint("", version); err != nil &&
 			!errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) {
 			log.Printf("Rune Track awards wait for a save: %v", err)
@@ -203,17 +200,7 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 	}
 	claims := w.runeTrackRewards[uid]
 	w.removeRuneTrackReward(uid)
-	if w.criticalWrites == nil {
-		if err := w.saveAccountsAndInstanceState(proposal); err != nil {
-			w.runeTrackRewards[uid] = claims
-			release()
-			log.Printf("Rune Track deferred reward: %v", err)
-			return
-		}
-		installAccountInPlace(p.Account, proposal)
-		publish()
-		return
-	}
+
 	write := criticalWrite{accounts: []*model.Account{proposal}, instances: w.instanceStateSnapshot(),
 		instanceKeys: []store.InstanceParticipant{{Channel: w.instanceRowChannel()}},
 		economy:      economy(model.EconomyReasonWorldEvent, "Rune Track reward")}

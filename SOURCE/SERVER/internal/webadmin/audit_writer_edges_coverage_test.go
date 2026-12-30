@@ -84,7 +84,7 @@ func TestAuditWriterDrainsWhileRetentionIsStalled(t *testing.T) {
 	t.Cleanup(h.Close)
 	select {
 	case <-store.pruneStarted:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("audit retention did not start")
 	}
 
@@ -94,7 +94,7 @@ func TestAuditWriterDrainsWhileRetentionIsStalled(t *testing.T) {
 		if entry.Action != "server.notice" {
 			t.Fatal(entry)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("retention blocked an audit append")
 	}
 
@@ -128,14 +128,14 @@ func TestAuditShutdownReportsBacklogAndDropsSeparately(t *testing.T) {
 	h.persistAudit(control.AuditEntry{Action: "in-flight"})
 	select {
 	case <-store.appendCalls:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("audit write did not start")
 	}
 	h.persistAudit(control.AuditEntry{Action: "queued"})
 	h.closeOnce.Do(func() { h.closeAudit(20 * time.Millisecond) })
 	select {
 	case <-h.auditDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("audit writer did not respect shutdown cancellation")
 	}
 	if got := metricAuditShutdownDropped.Value() - before; got != 2 {

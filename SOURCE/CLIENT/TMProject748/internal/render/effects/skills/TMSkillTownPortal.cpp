@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include "TMSkillTownPortal.h"
 #include "TMMesh.h"
 #include "TMEffectBillBoard2.h"
@@ -80,13 +81,8 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
         return 1;
     }
 
-    float fDif = fabsf(sinf(m_fProgress * WydToRadian(180)));
-    {
-        unsigned int dwR = (unsigned int)((float)m_dwR * fDif) << 16;
-        unsigned int dwG = (unsigned int)((float)m_dwG * fDif) << 8;
-        unsigned int dwB = (unsigned int)((float)m_dwB * fDif);
-        m_dwMeshColor = dwB | dwG | dwR;
-    }
+    const float fDif = fabsf(sinf(m_fProgress * WydToRadian(180)));
+    m_dwMeshColor = effect_visual::FadeArgb(0, m_dwR, m_dwG, m_dwB, fDif);
 
     if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, 100))
     {
@@ -118,7 +114,6 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
 void TMSkillTownPortal::SetColor(unsigned int dwColor)
 {
     m_dwColor = dwColor;
-    m_dwR = (dwColor & 0xFF0000) >> 16;
-    m_dwG = (dwColor & 0xFF00) >> 8;
-    m_dwB = static_cast<unsigned char>(dwColor);
+    unsigned int alpha;
+    effect_visual::SplitArgb(dwColor, alpha, m_dwR, m_dwG, m_dwB);
 }

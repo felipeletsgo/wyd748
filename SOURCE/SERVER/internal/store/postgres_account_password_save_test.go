@@ -31,16 +31,13 @@ func TestStoredPasswordSurvivesEveryAccountWritePostgres(t *testing.T) {
 		return &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": uint32(step)}}
 	}
 	for name, save := range map[string]func() error{
-		"SaveAccount":                    func() error { return st.SaveAccount(owner) },
-		"SaveAccounts":                   func() error { return st.SaveAccounts(owner, peer) },
-		"SaveAccountAsync":               func() error { return st.SaveAccountAsync(owner) },
-		"SavePlayerState":                func() error { return st.SavePlayerState(nil, owner, uid, state()) },
-		"SavePlayerStateBatch":           func() error { return st.SavePlayerStateBatch(nil, uid, state(), owner, peer) },
-		"SaveCriticalAccounts":           func() error { return st.SaveCriticalAccounts(owner, peer) },
-		"SaveCriticalInstanceState":      func() error { return st.SaveCriticalInstanceState(instances, owner) },
-		"SaveCriticalGameState":          func() error { return st.SaveCriticalGameState(nil, instances, uid, state(), owner) },
-		"SaveGameStateWithInstanceState": func() error { return st.SaveGameStateWithInstanceState(nil, instances, owner) },
-		"SaveDonateAccount":              func() error { return st.SaveDonateAccount(owner, nil, nil, 0) },
+		"SaveAccount":               func() error { return st.SaveAccount(owner) },
+		"SavePlayerState":           func() error { return st.SavePlayerState(nil, owner, uid, state()) },
+		"SavePlayerStateBatch":      func() error { return st.SavePlayerStateBatch(nil, uid, state(), owner, peer) },
+		"SaveCriticalAccounts":      func() error { return st.SaveCriticalAccounts(owner, peer) },
+		"SaveCriticalInstanceState": func() error { return st.SaveCriticalInstanceState(instances, owner) },
+		"SaveCriticalGameState":     func() error { return st.SaveCriticalGameState(nil, instances, uid, state(), owner) },
+		"SaveDonateAccount":         func() error { return st.SaveDonateAccount(owner, nil, nil, 0) },
 	} {
 		step++
 		next := testPasswordHash(string(rune('a' + step)))
@@ -53,10 +50,6 @@ func TestStoredPasswordSurvivesEveryAccountWritePostgres(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		loaded, err := st.LoadAccount(owner.Name)
-		for deadline := time.Now().Add(5 * time.Second); err == nil && loaded.CargoGold != owner.CargoGold && time.Now().Before(deadline); {
-			time.Sleep(5 * time.Millisecond) // The asynchronous write is queued.
-			loaded, err = st.LoadAccount(owner.Name)
-		}
 		if err != nil || loaded.CargoGold != owner.CargoGold {
 			t.Fatalf("%s did not save the game state: %v", name, err)
 		}

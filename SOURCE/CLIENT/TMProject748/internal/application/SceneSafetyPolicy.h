@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include "SceneCountdown.h"
+#include "UiText.h"
 #include "../app/scenes/GroundNeighborPolicy.h"
 #include "../ui/ControlType.h"
 #include "../wire/CreateMobContract.h"
@@ -170,66 +171,6 @@ inline bool IsEnabled(const char* name)
 }
 }
 
-namespace ui_text
-{
-// A locale text row, or the English fallback when the row is absent or empty.
-template <std::size_t Rows, std::size_t Width>
-const char* RowOr(const char (&table)[Rows][Width], int index, const char* fallback)
-{
-    return index >= 0 && static_cast<std::size_t>(index) < Rows && table[index][0] ? table[index] : fallback;
-}
-
-// Locale rows (UI/UIString.txt in the root, EN and PT packs) for client text
-// that had no locale resource. An empty row uses the English fallback.
-// Rows 240-242 hold the kill label and item prompts.
-constexpr int kShowExpOn = 243;
-constexpr int kShowExpOff = 244;
-constexpr int kNetStatsShown = 245;
-constexpr int kNetStatsHidden = 246;
-constexpr int kMonsterClass = 247;
-constexpr int kCriticalDataError = 248;
-constexpr int kDataFileNotFound = 249;
-constexpr int kFileLostTitle = 250;
-constexpr int kCombatOff = 229;
-constexpr int kCombatSupport = 230;
-constexpr int kMoveFixed = 232;
-constexpr int kMoveFree = 233;
-constexpr int kMoveCycle = 234;
-constexpr int kCombatTitle = 235;
-constexpr int kCombatHint = 236;
-constexpr int kPotionHint = 237;
-constexpr int kMountFeedHint = 238;
-constexpr int kMovementHint = 239;
-constexpr int kCombatConfigHint = 251;
-constexpr int kCombatPhysical = 252;
-constexpr int kCombatMagic = 253;
-constexpr int kCharacterNameTooShort = 254;
-constexpr int kCharacterNameTooLong = 255;
-constexpr int kCharacterNameLetters = 256;
-constexpr int kQuizCountdown = 257;
-constexpr int kTotoMatch = 258;
-constexpr int kTotoTeamA = 259;
-constexpr int kTotoTeamB = 260;
-constexpr int kTotoRemaining = 261;
-constexpr int kCatalogItemFallback = 262;
-constexpr int kNellComplete = 263;
-constexpr int kNellRejected = 264;
-constexpr int kNellWaiting = 265;
-constexpr int kNellUnavailable = 266;
-constexpr int kNellDonatePrice = 339;
-constexpr int kQuizSendRejected = 340;
-constexpr int kLoginTimedOut = 341;
-constexpr int kChannelStatusUnavailable = 342;
-constexpr int kFieldActionPending = 344;
-constexpr int kTravelCost = 345;
-constexpr int kChannelTransferPending = 346;
-constexpr int kRuneDonationCaption = 347;
-constexpr int kMoveCloserToInteract = 348;
-constexpr int kGuildSubLeader = 349;
-constexpr int kDionysCraftPrompt = 350;
-constexpr int kHonorPrice = 351;
-}
-
 namespace character_name
 {
 // WYD-Go accepts only ASCII letters in character names (validCharacterName);
@@ -249,11 +190,6 @@ inline bool ValidCapsuleName(const char* name)
     if (!HasOnlyAsciiLetters(name)) return false;
     const auto length = std::strlen(name);
     return length >= 4 && length <= 12;
-}
-
-inline const char* CapsulePrompt(bool pt)
-{
-    return pt ? "Nome: 4-12 letras (A-Z)" : "Name: 4-12 letters (A-Z)";
 }
 }
 

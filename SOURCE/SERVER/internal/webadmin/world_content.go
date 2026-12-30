@@ -132,7 +132,7 @@ func (h *Handler) worldMap(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := h.cfg.WorldReads.MapSnapshot(ctx, x, y, radius)
 	if err != nil {
 		h.refund(quota)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	writeJSON(w, 200, snapshot)
@@ -149,7 +149,7 @@ func (h *Handler) worldInstances(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	view, err := h.cfg.WorldReads.Instances(ctx)
 	if err != nil {
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	writeJSON(w, 200, view)

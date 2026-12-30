@@ -328,10 +328,9 @@ not a configuration shortcut.
   from a member's current hosting channel or first login.
 - Guild creation, recruitment, leadership changes and offline membership
   changes must all use the shared guild authority. Preserve the recovered
-  citizenship equality requirement for recruitment. Document how a founder
-  establishes guild citizenship, including citizenship 0, before implementing
-  that uncovered creation boundary; do not invent a registration charge or
-  automatically grant citizenship to a neutral founder.
+  citizenship equality requirement for recruitment. The owner decided
+  on 2026-12-29 that a founder needs citizenship. The guild uses the citizenship
+  of the founder; citizenship 0 cannot create a guild.
 - Reconcile incompatible legacy membership before enforcement. Do not use
   login normalization to overwrite an explicitly chosen citizenship or to
   turn a neutral guild into an eligible war guild. Guild citizenship 0 has

@@ -100,7 +100,7 @@ func (w *World) castHistoricalSkillAtProtector(m, target *Mob, skill model.Skill
 	damage := historicalMonsterSkillDamage(m, int(target.Def.Score.Defense), model.ElementalResists{}, skill, w.intn, now)
 	damage = min(w.levelingInstanceDamage(m, damage), target.HP)
 	target.HP -= damage
-	if inst := w.instanceForMob(target); hellGateVersion2(inst) {
+	if inst := w.instanceForMob(target); isHellGate(inst) {
 		inst.HellGateDionysHP = target.HP
 		w.markInstanceRuntimeDirty(inst.RuntimeID)
 	}

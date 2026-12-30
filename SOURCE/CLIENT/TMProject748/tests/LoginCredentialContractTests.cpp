@@ -9,23 +9,12 @@
 #include "../CommonFiles/SharedStructs.h"
 #include "SourceMethod.h"
 #include "../internal/application/AccountLoginAttempt.h"
+#include "TestFixturePath.h"
 
 namespace {
 std::filesystem::path FindSource(const char* relativePath)
 {
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / relativePath;
-        if (std::filesystem::is_regular_file(candidate))
-            return candidate;
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable(relativePath);
 }
 
 std::string LoadSource(const char* relativePath)
@@ -93,9 +82,9 @@ int RunLoginCredentialContractTests(int& checks)
     const auto routeStart = source.find("case B_LOGIN_OK:");
     const auto routeEnd = source.find("case B_CREATE_ID:", routeStart);
     check(routeStart != std::string::npos && routeEnd != std::string::npos &&
-        source.substr(routeStart, routeEnd - routeStart).find("= OnLoginOk(extractedResult);") != std::string::npos,
+        source.substr(routeStart, routeEnd - routeStart).find("= OnLoginOk())") != std::string::npos,
         "login handler is delimited");
-    const std::string handler = source_contract::Method(source, "ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)");
+    const std::string handler = source_contract::Method(source, "std::optional<int> TMSelectServerScene::OnLoginOk()");
     // A renamed handler must fail the gate instead of skipping its checks.
     check(!handler.empty(), "login handler method is found");
 

@@ -65,125 +65,42 @@ func TestGuildCreateRejectsInvalidDuplicateExistingMembershipAndFullRegistry(t *
 func TestGuildInviteRejectsInvalidActorAndTarget(t *testing.T) {
 	tests := []struct {
 		name        string
-		argument    string
+		targetID    uint16
 		actorGuild  bool
 		actorRank   byte
-		target      bool
+		inviteType  uint32
 		targetCape  uint16
 		targetGuild bool
 	}{
-		{name: "empty target", actorGuild: true, actorRank: model.GuildRankLeader},
-		{name: "actor is unaffiliated", argument: "Member", target: true},
-		{name: "actor is not leader", argument: "Member", actorGuild: true, actorRank: model.GuildRankMember, target: true},
-		{name: "actor invites self", argument: "Leader", actorGuild: true, actorRank: model.GuildRankLeader},
-		{name: "target is offline", argument: "Offline", actorGuild: true, actorRank: model.GuildRankLeader},
-		{name: "target already belongs to a guild", argument: "Member", actorGuild: true, actorRank: model.GuildRankLeader, target: true, targetGuild: true},
-		{name: "target belongs to another kingdom", argument: "Member", actorGuild: true, actorRank: model.GuildRankLeader, target: true, targetCape: 544},
+		{name: "actor is unaffiliated", targetID: 2},
+		{name: "actor is not leader", targetID: 2, actorGuild: true, actorRank: model.GuildRankMember},
+		{name: "sub-leader recruits a sub-leader", targetID: 2, inviteType: 1, actorGuild: true, actorRank: model.GuildRankSubFirst},
+		{name: "actor invites self", targetID: 1, actorGuild: true, actorRank: model.GuildRankLeader},
+		{name: "target is offline", targetID: 9, actorGuild: true, actorRank: model.GuildRankLeader},
+		{name: "target already belongs to a guild", targetID: 2, actorGuild: true, actorRank: model.GuildRankLeader, targetGuild: true},
+		{name: "target belongs to another kingdom", targetID: 2, actorGuild: true, actorRank: model.GuildRankLeader, targetCape: 544},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			leader, _ := networkedTestPlayer(1, "Leader", 2100, 2100)
-			players := []*Player{leader}
-			var target *Player
-			if tc.target {
-				target, _ = networkedTestPlayer(2, "Member", 2101, 2100)
-				if tc.targetCape != 0 {
-					target.Char.Equip[model.CapeSlot].Index = tc.targetCape
-				}
-				players = append(players, target)
-			}
-			w, st := guildFlowWorld(players...)
+			target, _ := networkedTestPlayer(2, "Member", 2101, 2100)
+			target.Char.Equip[model.CapeSlot].Index = tc.targetCape
+			w, st := guildFlowWorld(leader, target)
+			w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)) // Monday
+			leader.Char.Gold = guildSubInviteCost
 			if tc.actorGuild {
-				addGuildCoverageLeader(w, leader, 1, "Alpha", model.KingdomHekalotia, tc.actorRank)
+				addGuildCoverageLeader(w, leader, 1, "Alpha", model.KingdomNeutral, tc.actorRank)
 			}
 			if tc.targetGuild {
-				guild := model.Guild{ID: 2, Name: "Beta", Kingdom: model.KingdomHekalotia, Members: []model.GuildMember{{
-					Character: target.Char.Name, Account: target.Account.Name, Rank: model.GuildRankLeader,
-				}}}
-				w.guilds.Guilds = append(w.guilds.Guilds, guild)
-				target.Char.GuildID, target.Char.GuildRank = guild.ID, model.GuildRankLeader
+				addGuildCoverageLeader(w, target, 2, "Beta", model.KingdomNeutral, model.GuildRankLeader)
 			}
-
-			w.guildCommandInvite(leader.Session, leader, tc.argument)
-
-			if target != nil && (target.GuildInviteFrom != 0 || !target.GuildInviteUntil.IsZero()) {
-				t.Fatalf("rejected invite was recorded: %d until %v", target.GuildInviteFrom, target.GuildInviteUntil)
+			w.onInviteGuild(leader.Session, inviteGuildPacket(leader.ID, tc.targetID, tc.inviteType))
+			settleWrites(w)
+			if target.guildInvitation != nil || leader.guildInvitation != nil || st.gameSaves != 0 || leader.Char.Gold != guildSubInviteCost {
+				t.Fatal("a refused recruitment opened a window, saved or charged")
 			}
-			if st.gameSaves != 0 {
-				t.Fatalf("invite unexpectedly persisted guild state %d times", st.gameSaves)
-			}
-		})
-	}
-}
-
-func TestGuildAcceptRejectsInvalidInvitationAndRollsBackPersistenceFailure(t *testing.T) {
-	now := time.Date(2026, 11, 11, 12, 0, 0, 0, time.UTC)
-	tests := []struct {
-		name         string
-		inviteFrom   uint16
-		inviteAge    time.Duration
-		alreadyGuild bool
-		guildExists  bool
-		guildKingdom byte
-		storeErr     error
-		wantInvite   uint16
-	}{
-		{name: "no invitation"},
-		{name: "expired invitation", inviteFrom: 1, inviteAge: -time.Second},
-		{name: "already belongs to a guild", inviteFrom: 1, alreadyGuild: true},
-		{name: "guild no longer exists", inviteFrom: 1},
-		{name: "wrong kingdom", inviteFrom: 1, guildExists: true, guildKingdom: model.KingdomAkelonia},
-		{name: "store failure restores membership", inviteFrom: 1, guildExists: true, guildKingdom: model.KingdomNeutral, storeErr: errors.New("database unavailable"), wantInvite: 1},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			member, _ := networkedTestPlayer(2, "Member", 2101, 2100)
-			w, st := guildFlowWorld(member)
-			w.clock = newFakeClock(now)
-			st.err = tc.storeErr
-			if tc.guildExists {
-				w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{
-					ID: 1, Name: "Alpha", Kingdom: tc.guildKingdom,
-					Members: []model.GuildMember{{Character: "Leader", Account: "LeaderAccount", Rank: model.GuildRankLeader}},
-				})
-			}
-			if tc.alreadyGuild {
-				w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{
-					ID: 2, Name: "Other", Kingdom: model.KingdomNeutral,
-					Members: []model.GuildMember{{Character: member.Char.Name, Account: member.Account.Name, Rank: model.GuildRankMember}},
-				})
-				member.Char.GuildID, member.Char.GuildRank = 2, model.GuildRankMember
-			}
-			if guild := w.guilds.FindByID(tc.inviteFrom); guild != nil {
-				member.setGuildInvitation(guild, now.Add(tc.inviteAge))
-			} else if tc.inviteFrom != 0 {
-				member.GuildInviteFrom = tc.inviteFrom
-				member.GuildInviteUntil = now.Add(tc.inviteAge)
-			}
-			beforeGuilds := len(w.guilds.Guilds)
-
-			w.guildCommandAccept(member.Session, member, "")
-
-			if member.GuildInviteFrom != tc.wantInvite {
-				t.Fatalf("invitation after result = %d, want %d", member.GuildInviteFrom, tc.wantInvite)
-			}
-			wantGuildID := uint16(0)
-			if tc.alreadyGuild {
-				wantGuildID = 2
-			}
-			if member.Char.GuildID != wantGuildID || len(w.guilds.Guilds) != beforeGuilds {
-				t.Fatalf("rejected accept changed membership: character=%d guilds=%d/%d",
-					member.Char.GuildID, len(w.guilds.Guilds), beforeGuilds)
-			}
-			wantSaves := 0
-			if tc.storeErr != nil {
-				wantSaves = 1
-			}
-			if st.gameSaves != wantSaves {
-				t.Fatalf("save calls = %d, want %d", st.gameSaves, wantSaves)
-			}
-			if guild := w.guilds.FindByID(1); guild != nil && len(guild.Members) != 1 {
-				t.Fatalf("rejected accept changed target guild members: %+v", guild.Members)
+			if leader.Session.QueuedPacketsForTest() != 1 {
+				t.Fatal("the recruiter received no refusal")
 			}
 		})
 	}
@@ -229,6 +146,7 @@ func TestGuildLeaveDissolvesAndRestoresAfterPersistenceFailure(t *testing.T) {
 			}
 
 			w.guildCommandLeave(actor.Session, actor, "")
+			settleWrites(w)
 
 			if !tc.guild {
 				if actor.Char.GuildID != 0 || st.gameSaves != 0 {
@@ -314,6 +232,7 @@ func TestGuildSubLeaderRejectsInvalidPromotionRequests(t *testing.T) {
 			}
 
 			w.guildCommandSubLeader(leader.Session, leader, tc.argument)
+			settleWrites(w)
 
 			if target != nil && target.Char.GuildRank != beforeRank {
 				t.Fatalf("rejected promotion changed character rank: got %d, want %d", target.Char.GuildRank, beforeRank)
@@ -378,6 +297,7 @@ func TestGuildDeprivateRejectsInvalidPacketContextAndTargets(t *testing.T) {
 			binary.LittleEndian.PutUint32(packet[12:16], uint32(tc.targetID))
 
 			w.onGuildDeprivate(leader.Session, packet)
+			settleWrites(w)
 
 			if guild != nil && len(w.guilds.FindByID(1).Members) != beforeMembers {
 				t.Fatalf("rejected deprivate changed guild members: %+v", w.guilds.FindByID(1).Members)

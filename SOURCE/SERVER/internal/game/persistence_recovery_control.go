@@ -13,13 +13,7 @@ import (
 // audited request for an immediate exact-outcome check (W4 item 10). The
 // check uses the same final-status rule as the periodic one; nothing here
 // releases a fence without a final status from PostgreSQL.
-type persistenceRecoveryRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.PersistenceRecheckCommand
-	authorize func() bool
-	reply     chan control.PersistenceRecheckResult
-}
+type persistenceRecoveryRequest = actorRequest[control.PersistenceRecheckCommand, control.PersistenceRecheckResult]
 
 func (w *World) PersistenceRecoveryStatus(ctx context.Context) (control.PersistenceRecoveryStatus, error) {
 	r, err := w.enqueuePersistenceRecovery(&persistenceRecoveryRequest{ctx: ctx})
@@ -35,25 +29,8 @@ func (w *World) PersistenceRecheck(ctx context.Context, actor string, cmd contro
 }
 
 func (w *World) enqueuePersistenceRecovery(req *persistenceRecoveryRequest) (control.PersistenceRecheckResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.PersistenceRecheckResult{}, err
-	}
-	if !w.recoveryPending.CompareAndSwap(false, true) {
-		return control.PersistenceRecheckResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.PersistenceRecheckResult, 1)
-	select {
-	case w.commands <- command{recovery: req, queuedAt: time.Now()}:
-	default:
-		w.recoveryPending.Store(false)
-		return control.PersistenceRecheckResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.PersistenceRecheckResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.recoveryPending, command{recovery: req}, req.reply)
 }
 
 // recoveryWorlds returns every channel World. The cluster runs them on this
@@ -108,12 +85,8 @@ func (w *World) handlePersistenceRecovery(req *persistenceRecoveryRequest) {
 		result.Code, result.Status = code, w.persistenceRecoverySnapshot()
 		req.reply <- result
 	}
-	switch {
-	case c.Validate() != nil:
-		finish("invalid_command")
-		return
-	case req.actor == "" || req.authorize == nil || !req.authorize():
-		finish("capability_required")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	checkable, running := 0, 0

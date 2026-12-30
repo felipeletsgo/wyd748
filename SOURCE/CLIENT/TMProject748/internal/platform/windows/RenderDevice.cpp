@@ -41,8 +41,6 @@ RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBi
 	m_dwScreenWidth = dwScreenWidth;
 	m_dwScreenHeight = dwScreenHeight;
 	m_dwBitCount = dwBitCount;
-	m_nWidthShift = 0;
-	m_nHeightShift = 0;
 	m_bLoadMeshManager = 0;
 	m_fFogStart = 60.0f;
 	m_fFogEnd = 156.0f;
@@ -52,8 +50,6 @@ RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBi
 
 	RenderDevice::m_fWidthRatio = (float)m_dwScreenWidth / WYD748_UI_BASE_WIDTH;
 	RenderDevice::m_fHeightRatio = (float)m_dwScreenHeight / WYD748_UI_BASE_HEIGHT;
-
-	m_bSavage = 0;
 
 
 	memset(m_dwRenderStateList, -1, sizeof(m_dwRenderStateList));
@@ -293,18 +289,6 @@ HRESULT RenderDevice::RestoreDeviceObjects()
 
 
 	return 0;
-}
-
-HRESULT RenderDevice::InvalidateDeviceObjects()
-{
-
-	font_gdi::NativeApi fontApi;
-	const bool fontReleased = font_gdi::Release(fontApi, m_hDC, m_hbmBitmap, m_hFont, m_pBitmapBits, m_bmi);
-	if (!fontReleased)
-		LOG_WRITELOG("Font GDI cleanup failed\r\n");
-	
-
-	return fontReleased ? S_OK : E_FAIL;
 }
 
 int RenderDevice::InitMeshManager()

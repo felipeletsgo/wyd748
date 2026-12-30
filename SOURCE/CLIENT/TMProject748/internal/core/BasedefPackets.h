@@ -35,30 +35,6 @@ static_assert(offsetof(MSG_Action, Route) == kActionRouteOffset,
 static_assert(sizeof(MSG_Action::Route) == kActionRouteSize,
 	"WYD 7.48 Route size mismatch");
 
-struct st_DropListMobSelected
-{
-	char Name[16];
-
-	int LastSlot;
-
-	int Slot[35];
-};
-
-struct stDropList
-{
-	char name[16];
-
-	short X;
-
-	short Y;
-
-	long exp;
-
-	long gold;
-
-	STRUCT_ITEM carry[64];
-};
-
 
 
 struct MSG_CAPSULEINFO
@@ -284,13 +260,6 @@ struct MSG_CNFCharacterLogin
 	STRUCT_EXT2 Ext2;
 };
 
-constexpr auto MSG_InitGuldName_Opcode = 0x1D6;
-struct MSG_INITGULDNAME
-{
-	MSG_STANDARD Header;
-	int Parm;
-	char GuildName[12];
-};
 
 constexpr auto MSG_MessageLog_Opcode = 0x2BC;
 struct MSG_MessageLog
@@ -411,7 +380,6 @@ static_assert(offsetof(MSG_ShopList, List) == kShopListItemsOffset &&
 static_assert(offsetof(MSG_ShopList, Tax) == kShopListTaxOffset,
 	"ShopList tax offset changed");
 
-constexpr auto MSG_CloseShop_Opcode = 0x196;
 
 struct MSG_SwapItem
 {
@@ -426,15 +394,6 @@ struct MSG_SwapItem
 	unsigned short Reserved;
 };
 
-constexpr auto MSG_REQShopList_Opcode = 0x27B;
-struct MSG_REQShopList
-{
-	MSG_STANDARD Header;
-	unsigned short TargetID;
-	// ClickOK occupies the final WORD in the observed 7.48 request. WYD-Go
-	// accepts -1 and revalidates the NPC/range server-side.
-	short ClickOK;
-};
 
 struct MSG_Buy
 {
@@ -588,7 +547,6 @@ static_assert(offsetof(MSG_SwapItem, TargetID) == kSwapItemTargetIdOffset,
 	"WYD 7.48 MSG_SwapItem TargetID offset changed");
 static_assert(offsetof(MSG_SwapItem, Reserved) == kSwapItemReservedOffset,
 	"WYD 7.48 MSG_SwapItem Reserved offset changed");
-static_assert(sizeof(MSG_REQShopList) == 16, "WYD 7.48 MSG_REQShopList must be 16 bytes");
 static_assert(sizeof(MSG_Buy) == kBuyPacketSize,
 	"WYD 7.48 MSG_Buy size changed");
 static_assert(offsetof(MSG_Buy, TargetID) == kBuyTargetIdOffset,
@@ -764,13 +722,6 @@ static_assert(offsetof(MSG_UpdateItem, State) == kGroundItemUpdateStateOffset,
 	"WYD 7.48 ground-item update state offset changed");
 static_assert(offsetof(MSG_UpdateItem, Height) == kGroundItemUpdateHeightOffset,
 	"WYD 7.48 ground-item update height offset changed");
-
-struct MSG_ReqSummon
-{
-	MSG_STANDARD Header;
-	int Result;
-	char Name[16];
-};
 
 struct MSG_EnvEffect
 {

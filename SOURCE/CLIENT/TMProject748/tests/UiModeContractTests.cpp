@@ -5,6 +5,7 @@
 #include "../internal/application/NativeSpecialSkills.h"
 #include "../internal/application/NativeCostumeSlot.h"
 #include "../internal/application/InstanceTimerProjection.h"
+#include "TestFixturePath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,21 +39,7 @@ struct FakeMouse
 
 std::string ReadAppSource(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        std::ifstream input(current / "SOURCE/CLIENT/TMProject748" / relative, std::ios::binary);
-        if (input) {
-            std::string source{std::istreambuf_iterator<char>(input), {}};
-            source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
-            return source;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource(relative);
 }
 }
 
@@ -85,7 +72,7 @@ int RunUiModeContractTests(int& checks)
     check(source_contract::Before(window, "case WM_SYSCOMMAND:", "const DWORD command = wParam & 0xFFF0u;") &&
         window.find("if (command == SC_SIZE || command == SC_MAXIMIZE)\n\t\t\treturn 0;") != std::string::npos,
         "the window rejects sizing and maximization commands");
-    const auto close = source_contract::Method(window, "HRESULT NewApp::OnCloseMessage(HWND& hWnd)");
+    const auto close = source_contract::Method(window, "HRESULT NewApp::OnCloseMessage(HWND hWnd)");
     const auto clock = source_contract::Method(ReadAppSource("internal/platform/windows/TimerManager.cpp"),
         "TimerManager::TimerManager()");
     check(source_contract::InOrder(clock.find("SetServerTime(0);"), clock.find("g_pTimerManager = this;")) &&
@@ -249,6 +236,8 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(setMessage, "if (istrMessage2)", "resource_text::PromptBreak(") &&
         messagePanel.find("using SPanel::SetVisible;") != std::string::npos,
         "B18#12 optional messages preserve both visibility entry points");
+    check(setMessage.find("SetAnswers(nullptr, nullptr);") != std::string::npos,
+        "a new question restores the default button captions");
     const auto messagePanelSource = ReadAppSource("internal/ui/controls/SMessagePanel.cpp");
     const auto sceneOwners = ReadAppSource("internal/core/ObjectManager.cpp");
     const auto transition = source_contract::Method(sceneOwners, "void ObjectManager::SetCurrentScene(TMScene* pScene)");
@@ -307,12 +296,11 @@ int RunUiModeContractTests(int& checks)
     check(scene.find("const auto candidateRect = ImeCandidateLayout(") != std::string::npos &&
         scene.find("candidateRect.x, candidateRect.y, candidateRect.width, candidateRect.height,") != std::string::npos,
         "scene construction uses the tested IME layout");
-    check(scene.find("m_pTextCandidate[0] = new SText") != std::string::npos &&
-        scene.find("m_pTextCandidate[nImeCounta] = new SText") == std::string::npos &&
-        scene.find("m_pTextCandidate[nImeCount] = 0;") != std::string::npos,
-        "only the first candidate control is constructed; spare pointers remain null");
-    check(scene.find("m_pTextCandidate[0]->SetVisible(0);") != std::string::npos &&
-        scene.find("m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCandidate[0]));") != std::string::npos,
+    check(scene.find("m_pTextCandidate = new SText") != std::string::npos &&
+        scene.find("m_pTextCandidate = new SText") == scene.rfind("m_pTextCandidate = new SText"),
+        "the scene constructs one candidate control");
+    check(scene.find("m_pTextCandidate->SetVisible(0);") != std::string::npos &&
+        scene.find("m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCandidate));") != std::string::npos,
         "the candidate row starts hidden and belongs to the scene control container");
     check(!app.empty(), "NewApp source is available");
     check(app.find("\tg_UIVer = 2;\n") != std::string::npos, "the client always selects UI mode 2");
@@ -387,7 +375,7 @@ int RunUiModeContractTests(int& checks)
             .find("PositionCompatHelpPanel();") != std::string::npos,
         "Help reopening and page changes refresh the complete window position");
     const auto compatControls = source_contract::Method(field,
-        "ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, unsigned int& idwControlID, int& extractedResult)");
+        "std::optional<int> TMFieldScene::OnCompatFieldControl(unsigned int dwServerTime, unsigned int& idwControlID)");
     const auto helpMenu = compatControls.find("case B_HELP:");
     if (helpMenu == std::string::npos) {
         check(false, "the Helper menu uses the shared open and close path");
@@ -399,7 +387,7 @@ int RunUiModeContractTests(int& checks)
             "the Helper menu uses the shared toggle and selects the default page before reopening");
     }
     const auto submission = source_contract::Method(field,
-        "ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_MOB*& pMobData, int& extractedResult)");
+        "int TMFieldScene::OnChatEditSubmit(unsigned int dwServerTime, STRUCT_MOB* pMobData)");
     const auto controlEvent = source_contract::Method(field,
         "int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)");
     check(source_contract::Before(controlEvent, "isChatEdit && !m_pEditChat", "OnChatEditSubmit("),
@@ -429,7 +417,7 @@ int RunUiModeContractTests(int& checks)
         "B02#05 an absent notice panel cannot consume the current focus");
     check(source_contract::Lacks(controlEvent, "m_pRPSGamePanel") && source_contract::Lacks(controlEvent, "\"_RPS_\""),
         "B02#05 the unbound RPS controls do not enter a whisper send path");
-    const auto guildMenu = source_contract::Method(field, "ExtractedFlow TMFieldScene::OnPgtGuildButton(int& extractedResult)");
+    const auto guildMenu = source_contract::Method(field, "int TMFieldScene::OnPgtGuildButton()");
     const auto inviteBegin = controlEvent.find("if (idwControlID == 863)");
     const auto inviteEnd = controlEvent.find("if (idwControlID == 912)");
     const auto inviteMenu = source_contract::InOrder(inviteBegin, inviteEnd)
@@ -528,10 +516,10 @@ int RunUiModeContractTests(int& checks)
         source_contract::InOrder(inputInit.find("Finalize();"), inputInit.find("return 0;")),
         "B06#03 DirectInput setup failures release previously created interfaces");
     const auto candidates = source_contract::Method(translator, "void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)");
-    check(candidates.find("SText* pCandidateText = pScene->m_pTextCandidate[0];") != std::string::npos &&
-        candidates.find("if (pScene->m_pTextCandidate[i] != nullptr)") != std::string::npos &&
+    check(candidates.find("SText* pCandidateText = pScene->m_pTextCandidate;") != std::string::npos &&
+        candidates.find("if (pScene->m_pTextCandidate != nullptr)") != std::string::npos &&
         candidates.find("pCandidateText->SetText(candidateText, 0);") != std::string::npos,
-        "candidate notifications use the single row and tolerate absent spare controls");
+        "candidate notifications use the single row and tolerate an absent control");
     const auto poll = source_contract::Method(translator, "int EventTranslator::ReadInputEventData(bool captured)");
     const auto camera = source_contract::Method(translator, "int EventTranslator::CameraEventData()");
     check(poll.find("m_hasMouseSample = PollCameraMouse(m_pMouseDevice, dims2);") != std::string::npos &&
@@ -657,7 +645,7 @@ int RunUiModeContractTests(int& checks)
         sceneFrame.find("ground_neighbor::Crossed(dX, dY, static_cast<float>(nShold))") != std::string::npos,
         "field streaming uses expanded preload distance while switches use the original distance");
     const auto opener = source_contract::Method(ui, "int TMFieldScene::OpenNativeServerPanel()");
-    check(field.find("case 633: // native System: select server\n\t\t{ extractedResult = OpenNativeServerPanel();") != std::string::npos,
+    check(field.find("case 633: // native System: select server\n\t\treturn OpenNativeServerPanel();") != std::string::npos,
         "System button 633 opens the native channel panel");
     check(opener.find("if (!m_pServerPanel)") != std::string::npos &&
         opener.find("capacity, 0, 0, {currentGroup, channel}") != std::string::npos &&
@@ -824,8 +812,9 @@ int RunUiModeContractTests(int& checks)
     const auto ampRelease = buffCode(source_contract::Method(frameEffect, "else if (m_pSkillAmp)"));
     check(source_contract::InOrder(ampRelease.find("DeleteObject(m_pSkillAmp)"), ampRelease.find("m_pSkillAmp=nullptr;")),
         "removing Skill Amp releases its persistent plane before clearing the pointer");
-    const auto hidden = buffCode(source_contract::Method(effects, "ExtractedFlow TMHuman::UpdateHiddenEffects()"));
-    check(hidden.find("m_pSkillAmp->m_bShow=0;") != std::string::npos,
+    const auto hidden = buffCode(source_contract::Method(effects, "void TMHuman::UpdateHiddenEffects()"));
+    check(hidden.find("ForEachBuffEffect(*this,kHide);") != std::string::npos &&
+        effects.find("action(human.m_pSkillAmp);") != std::string::npos,
         "hidden humans do not leak the restored Skill Amp aura");
     const auto code = buffCode(frameEffect);
     const auto lighten = buffCode(source_contract::Method(frameEffect, "if (hasLighten && !g_bHideEffect)"));
@@ -861,7 +850,7 @@ int RunUiModeContractTests(int& checks)
         "Mana Control retains native particle directions and spread");
     const auto scaleSkin = buffCode(source_contract::Method(effects,
         "void SetEffectSkinScale(TMEffectSkinMesh& effect, float scale)"));
-    check(code.find("SetEffectSkinScale(*m_pProtector,0.5f);") != std::string::npos &&
+    check(code.find("AddCreature(*this,32,vec,vec,3,this,0,0,0.5f,true,5);") != std::string::npos &&
         scaleSkin.find("if(effect.m_pSkinMesh)effect.m_pSkinMesh->m_vScale={scale,scale,scale};") != std::string::npos,
         "Protector retains native scale on each axis when its skin exists");
     const auto critical = buffCode(source_contract::Method(frameEffect,
@@ -975,7 +964,7 @@ int RunUiModeContractTests(int& checks)
     check(duration.find("bounded_text::Format(text, g_pMessageStringTable[291], daysLeft);") != std::string::npos &&
         source_contract::Lacks(duration, "m_stAffect[") && source_contract::Lacks(duration, "sprintf("),
         "affect duration formatting uses bounded text and has no dependency on the current player");
-    const auto money = source_contract::Method(fieldScene, "ExtractedFlow TMFieldScene::OnMoneyButton(int& extractedResult)");
+    const auto money = source_contract::Method(fieldScene, "int TMFieldScene::OnMoneyButton()");
     check(source_contract::Before(money, "if (m_pCargoPanel && m_pCargoPanel->IsVisible() == 1)",
             "else if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)") &&
         source_contract::Before(money, "m_nCoinMsgType = 1;", "else if (m_pInputGoldPanel->IsVisible())") &&
@@ -1064,7 +1053,7 @@ int RunUiModeContractTests(int& checks)
         "costume grid and ground icons use the costume mesh, not the sword");
     const auto timedTooltip = source_contract::Method(tooltip,
         "void SGridControl::DescribeTimedItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, int& nLineId, char (&szDesc)[128])");
-    check(timedTooltip.find("sprintf(szDesc, \"%s %s %s\", formattedDate, formattedHour, formattedMin);") != std::string::npos &&
+    check(timedTooltip.find("bounded_text::Format(szDesc, \"%s %s %s\", formattedDate, formattedHour, formattedMin);") != std::string::npos &&
         timedTooltip.find("g_pMessageStringTable[298]") == std::string::npos,
         "the familiar tooltip shows only the remaining day/hour/minute");
     // 0x3A1 starts the green countdown for instances and quest zones; the
@@ -1111,18 +1100,11 @@ int RunUiModeContractTests(int& checks)
         source_contract::Lacks(fieldEventsHeader, "m_dwRemainTime") &&
         source_contract::Lacks(fieldEventsHeader, "m_bInstanceRemainOn"),
         "the obsolete event state and empty local timer control are absent");
-    const auto questStart = source_contract::Method(events, "int TMFieldScene::OnPacketRunQuest12Start(MSG_STANDARDPARM* pStd)");
     check(source_contract::Lacks(fieldEventsHeader, "m_nQuest12MaxMobs") &&
-        questStart.find("static_cast<int>(pStd->Parm)") != std::string::npos &&
-        questStart.find("m_pRemainText->SetVisible(1)") != std::string::npos &&
-        questStart.find("m_pRemainText->SetVisible(0)") != std::string::npos,
-        "the quest counter formats the packet value and keeps its show/clear paths");
-    check(source_contract::Before(fieldScene, "case field_notice::LongPanelOpcode:",
-            "return field_notice::Accepts(pStd->Type, pStd->Size);") &&
         source_contract::Lacks(events, "OnPacketLongMessagePanel") &&
         fieldScene.find("return OnPacketQuizEvent(pStd);") != std::string::npos &&
         fieldScene.find("return OnPacketInstanceQuestion(pStd);") != std::string::npos,
-        "legacy panel frames are consumed and the two live question routes remain bound");
+        "the retired panel is absent and the two live question routes remain bound");
     const auto inventory = ReadAppSource("internal/app/scenes/TMFieldSceneInventory.cpp");
     const auto cascade = source_contract::Method(inventory, "void TMFieldScene::SetVisibleInventory()");
     const auto closePeers = source_contract::Method(inventory, "void TMFieldScene::CloseInventoryPeers(const SPanel* nextPanel)");
@@ -1139,11 +1121,10 @@ int RunUiModeContractTests(int& checks)
     const auto labelProjection=source_contract::Method(dropHumanUI,"void TMHuman::UpdateLabelPosition(bool commonMesh)");
     check(dropHumanRender.find("UpdateLabelPosition(false);")!=std::string::npos &&
         dropHumanRender.find("UpdateLabelPosition(true);")!=std::string::npos &&
-        dropHumanRender.find("\n            LabelPosition();")==std::string::npos &&
-        dropHumanRender.find("\n    LabelPosition2();")==std::string::npos &&
+        dropHumanRender.find("            LabelPosition(")==std::string::npos &&
+        dropHumanRender.find("\n    LabelPosition(")==std::string::npos &&
         source_contract::InOrder(labelProjection.find("IsHelpExtensionVisible()"),labelProjection.find("HideLabel();")) &&
-        source_contract::InOrder(labelProjection.find("HideLabel();"),labelProjection.find("LabelPosition2();")) &&
-        source_contract::InOrder(labelProjection.find("HideLabel();"),labelProjection.find("LabelPosition();")),
+        source_contract::InOrder(labelProjection.find("HideLabel();"),labelProjection.find("LabelPosition(commonMesh);")),
         "both human mesh paths hide world overlays before projecting labels while drop search is open");
     const auto dropItem=ReadAppSource("internal/game/entities/TMItem.cpp");
     const auto itemProjection=source_contract::Method(dropItem,"void TMItem::LabelPosition()");

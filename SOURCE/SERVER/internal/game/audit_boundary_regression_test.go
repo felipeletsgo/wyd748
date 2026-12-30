@@ -28,6 +28,7 @@ func TestSkillLearningRevalidatesMasterBoundary(t *testing.T) {
 			}
 			gold, learned := p.Char.Gold, p.Char.LearnedSkill
 			w.onApplyBonus(p.Session, skillMasterApplyBonusPacket(5000, master.ID))
+			settleWrites(w)
 			if scenario == "valid" {
 				if p.Char.LearnedSkill&1 == 0 || st.saves != 1 {
 					t.Fatal("valid master interaction did not learn and persist")
@@ -53,12 +54,13 @@ func TestPublicGhostShopRejectsPrivateRuntime(t *testing.T) {
 	}
 	p.Account.Cargo[7] = model.Item{Index: 4011}
 	w.onAutoTrade(p.Session, autoTradePacket(p.ID, p.Account, "Shop", 7))
+	settleWrites(w)
 	if p.GhostShop != nil || st.saves != 0 {
 		t.Fatal("private participant opened a public shop")
 	}
 	list := wire.Build(wire.OpReqTradeList, p.ID, 16)
 	binary.LittleEndian.PutUint32(list[12:], uint32(shop.ID))
-	w.ghostShops = map[uint16]*GhostShop{shop.ID: shop}
+	w.registerGhostShop(shop)
 	w.onReqTradeList(p.Session, list)
 	if p.BrowsingGhostShopID != 0 {
 		t.Fatal("private participant bound a public shop window")
@@ -99,6 +101,7 @@ func TestPublicGhostShopPurchaseRevalidatesGameplaySpace(t *testing.T) {
 	w.itemInstances = map[string]*ItemInstance{"private": {RuntimeID: "private", MemberIDs: []uint16{buyer.ID}}}
 	w.setPlayerInstanceIndex(buyer.ID, "private")
 	w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+	settleWrites(w)
 	if buyer.Char.Gold != 5000 || buyer.Char.Inv[0].Index != 0 || seller.Account.Cargo[7] != item ||
 		seller.Account.CargoGold != 0 || shop.Items[0] != item || st.batchSaves != 0 {
 		t.Fatal("private buyer mutated or persisted a public shop purchase")
@@ -106,36 +109,9 @@ func TestPublicGhostShopPurchaseRevalidatesGameplaySpace(t *testing.T) {
 	delete(w.itemInstances, "private")
 	w.clearPlayerInstanceIndex(buyer.ID, "private")
 	w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+	settleWrites(w)
 	if buyer.Char.Gold != 4000 || buyer.Char.Inv[0] != item || seller.Account.Cargo[7].Index != 0 ||
 		seller.Account.CargoGold != 1000 || st.batchSaves != 1 {
 		t.Fatal("valid public purchase failed after leaving the private runtime")
-	}
-}
-
-type splitStateRegressionStore struct {
-	craftStore
-	writes int
-}
-
-func (*splitStateRegressionStore) LoadCharState(string) (*model.CharState, error) {
-	return nil, nil
-}
-
-func (s *splitStateRegressionStore) SaveCharState(string, *model.CharState) error {
-	s.writes++
-	return nil
-}
-
-func TestAggregatePersistenceRejectsNonAtomicAdapterBeforeWriting(t *testing.T) {
-	w, p, _ := handlerTestWorld(t)
-	st := &splitStateRegressionStore{}
-	w.store = st
-	for _, state := range []*model.CharState{nil, {SpecialCoins: map[string]uint32{"test": 1}}} {
-		if err := w.saveAccountAndCharStateForUID(p.Account, "stable-uid", state); err == nil {
-			t.Fatal("non-atomic aggregate was accepted")
-		}
-		if st.writes != 0 || st.saves != 0 {
-			t.Fatal("rejection wrote one component of the aggregate")
-		}
 	}
 }

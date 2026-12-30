@@ -3,13 +3,11 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"wydgo/internal/model"
 )
@@ -82,53 +80,6 @@ func TestSnapshotAccountsRejectsDuplicatedUIDInBatch(t *testing.T) {
 	b := postgresTestAccount("b", "Bob", model.Item{Index: 4011, UID: uid})
 	if _, err := snapshotAccounts(a, b); err == nil {
 		t.Fatal("UID repetido entre contas foi aceito")
-	}
-}
-
-func TestPostgresSchemaContainsAuthoritativeItemConstraints(t *testing.T) {
-	for _, contract := range []string{
-		"uid            uuid PRIMARY KEY",
-		"UNIQUE (account_key, location)",
-		"name_key      text PRIMARY KEY",
-		"REFERENCES accounts(name_key) ON DELETE CASCADE",
-		"character_uid uuid PRIMARY KEY",
-		"REFERENCES characters(character_uid) ON DELETE CASCADE",
-
-		"activated_unix bigint NOT NULL DEFAULT 0",
-		"expires_unix   bigint NOT NULL DEFAULT 0",
-		"item_instances_timed_window_check",
-	} {
-		if !strings.Contains(postgresSchema, contract) {
-			t.Fatalf("schema perdeu contrato %q", contract)
-		}
-	}
-}
-
-func TestPostgresPersistentPlayerQueryIsNarrow(t *testing.T) {
-	query := strings.ToLower(postgresPersistentPlayerQuery)
-	for _, forbidden := range []string{"select payload", "passwordhash", "'cargo'", "'inv'", "'equip'"} {
-		if strings.Contains(query, forbidden) {
-			t.Fatalf("persistent player query materializa campo proibido %q", forbidden)
-		}
-	}
-	for _, required := range []string{"character_uid=$2", "->>'uid'", "->'score'->>'level'", "->>'gold'"} {
-		if !strings.Contains(query, strings.ToLower(required)) {
-			t.Fatalf("persistent player query perdeu projecao %q", required)
-		}
-	}
-}
-
-func TestPostgresAccountDirectoryQueryIsNarrowAndKeysetPaginated(t *testing.T) {
-	query := strings.ToLower(postgresAccountDirectoryQuery)
-	for _, forbidden := range []string{"select payload", "passwordhash", "'cargo'", "'inv'", "'equip'"} {
-		if strings.Contains(query, forbidden) {
-			t.Fatalf("account directory query materializa campo proibido %q", forbidden)
-		}
-	}
-	for _, required := range []string{"a.name_key > $1", "like $2 || '%'", "limit $3", "character_names", "created_at", "updated_at", "->'score'->>'level'"} {
-		if !strings.Contains(query, strings.ToLower(required)) {
-			t.Fatalf("account directory query perdeu contrato %q", required)
-		}
 	}
 }
 
@@ -211,8 +162,6 @@ func TestPostgresAccountDirectoryDistinguishesFullCharacterNames(t *testing.T) {
 func TestPostgresCharStatePayloadPreservesBuffSourceAndAbsoluteDeadline(t *testing.T) {
 	const characterUID = "aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"
 	const itemUID = "11111111111141118111111111104140"
-	// Este e o encoder usado por SavePlayerState/SaveCharState antes do INSERT
-	// em character_states.payload; a origem e o prazo nao podem ficar so na RAM.
 	payload, err := charStatePayload(characterUID, &model.CharState{
 		Version: model.CharStateVersion,
 		Affects: []model.PersistedAffect{{
@@ -232,92 +181,6 @@ func TestPostgresCharStatePayloadPreservesBuffSourceAndAbsoluteDeadline(t *testi
 		got.Affects[0].SourceItemIndex != 4140 || got.Affects[0].ExpiresUnix != 2_000_007_200 ||
 		!got.Affects[0].FinalTickAtExpiry || got.Affects[0].NextTickUnix != 2_000_007_192 {
 		t.Fatalf("payload PostgreSQL perdeu origem/prazo do buff: %+v", got)
-	}
-}
-
-func TestPostgresAsyncQueueCoalescesWithoutBlocking(t *testing.T) {
-	st := &PostgresStore{
-		writeQueue:    make(chan postgresWriteJob, 1),
-		overflowAcc:   make(map[string]postgresWriteJob),
-		overflowState: make(map[string]postgresWriteJob),
-		overflowRuns:  make(map[string]postgresWriteJob),
-	}
-	st.writeQueue <- postgresWriteJob{account: &accountSnapshot{key: "ocupada"}}
-	for i := 0; i < 100; i++ {
-		if err := st.enqueue(postgresWriteJob{
-			account: &accountSnapshot{key: "felipe", display: "felipe"},
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	queued, pending, coalesced := st.PostgresAsyncStats()
-	if queued != 1 || pending != 1 || coalesced != 99 {
-		t.Fatalf("fila nao coalesceu: queued=%d pending=%d coalesced=%d",
-			queued, pending, coalesced)
-	}
-	job, ok := st.takeOverflow()
-	if !ok || job.account == nil || job.account.key != "felipe" {
-		t.Fatalf("snapshot coalescido incorreto: %+v", job)
-	}
-}
-
-func TestPostgresBarrierDrainsOnlyOlderOverflowFirst(t *testing.T) {
-	st := &PostgresStore{
-		writeQueue:    make(chan postgresWriteJob, 1),
-		overflowAcc:   make(map[string]postgresWriteJob),
-		overflowState: make(map[string]postgresWriteJob),
-		overflowRuns:  make(map[string]postgresWriteJob),
-	}
-	// Ocupa a fila para obrigar o snapshot anterior a cair no overflow.
-	if err := st.enqueue(postgresWriteJob{run: func() error { return nil }, label: "ocupado"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.enqueue(postgresWriteJob{
-		account: &accountSnapshot{key: "felipe", display: "Felipe"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	barrier := st.stampWriteJob(postgresWriteJob{done: make(chan struct{})})
-	older, ok := st.takeOverflowBefore(barrier.seq)
-	if !ok || older.account == nil || older.account.key != "felipe" {
-		t.Fatalf("barreira ultrapassaria overflow anterior: %+v ok=%t", older, ok)
-	}
-	if _, ok := st.takeOverflowBefore(barrier.seq); ok {
-		t.Fatal("overflow anterior deveria ter sido drenado uma unica vez")
-	}
-}
-
-func TestPostgresOlderOverflowCannotOverwriteNewerQueuedSnapshot(t *testing.T) {
-	st := &PostgresStore{
-		writeQueue:    make(chan postgresWriteJob, 1),
-		overflowAcc:   make(map[string]postgresWriteJob),
-		overflowState: make(map[string]postgresWriteJob),
-		overflowRuns:  make(map[string]postgresWriteJob),
-	}
-	if err := st.enqueue(postgresWriteJob{run: func() error { return nil }, label: "ocupado"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.enqueue(postgresWriteJob{
-		account: &accountSnapshot{key: "felipe", display: "antigo", payload: []byte("A")},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	<-st.writeQueue // abre espaco para o snapshot novo entrar na fila FIFO.
-	if err := st.enqueue(postgresWriteJob{
-		account: &accountSnapshot{key: "felipe", display: "novo", payload: []byte("B")},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	old, ok := st.takeOverflow()
-	if !ok || old.account == nil {
-		t.Fatal("snapshot antigo nao entrou no overflow")
-	}
-	newer := <-st.writeQueue
-	if st.isLatestAccountJob(old) {
-		t.Fatal("snapshot antigo continuou elegivel depois de um enqueue mais novo")
-	}
-	if !st.isLatestAccountJob(newer) {
-		t.Fatal("snapshot mais novo nao foi reconhecido como autoritativo")
 	}
 }
 
@@ -416,12 +279,12 @@ func TestPostgresCharacterUIDStateCascadeAndIncrementalItems(t *testing.T) {
 	if firstUID == "" || secondUID == "" || firstUID == secondUID {
 		t.Fatalf("identidades invalidas: %q %q", firstUID, secondUID)
 	}
-	if err := st.SaveCharState(firstUID, &model.CharState{
+	if err := st.SavePlayerState(nil, acc, firstUID, &model.CharState{
 		Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 10},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveCharState(secondUID, &model.CharState{
+	if err := st.SavePlayerState(nil, acc, secondUID, &model.CharState{
 		Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 20},
 	}); err != nil {
 		t.Fatal(err)
@@ -517,48 +380,15 @@ func TestPostgresCharacterUIDStateCascadeAndIncrementalItems(t *testing.T) {
 }
 
 func TestPostgresGuildExportFailureDoesNotUndoCommittedState(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL nao configurada")
-	}
-	blocker := t.TempDir() + `\arquivo`
+	blocker := filepath.Join(t.TempDir(), "arquivo")
 	if err := os.WriteFile(blocker, []byte("nao e diretorio"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st, err := NewPostgresStore(context.Background(), PostgresConfig{
-		URL: url, MaxConns: 2, GuildsTxtPath: blocker + `\Guilds.txt`,
-	})
-	if err != nil {
-		t.Fatal(err)
+	target := filepath.Join(blocker, "Guilds.txt")
+	if err := writeFileAtomic(target, []byte("probe")); err == nil {
+		t.Fatal("the export target is writable, so the test proves nothing")
 	}
-	var previousPayload []byte
-	var previousVersion int64
-	var previousUpdatedAt time.Time
-	hadPrevious := true
-	err = st.pool.QueryRow(context.Background(), `
-		SELECT payload,version,updated_at FROM guild_state WHERE singleton=true`).
-		Scan(&previousPayload, &previousVersion, &previousUpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		hadPrevious = false
-	} else if err != nil {
-		st.Close()
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if hadPrevious {
-			_, _ = st.pool.Exec(context.Background(), `
-				INSERT INTO guild_state(singleton,payload,version,updated_at)
-				VALUES(true,$1,$2,$3)
-				ON CONFLICT(singleton) DO UPDATE SET
-					payload=EXCLUDED.payload,
-					version=EXCLUDED.version,
-					updated_at=EXCLUDED.updated_at`,
-				previousPayload, previousVersion, previousUpdatedAt)
-		} else {
-			_, _ = st.pool.Exec(context.Background(), `DELETE FROM guild_state`)
-		}
-		st.Close()
-	})
+	st := guildTestStore(t, target)
 	registry := sampleGuild()
 	registry.Guilds[0].Fame = 100
 	registry.Wars.Tower = model.TowerWarState{
@@ -566,7 +396,7 @@ func TestPostgresGuildExportFailureDoesNotUndoCommittedState(t *testing.T) {
 		Owner: registry.Guilds[0].ID, Started: true, Finished: true,
 	}
 	registry.Wars.Cities.Territories[0] = model.CityTerritory{Owner: registry.Guilds[0].ID, Victories: 2, Treasury: 5_500_000_000}
-	if err := st.SaveGameState(registry); err != nil {
+	if err := st.SaveCriticalGameState(registry, nil, "", nil); err != nil {
 		t.Fatalf("artefato derivado nao pode falsear o commit: %v", err)
 	}
 	st.Flush()

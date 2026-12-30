@@ -2,15 +2,12 @@
 #include "TreeNode.h"
 #include "TreeAttachment.h"
 
-int TreeNode::m_VisualKey1 = -1;
-int TreeNode::m_VisualKey2 = -1;
-int TreeNode::m_VisualKey3 = -1;
-int TreeNode::m_VisualKey4 = -1;
-int TreeNode::m_VisualKey5 = -1;
-int TreeNode::m_VisualKey6 = -1;
-int TreeNode::m_VisualKey7 = -1;
-int TreeNode::m_VisualKey8 = -1;
-int TreeNode::m_VisualKey9 = -1;
+unsigned int TreeNode::s_cameraSectors[kAllSectors]{ ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u };
+
+bool TreeNode::InCameraSector(int sectors) const
+{
+	return m_dwKey == ~0u || std::find(s_cameraSectors, s_cameraSectors + sectors, m_dwKey) != s_cameraSectors + sectors;
+}
 
 TreeNode::TreeNode(unsigned int id)
 {
@@ -76,11 +73,6 @@ int TreeNode::OnCharEvent(char iCharCode, int lParam)
 	return 0;
 }
 
-int TreeNode::OnDataEvent(unsigned int wParam, int lParam)
-{
-	return 0;
-}
-
 int TreeNode::FrameMove(unsigned int dwServerTime)
 {
 	return 1;
@@ -92,10 +84,6 @@ int TreeNode::Render()
 }
 
 void TreeNode::RestoreDeviceObjects()
-{
-}
-
-void TreeNode::InvalidateDeviceObjects()
 {
 }
 

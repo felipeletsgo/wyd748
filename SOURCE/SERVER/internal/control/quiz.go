@@ -57,6 +57,10 @@ type QuizStatus struct {
 	RoundClosesAt    *time.Time `json:"roundClosesAt"`
 	EndedBy          string     `json:"endedBy"`
 	Actor            string     `json:"actor"`
+	OperationID      string     `json:"operationId,omitempty"`
+	// Channels lists where the event is active; MissingChannels did not reply.
+	Channels        []int `json:"channels,omitempty"`
+	MissingChannels []int `json:"missingChannels,omitempty"`
 }
 type QuizResult struct {
 	OperationID string     `json:"operationId"`

@@ -23,7 +23,7 @@ func TestRestoreHellGateRuntimeKeepsSelectedLichProgress(t *testing.T) {
 		Stages: []model.VolatileInstanceStage{{X: 1800, Y: 3600, SpawnX: 1800, SpawnY: 3600,
 			AreaRadius: 50, Spawns: []model.VolatileInstanceSpawn{{NPC: "Hell_Spider", Count: 1}}}},
 		HellGate: &model.VolatileHellGate{
-			ControllerNPC: "Hell_Spider", Quadrants: quadrants,
+			Version: 2, ControllerNPC: "Hell_Spider", Quadrants: quadrants,
 			FinalSpawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1}},
 		},
 	}
@@ -33,12 +33,13 @@ func TestRestoreHellGateRuntimeKeepsSelectedLichProgress(t *testing.T) {
 			Score: testScore(model.Score{MaxHP: 10, CurHP: 10})})
 	}
 	inst := &ItemInstance{Config: cfg, RuntimeID: cfg.ID, State: "lich_puzzle",
-		HellGateVariant: 1, HellGateValidLichMask: hellGateBit(2) | hellGateBit(4),
+		HellGateVariant: 1, HellGateValidLichMask: hellGateBit(2),
+		HellGateLichSpawnedMask: hellGateBit(2), HellGateClearedMask: hellGateBit(1), HellGateWrongLich: true,
 		MobIDs: make(map[uint16]struct{}), MobQuadrants: make(map[uint16]uint8),
 		HellGateLichIDs: make(map[uint8]uint16)}
 	saved := model.InstanceRuntimeState{
 		State: "lich_puzzle", HellGateVariant: 1,
-		HellGateValidLichMask: hellGateBit(2) | hellGateBit(4),
+		HellGateValidLichMask: hellGateBit(2),
 		HellGateLichSpawned:   hellGateBit(2),
 		HellGateClearedMask:   hellGateBit(1), HellGateWrongLich: true,
 	}
@@ -82,7 +83,7 @@ func TestRestoreHellGateRuntimeRollsBackPartialWave(t *testing.T) {
 		ID: "hell-partial", StateMachine: "hell_gate", X: 2200, Y: 2200,
 		AreaRadius: 50, DurationSeconds: 240,
 		HellGate: &model.VolatileHellGate{
-			ControllerNPC: "Hell_Spider", Quadrants: quadrants,
+			Version: 2, ControllerNPC: "Hell_Spider", Quadrants: quadrants,
 		},
 	}
 	w := testSpatialWorld(nil)
@@ -108,10 +109,10 @@ func TestRestoreHellGateRuntimeRollsBackPartialWave(t *testing.T) {
 }
 
 func TestInstanceConfigLookupPrefersExactIDOverSharedRuntimeAlias(t *testing.T) {
-	w := &World{volatiles: model.VolatileCatalog{Instances: map[string]model.VolatileInstance{
+	w := inlineWorld(&World{volatiles: model.VolatileCatalog{Instances: map[string]model.VolatileInstance{
 		"first":  {ID: "first", SharedGroup: "nightmare", Name: "wrong"},
 		"second": {ID: "second", SharedGroup: "nightmare", Name: "expected"},
-	}}}
+	}}})
 	for i := 0; i < 100; i++ {
 		got, ok := w.instanceConfigByID("second", "shared:nightmare")
 		if !ok || got.ID != "second" || got.Name != "expected" {
@@ -122,7 +123,7 @@ func TestInstanceConfigLookupPrefersExactIDOverSharedRuntimeAlias(t *testing.T) 
 
 func TestInstanceStateSnapshotIsDeterministicAndFiltersNonDurableRuns(t *testing.T) {
 	now := time.Unix(2_000_000_000, 0)
-	w := &World{
+	w := inlineWorld(&World{
 		clock:              newFakeClock(now),
 		nightmarePartyRuns: map[string]int{"kept": 2, "zero": 0},
 		itemInstances: map[string]*ItemInstance{
@@ -146,7 +147,7 @@ func TestInstanceStateSnapshotIsDeterministicAndFiltersNonDurableRuns(t *testing
 				HardDeadline: now,
 			},
 		},
-	}
+	})
 	snapshot := w.instanceStateSnapshot()
 	if snapshot.Version != model.InstanceStateVersion || snapshot.NightmarePartyRuns["kept"] != 2 {
 		t.Fatalf("agregado incompleto: %+v", snapshot)
@@ -223,32 +224,11 @@ func TestAttachRestoredWaterMemberUsesUIDAndSavedStage(t *testing.T) {
 func enterRestoredInstanceForTest(t *testing.T, w *World, p *Player) {
 	t.Helper()
 	room, x, y, ok := w.planRestoredInstanceEntry(p)
+	settleWrites(w)
 	if !ok || room == nil {
 		t.Fatalf("no landing found for restored character %s", p.Char.Name)
 	}
 	p.X, p.Y, p.Char.X, p.Char.Y = x, y, x, y
 	w.attachRestoredInstanceMember(p, room)
-}
-
-type nonAtomicInstanceStore struct{}
-
-func (nonAtomicInstanceStore) LoadAccount(string) (*model.Account, error) { return nil, nil }
-func (nonAtomicInstanceStore) SaveAccount(*model.Account) error           { return nil }
-func (nonAtomicInstanceStore) CharacterNameExists(string) (bool, error)   { return false, nil }
-func (nonAtomicInstanceStore) LoadInstanceState() (*model.InstanceStateSnapshot, error) {
-	return &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}, nil
-}
-func (nonAtomicInstanceStore) SaveInstanceState(*model.InstanceStateSnapshot) error { return nil }
-
-func TestSaveAccountsAndInstanceStateFailsClosedWithoutAtomicStore(t *testing.T) {
-	w := &World{
-		store: nonAtomicInstanceStore{},
-		clock: newFakeClock(time.Unix(2_100_000_000, 0)),
-		itemInstances: map[string]*ItemInstance{
-			"water-normal-1": {RuntimeID: "water-normal-1", Config: model.VolatileInstance{ID: "water-normal-1"}},
-		},
-	}
-	if err := w.saveAccountsAndInstanceState(&model.Account{Name: "account"}); err == nil {
-		t.Fatal("store sem transacao aceitou commit misto conta/instancia")
-	}
+	settleWrites(w)
 }

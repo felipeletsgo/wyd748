@@ -26,6 +26,7 @@ func TestOnUseItemDispatchesLegacyCelestialRoutes(t *testing.T) {
 			w.volatiles.ItemCodes = map[uint16]int{tc.item: 1}
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0].Index != tc.item || p.Char.Evolution != "" || p.Session.QueuedPacketsForTest() != wantPackets {
 				t.Fatalf("ineligible %s use changed state or returned the wrong response: item=%d evolution=%q packets=%d want=%d",
@@ -44,6 +45,7 @@ func TestOnUseItemDispatchesGateKeyRoute(t *testing.T) {
 	}
 
 	w.onUseItem(session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if gate.State != gateOpen || p.Char.Inv[0].Index != 0 {
 		t.Fatalf("use-item dispatch did not open the matching gate: state=%d key=%d", gate.State, p.Char.Inv[0].Index)

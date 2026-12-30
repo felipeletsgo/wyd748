@@ -122,26 +122,5 @@ func (w *World) onCombineAlquimia(s *net.Session, pkt []byte) {
 		w.sendCombineNoRoom(p)
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Alquimia")
-		return
-	}
-
-	w.cancelTrade(p, "skill Alquimia")
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	changed := make(map[int]struct{}, combineSlots)
-	firstPos := int(req.Pos[0])
-	consumeCombineItems(p.Char, req, 0, combineSlots-1, changed)
-
-	roll := w.rollPercent(chance)
-	code := uint32(2)
-	if roll.Success {
-		if !w.placeAlchemyResult(p.Char, firstPos, result, changed) {
-			p.Char.Inv, p.Char.Equip, p.Char.Gold = oldInv, oldEquip, oldGold
-			w.sendCombineResult(p, 0)
-			return
-		}
-		code = 1
-	}
-	w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll)
+	w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Alquimia")
 }

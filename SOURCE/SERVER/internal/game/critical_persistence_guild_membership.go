@@ -21,10 +21,9 @@ type criticalGuildMemberUpdate struct {
 // Extra shared objects are retained by the actor, never sent to the worker.
 // Rejection effects run only after an adapter has certified non-commit.
 type criticalGuildChangeHooks struct {
-	check              func() error
-	reject             func()
-	closeTradeOnCommit string
-	economy            *model.EconomyOperation // default: a guild change
+	check   func() error
+	reject  func()
+	economy *model.EconomyOperation // default: a guild change
 }
 
 // Registry changes retain the complete account/trade closure even when an
@@ -67,14 +66,10 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 	if conflict := w.criticalGuildMutationConflict(seeds...); conflict != noConflict {
 		return conflict.busy()
 	}
-	var closeTradeOnCommit string
 	reason := economy(model.EconomyReasonGuild, "guild change")
 	for _, hook := range hooks {
 		if hook.economy != nil {
 			reason = hook.economy
-		}
-		if hook.closeTradeOnCommit != "" {
-			closeTradeOnCommit = hook.closeTradeOnCommit
 		}
 	}
 	type retainedMember struct {
@@ -138,7 +133,7 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 		}
 	}
 	registry, retained := w.guilds, w.criticalGuildSnapshot()
-	plan := newCriticalGuildPlan(registry, retained, proposed, true)
+	plan := newCriticalGuildPlan(registry, retained, proposed)
 	checkRetained := func() error {
 		if !plan.unchanged(w) {
 			return errCriticalPersistenceIdentity
@@ -174,9 +169,6 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {
-			if closeTradeOnCommit != "" {
-				w.closeTradeContext(actor, closeTradeOnCommit)
-			}
 			if publish != nil {
 				publish()
 			}
@@ -232,7 +224,6 @@ func (w *World) queueGuildDeparture(actor, victim *Player, guild *model.Guild, l
 	}
 	return w.queueGuildRegistryChange(actor, seeds, proposed, updates, failure, func() {
 		if dissolved {
-			w.clearGuildInvitations(id)
 		}
 		if leaving {
 			actor.Session.Send(wire.MessagePanel(w.msgFor(actor, "_WG_Left_Guild_S", name)))

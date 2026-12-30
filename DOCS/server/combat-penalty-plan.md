@@ -137,8 +137,7 @@ Done on 2026-12-26 and active since release `20261227T090215Z`. See [BUG-120](..
 
 The rule also protects the allied guild. The owner asked about area skills that reach an ally near the target.
 
-Sunday recruitment has one gap. Packet `0x3D5` rejects it, but the `/invite` and `/accept` commands do not check the day.
-Reject both commands on Sunday with the existing message.
+The Sunday gap closed on 2026-12-29. The owner removed the `/invite` and `/accept` commands, and packet `0x3D5` checks the day in the Brasilia time.
 
 ## Package 7: Bless Revival for the guild
 

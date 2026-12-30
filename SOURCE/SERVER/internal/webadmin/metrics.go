@@ -171,14 +171,6 @@ func (s *metricsSampler) latest() (control.MetricsPoint, bool) {
 	return s.ring[(s.next-1+len(s.ring))%len(s.ring)], true
 }
 
-// window returns the points newer than since, oldest first, merged into at
-// most metricsMaxPoints groups: peaks and gauges keep the group maximum,
-// interval counts are summed and rates/means are averaged.
-func (s *metricsSampler) window(since time.Time) []control.MetricsPoint {
-	points, _ := s.windowWithAggregation(since)
-	return points
-}
-
 func (s *metricsSampler) windowWithAggregation(since time.Time) ([]control.MetricsPoint, *control.MetricsAggregation) {
 	s.mu.Lock()
 	points := make([]control.MetricsPoint, 0, s.count)

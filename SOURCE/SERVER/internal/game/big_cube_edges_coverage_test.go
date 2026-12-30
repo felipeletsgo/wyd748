@@ -36,9 +36,9 @@ func TestResolveBigCubeQuestionDropsMissingMembersAndContinuesNonFinalStage(t *t
 	t.Run("no active members", func(t *testing.T) {
 		w, _, _, _, clock := instanceTestWorld()
 		inst := &ItemInstance{Config: bigCubeTestConfig(), RuntimeID: "no-members", CurrentStage: 0,
-			MemberIDs: []uint16{999}, QuizAt: clock.Now(), QuizDeadline: clock.Now().Add(10 * time.Second)}
+			MemberIDs: []uint16{999}, QuizAt: clock.Now().Add(10 * time.Second)}
 		if !w.resolveBigCubeQuestion(inst, clock.Now()) || len(inst.MemberIDs) != 0 ||
-			!inst.QuizAt.IsZero() || !inst.QuizDeadline.IsZero() || inst.CombatDeadline.IsZero() {
+			!inst.QuizAt.IsZero() || inst.CombatDeadline.IsZero() {
 			t.Fatalf("empty answer set was not safely reset: %+v", inst)
 		}
 	})
@@ -52,8 +52,9 @@ func TestResolveBigCubeQuestionDropsMissingMembersAndContinuesNonFinalStage(t *t
 			MemberIDs: []uint16{leader.ID}}
 		leader.X, leader.Y = cfg.Stages[0].Quiz.TrueX, cfg.Stages[0].Quiz.TrueY
 		leader.Char.X, leader.Char.Y = leader.X, leader.Y
-		if !w.resolveBigCubeQuestion(inst, clock.Now()) || len(inst.MemberIDs) != 1 ||
-			!inst.TransitionAt.Equal(clock.Now()) || !inst.TransitionDeadline.Equal(inst.TransitionAt) || st.gameSaves != 1 {
+		w.itemInstances[inst.RuntimeID] = inst
+		if !settled(w, w.resolveBigCubeQuestion(inst, clock.Now())) || len(inst.MemberIDs) != 1 ||
+			!inst.TransitionAt.Equal(clock.Now()) || st.gameSaves != 1 {
 			t.Fatalf("non-final transition=%+v members=%v saves=%d", inst, inst.MemberIDs, st.gameSaves)
 		}
 	})
@@ -62,7 +63,8 @@ func TestResolveBigCubeQuestionDropsMissingMembersAndContinuesNonFinalStage(t *t
 func TestResolveBigCubeQuestionRestoresRAMWhenPersistenceFails(t *testing.T) {
 	w, leader, _, st, clock := instanceTestWorld()
 	inst := &ItemInstance{Config: bigCubeTestConfig(), RuntimeID: "failed-answer", CurrentStage: 0,
-		MemberIDs: []uint16{leader.ID}, QuizAt: clock.Now(), QuizDeadline: clock.Now().Add(10 * time.Second)}
+		MemberIDs: []uint16{leader.ID}, QuizAt: clock.Now().Add(10 * time.Second)}
+	w.itemInstances[inst.RuntimeID] = inst
 	leader.X, leader.Y = inst.Config.Stages[0].Quiz.TrueX, inst.Config.Stages[0].Quiz.TrueY
 	leader.Char.X, leader.Char.Y = leader.X, leader.Y
 	beforeInstance := *inst
@@ -70,9 +72,8 @@ func TestResolveBigCubeQuestionRestoresRAMWhenPersistenceFails(t *testing.T) {
 	beforeX, beforeY := leader.X, leader.Y
 	st.err = errors.New("database unavailable")
 
-	if w.resolveBigCubeQuestion(inst, clock.Now()) {
-		t.Fatal("uncommitted Big Cube answer was published")
-	}
+	w.resolveBigCubeQuestion(inst, clock.Now())
+	settleWrites(w)
 	if !reflect.DeepEqual(*inst, beforeInstance) || !reflect.DeepEqual(*leader.Char, beforeCharacter) ||
 		leader.X != beforeX || leader.Y != beforeY {
 		t.Fatal("failed answer persistence did not restore the player and instance")

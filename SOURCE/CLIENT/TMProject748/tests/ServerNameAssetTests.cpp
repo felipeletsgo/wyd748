@@ -4,6 +4,7 @@
 #include "../internal/core/ServerChannelLabel.h"
 #include "../internal/core/ServerEndpoint.h"
 #include "../internal/application/PremiumMountMagic.h"
+#include "TestFixturePath.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -22,29 +23,10 @@ int BASE_GetSum(char* bytes, int size)
 }
 
 namespace {
-std::filesystem::path ExecutablePath()
-{
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-    return executable;
-}
 
 std::filesystem::path FindAsset()
 {
-    const auto executable = ExecutablePath();
-    if (executable.empty())
-        return {};
-
-    auto current = executable.parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / "SOURCE/CLIENT/client748" / "sn.bin";
-        if (std::filesystem::is_regular_file(candidate))
-            return candidate;
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable("SOURCE/CLIENT/client748/sn.bin");
 }
 }
 
@@ -69,11 +51,11 @@ int RunServerNameAssetTests(int& checks)
     for (int channel = 0; channel < 10; ++channel) {
         const auto state = status.Capacity(channel).Availability(now);
         check(state == expectedCapacity[channel], "use each listener limit and reject stale or invalid values");
-        for (bool pt : {false, true}) {
+        for (const char* full : {"FULL", "LOT."}) {
             char name[64] = "Channel";
-            MarkChannel(name, sizeof(name), state, pt);
+            MarkChannel(name, sizeof(name), state, full);
             check(state == State::Available ? std::strcmp(name, "Channel") == 0 :
-                std::strcmp(name+14, state == State::Full ? (pt ? "LOT." : "FULL") : "?") == 0,
+                std::strcmp(name+14, state == State::Full ? full : "?") == 0,
                 "localize saturation and keep unknown distinct from empty");
         }
     }
@@ -152,7 +134,7 @@ int RunServerNameAssetTests(int& checks)
     std::vector<char> bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     check(bytes.size() == 143, "localized 7.48 file keeps the fixed 143-byte layout");
     if (bytes.size() == 143) {
-        const auto fixture = ExecutablePath().parent_path() / ("sn-invalid-test-" + std::to_string(GetCurrentProcessId()) + ".bin");
+        const auto fixture = test_fixture::ExecutableDirectory() / ("sn-invalid-test-" + std::to_string(GetCurrentProcessId()) + ".bin");
         const auto writeFixture = [&](const std::vector<char>& contents) {
             std::ofstream output(fixture, std::ios::binary | std::ios::trunc);
             output.write(contents.data(), static_cast<std::streamsize>(contents.size()));

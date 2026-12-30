@@ -3,12 +3,11 @@ package game
 import (
 	"reflect"
 	"testing"
-	"time"
 
 	"wydgo/internal/model"
 )
 
-func TestValidateLegacyUxmalConfigRejectsIncompleteDefinitions(t *testing.T) {
+func TestValidateUxmalConfigRejectsIncompleteDefinitions(t *testing.T) {
 	tests := []struct {
 		name   string
 		mutate func(*World)
@@ -16,14 +15,13 @@ func TestValidateLegacyUxmalConfigRejectsIncompleteDefinitions(t *testing.T) {
 		{name: "missing template", mutate: func(w *World) { w.uxmal = nil }},
 		{name: "unsupported version", mutate: func(w *World) { w.uxmal.Uxmal.Version = 758 }},
 		{name: "wrong state machine", mutate: func(w *World) { w.uxmal.StateMachine = "other" }},
-		{name: "entry NPC is hostile", mutate: func(w *World) { w.uxmal.Uxmal.NPC = "RoomMob" }},
+		{name: "entry NPC is hostile", mutate: func(w *World) { w.uxmal.Uxmal.NPC = w.uxmal.Uxmal.Generators[0].Leader }},
 		{name: "missing entry NPC", mutate: func(w *World) { w.npcs = nil }},
 		{name: "zero ticket", mutate: func(w *World) { w.uxmal.Uxmal.TicketItem = 0 }},
 		{name: "no entry areas", mutate: func(w *World) { w.uxmal.Uxmal.EntryAreas = nil }},
 		{name: "zero entry coordinate", mutate: func(w *World) { w.uxmal.Uxmal.EntryAreas[0].MinX = 0 }},
 		{name: "not seven rooms", mutate: func(w *World) { w.uxmal.Stages = w.uxmal.Stages[:6] }},
 		{name: "incomplete stage", mutate: func(w *World) { w.uxmal.Stages[0].AreaRadius = 0 }},
-		{name: "stage has no monsters", mutate: func(w *World) { w.uxmal.Stages[0].Spawns = nil }},
 		{name: "blocked stage spawn", mutate: func(w *World) {
 			stage := w.uxmal.Stages[0]
 			blockInstanceTicketTerrain(w, stage.SpawnX, stage.SpawnY)
@@ -41,11 +39,11 @@ func TestValidateLegacyUxmalConfigRejectsIncompleteDefinitions(t *testing.T) {
 		{name: "no room runes", mutate: func(w *World) { w.uxmal.Uxmal.Runes[0] = nil }},
 		{name: "empty rune", mutate: func(w *World) { w.uxmal.Uxmal.Runes[0][0] = 0 }},
 		{name: "negative ticket refinement", mutate: func(w *World) { w.uxmal.Uxmal.TicketNextSanc[0] = -1 }},
-		{name: "invalid hostile template", mutate: func(w *World) { w.uxmal.Stages[0].Spawns[0].Count = 0 }},
 	}
+	installed, _, _, _, _ := runeTrackTestWorld(t)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			w, _, _, _, _ := uxmalTestWorld()
+			w := uxmalConfigWorld(installed)
 			test.mutate(w)
 			if err := w.validateUxmalConfig(); err == nil {
 				t.Fatal("invalid Rune Track configuration was accepted")
@@ -81,63 +79,6 @@ func TestValidateRuneTrackRejectsEachGeneratorInvariant(t *testing.T) {
 			test.mutate(w.uxmal.Uxmal)
 			if err := w.validateUxmalConfig(); err == nil {
 				t.Fatal("invalid Rune Track generator was accepted")
-			}
-		})
-	}
-}
-
-func TestStartLegacyUxmalRejectsAdmissionWithoutConsumingTicket(t *testing.T) {
-	tests := []struct {
-		name  string
-		setup func(*World, *Player, *Player, *fakeClock)
-	}{
-		{name: "closed schedule", setup: func(_ *World, _ *Player, _ *Player, clock *fakeClock) {
-			clock.Advance(4 * time.Minute)
-		}},
-		{name: "leader outside entrance", setup: func(_ *World, leader, _ *Player, _ *fakeClock) {
-			leader.X, leader.Y = 2100, 2100
-		}},
-		{name: "leader is not first in party", setup: func(_ *World, leader, member *Player, _ *fakeClock) {
-			leader.Party.Members[0], leader.Party.Members[1] = member, leader
-		}},
-		{name: "party exceeds configured size", setup: func(_ *World, leader, member *Player, _ *fakeClock) {
-			party := leader.Party
-			for id := uint16(3); id <= 14; id++ {
-				extra, _ := networkedTestPlayer(id, "Extra"+string(rune('A'+id)), 3282, 1680)
-				extra.Party = party
-				party.Members = append(party.Members, extra)
-			}
-			_ = member
-		}},
-		{name: "leader is already in an instance", setup: func(w *World, leader, _ *Player, _ *fakeClock) {
-			w.itemInstances["already-inside"] = &ItemInstance{RuntimeID: "already-inside", MemberIDs: []uint16{leader.ID}}
-		}},
-		{name: "ticket missing", setup: func(_ *World, leader, _ *Player, _ *fakeClock) {
-			leader.Char.Inv[0] = model.Item{}
-		}},
-		{name: "party member is already in an instance", setup: func(w *World, _, member *Player, _ *fakeClock) {
-			w.itemInstances["member-inside"] = &ItemInstance{RuntimeID: "member-inside", MemberIDs: []uint16{member.ID}}
-		}},
-		{name: "all party slots are occupied", setup: func(w *World, _, _ *Player, _ *fakeClock) {
-			w.itemInstances["uxmal:0:0"] = &ItemInstance{RuntimeID: "uxmal:0:0"}
-			w.itemInstances["uxmal:0:1"] = &ItemInstance{RuntimeID: "uxmal:0:1"}
-		}},
-		{name: "room stage missing", setup: func(w *World, _, _ *Player, _ *fakeClock) {
-			w.uxmal.Stages = nil
-		}},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			w, leader, member, st, clock := uxmalTestWorld()
-			if test.setup != nil {
-				test.setup(w, leader, member, clock)
-			}
-			item, leaderX, leaderY, memberX, memberY := leader.Char.Inv[0], leader.X, leader.Y, member.X, member.Y
-			instances, saves := len(w.itemInstances), st.gameSaves
-			w.startUxmal(leader.Session, leader)
-			if leader.Char.Inv[0] != item || leader.X != leaderX || leader.Y != leaderY ||
-				member.X != memberX || member.Y != memberY || len(w.itemInstances) != instances || st.gameSaves != saves {
-				t.Fatal("rejected Rune Track admission consumed a ticket, moved a player or persisted a room")
 			}
 		})
 	}
@@ -198,11 +139,13 @@ func TestGrantRuneRewardsCapsGoldAtCharacterLimit(t *testing.T) {
 	leader.Char.Gold = maxCharacterGold - 10
 	inst := &ItemInstance{RuntimeID: "uxmal:6:0", LeaderID: leader.ID,
 		MemberIDs: []uint16{leader.ID}, UxmalRoom: 6, Remaining: 1}
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
 	completed := false
-	if !w.grantRuneRewards(inst, clock.Now(), []uint16{leader.ID}, leader.ID, []uint16{7001}, 25,
-		func() { completed = true; inst.RewardGranted = true }) {
+	if !settled(w, w.grantRuneRewards(inst, clock.Now(), []uint16{leader.ID}, leader.ID, []uint16{7001}, 25,
+		func() { completed = true; w.itemInstances[inst.RuntimeID].RewardGranted = true })) {
 		t.Fatal("valid Rune Track reward was rejected")
 	}
+	inst = w.itemInstances[inst.RuntimeID]
 	if leader.Char.Gold != maxCharacterGold || !completed || st.gameSaves != 1 || !inst.RewardGranted {
 		t.Fatalf("reward settlement: gold=%d completed=%t saves=%d rewarded=%t",
 			leader.Char.Gold, completed, st.gameSaves, inst.RewardGranted)

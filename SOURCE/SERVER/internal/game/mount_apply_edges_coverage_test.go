@@ -16,6 +16,7 @@ func applyMountItemForTest(t *testing.T, action string, source uint16, mount mod
 	w.rng = rng
 	w.applyMountItem(p, p.Session, &p.Char.Inv[0], 0,
 		model.VolatileRule{MountAction: action, Consume: true}, 0, useItemRequest{})
+	settleWrites(w)
 	return w, p, st
 }
 
@@ -107,7 +108,7 @@ func TestApplyMountItemRunsActionSpecificPersistenceAndFeedback(t *testing.T) {
 	})
 
 	t.Run("nil player is ignored", func(t *testing.T) {
-		w := &World{}
+		w := inlineWorld(&World{})
 		w.applyMountItem(nil, nil, nil, 0, model.VolatileRule{MountAction: "feed"}, 0, useItemRequest{})
 	})
 }

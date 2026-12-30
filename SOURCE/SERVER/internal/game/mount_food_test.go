@@ -84,6 +84,7 @@ func TestMountSwapBetweenTicksStartsAFullFoodHour(t *testing.T) {
 	w.items[old.Index] = premiumTestDef(old.Index, mountSlot)
 	p.NextMountTick = now.Add(time.Second)
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, mountSlot))
+	settleWrites(w)
 	if p.Char.Equip[mountSlot].UID != replacement.UID || !p.NextMountTick.IsZero() {
 		t.Fatal("accepted mount swap did not reset the previous mount's food clock")
 	}
@@ -110,6 +111,7 @@ func TestRejectedMountSwapPreservesFoodClock(t *testing.T) {
 	deadline, mount := p.NextMountTick, p.Char.Equip[mountSlot]
 	// A fairy is not eligible for the mount slot.
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, mountSlot))
+	settleWrites(w)
 	if p.Char.Equip[mountSlot] != mount || !p.NextMountTick.Equal(deadline) {
 		t.Fatal("rejected mount move changed the food clock or mount")
 	}

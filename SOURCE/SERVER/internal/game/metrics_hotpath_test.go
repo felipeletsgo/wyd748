@@ -91,17 +91,21 @@ func BenchmarkCommandMetricLabels(b *testing.B) {
 }
 
 func BenchmarkObserveCommandLatency(b *testing.B) {
-	w := &World{metrics: &channelMetrics{}}
+	w := inlineWorld(&World{metrics: &channelMetrics{}})
 	ages := [...]time.Duration{time.Millisecond, 185 * time.Millisecond, 50 * time.Microsecond,
 		2 * time.Millisecond, 240 * time.Millisecond, 1100 * time.Millisecond, 7 * time.Millisecond, 3 * time.Second}
 	for _, age := range ages {
 		w.observeCommandQueueAge(age)
+		settleWrites(w)
 		w.observeCommand("0x39D", time.Millisecond)
+		settleWrites(w)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		w.observeCommandQueueAge(ages[i%len(ages)])
+		settleWrites(w)
 		w.observeCommand("0x39D", time.Millisecond)
+		settleWrites(w)
 	}
 }

@@ -49,9 +49,6 @@ public:
 	float m_fBackHorizonAngle{};
 	float m_fBackVerticalAngle{};
 	TMVector2 m_vecCamPos;
-	float m_fOldVerticalAngle{};
-	float m_fOldSightLength{};
-	float m_fOldCamHeight{};
 	int m_bStandAlone{};
 	int m_bInWater{};
 	int m_nMethod{};

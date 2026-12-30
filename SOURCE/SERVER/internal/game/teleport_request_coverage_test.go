@@ -31,6 +31,7 @@ func TestRequestPlayerTeleportRejectsMissingCriticalIdentity(t *testing.T) {
 	}
 	p, _ := networkedTestPlayer(1, "Teleport", 2100, 2100)
 	p.Account = nil
+	claimPlayers(w)
 	if w.requestPlayerTeleport(p, 100, 100, nil, nil) {
 		t.Fatal("player without an account was admitted for a critical teleport")
 	}

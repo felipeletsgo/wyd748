@@ -33,7 +33,7 @@ func TestDionys759AccessoryLotteryCoversRareAndTieredResults(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			rng := &sequenceRNG{values: append([]int(nil), tc.rolls...)}
-			got := (&World{rng: rng}).hell759Accessory()
+			got := (inlineWorld(&World{rng: rng})).hell759Accessory()
 			if got != tc.want || len(rng.values) != 0 {
 				t.Fatalf("lottery result=%+v, want %+v; unused rolls=%v", got, tc.want, rng.values)
 			}

@@ -4,9 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"log"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -16,36 +14,9 @@ import (
 	"wydgo/internal/wire"
 )
 
-// guildStore exposes transactional guild/account persistence through a minimal
-// optional interface, following the tradeBatchStore pattern.
+// guildStore reads the guild registry when the channel starts.
 type guildStore interface {
 	LoadGuilds() (*model.GuildRegistry, error)
-	SaveGameState(guilds *model.GuildRegistry, accounts ...*model.Account) error
-}
-
-// guildInviteTTL follows party invitations: forgotten invitations must expire.
-const guildInviteTTL = 30 * time.Second
-
-// saveGuildState saves the registry and affected accounts in one transaction.
-// An unavailable transaction is rejected rather than persisting half a change.
-func (w *World) saveGuildState(accounts ...*model.Account) error {
-	if w.criticalGuildReserved() {
-		return guildConflict.busy()
-	}
-	if err := w.syncPersistenceAllowed("guild state"); err != nil {
-		return err
-	}
-	gs, ok := w.store.(guildStore)
-	if !ok {
-		return fmt.Errorf("current store does not support guild persistence")
-	}
-	warsBefore, channelsBefore := w.guilds.Wars.Clone(), maps.Clone(w.guilds.ChannelWars)
-	w.pruneGuildWarReferences()
-	err := gs.SaveGameState(w.guilds, w.durableAccounts(accounts...)...)
-	if err != nil {
-		w.guilds.Wars, w.guilds.ChannelWars = warsBefore, channelsBefore
-	}
-	return err
 }
 
 // Authorization errors are separate from presentation for tests without a session.
@@ -261,138 +232,25 @@ func (w *World) guildCommandCreate(s *net.Session, p *Player, arg string) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Already_Belong_Guild")))
 		return
 	}
+	// A guild keeps the citizenship of its founder. Without citizenship it can
+	// never enter a city war.
+	if p.Char.Citizenship == 0 {
+		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Requires_Citizenship")))
+		return
+	}
 	if w.guilds.FindByName(name) != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Name_Already_Exists")))
 		return
 	}
-	id, err := w.guilds.NextGuildID()
-	if err != nil {
+	if _, err := w.guilds.NextGuildID(); err != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Limit_Reached")))
 		log.Printf("[#%d] /create: %v", s.ID, err)
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueGuildCreate(p, name); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Guild_Was_Not_Created")))
-			log.Printf("[#%d] ERROR /create admission %q: %v", s.ID, name, err)
-		}
-		return
-	}
-
-	previousGuilds := w.guilds.Guilds
-	oldID, oldRank := p.Char.GuildID, p.Char.GuildRank
-	w.guilds.Guilds = append(w.guilds.Guilds, newGuild(id, name, p, w.now().UTC()))
-	p.Char.GuildID, p.Char.GuildRank = id, model.GuildRankLeader
-
-	if err := w.saveGuildState(p.Account); err != nil {
-		w.guilds.Guilds = previousGuilds
-		p.Char.GuildID, p.Char.GuildRank = oldID, oldRank
+	if err := w.queueGuildCreate(p, name); err != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Guild_Was_Not_Created")))
-		log.Printf("[#%d] ERROR /create %q: %v", s.ID, name, err)
-		return
+		log.Printf("[#%d] ERROR /create admission %q: %v", s.ID, name, err)
 	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Guild_Q_Created", name)))
-	w.publishGuildIdentity(p)
-	log.Printf("[#%d] GUILD created id=%d %q by %q", s.ID, id, name, p.Char.Name)
-}
-
-func (w *World) guildCommandInvite(s *net.Session, p *Player, arg string) {
-	if w.criticalGuildMutationReserved(p) {
-		return
-	}
-	target := strings.TrimSpace(arg)
-	if target == "" {
-		s.Send(wire.MessagePanel(w.msg("_WG_Usage_Invite_Name")))
-		return
-	}
-	guild, err := w.requireGuildLeader(p.Char)
-	if err != nil {
-		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Invite"))
-		return
-	}
-	if strings.EqualFold(target, p.Char.Name) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Already_Guild")))
-		return
-	}
-	// Without a character/account index, only online players can be invited.
-	// Offline invitations would require scanning every account.
-	invited := w.guildPlayerByName(target)
-	if invited == nil || invited.Char == nil {
-		s.Send(wire.MessagePanel(w.msg("_NN_Not_Connected")))
-		return
-	}
-	if other, _ := w.guildOf(invited.Char); other != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Already_Belongs_Guild")))
-		return
-	}
-	if w.criticalGuildMutationReserved(invited) {
-		return
-	}
-	if characterKingdom(invited.Char) != guild.Kingdom {
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Belongs_Another_Kingdom")))
-		return
-	}
-	invited.setGuildInvitation(guild, w.now().Add(guildInviteTTL))
-	invited.Session.Send(wire.MessagePanel(w.msgFor(invited, "_WG_S_Invited_Guild_S_Type_Accept", p.Char.Name, guild.Name)))
-	s.Send(wire.MessagePanel(w.msg("_WG_Invitation_Sent_S", invited.Char.Name)))
-	log.Printf("[#%d] GUILD invitation %q -> %q (guild %d)", s.ID, p.Char.Name, invited.Char.Name, guild.ID)
-}
-
-func (w *World) guildCommandAccept(s *net.Session, p *Player, _ string) {
-	if w.criticalGuildMutationReserved(p) {
-		return
-	}
-	if p.GuildInviteFrom == 0 || w.now().After(p.GuildInviteUntil) {
-		p.clearGuildInvitation()
-		s.Send(wire.MessagePanel(w.msg("_WG_Have_No_Valid_Guild_Invitation")))
-		return
-	}
-	if guild, _ := w.guildOf(p.Char); guild != nil {
-		p.clearGuildInvitation()
-		s.Send(wire.MessagePanel(w.msg("_WG_Already_Belong_Guild")))
-		return
-	}
-	guild := w.guilds.FindByID(p.GuildInviteFrom)
-	if guild == nil || incarnationOf(guild) != p.guildInviteInstance {
-		p.clearGuildInvitation()
-		s.Send(wire.MessagePanel(w.msg("_WG_Guild_No_Longer_Exists")))
-		return
-	}
-	if characterKingdom(p.Char) != guild.Kingdom {
-		p.clearGuildInvitation()
-		s.Send(wire.MessagePanel(w.msg("_WG_Do_Not_Belong_Guilds_Kingdom")))
-		return
-	}
-	if w.criticalWrites != nil {
-		if err := w.queueGuildJoin(p, p, guild, 0, 0, true); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Guild_Persistence_Unavailable_Try_Again_Later")))
-			log.Printf("[#%d] ERROR /accept admission: %v", s.ID, err)
-		}
-		return
-	}
-
-	previousMembers := append([]model.GuildMember(nil), guild.Members...)
-	oldID, oldRank := p.Char.GuildID, p.Char.GuildRank
-	guild.Members = append(guild.Members, model.GuildMember{
-		Character: p.Char.Name,
-		Account:   p.Account.Name,
-		Rank:      model.GuildRankMember,
-		JoinedAt:  w.now().UTC(),
-	})
-	p.Char.GuildID, p.Char.GuildRank = guild.ID, model.GuildRankMember
-
-	if err := w.saveGuildState(p.Account); err != nil {
-		guild.Members = previousMembers
-		p.Char.GuildID, p.Char.GuildRank = oldID, oldRank
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Did_Not_Join_Guild")))
-		log.Printf("[#%d] ERROR /accept: %v", s.ID, err)
-		return
-	}
-	p.clearGuildInvitation()
-	w.publishGuildIdentity(p)
-	s.Send(wire.MessagePanel(w.msg("_WG_Joined_Guild_S", guild.Name)))
-	w.announceToGuild(guild.ID, fmt.Sprintf("%s joined the guild.", p.Char.Name), p)
-	log.Printf("[#%d] GUILD %q joined guild %d", s.ID, p.Char.Name, guild.ID)
 }
 
 // removeGuildMember removes canonical membership and resolves succession,
@@ -436,16 +294,6 @@ func (w *World) removeGuildMember(guild *model.Guild, character string) (dissolv
 	return false, ""
 }
 
-// applyGuildMembership synchronizes online character fields after a registry change.
-func (w *World) applyGuildMembership(character string, guildID uint16, rank byte) *Player {
-	target := w.guildPlayerByName(character)
-	if target == nil || target.Char == nil {
-		return nil
-	}
-	target.Char.GuildID, target.Char.GuildRank = guildID, rank
-	return target
-}
-
 // guildLeaveReserved reports a pending write of a participant. The departure of
 // the leader also updates the account of the first remaining member.
 func (w *World) guildLeaveReserved(p *Player) bool {
@@ -473,46 +321,7 @@ func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Do_Not_Belong_Guild")))
 		return
 	}
-	guildID, guildName := guild.ID, guild.Name
-	if w.criticalWrites != nil {
-		w.guildChangeAdmission(p, w.queueGuildDeparture(p, p, guild, true))
-		return
-	}
-	snapshot := w.snapshotGuilds()
-	oldID, oldRank := p.Char.GuildID, p.Char.GuildRank
-
-	dissolved, promoted := w.removeGuildMember(guild, p.Char.Name)
-	p.Char.GuildID, p.Char.GuildRank = 0, 0
-
-	accounts := []*model.Account{p.Account}
-	var promotedPlayer *Player
-	if promoted != "" {
-		promotedPlayer = w.applyGuildMembership(promoted, guildID, model.GuildRankLeader)
-		if promotedPlayer != nil && promotedPlayer.Account != p.Account {
-			accounts = append(accounts, promotedPlayer.Account)
-		}
-	}
-	if err := w.saveGuildState(accounts...); err != nil {
-		w.restoreGuilds(snapshot)
-		p.Char.GuildID, p.Char.GuildRank = oldID, oldRank
-		if promotedPlayer != nil {
-			w.repairGuildState(promotedPlayer.Char, playerAccountName(promotedPlayer))
-		}
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Guild")))
-		log.Printf("[#%d] ERROR /leave: %v", s.ID, err)
-		return
-	}
-	if dissolved {
-		w.clearGuildInvitations(guildID)
-		log.Printf("[#%d] GUILD %d %q dissolved (last member left)", s.ID, guildID, guildName)
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Left_Guild_S", guildName)))
-	w.publishGuildIdentity(p)
-	if promoted != "" {
-		w.publishGuildIdentity(promotedPlayer)
-		w.announceToGuild(guildID, fmt.Sprintf("%s now leads the guild.", promoted), nil)
-	}
-	log.Printf("[#%d] GUILD %q left guild %d", s.ID, p.Char.Name, guildID)
+	w.guildChangeAdmission(p, w.queueGuildDeparture(p, p, guild, true))
 }
 
 func (w *World) guildCommandExpel(s *net.Session, p *Player, arg string) {
@@ -600,43 +409,7 @@ func (w *World) expelGuildMember(s *net.Session, actor *Player, guild *model.Gui
 	if w.criticalGuildMutationReserved(actor, victim) {
 		return
 	}
-	if w.criticalWrites != nil {
-		w.guildChangeAdmission(actor, w.queueGuildDeparture(actor, victim, guild, false))
-		return
-	}
-	guildID, victimName := guild.ID, victim.Char.Name
-	snapshot := w.snapshotGuilds()
-	oldID, oldRank := victim.Char.GuildID, victim.Char.GuildRank
-
-	dissolved, promoted := w.removeGuildMember(guild, victimName)
-	victim.Char.GuildID, victim.Char.GuildRank = 0, 0
-	var promotedPlayer *Player
-	if promoted != "" {
-		promotedPlayer = w.applyGuildMembership(promoted, guildID, model.GuildRankLeader)
-	}
-
-	accounts := []*model.Account{actor.Account}
-	if victim.Account != actor.Account {
-		accounts = append(accounts, victim.Account)
-	}
-	if err := w.saveGuildState(accounts...); err != nil {
-		w.restoreGuilds(snapshot)
-		victim.Char.GuildID, victim.Char.GuildRank = oldID, oldRank
-		if promotedPlayer != nil {
-			w.repairGuildState(promotedPlayer.Char, playerAccountName(promotedPlayer))
-		}
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nobody_Was_Expelled")))
-		log.Printf("[#%d] ERROR expelling %q: %v", s.ID, victimName, err)
-		return
-	}
-	if dissolved {
-		w.clearGuildInvitations(guildID)
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_S_Was_Expelled_From_Guild", victimName)))
-	victim.Session.Send(wire.MessagePanel(w.msgFor(victim, "_WG_Were_Expelled_From_Guild")))
-	w.publishGuildIdentity(victim)
-	w.publishGuildIdentity(promotedPlayer)
-	log.Printf("[#%d] GUILD %q expelled %q from guild %d", s.ID, actor.Char.Name, victimName, guildID)
+	w.guildChangeAdmission(actor, w.queueGuildDeparture(actor, victim, guild, false))
 }
 
 // guildCommandSubLeader promotes a member to the lowest available sub-leader
@@ -677,32 +450,7 @@ func (w *World) guildCommandSubLeader(s *net.Session, p *Player, arg string) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Already_Has_Three_Sub_Leaders")))
 		return
 	}
-	if w.criticalWrites != nil {
-		w.guildChangeAdmission(p, w.queueGuildPromotion(p, promoted, guild, rank))
-		return
-	}
-
-	snapshot := w.snapshotGuilds()
-	oldRank := promoted.Char.GuildRank
-	member.Rank = rank
-	promoted.Char.GuildRank = rank
-
-	accounts := []*model.Account{p.Account}
-	if promoted.Account != p.Account {
-		accounts = append(accounts, promoted.Account)
-	}
-	if err := w.saveGuildState(accounts...); err != nil {
-		w.restoreGuilds(snapshot)
-		promoted.Char.GuildRank = oldRank
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Promotion_Was_Not_Applied")))
-		log.Printf("[#%d] ERROR /subcreate: %v", s.ID, err)
-		return
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_S_Now_Sub_Leader", promoted.Char.Name)))
-	promoted.Session.Send(wire.MessagePanel(w.msgFor(promoted, "_WG_Were_Promoted_Sub_Leader")))
-	w.publishGuildIdentity(promoted)
-	log.Printf("[#%d] GUILD %q promoted to sub-leader (rank %d) in guild %d",
-		s.ID, promoted.Char.Name, rank, guild.ID)
+	w.guildChangeAdmission(p, w.queueGuildPromotion(p, promoted, guild, rank))
 }
 
 // onGuildAlly handles 0xE12 _MSG_GuildAlly. The sender must lead the claimed
@@ -726,47 +474,15 @@ func (w *World) onGuildAlly(s *net.Session, pkt []byte) {
 	if claimed != 0 && claimed != guild.ID {
 		log.Printf("[#%d] 0xE12 guild mismatch: packet=%d actual=%d", s.ID, claimed, guild.ID)
 	}
-	if w.criticalWrites != nil {
-		if allyID == guild.ID {
-			s.Send(wire.MessagePanel(w.msg("_NN_Cant_Declare_Ally")))
-			return
-		}
-		if allyID != 0 && w.guilds.FindByID(allyID) == nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Allied_Guild_Not_Found")))
-			return
-		}
-		w.guildChangeAdmission(p, w.queueGuildAlliance(p, guild, allyID))
+	if allyID == guild.ID {
+		s.Send(wire.MessagePanel(w.msg("_NN_Cant_Declare_Ally")))
 		return
 	}
-	// Snapshot before mutation so a failed save restores the previous alliance
-	// rather than preserving an uncommitted change in memory.
-	snapshot := w.snapshotGuilds()
-	if allyID == 0 {
-		guild.Ally = 0
-	} else {
-		if allyID == guild.ID {
-			s.Send(wire.MessagePanel(w.msg("_NN_Cant_Declare_Ally")))
-			return
-		}
-		if w.guilds.FindByID(allyID) == nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Allied_Guild_Not_Found")))
-			return
-		}
-		guild.Ally = allyID
-	}
-
-	if err := w.saveGuildState(p.Account); err != nil {
-		w.restoreGuilds(snapshot)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Alliance_Was_Not_Changed")))
-		log.Printf("[#%d] ERROR 0xE12: %v", s.ID, err)
+	if allyID != 0 && w.guilds.FindByID(allyID) == nil {
+		s.Send(wire.MessagePanel(w.msg("_WG_Allied_Guild_Not_Found")))
 		return
 	}
-	if guild.Ally == 0 {
-		s.Send(wire.MessagePanel(w.msg("_NN_Ally_Stop")))
-	} else {
-		s.Send(wire.MessagePanel(w.msg("_WG_Alliance_Formed")))
-	}
-	log.Printf("[#%d] GUILD %d alliance -> %d", s.ID, guild.ID, guild.Ally)
+	w.guildChangeAdmission(p, w.queueGuildAlliance(p, guild, allyID))
 }
 
 // onGuildWar handles 0xE0E _MSG_War. Native g_pGuildWar holds a unilateral
@@ -815,29 +531,7 @@ func (w *World) onGuildWar(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Already_Has_War_Declaration")))
 		return
 	}
-	if w.criticalWrites != nil {
-		w.guildChangeAdmission(p, w.queueGuildWarDeclaration(p, guild, targetID))
-		return
-	}
-
-	target := w.guilds.FindByID(targetID)
-	reciprocal := target.WarTarget == guild.ID
-	snapshot := w.snapshotGuilds()
-	guild.WarTarget = targetID
-	if err := w.saveGuildState(); err != nil {
-		w.restoreGuilds(snapshot)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_War_Declaration_Was_Not")))
-		log.Printf("[#%d] ERROR 0xE0E declaring war guild=%d target=%d: %v", s.ID, guild.ID, targetID, err)
-		return
-	}
-	if reciprocal {
-		w.announceToGuild(guild.ID, fmt.Sprintf("War started against guild %s.", target.Name), nil)
-		w.announceToGuild(target.ID, fmt.Sprintf("War started against guild %s.", guild.Name), nil)
-	} else {
-		w.announceToGuild(guild.ID, fmt.Sprintf("War declared against guild %s.", target.Name), nil)
-		w.announceToGuild(target.ID, fmt.Sprintf("Guild %s declared war on your guild.", guild.Name), nil)
-	}
-	log.Printf("[#%d] 0xE0E guild=%d war -> %d reciprocal=%t", s.ID, guild.ID, targetID, reciprocal)
+	w.guildChangeAdmission(p, w.queueGuildWarDeclaration(p, guild, targetID))
 }
 
 func (w *World) cancelGuildWar(s *net.Session, guild *model.Guild) {
@@ -847,36 +541,10 @@ func (w *World) cancelGuildWar(s *net.Session, guild *model.Guild) {
 	if guild.WarTarget == 0 {
 		return
 	}
-	if w.criticalWrites != nil {
-		p := w.players[s]
-		if p != nil {
-			w.guildChangeAdmission(p, w.queueGuildWarDeclaration(p, guild, 0))
-		}
-		return
+	p := w.players[s]
+	if p != nil {
+		w.guildChangeAdmission(p, w.queueGuildWarDeclaration(p, guild, 0))
 	}
-	target := w.guilds.FindByID(guild.WarTarget)
-	reciprocal := target != nil && target.WarTarget == guild.ID
-	snapshot := w.snapshotGuilds()
-	targetID := guild.WarTarget
-	guild.WarTarget = 0
-	if reciprocal {
-		target.WarTarget = 0
-	}
-	if err := w.saveGuildState(); err != nil {
-		w.restoreGuilds(snapshot)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_War_Declaration_Was_Not_2")))
-		log.Printf("[#%d] ERROR 0xE0E canceling war guild=%d target=%d: %v", s.ID, guild.ID, targetID, err)
-		return
-	}
-	message := "War declaration canceled."
-	if reciprocal {
-		message = "War canceled."
-	}
-	w.announceToGuild(guild.ID, message, nil)
-	if target != nil {
-		w.announceToGuild(target.ID, message, nil)
-	}
-	log.Printf("[#%d] 0xE0E guild=%d canceled war target=%d reciprocal=%t", s.ID, guild.ID, targetID, reciprocal)
 }
 
 // announceToGuild sends a panel notice to online members, optionally skipping
@@ -888,19 +556,4 @@ func (w *World) announceToGuild(guildID uint16, message string, skip *Player) {
 		}
 		member.Session.Send(wire.MessagePanel(w.trFor(member, message)))
 	}
-}
-
-// snapshotGuilds/restoreGuilds roll back memory after a failed save. Clone
-// member lists deeply because commands mutate them in place.
-func (w *World) snapshotGuilds() []model.Guild {
-	out := make([]model.Guild, len(w.guilds.Guilds))
-	for i, guild := range w.guilds.Guilds {
-		out[i] = guild
-		out[i].Members = append([]model.GuildMember(nil), guild.Members...)
-	}
-	return out
-}
-
-func (w *World) restoreGuilds(snapshot []model.Guild) {
-	w.guilds.Guilds = snapshot
 }

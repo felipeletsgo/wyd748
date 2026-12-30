@@ -57,7 +57,7 @@ func TestRemL3TradeDeferredPairIdentityOrderingAndDiscard(t *testing.T) {
 		t.Fatal("only the current trade opcode must be classified as a trade decision")
 	}
 
-	w := &World{
+	w := inlineWorld(&World{
 		players: map[*net.Session]*Player{
 			sessA: {ID: 1, Session: sessA},
 			sessB: {ID: 2, Session: sessB},
@@ -77,7 +77,7 @@ func TestRemL3TradeDeferredPairIdentityOrderingAndDiscard(t *testing.T) {
 			},
 		},
 		criticalDeferredCount: 5,
-	}
+	})
 
 	if !w.hasDeferredTrade(sessA, 101) {
 		t.Fatal("expected queued trade work for active trade 101")
@@ -136,7 +136,7 @@ func TestRemL3TradeOutgoingInvitationNotActiveTrade(t *testing.T) {
 		},
 	}
 	pB := &Player{ID: 2, Session: sessB, Char: charB}
-	w := &World{players: map[*net.Session]*Player{sessA: pA, sessB: pB}}
+	w := inlineWorld(&World{players: map[*net.Session]*Player{sessA: pA, sessB: pB}})
 
 	if !pA.Trade.acceptsInvitation(pB, now) {
 		t.Fatal("expected one-sided invitation to match its recipient before expiry")

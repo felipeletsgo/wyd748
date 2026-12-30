@@ -8,12 +8,12 @@ import (
 )
 
 func TestInstallScopedInitializesMapsAndInstallsNewParticipants(t *testing.T) {
-	world := &World{nightmarePartyRuns: map[string]int{"old": 1}, gambleJackpot: 10, gamblePool: 20,
-		criticalInstanceGeneration: &criticalInstanceGeneration{}}
+	world := inlineWorld(&World{nightmarePartyRuns: map[string]int{"old": 1}, gambleJackpot: 10, gamblePool: 20,
+		criticalInstanceGeneration: &criticalInstanceGeneration{}})
 	previousGeneration := world.criticalInstanceGeneration
 	plan := &criticalInstanceDeparture{
-		before: &World{},
-		proposed: &World{
+		before: inlineWorld(&World{}),
+		proposed: inlineWorld(&World{
 			itemInstances:          map[string]*ItemInstance{"new": {RuntimeID: "new", State: "active"}},
 			pendingInstanceMembers: map[string]map[string]struct{}{"new": {"member": {}}},
 			pendingInstanceLeaders: map[string]string{"new": "leader"},
@@ -21,7 +21,7 @@ func TestInstallScopedInitializesMapsAndInstallsNewParticipants(t *testing.T) {
 			nightmarePartyRuns:     map[string]int{"new": 2},
 			gambleJackpot:          30,
 			gamblePool:             40,
-		},
+		}),
 		scope: &criticalInstanceScope{runtimes: map[string]bool{"new": true}, globals: true},
 	}
 
@@ -44,7 +44,7 @@ func TestInstallScopedUpdatesAndRemovesOnlyItsParticipants(t *testing.T) {
 	updated := &ItemInstance{RuntimeID: "updated", State: "old"}
 	removed := &ItemInstance{RuntimeID: "removed", State: "active"}
 	untouched := &ItemInstance{RuntimeID: "untouched", State: "active"}
-	world := &World{
+	world := inlineWorld(&World{
 		itemInstances: map[string]*ItemInstance{"updated": updated, "removed": removed, "untouched": untouched},
 		pendingInstanceMembers: map[string]map[string]struct{}{
 			"updated": {"old": {}}, "removed": {"old": {}}, "delete": {"old": {}},
@@ -53,20 +53,20 @@ func TestInstallScopedUpdatesAndRemovesOnlyItsParticipants(t *testing.T) {
 		playerInstance:         map[uint16]string{1: "updated", 2: "removed", 3: "untouched"},
 		gambleJackpot:          10,
 		gamblePool:             20,
-	}
+	})
 	plan := &criticalInstanceDeparture{
-		before: &World{
+		before: inlineWorld(&World{
 			itemInstances:          map[string]*ItemInstance{"updated": updated, "removed": removed},
 			pendingInstanceMembers: map[string]map[string]struct{}{"updated": {"old": {}}, "removed": {"old": {}}, "delete": {"old": {}}},
 			pendingInstanceLeaders: map[string]string{"updated": "old", "removed": "old", "delete": "old"},
 			playerInstance:         map[uint16]string{1: "updated", 2: "removed", 3: "untouched"},
-		},
-		proposed: &World{
+		}),
+		proposed: inlineWorld(&World{
 			itemInstances:          map[string]*ItemInstance{"updated": {RuntimeID: "updated", State: "new"}, "added": {RuntimeID: "added", State: "active"}},
 			pendingInstanceMembers: map[string]map[string]struct{}{"updated": {"new": {}}, "added": {"member": {}}},
 			pendingInstanceLeaders: map[string]string{"updated": "new", "added": "leader"},
 			playerInstance:         map[uint16]string{1: "added", 3: "untouched"},
-		},
+		}),
 		scope: &criticalInstanceScope{runtimes: map[string]bool{
 			"updated": true, "removed": true, "added": true, "delete": true,
 		}},
@@ -97,7 +97,7 @@ func TestInstallScopedUpdatesAndRemovesOnlyItsParticipants(t *testing.T) {
 }
 
 func TestMergeCommittedChannelInstancesAppliesOnlyCommittedKeys(t *testing.T) {
-	world := &World{}
+	world := inlineWorld(&World{})
 	world.mergeCommittedChannelInstances(&model.InstanceStateSnapshot{}, nil)
 	world.cluster = &ChannelCluster{}
 	world.mergeCommittedChannelInstances(nil, nil)

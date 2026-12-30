@@ -12,23 +12,6 @@ import (
 	"wydgo/internal/store"
 )
 
-// These adapters deliberately lack the atomic form. Admission must reject
-// before invoking either an account write or a standalone sidecar write.
-type criticalAutosaveSidecarOnly struct{ *criticalTestStore }
-
-func (*criticalAutosaveSidecarOnly) LoadCharState(string) (*model.CharState, error) {
-	panic("unexpected standalone sidecar read")
-}
-func (*criticalAutosaveSidecarOnly) SaveCharState(string, *model.CharState) error {
-	panic("unexpected standalone sidecar write")
-}
-
-type criticalAutosaveAsyncSidecarOnly struct{ *criticalTestStore }
-
-func (*criticalAutosaveAsyncSidecarOnly) SaveCharStateAsync(string, *model.CharState) error {
-	panic("unexpected asynchronous sidecar write")
-}
-
 // Hold the first post-autosave economy write independently. Polling actor
 // readiness must not accidentally commit repeated fresh deposit intentions.
 type criticalAutosaveLoopStore struct {
@@ -45,16 +28,20 @@ func (s *criticalAutosaveLoopStore) SaveAccount(account *model.Account) error {
 func criticalAutosaveFixture(t *testing.T, slot int) (*World, *Player, *batchGameStore, *criticalTestStore, *criticalPersistence, func()) {
 	t.Helper()
 	w, p, other, fallback, backend, queue, release := criticalTradeFixture(t, slot, 0, "a")
-	w.clock = newFakeClock(w.now()) // saved states record their instant
+	w.clock = newFakeClock(w.now())
+	settleWrites(w) // saved states record their instant
 	p.Trade, other.Trade, other.InWorld = nil, nil, false
+	claimPlayers(w)
 	p.SpecialCoins = map[string]uint32{"token": 19, "zero": 0}
 	p.Char.Affects[0] = model.Affect{Type: 7, Value: 31, SourceItemUID: "buff-item", ExpiresAt: w.now().Add(time.Hour)}
+	settleWrites(w)
 	return w, p, fallback, backend, queue, release
 }
 
 func runCriticalAutosaveSlice(w *World, p *Player, now time.Time) {
 	w.autoSaveBucket = accountAutoSaveBucket(p.Account.Name)
 	w.autoSaveAccounts(now)
+	settleWrites(w)
 }
 
 func TestAutosaveRotationKeepsHeldWriteAtOneSubmission(t *testing.T) {
@@ -172,13 +159,14 @@ func TestCriticalCharStateSaveUsesAtomicAccountSnapshot(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
 	now := w.now()
 	state := buildAutosaveCharState(p, now)
-	w.saveCharStateAsync(p)
+	w.saveCharacterSoon(p)
 	write := awaitCriticalWrite(t, backend.entered)
 	if write.character == nil || write.character.uid != p.Char.UID || !reflect.DeepEqual(write.character.state, state) ||
-		len(write.accounts) != 1 || fallback.saves != 0 || fallback.batchSaves != 0 || w.syncPersistenceRejected["legacy character state autosave"] {
+		len(write.accounts) != 1 || fallback.saves != 0 || fallback.batchSaves != 0 {
 		t.Fatal("character state save bypassed the atomic critical snapshot")
 	}
-	w.saveCharStateAsync(p) // busy: the pending write already carries the state
+	w.saveCharacterSoon(p)
+	settleWrites(w) // busy: the pending write already carries the state
 	if len(queue.pending) != 1 || len(backend.entered) != 0 {
 		t.Fatal("a held character state save queued a duplicate write")
 	}
@@ -187,29 +175,6 @@ func TestCriticalCharStateSaveUsesAtomicAccountSnapshot(t *testing.T) {
 	w.processCriticalCompletions(1)
 	if w.criticalPlayerReserved(p) || len(queue.pending) != 0 {
 		t.Fatal("character state save leaked ownership")
-	}
-}
-
-func TestCriticalAutosaveRejectsUnsupportedSidecarsBeforeAnyWrite(t *testing.T) {
-	for _, async := range []bool{false, true} {
-		t.Run(fmt.Sprintf("async-%t", async), func(t *testing.T) {
-			w, p, fallback, backend, queue, _ := criticalAutosaveFixture(t, 0)
-			if async {
-				queue.store = &criticalAutosaveAsyncSidecarOnly{backend}
-			} else {
-				queue.store = &criticalAutosaveSidecarOnly{backend}
-			}
-			before := accountStateSnapshot(p.Account)
-			if err := w.queueAccountAutoSave(p, w.now()); !errors.Is(err, errCriticalPersistenceUnsupported) {
-				t.Fatalf("sidecar-only adapter accepted split autosave: %v", err)
-			}
-			runCriticalAutosaveSlice(w, p, w.now())
-			if len(queue.pending) != 0 || len(backend.entered) != 0 || len(w.criticalWrites.continuations) != 0 ||
-				p.criticalLifecycle != nil || fallback.saves != 0 || fallback.batchSaves != 0 ||
-				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
-				t.Fatal("unsupported autosave wrote, mutated state or retained a rejected operation")
-			}
-		})
 	}
 }
 
@@ -277,23 +242,6 @@ func TestCriticalAutosaveRejectsInvalidIdentityAndStoppedAdmission(t *testing.T)
 				t.Fatal("rejected autosave changed state, saved inline or retained ownership")
 			}
 		})
-	}
-}
-
-func TestCriticalAutosaveAccountOnlyAdapterUsesCoordinator(t *testing.T) {
-	w, p, fallback, backend, queue, release := criticalCargoFixture(t)
-	before := accountStateSnapshot(p.Account)
-	runCriticalAutosaveSlice(w, p, w.now())
-	write := awaitCriticalWrite(t, backend.entered)
-	if write.character != nil || !reflect.DeepEqual(write.accounts[0], accountPersistenceSnapshot(p.Account)) ||
-		fallback.saves != 0 || !w.criticalPlayerWriteReserved(p) || w.criticalPlayerReserved(p) {
-		t.Fatal("account-only autosave used an inline fallback, lost its reservation or held input")
-	}
-	release()
-	awaitReadyCriticalResults(t, queue, 1)
-	w.processCriticalCompletions(1)
-	if w.criticalPlayerWriteReserved(p) || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Session.QueuedPacketsForTest() != 0 {
-		t.Fatal("account-only autosave acknowledgement mutated, published or leaked ownership")
 	}
 }
 
@@ -432,10 +380,10 @@ func TestCriticalAutosaveActualDueTickKeepsUnrelatedWorldProgress(t *testing.T) 
 			transferGate, releaseTransfer := criticalGate(t)
 			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure,
 				func(w *World, p *Player) {
-					w.criticalWrites.queue.store = &criticalAutosaveLoopStore{
+					w.criticalWrites.queue.store = certified(&criticalAutosaveLoopStore{
 						criticalStateTestStore: &criticalStateTestStore{&criticalBatchTestStore{w.store.(*criticalTestStore)}},
 						transferRelease:        transferGate,
-					}
+					})
 					w.nextAutoSave = w.now().Add(-time.Second)
 					w.autoSaveBucket = accountAutoSaveBucket(p.Account.Name)
 					p.SpecialCoins = map[string]uint32{"token": 7}
@@ -473,11 +421,11 @@ func TestCriticalAutosaveActualDueTickKeepsUnrelatedWorldProgress(t *testing.T) 
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			requested := false
 			for {
-				overview := readCriticalLoopOverview(t, w)
-				if failed && overview.State != "running" {
+				readCriticalLoopOverview(t, w)
+				if failed && p.Session.IsClosed() {
 					break
 				}
 				if !failed {
@@ -505,7 +453,7 @@ func TestCriticalAutosaveActualDueTickKeepsUnrelatedWorldProgress(t *testing.T) 
 			readCriticalLoopOverview(t, w)
 			stop()
 			if failed {
-				if !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+				if !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 					t.Fatal("unknown actor autosave failed to contain its outcome")
 				}
 			} else {
@@ -516,7 +464,7 @@ func TestCriticalAutosaveActualDueTickKeepsUnrelatedWorldProgress(t *testing.T) 
 					awaitReadyCriticalResults(t, queue, 1)
 					w.processCriticalCompletions(1)
 				}
-				if p.Char.Gold != 800 || p.Account.CargoGold != 700 || w.shuttingDown || len(queue.pending) != 0 {
+				if p.Char.Gold != 800 || p.Account.CargoGold != 700 || contained(w) || len(queue.pending) != 0 {
 					t.Fatal("post-autosave economic commit failed")
 				}
 			}

@@ -45,7 +45,6 @@ func TestL9RuneDepartureDuringWrite(t *testing.T) {
 				q := newCriticalTestQueue(t, &criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}}, 1, 4)
 				t.Cleanup(release)
 				w.criticalWrites = newCriticalPersistenceOwner(q)
-				w.criticalAccountContainment = true
 				original := *p.Char
 				other := *member.Char
 				switch action {

@@ -181,6 +181,7 @@ func TestPoisonMistPvPFromCatalog(t *testing.T) {
 			for tick := range 4 {
 				clock.Advance(8 * time.Second)
 				w.tickPlayerAffects(clock.Now())
+				settleWrites(w)
 				w.tickPlayerAffects(clock.Now())
 				want := afterHit - uint32(tick+1)*damage
 				if hp := playerCurHP(target.Char); hp != want {
@@ -253,6 +254,7 @@ func TestPoisonMistPlayerTicksSurviveReconnect(t *testing.T) {
 	w.applyCharState(target, state, start.Add(9*time.Second))
 	for _, seconds := range []int{16, 24, 32} {
 		w.tickPlayerAffects(start.Add(time.Duration(seconds)*time.Second + 250*time.Millisecond))
+		settleWrites(w)
 	}
 	if playerCurHP(target.Char) != initialHP-4 || target.Char.Affects[0].Type != 0 {
 		t.Fatalf("poison cadence lost on reconnect: hp=%d want=%d affect=%+v", playerCurHP(target.Char), initialHP-4, target.Char.Affects[0])
@@ -272,16 +274,17 @@ func TestGuardianCannonHitsAuthorizedPlayerAndRequiresMapCannon(t *testing.T) {
 	}
 	caster.Char.LearnedSkill |= uint32(1) << bit
 	w.skills = map[int]model.SkillDef{97: {Index: 97, Aggressive: 1, Range: 13, MaxTarget: 13, TargetType: 4, InstanceType: 2, InstanceValue: 500}}
-	w.groundItems = map[uint16]*GroundItem{15001: {ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y}}
+	w.setGroundItemsForTest(&GroundItem{ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y})
 	req := skillCastRequest{Skill: 97, TargetID: target.ID, TargetX: target.X, TargetY: target.Y}
 	w.onSkillAttack(caster, req)
 	if playerCurHP(target.Char) >= 100000 {
 		t.Fatal("cannon rejected an authorized player target")
 	}
 	before := playerCurHP(target.Char)
-	w.groundItems = nil
+	w.setGroundItemsForTest()
 	caster.SkillReady[97] = time.Time{}
 	w.onSkillAttack(caster, req)
+	settleWrites(w)
 	if playerCurHP(target.Char) != before {
 		t.Fatal("cannon fired without a map cannon")
 	}
@@ -297,6 +300,7 @@ func TestReturnScrollPreservesWideMana(t *testing.T) {
 	w.items[900] = model.ItemDef{Index: 900}
 	p.Char.Inv[0] = model.Item{Index: 900, UID: "return-scroll"}
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if playerCurMP(p.Char) != 322670 {
 		t.Fatalf("return scroll truncated MP to %d", playerCurMP(p.Char))
 	}
@@ -306,7 +310,7 @@ func TestIronSpearAcceptsAllEightNeighbours(t *testing.T) {
 	for dx := -2; dx <= 2; dx++ {
 		for dy := -2; dy <= 2; dy++ {
 			want := absInt(dx) <= 1 && absInt(dy) <= 1 && (dx != 0 || dy != 0)
-			if got := ironSpearBehindTile(99, 100, 100, 100, uint16(100+dx), uint16(100+dy)); got != want {
+			if got := besideTile(100, 100, uint16(100+dx), uint16(100+dy)); got != want {
 				t.Fatalf("offset %d,%d: %t", dx, dy, got)
 			}
 		}

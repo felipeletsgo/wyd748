@@ -1319,7 +1319,7 @@ See the [bug evidence](../../DOCS/bug-register.md#bug-032--stale-player-mp-on-in
 
 **BUG-026** affected the revision 103 Help window. Published revision 104 uses the same centering as Quest. Actual client acceptance remains pending.
 
-Published corrections still need targeted game acceptance. This includes the BM learned summons; the 7.48.103 drop-list layout, overlay and close/reopen flows; the earlier mount, party, skill-shop, quest, Gold Angel and coin-drop changes; and the eight client corrections listed in the [client port status](../../DOCS/client/port-748.md#eight-native-source-corrections-2026-11-02). Automated checks and publication do not prove every gameplay scenario.
+Published corrections still need targeted game acceptance. This includes the BM learned summons; the 7.48.103 drop-list layout, overlay and close/reopen flows; the earlier mount, party, skill-shop, quest, Gold Angel and coin-drop changes; and the eight client corrections listed in the [client port status](../../DOCS/client/port-748-history.md#eight-native-source-corrections-2026-11-02). Automated checks and publication do not prove every gameplay scenario.
 
 The dated 271-row client audit still needs row-by-row reconciliation against
 later fixes. Its 13 owner deferrals, 19 evidence deferrals, and 36 partial
@@ -1423,7 +1423,7 @@ The archived revision-18 game retains SHA-256
   Automatic runtime installation and clean-machine acceptance remain pending.
   See the [HTTPS evidence](native-launcher-https-20261102.json).
   See the [retirement receipt](native-launcher-retirement-20261102.json).
-- The [eight native-source corrections](../../DOCS/client/port-748.md#eight-native-source-corrections-2026-11-02)
+- The [eight native-source corrections](../../DOCS/client/port-748-history.md#eight-native-source-corrections-2026-11-02)
   cover asynchronous channels, combat prediction, deferred movement, equipment,
   mount health, appearance, emitter cadence, missing-file caching, scene cleanup
   and ground-data integrity. Release build and focused contracts passed.
@@ -1960,7 +1960,7 @@ Patch 48014 is public and contains one `WYD.exe`. It corrects the Apprentice
 Mantle icon and keeps the citizenship texture variant while tinting only the
 green beginner mantle. The feed preserves patches 48001–48013. HTTP and HTTPS
 downloads match the ZIP and executable hashes in the
-[release record](../../DOCS/client/launcher.md#published-patch-748014-2026-10-30-serversite-release-staged).
+[release record](../../DOCS/client/launcher-history.md#published-patch-748014-2026-10-30-serversite-release-staged).
 
 The matching server/site package is staged at `/tmp/wyd-deploy-748014`; its
 minimum client revision is 14. It is not active. The active server remains
@@ -1987,7 +1987,7 @@ is staged at `/tmp/wyd-deploy-748013`. It has not been activated. Activation
 requires service-restart authority, and the release script refuses a restart
 while game-channel connections are active. Two established connections were
 present at the last check. No server service restarted and no player was
-disconnected. See the [client release record](../../DOCS/client/launcher.md#published-patch-748013-2026-10-30-server-release-staged)
+disconnected. See the [client release record](../../DOCS/client/launcher-history.md#published-patch-748013-2026-10-30-server-release-staged)
 and [release receipt](release-748013.json).
 
 ## Combat summon follow-up — 2026-10-30, active
@@ -2288,6 +2288,12 @@ at `(2468, 1996)`; its stock and spawn remain unchanged. See
 database contract. The complete runtime dataset is deployed and hash-verified
 in release 7.48.011. In-game NPC acceptance remains pending.
 
+## Release 7.48.009 — 2026-10-27, published and activated
+
+Feed `48009` published client 7.48.009 with revision 9. The uploaded server and site archive matched all file hashes.
+See the [patch record](../../DOCS/client/launcher-history.md#published-patch-748009-2026-10-27).
+The raw receipts of patches 48005 through 48009 were removed on 2026-12-29. They remain in Git history.
+
 ## Release 7.48.008 — 2026-10-26, published and activated
 
 The official-style Premium Nell layout and catalog categories are packaged as
@@ -2305,7 +2311,7 @@ revision 7 and admit revision 8 to credential validation in synthetic probes.
 Build, wire/page tests and portal checks passed; actual embedded shop lifecycle
 and purchases remain pending gameplay acceptance. Pre-existing population and
 content-index warnings remain unchanged. See the
-[release receipt](../../DOCS/client/launcher.md#published-patch-748008-2026-10-26).
+[release receipt](../../DOCS/client/launcher-history.md#published-patch-748008-2026-10-26).
 
 ## Release 7.48.007 — 2026-10-26, published and activated
 
@@ -2320,7 +2326,7 @@ was preserved and automatic restart counts remained zero.
 The launcher feed, public manifest and website advertise 7.48.007. Both channels
 reject revision 6 and accept revision 7 as far as credential validation in
 synthetic nonexistent-account probes. The local runtime executable was not
-replaced. The [release receipt](../../DOCS/client/launcher.md#published-patch-748007-2026-10-26)
+replaced. The [release receipt](../../DOCS/client/launcher-history.md#published-patch-748007-2026-10-26)
 records hashes, validation and rollback. The
 [host correction](../../DOCS/protocol/premium-shop.md#host-navigation-correction--client-748007)
 preserves the v3 purchase contract. Actual shop opening, purchases and lifecycle
@@ -2332,7 +2338,7 @@ Mandatory patch 48006 was published and verified before activating
 `/srv/wyd-go/releases/20261026T195612Z`. Game and API restarted with owner
 authorization; both readiness endpoints and channels passed. All 7,791 installed
 files matched the archive and private configuration was preserved. The
-[release receipt](../../DOCS/client/launcher.md#published-patch-748006-2026-10-26) records
+[release receipt](../../DOCS/client/launcher-history.md#published-patch-748006-2026-10-26) records
 the exact hashes, validation and rollback reference.
 
 The owner's installed client matches 7.48.006, and revision-6 login is recorded.
@@ -2375,8 +2381,7 @@ Player API/log-reader process identities and private settings are unchanged.
 The previous release remains available for rollback. Client 7.48.005 is unchanged.
 Actual NPC interaction and quest completion in the client remain pending;
 the generic quest still has incomplete PT localization. Exact provenance and
-verification are in the `serverUpdates` entry of
-`.agents/research/release-748005.json`.
+verification are in the removed 7.48.005 receipt.
 
 ## Release 7.48.005 — 2026-10-26, published and activated
 
@@ -2390,8 +2395,8 @@ and the three Perzen services. Runtime/private configuration hashes are
 unchanged. Backup succeeded, shutdown reported zero failures, and automatic
 restart counts remain zero. The previous release is retained for rollback.
 
-See the [published release receipt](../../DOCS/client/launcher.md#published-patch-748005-2026-10-26)
-and `.agents/research/release-748005.json` for exact hashes, source inputs,
+See the [published release receipt](../../DOCS/client/launcher-history.md#published-patch-748005-2026-10-26)
+for exact hashes, source inputs,
 public delivery, protocol probes and cleanup limits. No real player account
 was authenticated by the probes. Actual launcher installation, Gryphon travel
 and all Perzen exchanges still require gameplay acceptance. Existing disabled
@@ -2580,8 +2585,7 @@ service classification and Silver Dragon handler. The replacement data tree
 does not retain old templates omitted from the package. The existing backup
 service completed before activation; private configuration, account state,
 Player API, log reader and website were preserved. The previous release remains
-available for rollback. Exact inputs and results are in the `serverHotfix`
-entry of `.agents/research/channel2-release-748004.json`.
+available for rollback. Exact inputs and results were in the raw receipt, now only in Git history.
 
 Both listeners and readiness endpoints passed. External protocol probes on
 8281 and 8282 rejected revision 3 and reached credential validation with
@@ -2601,7 +2605,7 @@ paths recorded in the receipt. No alternate deletion was attempted.
 
 The owner authorized publication of channel 2 and the matching launcher assets.
 Patch 48004 and the Linux server/site archive are published and validated; see
-the [release receipt](../../DOCS/client/launcher.md#published-patch-748004-2026-10-25).
+the [release receipt](../../DOCS/client/launcher-history.md#published-patch-748004-2026-10-25).
 Paired client/server revision 4 adds the second endpoint on TCP 8282, the
 official `NPCGener2.txt` population and adapted 7.48-compatible templates.
 The six-entry patch includes the executable, server list, SN group names and
@@ -2639,7 +2643,7 @@ was attempted. Publication and external reachability remain verified.
 The owner authorized publication and restart of the caption correction. Patch
 48003 was published and verified through public HTTP and HTTPS before server
 activation. The native launcher feed, public manifest, home, Download, changelog
-and News now advertise 7.48.003. See the [patch receipt](../../DOCS/client/launcher.md#published-patch-748003-2026-10-24).
+and News now advertise 7.48.003. See the [patch receipt](../../DOCS/client/launcher-history.md#published-patch-748003-2026-10-24).
 
 Paired client/server revision 3 is active on HEAD `40706d99` plus selected
 working-tree changes, without commit/push. The client gate passed 3,179,319
@@ -2729,7 +2733,7 @@ revision-3 rebuild and publication are recorded above.
 
 The owner authorized client/server/site publication, restart and player
 disconnection. The native launcher patch was published and independently
-verified first; see [patch receipt](../../DOCS/client/launcher.md#published-patch-748002-2026-10-24).
+verified first; see [patch receipt](../../DOCS/client/launcher-history.md#published-patch-748002-2026-10-24).
 Admission requires release prefix `0x02EC` and revision >= **2**. News explains
 mandatory updates and the full-client 7.48.001 baseline. No launcher binary or
 language-preference file was replaced.
@@ -2838,7 +2842,7 @@ suite and vet, portal build/check and 89 portal tests. Not `CLIENT_TESTED`:
 launcher status text, old client rejection, new client login and both languages
 need a real run.
 
-Runtime cleanup for distribution ([full client contents](../../DOCS/client/launcher.md#full-client-contents)):
+Runtime cleanup for distribution ([full client contents](../../DOCS/client/launcher-history.md#full-client-contents)):
 build-only inputs moved to `tools/client-assets/inputs/` (`skin-shaders/shader1..8.bin`,
 `Costumes-KR.json`, `Mounts-KR.json`); 53 tracked files that neither `WYD.exe`,
 the launcher nor any tool or test reads, plus local logs, `update.dat`,
@@ -2920,7 +2924,7 @@ receipt), pushed. Gates: full `go test ./... -count=1`, vet, handshake
 cross-check at 3, `Build-Client.ps1 -NoDeploy` (ArchitectureTests 3,171,485,
 socket 281, crash 200, launcher 56), portal build, 89 tests, `astro check`.
 Patch 10045 published and verified first
-([launcher receipt](../../DOCS/client/launcher.md#published-patch-10045-2026-10-23)).
+([launcher receipt](../../DOCS/client/launcher-history.md#published-patch-10045-2026-10-23)).
 Archive SHA-256
 `D09760D0A696318B0FACD13CBFE8C1FCA2E5EC3BB271489EB173DE54F5AD43E0`; game
 `01B7CC40408081C3F5B8DF29ADA7B00AE23673ADBA8CBD08007D4CEECD1A0D8D`, player
@@ -2940,7 +2944,7 @@ and a first revision-3 login; not `CLIENT_TESTED`.
 Commits `271a75d4` (source: ankh inventory tint, Growth auto-buff, CON-free
 camera zoom, revision 2 on both sides) and `613a5cce` (portal receipt),
 pushed. Patch 10044 published and verified first
-([launcher receipt](../../DOCS/client/launcher.md#published-patch-10044-2026-10-23)).
+([launcher receipt](../../DOCS/client/launcher-history.md#published-patch-10044-2026-10-23)).
 
 Gates: `go test ./... -count=1` and `go vet ./...` (no persistence change;
 the PostgreSQL run of 10043 still covers the unchanged store), handshake
@@ -2975,7 +2979,7 @@ not `CLIENT_TESTED`.
 Commits `4dcbeed3` (source) and `78bb9bd4` (portal receipt), pushed to `main`;
 local `SOURCE/CLIENT/client748/config.txt` and the client crash dumps excluded.
 Patch 10043 was published and verified first
-([launcher receipt](../../DOCS/client/launcher.md#published-patch-10043-2026-10-23)).
+([launcher receipt](../../DOCS/client/launcher-history.md#published-patch-10043-2026-10-23)).
 
 Gates: full `go test ./... -count=1` with a temporary PostgreSQL 18 cluster
 (79 store tests ran), `go vet ./...`, race tests for wire/net and
@@ -3274,7 +3278,7 @@ The owner authorized commit/push to `main`, VPS publication and a service
 restart (not a machine reboot). Source commit `379dcd93`, portal receipt
 commit `0f4b8b71`; both pushed to GitHub `main`. Local
 `SOURCE/CLIENT/client748/config.txt` remains excluded. Client patch: see
-[launcher patch 10042](../../DOCS/client/launcher.md#published-patch-10042-2026-10-22).
+[launcher patch 10042](../../DOCS/client/launcher-history.md#published-patch-10042-2026-10-22).
 
 Archive SHA-256
 `DCC1EC8C3F64A08C31C9E29B78E8B857CF89768A16A3CA37D58BCBD4A57FE6C3`, checked
@@ -5003,7 +5007,7 @@ blocked by the execution policy: the release staging directory
 `build/deploy/wyd-deploy-20261016-patch10031` and the three patch/verification
 ZIPs for 10031 remain under `build/`; no alternate deletion was attempted.
 See the
-[patch receipt](../../DOCS/client/launcher.md#published-patch-10031-2026-10-16).
+[patch receipt](../../DOCS/client/launcher-history.md#published-patch-10031-2026-10-16).
 
 ## Local follow-up — 2026-10-15, distinct Samaritan and Critical Armor icons
 
@@ -5130,7 +5134,7 @@ Backpack gameplay were not implemented by this batch.
 Publication is verified; CLIENT-TESTED remains pending. Restart the client
 through `WYDLauncher.exe` to receive the patch. This scoped update does not
 close the existing language-migration debt or certify a global release.
-See the [launcher receipt](../../DOCS/client/launcher.md#published-patch-10030-2026-10-15).
+See the [launcher receipt](../../DOCS/client/launcher-history.md#published-patch-10030-2026-10-15).
 Earlier local-only entries below describe the implementation history, not the
 current publication status of their client changes.
 
@@ -5383,7 +5387,7 @@ and their sole embedded executable matched. No commit or push was performed.
 Game PID 1510633 and API PID 1510645 still started at 02:32:14 UTC, and current
 still resolves to release `20261015T023211Z` after publication.
 CLIENT-TESTED: pending; do not treat publication as visual acceptance.
-See [launcher receipt](../../DOCS/client/launcher.md#published-patch-10028-2026-10-15).
+See [launcher receipt](../../DOCS/client/launcher-history.md#published-patch-10028-2026-10-15).
 Research validation, repository layout/local links (200 documents), scoped
 diff whitespace checks and English review passed. Cleanup of generated patch
 ZIPs/downloads and temporary site staging was rejected by the execution policy;
@@ -5403,7 +5407,7 @@ Public HTTP/HTTPS downloads and every embedded file hash matched. The six
 public receipt pages were updated without replacing the server release.
 Game PID `1510633` and player API PID `1510645` retained their start time
 `2026-10-15 02:32:14 UTC`; current remains release `20261015T023211Z`.
-See [launcher receipts](../../DOCS/client/launcher.md#published-patch-10027-2026-10-15).
+See [launcher receipts](../../DOCS/client/launcher-history.md#published-patch-10027-2026-10-15).
 
 The owner subsequently tested patch 10027 and reported that inventory icons,
 including Glihtning Stone, still lack their expected brightness. This is
@@ -5443,7 +5447,7 @@ documents). Batch-authored text was reviewed in English. Whole-tree
 `git diff --check` still reports pre-existing trailing blank lines in
 `TMFieldScene.h` and `data/NPCGener.txt`; those unrelated edits were preserved.
 
-Implementation details: [client follow-up](../../DOCS/client/port-748.md#local-instance-equipment-and-inventory-follow-up-2026-10-15)
+Implementation details: [client follow-up](../../DOCS/client/port-748-history.md#local-instance-equipment-and-inventory-follow-up-2026-10-15)
 and [server follow-up](../../DOCS/server/operations.md#local-instance-and-ehre-follow-up-2026-10-15).
 
 ## Historical deployed snapshot
@@ -5863,7 +5867,7 @@ off-VPS retention, restore drills and failure alerts remain unverified.
 
 ### Active client crash-correction queue — 2026-10-18
 
-Follow the [updated correction plan](../../DOCS/client/port-748.md#correction-plan-update-2026-10-18)
+Follow the [updated correction plan](../../DOCS/client/port-748-history.md#correction-plan-update-2026-10-18)
 before resuming crash work. It reconciles the supplied October 18 audit of
 committed `de87cd8` with the later local safety batch: minimap copying and
 packet/text boundaries first, device/UI recovery and actor/effect lifetime
@@ -5909,7 +5913,7 @@ overwritten and it is not `CLIENT_TESTED`. Fresh ZIP/executable hashes and plain
 HTTP launcher endpoints passed. Website build and two public-content tests
 passed; only home/download/changelog/JSON receipt were published, retaining
 shared assets and previous pages. No game/API restart occurred; PIDs and start
-times remain as recorded above. See the [10012 ledger](../../DOCS/client/launcher.md#published-patch-10012-2026-10-13-americasao_paulo).
+times remain as recorded above. See the [10012 ledger](../../DOCS/client/launcher-history.md#published-patch-10012-2026-10-13-americasao_paulo).
 
 Random symbols 1..10 are persisted separately as `CapeEmblem`; real citizenship
 and channel-based gameplay remain unchanged. The first kingdom cape grant and

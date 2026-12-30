@@ -83,81 +83,55 @@ func visibilityBoundsDifference(a, b visibilityBounds) ([4]visibilityBounds, int
 	return result, count
 }
 
-func (w *World) ensureAuxVisibilitySpatialIndexes() {
-	w.repairGroundItemIndex()
-	if len(w.ghostShopCell) != len(w.ghostShops) {
-		for _, shop := range w.ghostShops {
-			if _, indexed := w.ghostShopCell[shop.ID]; !indexed {
-				w.registerGhostShop(shop)
-			}
-		}
-	}
-}
-
 func (w *World) applyMobVisibilityRegions(p *Player, regions [4]visibilityBounds, count int, entering bool) {
-	for i := 0; i < count; i++ {
-		r := regions[i]
-		for cy := r.minY / spatialCellSize; cy <= r.maxY/spatialCellSize; cy++ {
-			for cx := r.minX / spatialCellSize; cx <= r.maxX/spatialCellSize; cx++ {
-				for _, m := range w.mobCells[uint32(cx)<<16|uint32(cy)] {
-					if m == nil || (m.Dead && !m.pendingDefeat) || !r.contains(m.X, m.Y) {
-						continue
-					}
-					if entering {
-						w.showMob(p, m)
-						continue
-					}
-					if !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m) {
-						w.hideMob(p, m, 0)
-					}
-				}
+	for r, cell := range regionCells(w.mobCells, regions[:count]) {
+		for _, m := range cell {
+			if m == nil || (m.Dead && !m.pendingDefeat) || !r.contains(m.X, m.Y) {
+				continue
+			}
+			if entering {
+				w.showMob(p, m)
+				continue
+			}
+			if !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m) {
+				w.hideMob(p, m, 0)
 			}
 		}
 	}
 }
 
 func (w *World) applyGhostShopVisibilityRegions(p *Player, regions [4]visibilityBounds, count int, entering bool) {
-	for i := 0; i < count; i++ {
-		r := regions[i]
-		for cy := r.minY / spatialCellSize; cy <= r.maxY/spatialCellSize; cy++ {
-			for cx := r.minX / spatialCellSize; cx <= r.maxX/spatialCellSize; cx++ {
-				for _, shop := range w.ghostShopCells[uint32(cx)<<16|uint32(cy)] {
-					if shop == nil || w.ghostShops[shop.ID] != shop || !r.contains(shop.X, shop.Y) {
-						continue
-					}
-					if entering {
-						w.showGhostShop(p, shop)
-						continue
-					}
-					if !inView(p.X, p.Y, shop.X, shop.Y) || !w.ghostShopVisibleToPlayer(p, shop) {
-						w.hideGhostShop(p, shop)
-					}
-				}
+	for r, cell := range regionCells(w.ghostShopCells, regions[:count]) {
+		for _, shop := range cell {
+			if shop == nil || w.ghostShops[shop.ID] != shop || !r.contains(shop.X, shop.Y) {
+				continue
+			}
+			if entering {
+				w.showGhostShop(p, shop)
+				continue
+			}
+			if !inView(p.X, p.Y, shop.X, shop.Y) || !w.ghostShopVisibleToPlayer(p, shop) {
+				w.hideGhostShop(p, shop)
 			}
 		}
 	}
 }
 
 func (w *World) applyPlayerVisibilityRegions(p *Player, regions [4]visibilityBounds, count int, entering bool) {
-	for i := 0; i < count; i++ {
-		r := regions[i]
-		for cy := r.minY / spatialCellSize; cy <= r.maxY/spatialCellSize; cy++ {
-			for cx := r.minX / spatialCellSize; cx <= r.maxX/spatialCellSize; cx++ {
-				for _, other := range w.playerCells[uint32(cx)<<16|uint32(cy)] {
-					if other == nil || other == p || !other.InWorld || other.Char == nil || !r.contains(other.X, other.Y) {
-						continue
-					}
-					if entering {
-						if w.playersVisibleTogether(p, other) {
-							w.showPlayerTo(other, p)
-							w.showPlayerTo(p, other)
-						}
-						continue
-					}
-					if !inView(p.X, p.Y, other.X, other.Y) || !w.playersVisibleTogether(p, other) {
-						w.hidePlayerPair(p, other)
-					}
+	for r, cell := range regionCells(w.playerCells, regions[:count]) {
+		for _, other := range cell {
+			if other == nil || other == p || !other.InWorld || other.Char == nil || !r.contains(other.X, other.Y) {
+				continue
+			}
+			if entering {
+				if w.playersVisibleTogether(p, other) {
+					w.showPlayerTo(other, p)
+					w.showPlayerTo(p, other)
 				}
+				continue
+			}
+			if !inView(p.X, p.Y, other.X, other.Y) || !w.playersVisibleTogether(p, other) {
+				w.hidePlayerPair(p, other)
 			}
 		}
 	}
@@ -179,23 +153,18 @@ func (w *World) removeStalePlayerObservers(p *Player) {
 }
 
 func (w *World) applyGroundItemVisibilityRegions(p *Player, regions [4]visibilityBounds, count int, entering bool) {
-	for i := 0; i < count; i++ {
-		r := regions[i]
-		for cy := r.minY / spatialCellSize; cy <= r.maxY/spatialCellSize; cy++ {
-			for cx := r.minX / spatialCellSize; cx <= r.maxX/spatialCellSize; cx++ {
-				for _, g := range w.groundItemCells[uint32(cx)<<16|uint32(cy)] {
-					if g == nil || w.groundItems[g.ID] != g || !r.contains(g.X, g.Y) {
-						continue
-					}
-					if entering {
-						w.showGroundItem(p, g, false)
-						continue
-					}
-					if (!inView(p.X, p.Y, g.X, g.Y) || !w.groundItemVisibleToPlayer(p, g)) && p.hasVisible(g.ID) {
-						p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
-						p.hide(g.ID)
-					}
-				}
+	for r, cell := range regionCells(w.groundItemCells, regions[:count]) {
+		for _, g := range cell {
+			if g == nil || w.groundItems[g.ID] != g || !r.contains(g.X, g.Y) {
+				continue
+			}
+			if entering {
+				w.showGroundItem(p, g, false)
+				continue
+			}
+			if (!inView(p.X, p.Y, g.X, g.Y) || !w.groundItemVisibleToPlayer(p, g)) && p.hasVisible(g.ID) {
+				p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
+				p.hide(g.ID)
 			}
 		}
 	}
@@ -225,7 +194,6 @@ func (w *World) refreshPlayerVisibilityAfterMove(p *Player, oldX, oldY uint16) {
 	}
 
 	w.updatePlayerSpatial(p)
-	w.ensureAuxVisibilitySpatialIndexes()
 
 	entered, enteredCount := visibilityBoundsDifference(newBounds, oldBounds)
 	left, leftCount := visibilityBoundsDifference(oldBounds, newBounds)

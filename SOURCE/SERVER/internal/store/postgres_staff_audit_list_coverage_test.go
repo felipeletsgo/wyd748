@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"wydgo/internal/control"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestListStaffAuditRejectsInvalidQueriesBeforeDatabase(t *testing.T) {
@@ -41,24 +41,10 @@ func TestListStaffAuditReportsCorruptStoredDetails(t *testing.T) {
 }
 
 func TestListStaffAuditReturnsClosedPoolError(t *testing.T) {
-	pool := closedPostgresPoolForCoverage(t)
+	pool := dbtest.ClosedPool(t)
 	if _, err := (&PostgresStore{pool: pool}).ListStaffAudit(context.Background(), control.AuditQuery{Limit: 1}); err == nil {
 		t.Fatal("ListStaffAudit() accepted a closed pool")
 	}
-}
-
-func closedPostgresPoolForCoverage(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool.Close()
-	return pool
 }
 
 func TestAppendStaffAuditRejectsInvalidInputAndStorageFailures(t *testing.T) {
@@ -77,7 +63,7 @@ func TestAppendStaffAuditRejectsInvalidInputAndStorageFailures(t *testing.T) {
 	if err := (&PostgresStore{}).AppendStaffAudit(ctx, unsupported); err == nil {
 		t.Fatal("AppendStaffAudit accepted an unsupported details value")
 	}
-	if err := (&PostgresStore{pool: closedPostgresPoolForCoverage(t)}).AppendStaffAudit(ctx, valid); err == nil {
+	if err := (&PostgresStore{pool: dbtest.ClosedPool(t)}).AppendStaffAudit(ctx, valid); err == nil {
 		t.Fatal("AppendStaffAudit accepted a closed pool")
 	}
 }
@@ -93,7 +79,7 @@ func TestPruneStaffAuditRejectsInvalidInputAndStorageFailures(t *testing.T) {
 			t.Fatalf("PruneStaffAudit(limit=%d) error = %v", limit, err)
 		}
 	}
-	if _, err := (&PostgresStore{pool: closedPostgresPoolForCoverage(t)}).PruneStaffAudit(ctx, cutoff, 1); err == nil {
+	if _, err := (&PostgresStore{pool: dbtest.ClosedPool(t)}).PruneStaffAudit(ctx, cutoff, 1); err == nil {
 		t.Fatal("PruneStaffAudit accepted a closed pool")
 	}
 }

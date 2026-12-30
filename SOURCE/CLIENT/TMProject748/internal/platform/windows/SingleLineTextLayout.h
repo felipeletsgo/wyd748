@@ -29,17 +29,6 @@ inline float WithinPanel(const Rectangle& text, float panelWidth, float margin)
     return remaining < 0.0f ? 0.0f : (remaining < text.width ? remaining : text.width);
 }
 
-// Legacy label rectangles can overlap the next value or button. Reserve its
-// horizontal space only when both controls occupy the same row.
-inline float BeforeNeighbor(const Rectangle& text, float width, const Rectangle& neighbor)
-{
-    if (neighbor.width <= 0.0f || neighbor.height <= 0.0f || neighbor.x <= text.x ||
-        neighbor.y >= text.y + text.height || text.y >= neighbor.y + neighbor.height)
-        return width;
-    const float remaining = neighbor.x - text.x;
-    return remaining < width ? remaining : width;
-}
-
 // Use rasterized glyph widths, including every horizontal texture chunk.
 inline float Measure(const short* chunks, int count)
 {

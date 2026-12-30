@@ -10,6 +10,7 @@ import (
 func TestFinal3ClosureGhostShopCloseAdmissionFailRejectionRetryAndCallback(t *testing.T) {
 	w, p, fallback := handlerTestWorld(t)
 	p.Char.UID = "close-retry-owner"
+	claimPlayers(w)
 	w.playersByCharacterUID[p.Char.UID] = p
 	w.claimAccountSession(p.Session, p.Account.Name)
 
@@ -37,7 +38,7 @@ func TestFinal3ClosureGhostShopCloseAdmissionFailRejectionRetryAndCallback(t *te
 
 	closedCallbacks := 0
 	w.closeGhostShopWithCallback(p, "closed by player", func() { closedCallbacks++ })
-	if !w.ghostShopClosing(shop) || (&World{}).ghostShopClosing(shop) {
+	if !w.ghostShopClosing(shop) || (inlineWorld(&World{})).ghostShopClosing(shop) {
 		t.Fatal("closing state must be retained per World without global map sharing")
 	}
 	if p.GhostShop != shop || counterBalance(p, honorCounter) != 0 || closedCallbacks != 0 {
@@ -109,6 +110,7 @@ func TestFinal3ClosureGhostShopDisconnectSettlesHonorAndClearsTeardown(t *testin
 	t.Run("critical_disconnect_settles_frozen_honor_once", func(t *testing.T) {
 		w, p, fallback := handlerTestWorld(t)
 		p.Char.UID = "disc-honor-owner"
+		claimPlayers(w)
 		w.playersByCharacterUID[p.Char.UID] = p
 		w.claimAccountSession(p.Session, p.Account.Name)
 
@@ -185,11 +187,11 @@ func TestFinal3ClosureNonWaterClosedRoomRetrySpaceReservationAndExpiry(t *testin
 	t.Run("blocked_cells_retry_until_space_opens", func(t *testing.T) {
 		start := time.Unix(1_800_000_000, 0)
 		clock := newFakeClock(start)
-		w := &World{
+		w := inlineWorld(&World{
 			clock:         clock,
 			groundItems:   make(map[uint16]*GroundItem),
 			itemInstances: map[string]*ItemInstance{"rt-nonwater": {}},
-		}
+		})
 
 		var cornerBlocker *GroundItem
 		nextID := uint16(11000)
@@ -284,11 +286,11 @@ func TestFinal3ClosureNonWaterClosedRoomRetrySpaceReservationAndExpiry(t *testin
 	t.Run("blocked_drop_expires_at_deadline_without_leak", func(t *testing.T) {
 		start := time.Unix(1_800_000_000, 0)
 		clock := newFakeClock(start)
-		w := &World{
+		w := inlineWorld(&World{
 			clock:         clock,
 			groundItems:   make(map[uint16]*GroundItem),
 			itemInstances: map[string]*ItemInstance{"rt-exp": {}},
-		}
+		})
 		nextID := uint16(11100)
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {
@@ -399,6 +401,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 
 	owner.Char.UID = "owner-switch-uid"
 	owner.Account.Chars = []model.Char{*owner.Char}
+	claimPlayers(w)
 	owner.CharSlot = 0
 	owner.Char = &owner.Account.Chars[0]
 	setPlayerCurHP(owner.Char, 100)
@@ -408,6 +411,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 	memberA.Char.UID = "former-mate-uid"
 	setPlayerCurHP(memberA.Char, 100)
 	w.players[memberA.Session], w.playersByID[memberA.ID] = memberA, memberA
+	claimPlayers(w)
 	w.indexPlayerCharacter(memberA)
 	w.updatePlayerSpatial(memberA)
 
@@ -415,6 +419,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 	memberB.Char.UID = "new-mate-uid"
 	setPlayerCurHP(memberB.Char, 100)
 	w.players[memberB.Session], w.playersByID[memberB.ID] = memberB, memberB
+	claimPlayers(w)
 	w.indexPlayerCharacter(memberB)
 	w.updatePlayerSpatial(memberB)
 
@@ -441,6 +446,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 		t.Fatal("former party member retained access after owner switched parties")
 	}
 	w.onGetItem(memberA.Session, criticalPickupRequest(drop.ID, 0))
+	settleWrites(w)
 	if w.groundItems[drop.ID] != drop || memberA.Char.Inv[0].Index != 0 {
 		t.Fatal("former party member picked up protected drop or mutated claim")
 	}
@@ -455,6 +461,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 		t.Fatal("other player allowed while protected owner is absent")
 	}
 	w.onGetItem(memberB.Session, criticalPickupRequest(drop.ID, 0))
+	settleWrites(w)
 	if w.groundItems[drop.ID] != drop || memberB.Char.Inv[0].Index != 0 {
 		t.Fatal("pickup succeeded while protected owner was absent")
 	}
@@ -465,6 +472,7 @@ func TestFinal3ClosureProtectedPickupOwnerSwitchesPartyAndMissingOwner(t *testin
 		t.Fatal("drop did not become public at exact protection boundary")
 	}
 	w.onGetItem(memberA.Session, criticalPickupRequest(drop.ID, 0))
+	settleWrites(w)
 	if w.groundItems[drop.ID] != nil || memberA.Char.Inv[0].UID != dropUID {
 		t.Fatal("public pickup failed after protection window ended")
 	}

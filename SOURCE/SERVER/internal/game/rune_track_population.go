@@ -7,6 +7,46 @@ import (
 	"wydgo/internal/wire"
 )
 
+// Generator labels of RuneTrack0.txt to RuneTrack6.txt. A name follows the
+// leader of the generator.
+const (
+	runeLichKingFirst = 5662 // Room 0: one Lich King for each party.
+	runeLichKingLast  = 5663
+
+	runeValkyrie = 5798 // Room 2.
+	runeShadow   = 5858 // Room 4.
+	runeBalrog   = 5908 // Room 5.
+
+	runeFreyja    = 5775 // Room 6.
+	runeBunnyKing = 5776
+)
+
+// runeLabels is a closed range of generator labels.
+type runeLabels struct{ first, last int }
+
+func (r runeLabels) contains(label int) bool { return label >= r.first && label <= r.last }
+
+func (r runeLabels) count() int { return r.last - r.first + 1 }
+
+var (
+	runeTowers           = runeLabels{5715, 5717} // Room 1: the Thor tower of each party.
+	runeTowerInvaders    = runeLabels{5718, 5774} // Room 1: Hell Lords that march to the towers.
+	runeValkyrieInvaders = runeLabels{5799, 5857} // Room 2: Hell Amon that march to the Valkyrie.
+	runeMageBosses       = runeLabels{5957, 5964} // Room 3: only one is present at a time.
+	runeSulrangs         = runeLabels{5981, 5984} // Room 3: a death calls a Mage Boss.
+	runeTombGuards       = runeLabels{5863, 5907} // Room 4.
+	runeTombSwitches     = runeLabels{5863, 5903} // Room 4: a death stops or starts the floor damage.
+	runeShadowHosts      = runeLabels{5863, 5902} // Room 4: one of these hides the Shadow.
+	runeCarbuncleRaiders = runeLabels{5777, 5783} // Room 6: Hell Zakum that take collected progress.
+	runeCarbuncles       = runeLabels{5784, 5797} // Room 6: the kills that each party collects.
+	runeTrialGuardians   = runeLabels{5985, 5988} // Room 6.
+)
+
+// runeMarcher reports a monster that walks to an objective without a nearby player.
+func runeMarcher(label int) bool {
+	return runeTowerInvaders.contains(label) || runeValkyrieInvaders.contains(label) || runeCarbuncleRaiders.contains(label)
+}
+
 func runeGeneratorRoom(id int) int {
 	return model.RuneTrackGeneratorRoom(id)
 }
@@ -14,7 +54,7 @@ func runeGeneratorRoom(id int) int {
 // Reserve exact event spawn origins at admission, independently of decorative
 // labels and template aliases. This is a boot check, never a tick scan.
 func (w *World) generatorReservedForRuneTrack(g model.NPCGener) bool {
-	if w.uxmal == nil || w.uxmal.Uxmal == nil || w.uxmal.Uxmal.Version != 759 {
+	if w.uxmal == nil || w.uxmal.Uxmal == nil {
 		return false
 	}
 	start := g.Segments[0]
@@ -78,7 +118,7 @@ func (w *World) spawnRuneGenerator(inst *ItemInstance, label int) bool {
 		if def == nil || def.Score == nil || def.Score.MaxHP == 0 {
 			break
 		}
-		if label >= 5715 && label <= 5717 {
+		if runeTowers.contains(label) {
 			copy := *def
 			copy.Tipo = model.TipoNPC
 			def = &copy
@@ -150,26 +190,26 @@ func (w *World) initializeRuneTrack(inst *ItemInstance, now time.Time) bool {
 	}
 	switch inst.UxmalRoom {
 	case 0:
-		spawn(5662)
-		spawn(5663)
+		spawn(runeLichKingFirst)
+		spawn(runeLichKingLast)
 	case 1:
 		for i, g := range rt.Parties {
 			if len(g.Members) > 0 {
-				spawn(5715 + i)
+				spawn(runeTowers.first + i)
 			}
 		}
 	case 4:
 		if rt.HiddenGenerator == 0 {
-			rt.HiddenGenerator = 5863 + w.intn(40)
+			rt.HiddenGenerator = runeShadowHosts.first + w.intn(runeShadowHosts.count())
 		}
-		for id := 5863; id <= 5907; id++ {
+		for id := runeTombGuards.first; id <= runeTombGuards.last; id++ {
 			spawn(id)
 		}
 	case 5:
-		spawn(5908)
+		spawn(runeBalrog)
 	case 6:
-		spawn(runeTrackFreyjaGenerator)
-		for id := 5985; id <= 5988; id++ {
+		spawn(runeFreyja)
+		for id := runeTrialGuardians.first; id <= runeTrialGuardians.last; id++ {
 			spawn(id)
 		}
 	}
@@ -192,22 +232,22 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time, floorDue, 
 	switch inst.UxmalRoom {
 	case 0:
 		for i, pending := range rt.LichSpawnRetry {
-			if pending && w.spawnRuneGenerator(inst, 5662+i) {
+			if pending && w.spawnRuneGenerator(inst, runeLichKingFirst+i) {
 				rt.LichSpawnRetry[i] = false
 			}
 		}
 	case 1:
-		for id := 5718; id <= 5774; id++ {
+		for id := runeTowerInvaders.first; id <= runeTowerInvaders.last; id++ {
 			w.spawnRuneGenerator(inst, id)
 		}
 	case 2:
 		if !inst.BossSpawned && !now.Before(rt.Start.Add(5*time.Minute)) {
-			if w.spawnRuneGenerator(inst, 5798) {
+			if w.spawnRuneGenerator(inst, runeValkyrie) {
 				inst.BossSpawned = true
 			}
 		}
 		if !rt.ObjectiveWon {
-			for id := 5799; id <= 5857; id++ {
+			for id := runeValkyrieInvaders.first; id <= runeValkyrieInvaders.last; id++ {
 				w.spawnRuneGenerator(inst, id)
 			}
 		}
@@ -224,7 +264,7 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time, floorDue, 
 			w.tickRunePortals(inst)
 		}
 	case 6:
-		for id := 5777; id <= 5783; id++ {
+		for id := runeCarbuncleRaiders.first; id <= runeCarbuncleRaiders.last; id++ {
 			w.spawnRuneGenerator(inst, id)
 		}
 		for i, g := range rt.Parties {
@@ -242,7 +282,7 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time, floorDue, 
 	// does not wake unrelated monsters or change the public-map AI.
 	for id, label := range rt.Generators {
 		m := w.mobsByID[id]
-		if m != nil && !m.Dead && (label >= 5718 && label <= 5774 || label >= 5799 && label <= 5857 || label >= 5777 && label <= 5783) {
+		if m != nil && !m.Dead && runeMarcher(label) {
 			m.Awake = true
 			w.activeMobs[id] = m
 		}
@@ -250,7 +290,7 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time, floorDue, 
 }
 
 func (w *World) spawnRuneShadow(inst *ItemInstance) {
-	if !w.spawnRuneGenerator(inst, 5858) {
+	if !w.spawnRuneGenerator(inst, runeShadow) {
 		return
 	}
 	rt := inst.RuneTrack
@@ -305,8 +345,8 @@ func (w *World) applyRuneTrackKill(kill runeTrackKill, m *Mob, now time.Time) {
 	if !kill.eligible {
 		return
 	}
-	if label >= 5715 && label <= 5717 {
-		i := label - 5715
+	if runeTowers.contains(label) {
+		i := label - runeTowers.first
 		if i < len(rt.Parties) && w.runeGeneratorCount(inst, label) == 0 {
 			rt.Parties[i].TowerLost = true
 		}
@@ -318,39 +358,39 @@ func (w *World) applyRuneTrackKill(kill runeTrackKill, m *Mob, now time.Time) {
 	group := &rt.Parties[index]
 	combatOpen := now.Before(rt.Start.Add(runeTrackDuration))
 	switch {
-	case label == 5662 || label == 5663:
+	case label == runeLichKingFirst || label == runeLichKingLast:
 		if rt.ObjectiveWon {
 			return
 		}
-		if index == label-5662 && w.intn(8) == 0 {
+		if index == label-runeLichKingFirst && w.intn(8) == 0 {
 			rt.ObjectiveWon = true
 			rt.LichSpawnRetry = [2]bool{}
 			group.PendingReward = true
-			w.removeRuneGenerator(inst, 5662)
-			w.removeRuneGenerator(inst, 5663)
+			w.removeRuneGenerator(inst, runeLichKingFirst)
+			w.removeRuneGenerator(inst, runeLichKingLast)
 		} else if combatOpen {
 			w.removeRuneGenerator(inst, label)
-			rt.LichSpawnRetry[label-5662] = !w.spawnRuneGenerator(inst, label)
+			rt.LichSpawnRetry[label-runeLichKingFirst] = !w.spawnRuneGenerator(inst, label)
 		}
-	case label == 5798 || label == 5908 || label == 5858:
+	case label == runeValkyrie || label == runeBalrog || label == runeShadow:
 		if !rt.ObjectiveWon {
 			rt.ObjectiveWon = true
 			group.PendingReward = true
 		}
-	case label >= 5981 && label <= 5984:
+	case runeSulrangs.contains(label):
 		if !combatOpen {
 			return
 		}
 		active := false
-		for id := 5957; id <= 5964; id++ {
+		for id := runeMageBosses.first; id <= runeMageBosses.last; id++ {
 			active = active || w.runeGeneratorCount(inst, id) > 0
 		}
 		if !active {
-			w.spawnRuneGenerator(inst, 5957+w.intn(8))
+			w.spawnRuneGenerator(inst, runeMageBosses.first+w.intn(runeMageBosses.count()))
 		}
-	case label >= 5957 && label <= 5964:
+	case runeMageBosses.contains(label):
 		group.Score++
-	case label >= 5863 && label <= 5903:
+	case runeTombSwitches.contains(label):
 		if w.runeGeneratorCount(inst, label) == 0 {
 			if combatOpen && label == rt.HiddenGenerator {
 				rt.ShadowSpawnParty = index + 1
@@ -358,16 +398,16 @@ func (w *World) applyRuneTrackKill(kill runeTrackKill, m *Mob, now time.Time) {
 			}
 			rt.DangerPaused = !rt.DangerPaused
 		}
-	case label >= 5784 && label <= 5797:
+	case runeCarbuncles.contains(label):
 		if rt.Targets[index] == 0 {
 			return
 		}
 		rt.Collected[index] = min(rt.Targets[index], rt.Collected[index]+1)
 		if combatOpen && rt.Collected[index] == rt.Targets[index] && rt.Targets[0] != 0 && rt.Targets[1] != 0 && rt.Targets[2] != 0 {
-			w.spawnRuneGenerator(inst, 5776)
+			w.spawnRuneGenerator(inst, runeBunnyKing)
 		}
-	case label == 5776:
-		if w.runeGeneratorCount(inst, 5776) == 0 && rt.Targets[0] != 0 && rt.Targets[1] != 0 && rt.Targets[2] != 0 {
+	case label == runeBunnyKing:
+		if w.runeGeneratorCount(inst, runeBunnyKing) == 0 && rt.Targets[0] != 0 && rt.Targets[1] != 0 && rt.Targets[2] != 0 {
 			group.Gold = uint32(500_000 * (2 * (rt.Collected[0] + rt.Collected[1] + rt.Collected[2] + rt.Targets[index]) / 3))
 			group.PendingReward = true
 			rt.Targets = [3]int{}
@@ -384,7 +424,7 @@ func (w *World) tickRuneMarch(m *Mob, now time.Time, allowMovement bool) bool {
 		return false
 	}
 	label := inst.RuneTrack.Generators[m.ID]
-	if !(label >= 5718 && label <= 5774 || label >= 5799 && label <= 5857 || label >= 5777 && label <= 5783) {
+	if !runeMarcher(label) {
 		return false
 	}
 	if !w.runeTrackCombatActor(m, now) {
@@ -395,7 +435,7 @@ func (w *World) tickRuneMarch(m *Mob, now time.Time, allowMovement bool) bool {
 	if inst.UxmalRoom == 1 {
 		best := int(^uint(0) >> 1)
 		for id, g := range inst.RuneTrack.Generators {
-			if g < 5715 || g > 5717 {
+			if !runeTowers.contains(g) {
 				continue
 			}
 			n := w.mobsByID[id]
@@ -424,7 +464,7 @@ func (w *World) tickRuneMarch(m *Mob, now time.Time, allowMovement bool) bool {
 	} else if inst.UxmalRoom == 2 {
 		x, y = 3391, 1438
 		for id, g := range inst.RuneTrack.Generators {
-			if g == 5798 {
+			if g == runeValkyrie {
 				target = w.mobsByID[id]
 				break
 			}
@@ -473,13 +513,13 @@ func runeInside(x, y uint16, r [4]uint16) bool {
 }
 
 func (w *World) restrictRuneBossAccess(inst *ItemInstance) {
-	if w.runeGeneratorCount(inst, 5798) == 0 {
+	if w.runeGeneratorCount(inst, runeValkyrie) == 0 {
 		return
 	}
 	area := [4]uint16{3384, 1428, 3392, 1464}
 	for id, g := range inst.RuneTrack.Generators {
 		m := w.mobsByID[id]
-		if g != 5798 || m == nil || m.Dead || w.criticalGuildMobReserved(m) || runeInside(m.X, m.Y, area) {
+		if g != runeValkyrie || m == nil || m.Dead || w.criticalGuildMobReserved(m) || runeInside(m.X, m.Y, area) {
 			continue
 		}
 		x, y, ok := w.searchLanding(3389, 1437, 27, func(x, y uint16) bool {

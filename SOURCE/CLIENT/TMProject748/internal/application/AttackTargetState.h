@@ -24,12 +24,9 @@ inline unsigned int ProjectPool(unsigned int hp, long long damage, unsigned int 
     return next <= 0 ? 0u : next >= maximum ? maximum : static_cast<unsigned int>(next);
 }
 
-inline void ApplyMonsterManaDrain(unsigned int& currentMp, unsigned int& pendingMp, unsigned int drain)
+inline void ApplyMonsterManaDrain(unsigned int& currentMp, unsigned int drain)
 {
-    if (drain == 0)
-        return;
     currentMp = ProjectPool(currentMp, drain);
-    pendingMp = currentMp;
 }
 
 // Healing (instance type 6) on a regular HP pool, first receive loop.
@@ -47,8 +44,7 @@ inline void HealBigPool(unsigned int& curHp, unsigned int& bigHp, int damage, in
     curHp = bigHp / static_cast<unsigned int>(damageRate);
 }
 
-// Damage, first receive loop. Returns the value the caller subtracts from its
-// requested-HP snapshot: divided for regular pools. Wide values have already
+// Damage, first receive loop. Returns the applied value: divided for regular pools. Wide values have already
 // passed the receive contract's validation and must not be discarded.
 inline int Damage(unsigned int& curHp, unsigned int& bigHp, bool bigPool, int damage, int damageRate)
 {
@@ -63,29 +59,6 @@ inline int Damage(unsigned int& curHp, unsigned int& bigHp, bool bigPool, int da
         }
     }
     return value;
-}
-
-// Apply the same signed HP delta to the local request snapshot that the
-// target-state helpers apply to the displayed HP. A negative delta is damage;
-// a positive delta is healing.
-inline void ApplyPendingHPDelta(unsigned int& pendingHp, int delta, unsigned int maxHp)
-{
-    const long long next = static_cast<long long>(pendingHp) + delta;
-    if (next <= 0)
-        pendingHp = 0;
-    else if (next >= static_cast<long long>(maxHp))
-        pendingHp = maxHp;
-    else
-        pendingHp = static_cast<unsigned int>(next);
-}
-
-// Subtract projected damage without unsigned underflow.
-inline void SubtractPendingHP(unsigned int& pendingHp, int damage)
-{
-    if (damage <= 0)
-        return;
-    const unsigned int delta = static_cast<unsigned int>(damage);
-    pendingHp = delta >= pendingHp ? 0u : pendingHp - delta;
 }
 
 // Second receive loop, regular pool, for both healing and damage.

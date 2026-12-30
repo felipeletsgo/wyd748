@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -15,6 +14,12 @@ func TestNPCCatalogResolvesBothChannelGenerators(t *testing.T) {
 	npcs, err := LoadNPCs("../../data/npcs")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A floor, not an exact count: new NPCs are legitimate. It catches a wrong
+	// folder or a broken conversion.
+	const native748BaseNPCs = 476
+	if len(npcs) < native748BaseNPCs {
+		t.Fatalf("loaded %d NPCs, want at least %d", len(npcs), native748BaseNPCs)
 	}
 	if err := ValidateNPCItems(npcs, npcCatalogItems(t)); err != nil {
 		t.Fatal(err)
@@ -155,12 +160,8 @@ func TestChannel2ServiceRolesAndVisibleNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	byName := make(map[string]model.NPCDef, len(npcs))
-	suffixed := regexp.MustCompile(`_[0-9a-f]{4}$`)
 	for _, npc := range npcs {
 		byName[npc.Name] = npc
-		if suffixed.MatchString(npc.Name) {
-			t.Errorf("artificial template identifier retained: %q", npc.Name)
-		}
 	}
 	knight := byName["KnightLeader"]
 	if knight.Name != "KnightLeader" || knight.VisibleName() != "KnightLeader" || knight.InteractionName() != "Knight_Leader" {

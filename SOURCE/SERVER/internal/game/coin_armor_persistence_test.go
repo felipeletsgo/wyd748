@@ -40,7 +40,7 @@ func waitCoinArmorWrite(t *testing.T, writes <-chan error, reject bool) {
 		if (err != nil) != reject || reject && !store.IsWriteRejected(err) {
 			t.Fatalf("unexpected database outcome: %v", err)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("Coin Armor did not reach storage")
 	}
 }
@@ -172,7 +172,7 @@ func TestCoinArmorPostgresSettlement(t *testing.T) {
 				t.Fatal(err)
 			}
 			reloadedTarget := &Player{Char: &savedTarget.Chars[0]}
-			if err := w.loadCharStateInto(reloadedTarget); err != nil {
+			if err := loadSidecar(w, reloadedTarget); err != nil {
 				t.Fatal(err)
 			}
 			if savedCaster.Chars[0].Gold != wantGold ||

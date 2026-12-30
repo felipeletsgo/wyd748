@@ -1,6 +1,5 @@
 #include "../internal/ui/GridInsertion.h"
 #include "../internal/ui/GridItemPresentation.h"
-#include "../internal/ui/NativeSaleQuote.h"
 #include "../internal/ui/HuntressMerchantQuote.h"
 #include "../internal/ui/ServerSaleQuote.h"
 #include "../internal/wire/MerchantPricePolicyPacket.h"
@@ -14,6 +13,7 @@
 #include <cstring>
 #include <limits>
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -25,16 +25,7 @@
 namespace {
 std::string ReadGridSource(const char* filename = "SGrid.cpp")
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH) return {};
-    auto directory = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !directory.empty(); ++depth) {
-        std::ifstream input(directory / "SOURCE/CLIENT/TMProject748/internal/ui" / filename, std::ios::binary);
-        if (input) return {std::istreambuf_iterator<char>(input), {}};
-        directory = directory.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource(std::string("internal/ui/") + filename);
 }
 }
 
@@ -57,18 +48,14 @@ int RunGridInsertionTests(int& checks)
         "a copied item stays owned during visual construction");
     const auto commerce = ReadGridSource("SGridCommerce.cpp");
     const auto trade = source_contract::Method(commerce,
-        "int SGridControl::TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& pFScene)");
-    const auto compose = source_contract::Method(commerce,
-        "int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& pFScene)");
+        "int SGridControl::TradeItemOnTradeInv(int nCellX, int nCellY, TMFieldScene* pFScene)");
     const auto belt = source_contract::Method(commerce,
-        "ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFieldScene*& pScene, int& extractedResult)");
+        "std::optional<int> SGridControl::SellItemOnSkillBelt(int nCellX, int nCellY, TMFieldScene* pScene)");
     check(source_contract::Before(trade, "AddItem(newItem.get(), 0, 0)", "newItem.release()") &&
         source_contract::Before(trade, "newItem.release()", "m_stTrade.Item[i]") &&
-        source_contract::Before(compose, "AddItem(newItem.get(), 0, 0)", "newItem.release()") &&
-        source_contract::Before(compose, "newItem.release()", "m_stCombineItem4.Item[i]") &&
         source_contract::Before(belt, "WYD748_ReplaceGridVisual(this, replacement.get()", "replacement.release()") &&
         source_contract::Before(belt, "replacement.release()", "g_pCursor->DetachItem();"),
-        "trade, composition and the skill belt transfer ownership before publishing UI state");
+        "trade and the skill belt transfer ownership before publishing UI state");
     MSG_QuotedSale quote{};
     quote.Version = 1; quote.TargetID = 1100; quote.MyType = 1; quote.MyPos = 5;
     quote.ExpectedPrice = 250; quote.ExpectedItem[0] = 0x90; quote.ExpectedItem[1] = 1;
@@ -159,11 +146,17 @@ int RunGridInsertionTests(int& checks)
     check(frame.find("WYD748_IsCenteredSingleCellGrid(m_eGridType)") != std::string::npos &&
         frame.find("m_pItemList[0]->FrameMoveAtCenter748(pDrawList, vecCenter, inParentLayer)") != std::string::npos,
         "mix slots use the shared centered sprite, mesh and label path");
+    const auto findOver = source.substr((std::min)(source.find("SGridControl::FindOver("), source.size()));
+    check(source.find("WYD748_IsCenteredSingleCellGrid(m_eGridType)") != std::string::npos &&
+        source_contract::Before(findOver, "HoldsOneItem()", "if (!item)") &&
+        source_contract::Before(findOver, "if (!item)", "hit(*item)"),
+        "B17#06 the shared lookup skips vacant entries before the hit test");
     for (const char* method : {"SelectItem", "GetItem", "GetAtItem"}) {
         const auto lookup = source_contract::Method(source, std::string("SGridControlItem* SGridControl::") +
             method + "(int inCellIndexX, int inCellIndexY)");
-        check(lookup.find("!WYD748_IsCenteredSingleCellGrid(m_eGridType)") != std::string::npos &&
-            source_contract::Before(lookup, "if (!pItem)", "if (pItem->Pt"),
+        const bool direct = lookup.find("HoldsOneItem()") != std::string::npos &&
+            lookup.find("m_pItemList[i] && m_pItemList[i]->PtInItem(") != std::string::npos;
+        check(direct || lookup.find("FindOver(") != std::string::npos,
             "B17#06 grid lookup follows centered drawing and skips vacant entries");
     }
     check(frame.find("m_GCEnable.nWidth = cellWidth * pGridCurrent->m_nCellWidth;") != std::string::npos &&
@@ -176,7 +169,7 @@ int RunGridInsertionTests(int& checks)
         DecodeCapsuleQuest(0x1000) == 4 && DecodeCapsuleQuest(0x1111) == 4,
         "B17#03 capsule tooltip decodes the highest set quest flag");
     const auto sell = source_contract::Method(ReadGridSource("SGridCommerce.cpp"),
-        "ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extractedResult)");
+        "std::optional<int> SGridControl::SellItemOnShop(TMFieldScene* pScene)");
     check(sell.find("m_dwMerchantID, sSellType, sSellPos, stSell") != std::string::npos &&
         source_contract::Before(sell, "if (!queued)", "g_pCursor->DetachItem();"),
         "B17#08 quick-sale keeps the attached item when the request cannot queue");
@@ -223,14 +216,15 @@ int RunGridInsertionTests(int& checks)
             check(grid_item_presentation::IconTexture(index, 17) == 17,
                 "all other item icons retain their catalog texture");
     }
-    for (const char* signature : {
-        "int SGridControl::AddItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)",
-        "int SGridControl::AddSkillItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)"}) {
-        const auto body = source_contract::Method(source, signature);
-        check(!body.empty() && body.find("WYD748_ApplyGridMeshScale(ipNewItem);") != std::string::npos &&
-            body.find("GRID_EQUIP") == std::string::npos && body.find("isEquipmentGrid") == std::string::npos,
-            "production insertion fits all item grids, including equipment");
-    }
+    for (const auto& [signature, call] : {
+        std::pair{"int SGridControl::AddItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)", "InsertItem(ipNewItem, inCellIndexX, inCellIndexY, false)"},
+        std::pair{"int SGridControl::AddSkillItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)", "InsertItem(ipNewItem, inCellIndexX, inCellIndexY, true)"}})
+        check(source_contract::Method(source, signature).find(call) != std::string::npos, "both insertions share one path");
+    const auto insertion = source_contract::Method(source,
+        "int SGridControl::InsertItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY, bool skillSize)");
+    check(insertion.find("WYD748_ApplyGridMeshScale(ipNewItem);") != std::string::npos &&
+        insertion.find("GRID_EQUIP") == std::string::npos && insertion.find("isEquipmentGrid") == std::string::npos,
+        "production insertion fits all item grids, including equipment");
     const char* emptyCaptions[] = {nullptr, "", " \t\r\n"};
     for (int rows : {1, 2, 3}) {
         const float target = rows * 0.3f;
@@ -305,8 +299,7 @@ int RunGridInsertionTests(int& checks)
         check(queued == (text[0] ? 1 : 0), "nonempty amounts and refinements queue exactly one text node");
     }
 
-    // The production MouseOver quote must preserve the native discontinuities
-    // and override order; these fixtures do not simulate authoritative payment.
+    // The displayed price keeps the native bands. The server decides the payment.
     const int quoteCases[][2] = {
         {0, 0}, {3, 0}, {4, 1}, {19999, 4999}, {20000, 5000},
         {20003, 5000}, {20004, 3334}, {39999, 6666}, {40000, 6666},
@@ -316,122 +309,13 @@ int RunGridInsertionTests(int& checks)
     for (const auto& fixture : quoteCases) {
         check(native_sale_price::Calculate(fixture[0]) == fixture[1],
             "legacy response preserves native price bands and full signed catalog precision");
-        for (int itemIndex : {1, 413, 6499})
-            check(native_sale_quote::Calculate(itemIndex, fixture[0], 0) == fixture[1],
-                "ordinary quote and item 413 preserve native bands and integer precision");
-        check(native_sale_quote::Calculate(1, fixture[0], 185) == fixture[0],
-            "volatile ability 185 quotes the full catalog price after the bands");
-        check(native_sale_quote::Calculate(413, fixture[0], 185) == fixture[0],
-            "item 413 retains the volatile ability exception");
-        for (int ability : {0, 184, 185, 186})
-            check(native_sale_quote::Calculate(412, fixture[0], ability) == 800000,
-                "item 412 quotes 800000 after every ability override");
     }
-    check(native_sale_price::Calculate(1000000) == 125000 &&
-        native_sale_quote::Calculate(412, 1000000, 185) == 800000,
-        "response bands do not inherit the quote-only item 412 or ability 185 overrides");
     // Signed storage is not a reason to introduce a new negative-price policy.
     // These checks cover arithmetic only, not approval of negative sale credits.
     check(native_sale_price::Calculate(-3) == 0 &&
         native_sale_price::Calculate(-4) == -1 &&
         native_sale_price::Calculate(INT_MIN) == INT_MIN / 4,
         "shared price arithmetic preserves signed truncation without overflow or clamping");
-    for (int itemIndex : {INT_MIN, -1, 0, 6500, INT_MAX}) {
-        check(!native_sale_quote::IsValidCatalogIndex(itemIndex), "invalid quote index rejected");
-        check(native_sale_quote::Calculate(itemIndex, INT_MAX, 185) == 0,
-            "invalid quote index cannot receive the full-price override");
-    }
-    check(native_sale_quote::Calculate(1, 20004, 184) == 3334 &&
-        native_sale_quote::Calculate(1, 20004, 186) == 3334,
-        "neighboring ability values do not trigger the full-price override");
-    for (int itemIndex : {1, 412, 413, 6499}) {
-        check(native_sale_quote::HasUnavailablePrice(itemIndex, 0) ==
-            (itemIndex == 412 || itemIndex == 413), "only zero-priced 412 and 413 replace the numeric quote");
-        check(!native_sale_quote::HasUnavailablePrice(itemIndex, 4),
-            "nonzero catalog prices retain the numeric quote");
-    }
-    // Match the borrowed production fields without pulling Windows/DirectX
-    // dependencies into this pure contract test. The production template also
-    // enforces the catalog/item array extents when SGrid is built.
-    struct CatalogEffect { short sEffect, sValue; };
-    struct InstanceEffect { unsigned char cEffect, cValue; };
-    struct QuoteItem { short sIndex; InstanceEffect stEffect[3]; };
-    static_assert(sizeof(CatalogEffect) == 4 && sizeof(QuoteItem) == 8 &&
-        offsetof(QuoteItem, stEffect) == 2, "Native sale quote fixture ABI changed");
-    CatalogEffect catalogEffects[12]{};
-    QuoteItem quoteItem{1, {}};
-    auto ability = [&] {
-        return native_sale_quote::GetVolatileAbility(quoteItem.sIndex,
-            catalogEffects, quoteItem.stEffect);
-    };
-    for (int slot = 0; slot < 3; ++slot) {
-        for (int raw = 0; raw <= 255; ++raw) {
-            quoteItem = QuoteItem{1, {}};
-            quoteItem.stEffect[slot] = InstanceEffect{38, static_cast<unsigned char>(raw)};
-            check(ability() == (raw < 128 ? raw : raw - 256),
-                "each instance effect value is sign-extended over the entire byte domain");
-            check(native_sale_quote::Calculate(1, 20004, ability()) == 3334,
-                "an instance byte alone never produces the ability-185 full-price override");
-        }
-    }
-    quoteItem = QuoteItem{1, {{38, 185}, {38, 185}, {38, 185}}};
-    check(ability() == -213, "all three matching instance bytes accumulate as signed values");
-    for (int slot = 0; slot < 12; ++slot) {
-        for (short value : {static_cast<short>(SHRT_MIN), static_cast<short>(-1),
-            static_cast<short>(185), static_cast<short>(SHRT_MAX)}) {
-            for (auto& effect : catalogEffects) effect = CatalogEffect{};
-            catalogEffects[slot] = CatalogEffect{38, value};
-            quoteItem = QuoteItem{1, {}};
-            check(ability() == value, "all twelve catalog slots retain signed word values");
-        }
-    }
-    for (auto& effect : catalogEffects) effect = CatalogEffect{38, SHRT_MAX};
-    quoteItem = QuoteItem{1, {{38, 127}, {38, 127}, {38, 127}}};
-    check(ability() == 12 * SHRT_MAX + 381, "positive catalog and instance sums do not narrow");
-    for (auto& effect : catalogEffects) effect = CatalogEffect{38, SHRT_MIN};
-    quoteItem = QuoteItem{1, {{38, 128}, {38, 128}, {38, 128}}};
-    check(ability() == 12 * SHRT_MIN - 384, "negative catalog and instance sums do not narrow");
-    for (auto& effect : catalogEffects) effect = CatalogEffect{};
-    catalogEffects[0] = CatalogEffect{38, 200};
-    quoteItem = QuoteItem{1, {{38, 241}, {0, 0}, {0, 0}}};
-    check(ability() == 185 && native_sale_quote::Calculate(1, 20004, ability()) == 20004,
-        "catalog and signed instance sum equal to 185 enables the full-price override");
-    const auto itemBeforeLookup = quoteItem;
-    CatalogEffect catalogBeforeLookup[12];
-    std::memcpy(catalogBeforeLookup, catalogEffects, sizeof(catalogEffects));
-    (void)ability();
-    check(std::memcmp(&itemBeforeLookup, &quoteItem, sizeof(quoteItem)) == 0 &&
-        std::memcmp(catalogBeforeLookup, catalogEffects, sizeof(catalogEffects)) == 0,
-        "lookup borrows inputs without mutating item or catalog storage");
-    catalogEffects[0] = CatalogEffect{38, 185};
-    catalogEffects[11] = CatalogEffect{38, 10};
-    quoteItem = QuoteItem{1, {{38, 246}, {0, 0}, {0, 0}}};
-    const int domainCases[][2] = {
-        {1, 185}, {2329, 185}, {2330, 195}, {2389, 195}, {2390, 185},
-        {3199, 185}, {3200, 0}, {3300, 0}, {3301, 185},
-        {3979, 185}, {3980, 195}, {3999, 195}, {4000, 185}, {6499, 185}
-    };
-    for (const auto& fixture : domainCases) {
-        quoteItem.sIndex = static_cast<short>(fixture[0]);
-        check(ability() == fixture[1], "native special domains preserve their exact inclusive endpoints");
-        check(native_sale_quote::Calculate(quoteItem.sIndex, 20004, ability()) ==
-            (fixture[1] == 185 ? 20004 : 3334), "lookup domain controls only the ability quote exception");
-    }
-    for (int itemIndex : {INT_MIN, -1, 0, 6500, INT_MAX})
-        check(native_sale_quote::GetVolatileAbility(itemIndex, catalogEffects, quoteItem.stEffect) == 0,
-            "quote lookup rejects invalid catalog indices before consuming effects");
-    catalogEffects[0] = CatalogEffect{37, 185};
-    catalogEffects[11] = CatalogEffect{39, 185};
-    for (int rawType = 0; rawType <= 255; ++rawType) {
-        quoteItem = QuoteItem{1, {{static_cast<unsigned char>(rawType), 1}, {0, 0}, {0, 0}}};
-        check(ability() == (rawType == 38 ? 1 : 0),
-            "unrelated catalog and instance types cannot contribute to type 38");
-    }
-    catalogEffects[0] = CatalogEffect{38, 185};
-    for (int raw = 0; raw <= 255; ++raw) {
-        quoteItem = QuoteItem{1, {{43, static_cast<unsigned char>(raw)}, {0, 0}, {0, 0}}};
-        check(ability() == 185, "type-38 catalog ability is independent of refinement bytes");
-    }
     struct Item { int owner = -1; };
     Item* list[128]{};
     std::array<Item, 129> items{};

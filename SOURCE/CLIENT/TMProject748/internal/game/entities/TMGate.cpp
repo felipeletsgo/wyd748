@@ -400,9 +400,8 @@ int TMGate::IsMouseOver()
         return 0;
     }
 
-    WydVECTOR3 vPickRayDir;
-    WydVECTOR3 vPickRayOrig;
-    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+    PickRay ray;
+    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(ray.origin, ray.direction))
     {
         ClearMouseOver();
         return 0;
@@ -412,48 +411,18 @@ int TMGate::IsMouseOver()
     const float HeightPlus = 2.0f;
     const float PosXPlus = m_nRightIndex == 2784 ? 1.3f : 0.0f;
 
-    bool bMouseOver = false;
-    int tAngle = (int)(m_fAngle / WydToRadian(90));
-    if (!tAngle || tAngle == 2)
+    const float low = m_fHeight, high = m_fHeight + HeightPlus;
+    const int quarter = (int)(m_fAngle / WydToRadian(90));
+    WydVECTOR3 left{ m_vecPosition.x - m_StdMinus, low, m_vecPosition.y };
+    WydVECTOR3 right{ m_vecPosition.x + m_StdPlus, low, m_vecPosition.y };
+    if (quarter && quarter != 2)
     {
-        WydVECTOR3 v0{ m_vecPosition.x - m_StdMinus, m_fHeight + HeightPlus, m_vecPosition.y };
-        WydVECTOR3 v1{ m_vecPosition.x + m_StdPlus, m_fHeight + HeightPlus, m_vecPosition.y };
-        WydVECTOR3 v2{ m_vecPosition.x - m_StdMinus, m_fHeight, m_vecPosition.y };
-        WydVECTOR3 v3{ m_vecPosition.x + m_StdPlus, m_fHeight, m_vecPosition.y };
-        if (WydIntersectTri(&v0, &v2, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-        {
-            if (!pFocusedObject || m_nRightIndex == 2784)
-                g_pCurrentScene->m_pMouseOverItem = this;
-
-            bMouseOver = 1;
-        }
-        if (!bMouseOver && WydIntersectTri(&v2, &v3, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-        {
-            if (!pFocusedObject || m_nRightIndex == 2784)
-                g_pCurrentScene->m_pMouseOverItem = this;
-
-            bMouseOver = 1;
-        }
+        left = { m_vecPosition.x + PosXPlus, low, m_vecPosition.y - m_RotMinus };
+        right = { m_vecPosition.x + PosXPlus, low, m_vecPosition.y + m_RotPlus };
     }
-    else
-    {
-        WydVECTOR3 v0{ m_vecPosition.x + PosXPlus, m_fHeight + HeightPlus, m_vecPosition.y - m_RotMinus };
-        WydVECTOR3 v1{ m_vecPosition.x + PosXPlus, m_fHeight + HeightPlus, m_vecPosition.y + m_RotPlus };
-        WydVECTOR3 v2{ m_vecPosition.x + PosXPlus, m_fHeight, m_vecPosition.y - m_RotMinus };
-        WydVECTOR3 v3{ m_vecPosition.x + PosXPlus, m_fHeight, m_vecPosition.y + m_RotPlus };
-        if (WydIntersectTri(&v0, &v2, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-        {
-            if (!pFocusedObject || m_nRightIndex == 2784)
-                g_pCurrentScene->m_pMouseOverItem = this;
-            bMouseOver = 1;
-        }
-        if (!bMouseOver && WydIntersectTri(&v2, &v3, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-        {
-            if (!pFocusedObject || m_nRightIndex == 2784)
-                g_pCurrentScene->m_pMouseOverItem = this;
-            bMouseOver = 1;
-        }
-    }
+    const bool bMouseOver = ray.HitsQuad({ left.x, high, left.z }, { right.x, high, right.z }, left, right);
+    if (bMouseOver && (!pFocusedObject || m_nRightIndex == 2784))
+        g_pCurrentScene->m_pMouseOverItem = this;
     if (pFocusedObject && bMouseOver == 1)
     {
         if (!pOldOverItem || fabsf(pOldOverItem->m_vecPosition.y - pFocusedObject->m_vecPosition.y) >= fabsf(m_vecPosition.y - pFocusedObject->m_vecPosition.y))

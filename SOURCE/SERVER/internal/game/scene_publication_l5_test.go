@@ -8,7 +8,7 @@ import (
 )
 
 func TestL5SceneNestedRoster(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	party := &Party{}
 	for i := 1; i <= 4; i++ {
 		p := partyTestPlayer(uint16(i), 10, 10)
@@ -33,7 +33,7 @@ func TestL5SceneNestedRoster(t *testing.T) {
 	}
 }
 func TestL5SceneFollowupBudget(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	p := &Player{Session: net.NewTestSession(1, 10), sceneFollowups: 8}
 	for i := 0; i < 5; i++ {
 		p.Session.Send(wire.RemoveMob(20, 0))

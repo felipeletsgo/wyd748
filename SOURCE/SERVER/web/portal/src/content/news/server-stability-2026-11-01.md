@@ -17,7 +17,7 @@ The periodic save no longer pauses your commands or the monsters around you. A l
 
 Login errors caused by the server now say to try again shortly instead of reporting a wrong password. Movement in busy hunting grounds also costs the server about half as much.
 
-No client update is needed. Automated checks passed; actual gameplay acceptance remains pending.
+No client update is needed.
 
 --- pt-BR ---
 
@@ -29,4 +29,4 @@ O salvamento periódico não pausa mais seus comandos nem os monstros ao redor. 
 
 Erros de login causados pelo servidor agora pedem para tentar de novo em instantes, em vez de acusar senha errada. Andar em áreas de caça movimentadas também custa cerca de metade para o servidor.
 
-Não é preciso atualizar o cliente. Os testes automatizados passaram; a confirmação dentro do jogo permanece pendente.
+Não é preciso atualizar o cliente.

@@ -58,7 +58,7 @@ func TestCriticalConsumableHandlersResyncDetachedPlayersWithoutSaving(t *testing
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			w, p, backend := useItemWorld(model.VolatileRule{})
-			p.InWorld = false
+			delete(w.players, p.Session)
 			before := accountStateSnapshot(p.Account)
 
 			test.invoke(w, p)

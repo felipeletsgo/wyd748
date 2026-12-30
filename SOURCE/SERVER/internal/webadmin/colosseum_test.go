@@ -78,3 +78,46 @@ func TestColosseumHTTPAuthCSRFAndRevocation(t *testing.T) {
 		t.Fatal("queued revocation bypass", r.Code, r.Body.String())
 	}
 }
+
+type channelColosseum struct {
+	control.EventSources
+	*testColosseum
+}
+
+func (c channelColosseum) ColosseumStatus(ctx context.Context) (control.ColosseumStatus, error) {
+	return c.testColosseum.ColosseumStatus(ctx)
+}
+
+func (c channelColosseum) ColosseumCommand(ctx context.Context, actor string, cmd control.ColosseumCommand, authorize func() bool) (control.ColosseumResult, error) {
+	return c.testColosseum.ColosseumCommand(ctx, actor, cmd, authorize)
+}
+
+func TestColosseumHTTPSelectsTheChannel(t *testing.T) {
+	h, entries, _, logs := newTestHandler(t)
+	entries["operator"] = Staff{Capabilities: []string{StatusCapability, control.ColosseumCapability}}
+	cookie, session, _ := loginTest(t, h)
+	local, other := &testColosseum{}, &testColosseum{}
+	h.cfg.Colosseum = local
+	path := "/api/v1/staff/events/colosseum"
+	if r := request(h, "GET", path+"?channel=2", "", cookie, ""); r.Code != 400 {
+		t.Fatal("a server with one channel accepted another channel", r.Code)
+	}
+	h.cfg.EventChannel = func(channel byte) control.EventSources {
+		if channel == 2 {
+			return channelColosseum{testColosseum: other}
+		}
+		return nil
+	}
+	for _, bad := range []string{"3", "0", "256", "x"} {
+		if r := request(h, "GET", path+"?channel="+bad, "", cookie, ""); r.Code != 400 || !strings.Contains(r.Body.String(), "invalid_channel") {
+			t.Fatal("invalid channel accepted", bad, r.Code)
+		}
+	}
+	body, _ := json.Marshal(control.ColosseumCommand{Version: 1, OperationID: "operation-0000001", Tier: "N", Epoch: strings.Repeat("a", 32), ExpectedRevision: 1, Reason: "early tournament"})
+	if r := request(h, "POST", path+"?channel=2", string(body), cookie, session.CSRF); r.Code != 200 || other.called != 1 || local.called != 0 {
+		t.Fatal("the command did not reach channel 2 only", r.Code, r.Body.String())
+	}
+	if !strings.Contains(logs.String(), `"channel":"2"`) {
+		t.Fatal("the audit does not name the channel")
+	}
+}

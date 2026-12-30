@@ -51,11 +51,10 @@ private:
 	bool ResolveCharacterCreation();
 	void ReconnectAfterUncertainSelection();
 	// Helpers extracted from TMSelectCharScene::OnMouseEvent.
-	int OnMouseEventWhileSelecting(TMHuman*& pOver);
+	int OnMouseEventWhileSelecting(TMHuman* pOver);
 	void ReloadCharList(RELOAD_CHARLIST_TYPE type);
 	void UpdateHomeCityLabel(int slot);
 	// Consumes the judgement visual effect without mixing geometry into the dispatcher.
-	bool HandleJudgementEffect(char* buf);
 	// Applies the login response and transitions to the field.
 	void HandleCharacterLogin(char* buf);
 	// Updates the local list after creation, preserving the order of hiding the
@@ -65,7 +64,6 @@ private:
 	// before rebuilding the visual slots.
 	void HandleCharacterDeleted(char* buf);
 	void ShowCharacterOperationMessage(int messageIndex);
-	void HandleMoveServerNotification();
 
 public:
 	int m_bMovingNow{};

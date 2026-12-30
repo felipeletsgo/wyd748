@@ -1,13 +1,11 @@
 import { checkReceipt, commandCopy, validDoor } from './command-status';
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, oneRequest, text, waiting } from './panel';
 type Status = components['schemas']['PvPDoorStatus'];
 type Command = components['schemas']['PvPDoorCommand'];
 type Result = components['schemas']['PvPDoorResult'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
-export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
+export function setupPvPDoor(api: API, explain: Explain) {
   const path = '/staff/world/pvp-door';
   const copy = commandCopy();
   function invalidate() {
@@ -15,69 +13,55 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
     text('pvp-door-asof', copy.stale);
   }
   let status: Status | undefined;
-  let busy = false;
-  let generation = 0;
+  const request = oneRequest(setControls);
   const messages: Record<string, string> = {
-    ok: 'The server applied the change.',
-    unchanged: 'The door was already in that state.',
-    door_unavailable: 'The PvP door is not loaded on this server.',
-    invalid_command: 'Invalid operation. Check the reason and try again.',
-    capability_required: 'This session no longer has permission to control the PvP door.',
-    server_maintenance: 'The server is under maintenance and does not accept changes.',
+    ok: 'O servidor aplicou a mudança.',
+    unchanged: 'A porta já estava assim.',
+    door_unavailable: 'A porta PvP não está carregada neste servidor.',
+    invalid_command: 'Operação inválida. Confira o motivo e tente de novo.',
+    capability_required: 'Esta sessão não tem mais permissão para controlar a porta PvP.',
+    server_maintenance: 'O servidor está em manutenção e não aceita mudanças.',
   };
 
   function setControls() {
-    el<HTMLButtonElement>('pvp-door-refresh').disabled = busy;
-    el<HTMLInputElement>('pvp-door-reason').disabled = busy || !status;
-    const ready = !busy && !!status?.available;
+    el<HTMLButtonElement>('pvp-door-refresh').disabled = request.busy;
+    el<HTMLInputElement>('pvp-door-reason').disabled = request.busy || !status;
+    const ready = !request.busy && !!status?.available;
     el<HTMLButtonElement>('pvp-door-lock').disabled = !ready || !!status?.locked;
     el<HTMLButtonElement>('pvp-door-open').disabled = !ready || !status?.locked;
   }
 
   function render(value: Status) {
     if (!validDoor(value)) throw new Error('Invalid status');
-    text('pvp-door-state', !value.available ? 'Unavailable' : value.locked ? 'Locked (PvP area closed)' : 'Open');
-    text('pvp-door-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. State is not updated automatically.`);
+    text('pvp-door-state', !value.available ? 'Indisponível' : value.locked ? 'Trancada (área PvP fechada)' : 'Aberta');
+    text('pvp-door-asof', `Leitura de ${new Date(value.asOf).toLocaleString('pt-BR')}. O estado não se atualiza sozinho.`);
     status = value;
     setControls();
   }
 
-  async function refresh() {
-    if (busy) return;
-    busy = true; setControls();
-    const current = generation;
-    try {
-      const value = await api<Status>(path);
-      if (current !== generation) return;
-      render(value);
-      text('pvp-door-message', 'Door state retrieved.');
-    } catch (error) {
-      if (current !== generation) return;
-      invalidate();
-      text('pvp-door-message', explain(error));
-    } finally { if (current === generation) { busy = false; setControls(); } }
-  }
+  const refresh = () => request.run(() => api<Status>(path), value => {
+    render(value);
+    text('pvp-door-message', 'Estado da porta lido.');
+  }, error => {
+    invalidate();
+    text('pvp-door-message', explain(error));
+  });
 
   async function send(action: Command['action']) {
-    if (busy || !status?.available || status.locked === (action === 'lock')) return;
+    if (request.busy || !status?.available || status.locked === (action === 'lock')) return;
     const reason = el<HTMLInputElement>('pvp-door-reason');
     if (!reason.reportValidity()) return;
     const command: Command = { version: 1, operationId: crypto.randomUUID(), action, reason: reason.value.trim() };
-    if (!window.confirm(`${action === 'lock' ? 'Lock' : 'Open'} the Armia PvP door?\nReason: ${command.reason}`)) return;
-    const current = generation;
-    busy = true; setControls();
-    text('pvp-door-message', 'Waiting for server confirmation…');
-    try {
-      const result = await api<Result>(path, 'POST', command);
-      if (current !== generation) return;
+    if (!window.confirm(`${action === 'lock' ? 'Trancar' : 'Abrir'} a porta PvP de Armia?\nMotivo: ${command.reason}`)) return;
+    text('pvp-door-message', waiting);
+    await request.run(() => api<Result>(path, 'POST', command), result => {
       checkReceipt(result, command.operationId, messages);
       render(result.status);
       text('pvp-door-message', messages[result.code]);
-    } catch (error) {
-      if (current !== generation) return;
+    }, error => {
       invalidate();
       text('pvp-door-message', explain(error));
-    } finally { if (current === generation) { busy = false; setControls(); } }
+    });
   }
 
   el('pvp-door-refresh').addEventListener('click', () => void refresh());
@@ -85,8 +69,8 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
   el('pvp-door-open').addEventListener('click', () => void send('open'));
 
   return { refresh, reset() {
-    generation++; status = undefined; busy = false;
-    text('pvp-door-state', 'Not queried'); text('pvp-door-message', ''); text('pvp-door-asof', 'No automatic refresh.');
+    request.reset(); status = undefined;
+    text('pvp-door-state', 'Não consultado'); text('pvp-door-message', ''); text('pvp-door-asof', 'Sem atualização automática.');
     setControls();
   } };
 }

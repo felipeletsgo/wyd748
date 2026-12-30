@@ -7,7 +7,7 @@ import (
 )
 
 func TestGameplaySpaceAndHostilityHelpersPreserveRuntimeBoundaries(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if mobGameplaySpace(nil) != "" || mobGameplaySpace(&Mob{InstanceID: "  uxmal:2:1  "}) != "uxmal:2:1" {
 		t.Fatal("mob gameplay space was not normalized")
 	}

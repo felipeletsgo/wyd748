@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/url"
 	"os"
 	"os/exec"
 	"testing"
@@ -17,6 +16,7 @@ import (
 
 	"wydgo/internal/control"
 	"wydgo/internal/data"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
@@ -104,18 +104,23 @@ func runNPCProcessRequest(ctx context.Context, w *World, req npcProcessRequest) 
 	switch {
 	case req.Readiness:
 		err = w.ServerReadiness(ctx)
+		settleWrites(w)
 	case req.Maintenance != nil:
 		err = w.submitStaff(ctx, "test.readiness", func() {
 			if *req.Maintenance {
 				w.staffOps.shutdown = &shutdownPlan{at: w.now().Add(45 * time.Second)}
+				settleWrites(w)
 			} else {
 				w.staffOps.shutdown = nil
 			}
 		})
+		settleWrites(w)
 	case req.Edit == nil:
 		reply.Catalog, err = w.NPCDefinitions(ctx, req.Channel)
+		settleWrites(w)
 	default:
 		reply.Result, err = w.SaveNPCDefinition(ctx, "npc-test-editor", *req.Edit, func() bool { return !req.Deny })
+		settleWrites(w)
 	}
 	return reply, err
 }
@@ -180,43 +185,19 @@ func (p *npcTestProcess) exchange(req, reply any) error {
 
 func isolatedAuditProcessSchema(t *testing.T, ctx context.Context) (*pgx.Conn, string) {
 	t.Helper()
-	dsn := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if dsn == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
-	}
-	conn, err := pgx.Connect(ctx, dsn)
+	address := dbtest.Schema(t)
+	conn, err := pgx.Connect(ctx, address)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemaName := fmt.Sprintf("channel_process_%d_%d", os.Getpid(), time.Now().UnixNano())
-	schema := pgx.Identifier{schemaName}.Sanitize()
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		_ = conn.Close(ctx)
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
-			t.Error(err)
-		}
-		_ = conn.Close(context.Background())
-	})
-	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	isolated, err := url.Parse(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	query := isolated.Query()
-	query.Set("search_path", schemaName)
-	isolated.RawQuery = query.Encode()
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
 	// Run real migrations in the isolated schema. Partial copies lose foreign keys and fail catalog validation.
-	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: isolated.String(), MaxConns: 2})
+	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: address, MaxConns: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pg.Close()
-	return conn, isolated.String()
+	return conn, address
 }
 
 func TestNPCDefinitionsAcrossOSProcessesPostgres(t *testing.T) {

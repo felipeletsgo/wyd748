@@ -32,6 +32,7 @@ func integrityWorld(p *Player, probes ...model.ClientIntegrityProbe) *World {
 	w.clock = newFakeClock(time.Unix(100, 0))
 	w.rng = fixedRNG{value: len(probes) - 1}
 	WithClientIntegrity(clientIntegrityManifest(probes...))(w)
+	settleWrites(w)
 	return w
 }
 

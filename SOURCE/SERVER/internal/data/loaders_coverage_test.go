@@ -13,9 +13,12 @@ import (
 func TestLoadQuestZonesStrictFileContract(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "zones.json")
-	missing, err := LoadQuestZones(filepath.Join(dir, "missing.json"))
-	if err != nil || missing.Version != model.QuestZoneFileVersion {
-		t.Fatalf("missing optional file=%+v err=%v", missing, err)
+	if _, err := LoadQuestZones(filepath.Join(dir, "missing.json")); err == nil {
+		t.Fatal("a missing file did not stop the start")
+	}
+	disabled, err := LoadQuestZones("")
+	if err != nil || disabled.Version != model.QuestZoneFileVersion {
+		t.Fatalf("empty path=%+v err=%v", disabled, err)
 	}
 
 	valid := model.QuestZoneFile{Version: model.QuestZoneFileVersion,

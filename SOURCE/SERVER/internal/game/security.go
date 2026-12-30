@@ -133,7 +133,6 @@ func (w *World) validateInboundCommand(s *net.Session, pkt []byte) bool {
 			return w.rejectInboundCommand(s, pkt, header.Type, "invalid kibita confirm envelope")
 		}
 	}
-	w.relaxLearnedSkillIngressThrottle(s, pkt, header.Type)
 	return true
 }
 
@@ -148,33 +147,6 @@ func (w *World) rejectInboundCommand(s *net.Session, pkt []byte, opcode uint16, 
 		s.Close()
 	}
 	return false
-}
-
-// relaxLearnedSkillIngressThrottle removes only the GLOBAL time floor between
-// skills on the network path. The busy-loop guard duplicated two stronger
-// protections: Session rate limiting and gameplay SkillReady, derived from
-// SkillData.Delay. Short rotations lost a different valid skill just because
-// another skill had arrived less than 200 ms earlier.
-//
-// Cleanup follows framing/phase validation and requires SkillId to resolve to
-// a skill the character actually learned. LastSkillTicks still prevents
-// per-skill replay/rewind; physical attacks bypass this path and remain limited
-// by acceptClientAttack/AttackRun.
-func (w *World) relaxLearnedSkillIngressThrottle(s *net.Session, pkt []byte, opcode uint16) {
-	switch opcode {
-	case wire.OpAttackOne, wire.OpAttackTwo, wire.OpAttackMulti:
-	default:
-		return
-	}
-	p := w.players[s]
-	if p == nil || p.Char == nil || !p.InWorld {
-		return
-	}
-	req := parseAttackSkill(pkt)
-	if !isLearnedClassSkill(p.Char, req.Skill) {
-		return
-	}
-	p.LastSkillAt = time.Time{}
 }
 
 // inboundAlternateSize lists the supported noncanonical frame variants.
@@ -243,8 +215,6 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return 28, true
 	case wire.OpSealExtractV1:
 		return 60, true
-	case wire.OpBuyToto:
-		return 36, true
 	case wire.OpDoJackpotBet:
 		return 20, true
 	case wire.OpUseNPC:
@@ -279,7 +249,7 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return 156, true
 	case wire.OpCloseTrade:
 		return 12, true
-	case wire.OpShopControl, wire.OpRecruitFee:
+	case wire.OpShopControl, wire.OpRecruitFee, wire.OpGuildInvitation:
 		return 24, true
 	case wire.OpAutoTrade:
 		return 196, true
@@ -386,14 +356,6 @@ func (w *World) recordSecurityViolation(s *net.Session, opcode uint16, reason st
 	}
 }
 
-func movementSegmentLimit(_ *Player) int {
-	// Player 0x366 Route[24] describes the entire planned route. The client can
-	// send all 24 steps even at low RunSpeed and repeat a segment while animating
-	// it. Native 2*Speed applies to mob-generated movement; applying it here
-	// left the server behind the client. A separate time budget limits speed.
-	return maxMovementRouteBytes
-}
-
 func movementTilesPerSecond(p *Player) float64 {
 	// TMHuman interpolates one step every 1000/Speed ms. Authority shares this
 	// cadence and derives Speed from the server score.
@@ -440,20 +402,6 @@ var routeDirections = map[byte][2]int{
 	'1': {-1, -1}, '2': {0, -1}, '3': {1, -1},
 	'4': {-1, 0}, '6': {1, 0},
 	'7': {-1, 1}, '8': {0, 1}, '9': {1, 1},
-}
-
-func (w *World) validPlayerMovePacket(p *Player, pkt []byte) bool {
-	_, _, _, _, ok := w.validatedPlayerMoveRoute(p, pkt)
-	return ok
-}
-
-// validatedPlayerMoveRoute validates the received plan and converts it into a
-// route starting at the current authoritative position. Repeated Route[24]
-// plans remain valid after some steps, but only their untraveled suffix can
-// become authoritative.
-func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16, []byte, []byte, bool) {
-	x, y, visual, authority, rejection := w.playerMoveRouteResult(p, pkt)
-	return x, y, visual, authority, rejection == ""
 }
 
 func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []byte, []byte, string) {
@@ -545,11 +493,14 @@ func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []
 	// short, fully traversable segment. The server generates steps so the
 	// destination remains future movement, not a jump.
 	distance := chebyshev(p.X, p.Y, targetX, targetY)
-	if distance > movementSegmentLimit(p) {
+	// Player 0x366 Route[24] describes the entire planned route. The client can
+	// send all 24 steps even at low RunSpeed and repeat a segment while animating
+	// it. A separate time budget limits speed.
+	if distance > maxMovementRouteBytes {
 		return 0, 0, nil, nil, "segment_limit"
 	}
 	authority, found := w.shortTerrainRoute(p.X, p.Y, targetX, targetY,
-		movementSegmentLimit(p))
+		maxMovementRouteBytes)
 	if !found {
 		return 0, 0, nil, nil, "segment_unreachable"
 	}
@@ -674,6 +625,11 @@ func (w *World) shortTerrainRoute(fromX, fromY, toX, toY uint16, maxSteps int) (
 			}
 			nextIndex := gridY*gridWidth + gridX
 			if workspace.parents[nextIndex] != 0 {
+				continue
+			}
+			// A cell that cannot reach the target in the steps that remain is on no
+			// valid route, and neither are the cells after it. This keeps the result.
+			if currentDepth+1+max(absInt(targetGridX-gridX), absInt(targetGridY-gridY)) > maxSteps {
 				continue
 			}
 			if !w.terrain.RouteStepAllowed(uint16(x), uint16(y), uint16(nextX), uint16(nextY)) {

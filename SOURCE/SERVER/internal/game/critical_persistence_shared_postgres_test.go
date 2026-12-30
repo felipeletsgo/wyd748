@@ -107,7 +107,6 @@ func TestCriticalSharedPostgresSettlement(t *testing.T) {
 				queue := newCriticalTestQueue(t, backend, 1, 2)
 				t.Cleanup(release)
 				w.criticalWrites = newCriticalPersistenceOwner(queue)
-				w.criticalAccountContainment = true
 				before := accountStateSnapshot(p.Account)
 				switch operation {
 				case "pickup":

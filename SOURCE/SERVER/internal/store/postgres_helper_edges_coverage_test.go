@@ -13,13 +13,3 @@ func TestValidAccountDirectoryQueryEnforcesSearchAndCursorLengths(t *testing.T) 
 		t.Fatal("invalid directory search or cursor was accepted")
 	}
 }
-
-func TestLatestJobChecksRejectMissingPayloads(t *testing.T) {
-	store := &PostgresStore{}
-	if store.isLatestAccountJob(postgresWriteJob{}) {
-		t.Fatal("account job without a snapshot was reported as latest")
-	}
-	if store.isLatestCharStateJob(postgresWriteJob{}) {
-		t.Fatal("character-state job without a snapshot was reported as latest")
-	}
-}

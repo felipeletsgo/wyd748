@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestValidateInboundCommandAcceptsObservedAttackOne96Layout(t *testing.T) {
 }
 
 func TestShortTerrainRouteAvoidsBlockedCellsAndHonorsBounds(t *testing.T) {
-	w := &World{terrain: loadedFlatTerrain()}
+	w := inlineWorld(&World{terrain: loadedFlatTerrain()})
 	route, ok := w.shortTerrainRoute(100, 100, 104, 100, 4)
 	if !ok || len(route) != 4 {
 		t.Fatalf("shortest route=%q ok=%t, want four steps", route, ok)
@@ -120,12 +121,79 @@ func TestPlayerMovementUsesSameDiagonalRuleForEveryRoute(t *testing.T) {
 	})
 }
 
+// The search bound must not change which route the server accepts or walks.
+func TestShortTerrainRouteBoundKeepsTheResult(t *testing.T) {
+	terrain := loadedFlatTerrain()
+	w := inlineWorld(&World{terrain: terrain})
+	rng := rand.New(rand.NewPCG(7, 48))
+	for y := uint16(280); y < 320; y++ {
+		for x := uint16(280); x < 320; x++ {
+			if rng.IntN(100) < 35 {
+				terrain.Height[int(y)*model.TerrainWidth+int(x)] = model.TerrainBlockedByte
+			}
+		}
+	}
+	found := 0
+	for range 4000 {
+		fromX, fromY := uint16(280+rng.IntN(40)), uint16(280+rng.IntN(40))
+		toX, toY := uint16(280+rng.IntN(40)), uint16(280+rng.IntN(40))
+		limit := 1 + rng.IntN(maxMovementVisualBridge)
+		want, wantOK := referenceTerrainRoute(w, fromX, fromY, toX, toY, limit)
+		got, ok := w.shortTerrainRoute(fromX, fromY, toX, toY, limit)
+		if ok != wantOK || string(got) != string(want) {
+			t.Fatalf("(%d,%d)->(%d,%d) in %d: got %q %t, want %q %t", fromX, fromY, toX, toY, limit, got, ok, want, wantOK)
+		}
+		if ok && len(got) > int(chebyshev(fromX, fromY, toX, toY)) {
+			found++
+		}
+	}
+	if found < 100 {
+		t.Fatalf("only %d routes went around an obstacle", found)
+	}
+}
+
+// referenceTerrainRoute is a complete breadth-first search without the bound.
+func referenceTerrainRoute(w *World, fromX, fromY, toX, toY uint16, limit int) ([]byte, bool) {
+	type cell struct{ x, y uint16 }
+	from, to := cell{fromX, fromY}, cell{toX, toY}
+	if from == to {
+		return nil, true
+	}
+	if !w.terrain.Walkable(fromX, fromY) || !w.terrain.Walkable(toX, toY) {
+		return nil, false
+	}
+	routes, queue := map[cell]string{from: ""}, []cell{from}
+	for len(queue) > 0 {
+		at := queue[0]
+		queue = queue[1:]
+		if len(routes[at]) >= limit {
+			continue
+		}
+		for _, step := range []struct {
+			code   string
+			dx, dy int
+		}{{"2", 0, -1}, {"3", 1, -1}, {"6", 1, 0}, {"9", 1, 1}, {"8", 0, 1}, {"7", -1, 1}, {"4", -1, 0}, {"1", -1, -1}} {
+			next := cell{uint16(int(at.x) + step.dx), uint16(int(at.y) + step.dy)}
+			if _, seen := routes[next]; seen || !w.terrain.RouteStepAllowed(at.x, at.y, next.x, next.y) {
+				continue
+			}
+			routes[next] = routes[at] + step.code
+			if next == to {
+				return []byte(routes[next]), true
+			}
+			queue = append(queue, next)
+		}
+	}
+	return nil, false
+}
+
 func BenchmarkShortTerrainRoute(b *testing.B) {
-	w := &World{terrain: loadedFlatTerrain()}
+	w := inlineWorld(&World{terrain: loadedFlatTerrain()})
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		route, ok := w.shortTerrainRoute(100, 100, 148, 100, maxMovementVisualBridge)
+		settleWrites(w)
 		if !ok || len(route) != maxMovementVisualBridge {
 			b.Fatalf("route=%q ok=%t", route, ok)
 		}

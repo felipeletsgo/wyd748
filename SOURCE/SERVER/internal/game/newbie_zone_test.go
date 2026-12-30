@@ -48,7 +48,7 @@ func TestNewArchEntersArmiaOutsideTrainingField(t *testing.T) {
 	}
 	w.terrain = terrain
 	prepareArchCandidate(p, 0)
-	if !w.createArch(p.Session, p) || p.InWorld || len(p.Account.Chars) < 2 || !isArch(&p.Account.Chars[1]) {
+	if !settled(w, w.createArch(p.Session, p)) || p.InWorld || len(p.Account.Chars) < 2 || !isArch(&p.Account.Chars[1]) {
 		t.Fatal("ascension did not create an Arch and return to selection")
 	}
 	w.onEnterWorld(p.Session, enterWorldPacket(1))
@@ -124,6 +124,7 @@ func TestArchRestartWithoutAllowedLandingKeepsCorpse(t *testing.T) {
 	}
 	x, y := p.X, p.Y
 	w.onRestart(p.Session)
+	settleWrites(w)
 	if p.X != x || p.Y != y || playerCurHP(p.Char) != 0 || store.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("restart with no allowed landing moved or revived the Arch")
 	}
@@ -146,6 +147,7 @@ func TestTrainingFieldReturnsAndBlocksLevel35(t *testing.T) {
 	p.Char.Score.Level = 34
 	before := p.Session.QueuedPacketsForTest()
 	w.tickNewbieZone(time.Now())
+	settleWrites(w)
 	if w.terrain.NewbieZone(p.X, p.Y) || p.Session.QueuedPacketsForTest() <= before {
 		t.Fatalf("level 35 stayed in the training field at (%d,%d)", p.X, p.Y)
 	}

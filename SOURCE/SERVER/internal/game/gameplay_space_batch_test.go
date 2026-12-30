@@ -23,6 +23,7 @@ func TestBatchCharacterLookupRepairsLiveIdentityWithinChannel(t *testing.T) {
 				offline, _ := networkedTestPlayer(100, "Offline", 2200, 2200)
 				if missingIndex {
 					w.playersByCharacterUID = nil
+					claimPlayers(w)
 				} else {
 					w.playersByCharacterUID[live.Char.UID] = old
 					w.playersByCharacterUID["offline"] = offline

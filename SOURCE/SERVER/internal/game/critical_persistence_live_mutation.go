@@ -28,28 +28,12 @@ func (w *World) commitPlayerMutationWith(p *Player, images []criticalPreimage, o
 			w.resendInventory(p)
 		}
 	}
-	if w.criticalWrites != nil {
-		options.reject = failed
-		if err := w.queueCriticalLiveMutation(operation, images, publish, options); err != nil {
-			log.Printf("[#%d] %s admission rejected: %v", p.ID, operation, err)
-			failed()
-			return false
-		}
-		return true
-	}
-	var err error
-	if options.sidecar {
-		err = w.saveAccountAndCharStateResult(p)
-	} else {
-		err = w.saveAccount(p.Account)
-	}
-	if err != nil {
-		w.restoreCriticalPreimages(images)
-		log.Printf("[#%d] save %s: %v", p.ID, operation, err)
+	options.reject = failed
+	if err := w.queueCriticalLiveMutation(operation, images, publish, options); err != nil {
+		log.Printf("[#%d] %s admission rejected: %v", p.ID, operation, err)
 		failed()
 		return false
 	}
-	publish()
 	return true
 }
 
@@ -110,7 +94,7 @@ type criticalLiveMutationOptions struct {
 	leavesWorld bool
 	// nameClaim holds a temporary in-flight character-name claim until the
 	// durable outcome is conclusive, including verified quarantine recovery.
-	nameClaim *criticalNameClaim
+	nameClaim *characterNameClaim
 	// removeActiveCharacter installs an empty selected slot after acknowledgement.
 	// The retained character identity must survive both lifecycle checks.
 	removeActiveCharacter bool
@@ -138,26 +122,20 @@ func accountCarryOrGoldChanged(before, after *model.Account) bool {
 	return false
 }
 
-// queueCriticalLiveMutation persists a mutation a legacy producer already
+// queueCriticalLiveMutation persists a mutation that a producer already
 // applied to live state. The mutated accounts become the detached proposal,
 // live state is restored to the pre-images and stays reserved, and only a
 // successful identity-checked commit installs the proposal and runs publish.
 // Admission failure leaves live state restored and returns the error; the
-// producer then reports failure exactly as its legacy save error path did.
+// producer then reports the failure.
 func (w *World) queueCriticalLiveMutation(operation string, images []criticalPreimage,
 	publish func(), options criticalLiveMutationOptions) error {
-	nameSettled := false
-	settleName := func(committed bool) {
-		if nameSettled || options.nameClaim == nil {
-			return
-		}
-		nameSettled = true
-		w.settleCharacterNameClaim(options.nameClaim, committed)
-	}
+	// The claim is idempotent: a second release of the same claim does nothing.
+	releaseName := func() { w.releaseCharacterNameClaim(options.nameClaim) }
 	admitted := false
 	defer func() {
 		if !admitted {
-			settleName(false)
+			releaseName()
 		}
 	}()
 	if len(images) == 0 {
@@ -180,11 +158,6 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		cancelParticipantTrade[i] = accountCarryOrGoldChanged(image.account, proposals[i])
 	}
 	sidecar := options.character
-	if !w.criticalStoreHasSidecars() {
-		// A store without character state persists the account alone, as
-		// the legacy save did; it never splits an aggregate into two writes.
-		sidecar, options.sidecar = nil, false
-	}
 	if sidecar == nil && options.sidecar {
 		owner := images[0].player
 		if owner.Char == nil || owner.Char.UID == "" {
@@ -247,14 +220,14 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil || options.removeActiveCharacter {
 				if err == nil {
-					settleName(true)
+					releaseName()
 				}
 				return err
 			}
 			if err := install(); err != nil {
 				return err
 			}
-			settleName(true)
+			releaseName()
 			return nil
 		}, func(criticalPersistenceResult) error {
 			if options.removeActiveCharacter {
@@ -275,7 +248,7 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 			if err := check(); err != nil {
 				return err
 			}
-			settleName(false)
+			releaseName()
 			if options.rejectErr != nil {
 				options.rejectErr(result.err)
 			} else if options.reject != nil {
@@ -290,8 +263,8 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 	admitted = true
 	if options.nameClaim != nil && w.criticalWrites != nil {
 		if continuation := w.criticalWrites.continuations[id]; continuation != nil {
-			continuation.releaseQuarantine = func(status string) {
-				settleName(status == "committed")
+			continuation.releaseQuarantine = func(string) {
+				releaseName()
 			}
 		}
 	}
@@ -303,15 +276,4 @@ func (w *World) restoreCriticalPreimages(images []criticalPreimage) {
 		installAccountInPlace(images[i].player.Account, images[i].account)
 		images[i].player.SpecialCoins = maps.Clone(images[i].coins)
 	}
-}
-
-// criticalStoreHasSidecars reports whether the coordinator's store persists
-// character state at all. Atomic capability is enforced at admission.
-func (w *World) criticalStoreHasSidecars() bool {
-	backend := w.criticalWrites.queue.store
-	_, legacy := backend.(charStateStore)
-	_, single := backend.(playerStateStore)
-	_, batch := backend.(playerStateBatchStore)
-	_, combined := backend.(criticalGameStateStore)
-	return legacy || single || batch || combined
 }

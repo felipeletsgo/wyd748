@@ -64,7 +64,7 @@ func TestStageSpawnPositionUsesValidStageCoordinates(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			x, y, radius, ok := (&World{}).stageSpawnPosition(test.inst)
+			x, y, radius, ok := (inlineWorld(&World{})).stageSpawnPosition(test.inst)
 			if x != test.wantX || y != test.wantY || radius != test.wantRadius || ok != test.wantOK {
 				t.Fatalf("stage spawn=(%d,%d,radius=%d,%v), want (%d,%d,radius=%d,%v)",
 					x, y, radius, ok, test.wantX, test.wantY, test.wantRadius, test.wantOK)
@@ -74,7 +74,7 @@ func TestStageSpawnPositionUsesValidStageCoordinates(t *testing.T) {
 }
 
 func TestRestoreInstanceStateSkipsStoresWithoutRuntimeSupport(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if err := w.restoreInstanceState(); err != nil {
 		t.Fatalf("restore without instance store returned %v", err)
 	}

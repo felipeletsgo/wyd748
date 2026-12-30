@@ -39,6 +39,7 @@ func TestRemA3JeffiMixedBatchTimedTargetAndLaterRelease(t *testing.T) {
 		p.Char.Inv[60] = hidden
 
 		w.onUseNPC(p.Session, packet)
+		settleWrites(w)
 
 		for index, want := range map[uint16]uint32{
 			412:  133, // 1 timed + 1 effected + 119 existing + 12 earned

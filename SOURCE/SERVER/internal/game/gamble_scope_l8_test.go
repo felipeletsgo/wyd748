@@ -15,9 +15,10 @@ func TestL8WagerScopeCadence(t *testing.T) {
 			t.Run(fmt.Sprintf("channel-%d/%s", channel, mode), func(t *testing.T) {
 				w, p, _ := handlerTestWorld(t)
 				clock := newFakeClock(time.Unix(100, 0))
-				w.clock, w.channel, w.criticalAccountContainment = clock, channel, true
+				w.clock, w.channel = clock, channel
 				bettor, _ := networkedTestPlayer(9, "Bettor", 2110, 2110)
 				w.players[bettor.Session], w.playersByID[bettor.ID] = bettor, bettor
+				claimPlayers(w)
 				claimCriticalTestPlayers(t, w, p, bettor)
 				p.Char.Score.Attack, p.Char.Score.Dex, p.Char.Score.Accuracy, p.Char.Score.AttackRun = 1000, 50, 1000, 0x12
 				applyScore(p.Char)

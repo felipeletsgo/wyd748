@@ -287,7 +287,7 @@ results, and neither is a clean global release gate.
 The command page also needs an end-to-end audit. The inspected server routes
 `=` to party, `-` to guild and `--` to global/channel chat; the Helper labels
 `--` as allies. The client/server recognize kingdom/king paths, but `/r`,
-`*`, `/Town`, guild tax/summoning/teleport and war/alliance-ending commands
+`*`, `/Town`, guild summoning/teleport and war/alliance-ending commands
 were not established end to end. Expulsion is table-driven in the client and
 has a server alias; exact resource-key agreement remains unverified. These
 findings do not authorize inventing server commands or changing guild policy.

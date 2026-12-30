@@ -81,6 +81,7 @@ func remA2RegisterKing(w *World, p *Player, id uint16, name string, merchant byt
 		},
 	}
 	w.registerMobSpatial(king)
+	settleWrites(w)
 	p.show(king.ID)
 	return king
 }
@@ -185,6 +186,7 @@ func TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths(t *testing.T) {
 						rng = w.rng.(*gambleSequenceRNG)
 						peer, _ = networkedTestPlayer(2, "TradePeer", p.X, p.Y)
 						w.players[peer.Session] = peer
+						claimPlayers(w)
 						w.playersByID[peer.ID] = peer
 						p.Trade = &TradeState{OpponentID: peer.ID, Gold: 10, ExpiresAt: time.Now().Add(time.Minute)}
 						peer.Trade = &TradeState{OpponentID: p.ID, Gold: 20, ExpiresAt: time.Now().Add(time.Minute)}
@@ -257,6 +259,7 @@ func TestRemA2GamblePreDrawCapacityAndAtomicSettlementBothPaths(t *testing.T) {
 				remA2FillCarryLeavingFree(p.Char, needSlots)
 
 				w.onDoJackpotBet(p.Session, remA2GambleRequest(p, kind, cliffBet))
+				settleWrites(w)
 				if queued {
 					awaitCriticalWrite(t, base.entered)
 					release()
@@ -619,6 +622,7 @@ func TestRemA2KingDispatchMixedRecipeAndKingStates(t *testing.T) {
 		king := remA2RegisterKing(w, p, 1105, "King_Glantuar", 15)
 
 		w.handle(command{s: p.Session, pkt: remA2UseNPCPacket(p, king.ID)})
+		settleWrites(w)
 
 		if st.saves != 1 || characterKingdom(p.Char) != model.KingdomAkelonia ||
 			countInventoryItem(p.Char, idealStoneItem) != 0 {

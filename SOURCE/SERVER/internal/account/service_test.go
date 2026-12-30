@@ -2,10 +2,10 @@ package account
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"wydgo/internal/model"
-	"wydgo/internal/store"
 )
 
 type authMemoryStore struct {
@@ -27,6 +27,12 @@ func (s *authMemoryStore) SaveAccount(acc *model.Account) error {
 	s.acc = &copy
 	return nil
 }
+
+func (s *authMemoryStore) AccountNameExists(name string) (bool, error) {
+	return s.acc != nil && strings.EqualFold(s.acc.Name, name), nil
+}
+
+func (s *authMemoryStore) CreateAccount(acc *model.Account) error { return s.SaveAccount(acc) }
 
 func TestAuthenticateUsesPasswordHash(t *testing.T) {
 	hash, err := HashPassword("felipe")
@@ -50,7 +56,7 @@ func TestAuthenticateUsesPasswordHash(t *testing.T) {
 }
 
 func TestCreateAccountGrantsStarterCargoOnce(t *testing.T) {
-	st := store.NewJSONStore(t.TempDir())
+	st := &authMemoryStore{}
 	acc, err := Create(st, "NewUser", "Pass123!", "Pass123!")
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +87,7 @@ func TestCreateAccountGrantsStarterCargoOnce(t *testing.T) {
 }
 
 func TestRegistrationValidation(t *testing.T) {
-	st := store.NewJSONStore(t.TempDir())
+	st := &authMemoryStore{}
 	for _, tc := range []struct{ user, pass, confirmation string }{
 		{"abc", "Pass123!", "Pass123!"},
 		{"invalid-name", "Pass123!", "Pass123!"},
@@ -96,7 +102,7 @@ func TestRegistrationValidation(t *testing.T) {
 }
 
 func TestNativePasswordLengthBoundary(t *testing.T) {
-	st := store.NewJSONStore(t.TempDir())
+	st := &authMemoryStore{}
 	const maximum = "1234567890"
 	acc, err := Create(st, "Boundary", maximum, maximum)
 	if err != nil {

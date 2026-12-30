@@ -124,7 +124,7 @@ func TestCelestialSkillAndMasteryBudgets(t *testing.T) {
 }
 
 func TestCelestialClassHPMPGrowthUsesNative748NonMortalColumns(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	for class := byte(0); class < 4; class++ {
 		ch := &model.Char{
 			Name:      "Growth",
@@ -145,7 +145,7 @@ func TestCelestialClassHPMPGrowthUsesNative748NonMortalColumns(t *testing.T) {
 }
 
 func TestEvolutionInitialCombatBasesMatchNative748(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	main := &model.Char{Class: 0, Evolution: "celestial", Score: newCelestialScore(0, nil)}
 	w.recalcPlayer(main)
 	if main.Score.Attack != 488 || main.Score.Defense != 954 {
@@ -176,14 +176,12 @@ func TestEvolutionInitialCombatBasesMatchNative748(t *testing.T) {
 }
 
 func TestIdealStoneUseRejectsInvalidItemTransformationAndEvolution(t *testing.T) {
-	t.Run("nil player", func(t *testing.T) {
-		w, _, _ := newCelestialWorld(t, 399)
-		w.useCelestialIdeal(nil, nil, nil, 0)
-	})
 	t.Run("wrong item", func(t *testing.T) {
 		w, p, st := newCelestialWorld(t, 399)
 		before := cloneCharacterState(p.Char)
-		w.useCelestialIdeal(p.Session, p, &model.Item{Index: 1}, 0)
+		p.Char.Inv[0] = model.Item{Index: 1}
+		before = cloneCharacterState(p.Char)
+		w.admitCelestialConsumable(p, 0, "celestial_ideal")
 		if st.saves != 0 || !reflect.DeepEqual(p.Char, &before) {
 			t.Fatal("wrong item changed the character or reached persistence")
 		}
@@ -192,7 +190,7 @@ func TestIdealStoneUseRejectsInvalidItemTransformationAndEvolution(t *testing.T)
 		w, p, st := newCelestialWorld(t, 399)
 		p.Char.Affects[0] = model.Affect{Type: affectFaceTransform, ExpiresAt: w.now().Add(time.Hour)}
 		before, packets := cloneCharacterState(p.Char), p.Session.QueuedPacketsForTest()
-		w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_ideal")
 		if st.saves != 0 || !reflect.DeepEqual(p.Char, &before) || p.Session.QueuedPacketsForTest() != packets+2 {
 			t.Fatal("active transformation consumed or failed to return the Ideal Stone")
 		}
@@ -201,7 +199,7 @@ func TestIdealStoneUseRejectsInvalidItemTransformationAndEvolution(t *testing.T)
 		w, p, st := newCelestialWorld(t, 399)
 		p.Char.Evolution = "mortal"
 		before, packets := cloneCharacterState(p.Char), p.Session.QueuedPacketsForTest()
-		w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_ideal")
 		if st.saves != 0 || !reflect.DeepEqual(p.Char, &before) || p.Session.QueuedPacketsForTest() != packets+2 {
 			t.Fatal("unsupported evolution consumed or failed to return the Ideal Stone")
 		}
@@ -243,7 +241,7 @@ func TestKingIdealRecipeRejectsIncompleteIngredientsAndRollsBackSaveFailure(t *t
 		prepareKingIdealRecipe(p)
 		st.err = errors.New("save unavailable")
 		before := cloneCharacterState(p.Char)
-		if !w.craftIdealStoneAtKing(p.Session, p) || st.saves != 1 || !reflect.DeepEqual(p.Char, &before) {
+		if !settled(w, w.craftIdealStoneAtKing(p.Session, p)) || st.saves != 1 || !reflect.DeepEqual(p.Char, &before) {
 			t.Fatal("failed King recipe save did not restore every ingredient")
 		}
 	})
@@ -309,7 +307,7 @@ func TestCelestialCrystalBasesMatchNative748Branch(t *testing.T) {
 }
 
 func TestArchGrowthAndInitialPointBudgetsMatchNative748(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	for class := byte(0); class < 4; class++ {
 		natural := baseClassStats[class]
 		ch := &model.Char{
@@ -493,11 +491,14 @@ func reenterCelestialTestCharacter(t *testing.T, w *World, p *Player) {
 	p.Char = &p.Account.Chars[0]
 	p.ID = 1
 	p.InWorld = true
+	claimPlayers(w)
 	p.X, p.Y = 2100, 2100
 	p.Visible = make(map[uint16]struct{})
 	w.playersByID[p.ID] = p
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 }
 
 func TestIdealCreatesCelestialWithoutCrystalPrerequisite(t *testing.T) {
@@ -511,6 +512,7 @@ func TestIdealCreatesCelestialWithoutCrystalPrerequisite(t *testing.T) {
 	observerPackets := observer.Session.QueuedPacketsForTest()
 	packetsBefore := p.Session.QueuedPacketsForTest()
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	ch := &p.Account.Chars[0]
 	if ch.ShortSkill != emptyShortSkills() {
 		t.Fatal("new Celestial received phantom shortcuts")
@@ -551,7 +553,8 @@ func TestFailedCelestialCreationDoesNotBroadcastOrLeaveWorld(t *testing.T) {
 	before := observer.Session.QueuedPacketsForTest()
 	st.err = errors.New("postgres unavailable")
 
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 
 	if observer.Session.QueuedPacketsForTest() != before {
 		t.Fatal("unpersisted Celestial creation was announced")
@@ -563,7 +566,8 @@ func TestFailedCelestialCreationDoesNotBroadcastOrLeaveWorld(t *testing.T) {
 
 func TestSubCelestialHasSeparateProgressionAndSharedBody(t *testing.T) {
 	w, p, st := newCelestialWorld(t, 399)
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	reenterCelestialTestCharacter(t, w, p)
 	p.Char.Score.Level = 120
 	p.Char.Exp = celestialNextLevel[120]
@@ -578,7 +582,8 @@ func TestSubCelestialHasSeparateProgressionAndSharedBody(t *testing.T) {
 	p.Char.Equip[sefirotSlot] = model.Item{Index: 1763}
 	p.Char.Inv[0] = model.Item{Index: idealStoneItem}
 
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	if st.saves != 2 || p.Char.Evolution != "celestial" ||
 		p.Char.AlternateCelestial == nil ||
 		p.Char.AlternateCelestial.Evolution != "subcelestial" ||
@@ -604,8 +609,8 @@ func TestSubCelestialHasSeparateProgressionAndSharedBody(t *testing.T) {
 		t.Fatalf("Sub creation did not consume 100 Fame: %d", got)
 	}
 	sharedCythera := p.Char.Equip[1]
-	w.useMysteriousStone(
-		p.Session, p, &p.Char.Inv[mysterySlot], byte(mysterySlot))
+	w.admitCelestialConsumable(p, byte(mysterySlot), "celestial_switch")
+	settleWrites(w)
 
 	if p.Char.Evolution != "subcelestial" || p.Char.Class != 3 ||
 		p.Char.Score.Level != 0 || p.Char.Score.Str != uint32(baseClassStats[3][0]) ||
@@ -627,16 +632,18 @@ func TestSubCelestialHasSeparateProgressionAndSharedBody(t *testing.T) {
 
 func TestMysteriousStoneOnlyWorksInsideNativeCity(t *testing.T) {
 	w, p, st := newCelestialWorld(t, 399)
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	reenterCelestialTestCharacter(t, w, p)
 	p.Char.Score.Level = 120
 	p.Char.Equip[sefirotSlot] = model.Item{Index: 1760}
 	p.Char.Inv[0] = model.Item{Index: idealStoneItem}
 	p.SpecialCoins = map[string]uint32{fameCounter: subCelestialFameCost}
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	p.X, p.Y = 100, 100
 	before := *p.Char
-	w.useMysteriousStone(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_switch")
 	if p.Char.Evolution != before.Evolution ||
 		itemStackAmount(p.Char.Inv[0]) != itemStackAmount(before.Inv[0]) ||
 		st.saves != 2 {
@@ -656,7 +663,8 @@ func TestFuryUnlockAndArcanaComposition(t *testing.T) {
 		p.SpecialCoins = map[string]uint32{fameCounter: 500}
 		p.Char.Inv[0] = model.Item{Index: furyStoneItem}
 		p.Char.Equip[1] = model.Item{Index: 3501, Eff: [6]byte{43, 9}}
-		w.useFuryStone(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_fury")
+		settleWrites(w)
 		// The second Cythera matches the equipped one, unrefined, in the slot
 		// the Fury Stone left.
 		if !p.Char.CelestialLevel90Unlocked || counterBalance(p, fameCounter) != 0 ||
@@ -676,7 +684,8 @@ func TestFuryUnlockAndArcanaComposition(t *testing.T) {
 		p.Char.CelestialLevel40Unlocked = true
 		p.SpecialCoins = map[string]uint32{fameCounter: 500}
 		p.Char.Inv[0] = model.Item{Index: furyStoneItem}
-		w.useFuryStone(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_fury")
+		settleWrites(w)
 		if p.Char.CelestialLevel90Unlocked || p.Char.Inv[0].Index != 0 ||
 			counterBalance(p, fameCounter) != 0 || st.saves != 1 {
 			t.Fatal("failed Fury roll did not settle the attempt exactly once")
@@ -699,7 +708,8 @@ func TestFuryUnlockAndArcanaComposition(t *testing.T) {
 		if !setItemSanc(&p.Char.Equip[1], 11) {
 			t.Fatal("scenario could not refine Cythera +11")
 		}
-		w.useFuryStone(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_fury")
+		settleWrites(w)
 		if !p.Char.CelestialArcana || p.Char.Equip[1].Index != arcanaCytheraItem ||
 			p.Char.Inv[0].Index != 0 || counterBalance(p, fameCounter) != 0 ||
 			st.saves != 1 {
@@ -728,7 +738,7 @@ func TestFuryUnlockAndArcanaComposition(t *testing.T) {
 			p.Char.Inv[i] = model.Item{Index: 413, Eff: [6]byte{61, 2}}
 		}
 		p.Char.Inv[0] = model.Item{Index: furyStoneItem, Eff: [6]byte{61, 2}}
-		w.useFuryStone(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_fury")
 		if p.Char.CelestialLevel90Unlocked || counterBalance(p, fameCounter) != 500 ||
 			itemStackAmount(p.Char.Inv[0]) != 2 || st.saves != 0 {
 			t.Fatal("level 90 unlocked without room for the second Cythera")
@@ -744,7 +754,7 @@ func TestFuryUnlockAndArcanaComposition(t *testing.T) {
 		p.Char.Score.Level = 89
 		p.SpecialCoins = map[string]uint32{fameCounter: 500}
 		p.Char.Inv[0] = model.Item{Index: furyStoneItem}
-		w.useFuryStone(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_fury")
 		if p.Char.CelestialLevel90Unlocked || p.Char.Inv[0].Index != furyStoneItem ||
 			counterBalance(p, fameCounter) != 500 {
 			t.Fatal("save failure did not restore Fury Stone/fame/flag")
@@ -757,13 +767,8 @@ func TestKingCraftsIdealStone(t *testing.T) {
 	w := worldWithNetworkedPlayers(p)
 	st := &craftStore{}
 	w.store = st
-	p.Char.Evolution = archEvolution
-	p.Char.Equip[10] = model.Item{Index: 1742}
-	p.Char.Equip[sefirotSlot] = model.Item{Index: 1761}
-	for i, stone := 0, uint16(5334); stone <= 5337; i, stone = i+1, stone+1 {
-		p.Char.Inv[i] = model.Item{Index: stone}
-	}
-	if !w.craftIdealStoneAtKing(p.Session, p) || st.saves != 1 {
+	prepareKingIdealRecipe(p)
+	if !settled(w, w.craftIdealStoneAtKing(p.Session, p)) || st.saves != 1 {
 		t.Fatal("king did not recognize the Ideal Stone recipe")
 	}
 	if p.Char.Equip[10].Index != 0 || p.Char.Equip[sefirotSlot].Index != 0 {
@@ -790,6 +795,7 @@ func TestEhreCraftsTenMysteriousStones(t *testing.T) {
 	placeItems(p.Char, items, pos)
 
 	w.onCombineEhre(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Inv[2].Index != mysteriousStoneItem ||
 		itemStackAmount(p.Char.Inv[2]) != 10 {
@@ -798,7 +804,7 @@ func TestEhreCraftsTenMysteriousStones(t *testing.T) {
 }
 
 func TestCelestialSoulUsesSharedConfiguration(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := celestialCharacter("celestial", 100)
 	ch.SoulInfo = 5 // +80% STR, +40% CON
 	ch.Score.Str, ch.Score.Con = 1000, 500
@@ -822,7 +828,7 @@ func TestCelestialSoulUsesSharedConfiguration(t *testing.T) {
 // The Soul Limit attribute bonus feeds the derived values like base points:
 // INT raises magic attack and MP; DEX raises physical attack (DEX/8) only.
 func TestCelestialSoulFeedsDerivedStats(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := celestialCharacter("celestial", 100)
 	ch.Class = 1
 	ch.SoulInfo = 2 // +120% INT

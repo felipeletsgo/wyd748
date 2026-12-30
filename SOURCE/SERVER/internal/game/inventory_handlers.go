@@ -46,23 +46,10 @@ func (w *World) onDeleteItem(s *net.Session, pkt []byte) {
 		return
 	}
 
-	if w.criticalWrites != nil {
-		if err := w.queueInventorySlotChanges(p, "delete", criticalInventorySlotChange{slot, model.Item{}}); err != nil {
-			s.Send(wire.SendItem(p.ID, placeInv, byte(slot), current))
-			log.Printf("[#%d] submit item deletion slot=%d uid=%q: %v", s.ID, slot, current.UID, err)
-		}
-		return
-	}
-	p.Char.Inv[slot] = model.Item{}
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv[slot] = current
+	if err := w.queueInventorySlotChanges(p, "delete", criticalInventorySlotChange{slot, model.Item{}}); err != nil {
 		s.Send(wire.SendItem(p.ID, placeInv, byte(slot), current))
-		log.Printf("[#%d] delete item slot=%d uid=%q: %v", s.ID, slot, current.UID, err)
-		return
+		log.Printf("[#%d] submit item deletion slot=%d uid=%q: %v", s.ID, slot, current.UID, err)
 	}
-	w.cancelTrade(p, "inventory changed")
-	s.Send(wire.SendItem(p.ID, placeInv, byte(slot), model.Item{}))
-	log.Printf("[#%d] deleted item=%d slot=%d uid=%q", s.ID, current.Index, slot, current.UID)
 }
 
 // itemAmountEffectSlot locates EF_AMOUNT in the real item instance. Only an
@@ -142,26 +129,10 @@ func (w *World) onSplitItem(s *net.Session, pkt []byte) {
 	}
 
 	oldSource, oldDest := p.Char.Inv[sourceSlot], p.Char.Inv[destSlot]
-	if w.criticalWrites != nil {
-		if err := w.queueInventorySlotChanges(p, "split", criticalInventorySlotChange{sourceSlot, source},
-			criticalInventorySlotChange{destSlot, split}); err != nil {
-			s.Send(wire.SendItem(p.ID, placeInv, byte(sourceSlot), oldSource))
-			s.Send(wire.SendItem(p.ID, placeInv, byte(destSlot), oldDest))
-			log.Printf("[#%d] submit item split item=%d slot=%d: %v", s.ID, source.Index, sourceSlot, err)
-		}
-		return
-	}
-	p.Char.Inv[sourceSlot], p.Char.Inv[destSlot] = source, split
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv[sourceSlot], p.Char.Inv[destSlot] = oldSource, oldDest
+	if err := w.queueInventorySlotChanges(p, "split", criticalInventorySlotChange{sourceSlot, source},
+		criticalInventorySlotChange{destSlot, split}); err != nil {
 		s.Send(wire.SendItem(p.ID, placeInv, byte(sourceSlot), oldSource))
 		s.Send(wire.SendItem(p.ID, placeInv, byte(destSlot), oldDest))
-		log.Printf("[#%d] split item=%d slot=%d: %v", s.ID, source.Index, sourceSlot, err)
-		return
+		log.Printf("[#%d] submit item split item=%d slot=%d: %v", s.ID, source.Index, sourceSlot, err)
 	}
-	w.cancelTrade(p, "inventory changed")
-	s.Send(wire.SendItem(p.ID, placeInv, byte(sourceSlot), source))
-	s.Send(wire.SendItem(p.ID, placeInv, byte(destSlot), split))
-	log.Printf("[#%d] split item=%d %d+%d slots=%d/%d",
-		s.ID, source.Index, remaining, amount, sourceSlot, destSlot)
 }

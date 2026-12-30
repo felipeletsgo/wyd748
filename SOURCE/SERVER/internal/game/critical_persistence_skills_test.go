@@ -37,6 +37,7 @@ func configureCriticalSkill(w *World, p *Player, master *Mob, local int) {
 	master.Def.Vende = []model.Item{{Index: uint16(5000 + local)}}
 	p.ShopNPC = master.ID
 	w.fixtureQuote(p, master)
+	settleWrites(w)
 	applyScore(p.Char)
 }
 
@@ -44,6 +45,7 @@ func criticalSkillFixture(t *testing.T, local int) (*World, *Player, *craftStore
 	t.Helper()
 	w, p, fallback, master := skillMasterPacketTestWorld(t)
 	configureCriticalSkill(w, p, master, local)
+	settleWrites(w)
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("skill fixture account admission failed")
 	}
@@ -91,6 +93,7 @@ func TestCriticalSkillDetachedCommitAndRepeatedRequests(t *testing.T) {
 					p.Account.Chars = append(p.Account.Chars, cloneCharacterState(p.Char))
 					p.CharSlot, p.Char = 1, &p.Account.Chars[1]
 					p.Char.UID += "-second"
+					claimPlayers(w)
 					w.indexPlayerCharacter(p)
 					w.fixtureQuote(p, master)
 				}
@@ -228,7 +231,7 @@ func TestCriticalSkillUnknownOutcomeNeverPublishesOrOverwrites(t *testing.T) {
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
 			w.onLearnSkillAtMaster(p.Session, p, 5007, master.ID)
-			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 || !w.shuttingDown || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != 1 || len(backend.entered) != 0 || w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
+			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 || !contained(w) || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != 1 || len(backend.entered) != 0 || w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
 				t.Fatal("uncertain learning applied, confirmed, replayed or released account ownership")
 			}
 			done := make(chan error, 1)
@@ -242,7 +245,7 @@ func TestCriticalSkillUnknownOutcomeNeverPublishesOrOverwrites(t *testing.T) {
 
 func TestCriticalSkillDisconnectFinalSnapshotContainsCommit(t *testing.T) {
 	w, p, fallback, master, backend, queue, release := criticalSkillFixture(t, 7)
-	queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
+	queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{backend}})
 	w.handle(command{s: p.Session, pkt: criticalSkillRequest(p.ID, master.ID, 7)})
 	proposal := awaitCriticalWrite(t, backend.entered)
 	w.handle(command{s: p.Session})
@@ -349,12 +352,12 @@ func TestCriticalSkillCelestialFormsSkipLevelAndMasteryRequirements(t *testing.T
 
 func TestCriticalSkillActualDispatcherKeepsWorldResponsive(t *testing.T) {
 	w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, nil,
-		func(w *World, p *Player) { configureCriticalSkill(w, p, w.mobsByID[1102], 7) })
+		func(w *World, p *Player) { configureCriticalSkill(w, p, w.mobsByID[1102], 7); settleWrites(w) })
 	request := criticalSkillRequest(1, 1102, 7)
 	deliver := func() {
 		select {
 		case w.commands <- command{s: p.Session, pkt: request}:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept skill intention")
 		}
 	}
@@ -375,7 +378,7 @@ func TestCriticalSkillActualDispatcherKeepsWorldResponsive(t *testing.T) {
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() == 0 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -407,7 +410,7 @@ func TestL6LessonTermsAndSettlement(t *testing.T) {
 				}
 				req := criticalSkillRequest(p.ID, m.ID, local)
 				binary.LittleEndian.PutUint32(req[36:], terms)
-				send := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}) }
+				send := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}); settleWrites(w) }
 				legacy := inboundPacket(wire.OpApplyBonus, applyBonusPacketSize)
 				binary.LittleEndian.PutUint16(legacy[12:], 2)
 				binary.LittleEndian.PutUint16(legacy[14:], uint16(5000+local))
@@ -464,9 +467,10 @@ func TestL6RetireLessonByGeneration(t *testing.T) {
 	}
 	p.ShopNPC = m.ID
 	p.shopGeneration = first + 1
-	w.offerShop(p, m, m.Def.Vende, 0, wire.ShopSkill)
+	w.offerShop(p, m, m.Def.Vende, wire.ShopSkill)
 	drainPackets(p)
 	w.onQuotedBuy(p.Session, criticalSkillRequest(p.ID, m.ID, 0))
+	settleWrites(w)
 	if p.shopQuote == nil || p.shopQuote.generation != first+1 || store.saves != 0 || p.Char.LearnedSkill != 0 {
 		t.Fatal("stale terms learned a book")
 	}

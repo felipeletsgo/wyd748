@@ -109,8 +109,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_KEYDOWN:
 	{
-		const ExtractedFlow extractedFlow = OnKeyDownMessage(wParam, (lParam & (1 << 30)) != 0);
-		if (extractedFlow == ExtractedFlow::Break)
+		if (OnKeyDownMessage(wParam, (lParam & (1 << 30)) != 0))
 			break;
 	}
 	break;
@@ -285,8 +284,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_USER + 100:
 	{
-		const ExtractedFlow extractedFlow = OnNetworkMessage(wParam, lParam);
-		if (extractedFlow == ExtractedFlow::Break)
+		if (OnNetworkMessage(wParam, lParam))
 			break;
 	}
 	break;
@@ -338,8 +336,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-// Extracted from NewApp::MsgProc; behavior is unchanged.
-void NewApp::OnInputLanguageChange(HWND& hWnd)
+void NewApp::OnInputLanguageChange(HWND hWnd)
 {
 	char szDesc[256]{};
 	GetKeyboardLayoutName(szDesc);
@@ -396,10 +393,10 @@ void NewApp::OnInputLanguageChange(HWND& hWnd)
 
 }
 
-ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam, bool wasDown)
+bool NewApp::OnKeyDownMessage(DWORD wParam, bool wasDown)
 {
 	if (m_pEventTranslator == nullptr)
-		return ExtractedFlow::Break;
+		return true;
 
 	WORD sVal = GetKeyState(VK_CONTROL);
 	m_pEventTranslator->m_bCtrl = (int)sVal >> 8 > 0;
@@ -424,20 +421,19 @@ ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam, bool wasDown)
 		if (command)
 		{
 			g_pCurrentScene->OnAccel(command);
-			return ExtractedFlow::Break;
+			return true;
 		}
 	}
 
 	if (!wasDown)
 		m_pEventTranslator->OnKeyDown(wParam);
-	return ExtractedFlow::Next;
+	return false;
 }
 
-// Extracted from NewApp::MsgProc; behavior is unchanged.
-ExtractedFlow NewApp::OnNetworkMessage(DWORD& wParam, int& lParam)
+bool NewApp::OnNetworkMessage(DWORD wParam, int lParam)
 {
 	if (m_pSocketManager == nullptr)
-		return ExtractedFlow::Break;
+		return true;
 
 	m_pSocketManager->DispatchNetworkEvent(wParam, lParam,
 	[this](const PacketView& packet)
@@ -449,32 +445,14 @@ ExtractedFlow NewApp::OnNetworkMessage(DWORD& wParam, int& lParam)
 		// mutable callback adaptation after these historical effects.
 		const MSG_STANDARD* pStd = reinterpret_cast<const MSG_STANDARD*>(packet.data);
 
-		unsigned int dwServerTime = m_pTimerManager->GetServerTime();
 		g_dwServerTime = pStd->Tick;
-
-		if (dwServerTime > g_pLastFixTime + 10000)
-		{
-			if (g_pCurrentScene != nullptr && g_pCurrentScene->m_nAdjustTime != 0)
-			{
-				if (g_dwServerTime > dwServerTime + 500)
-				{
-					m_pTimerManager->SetServerTime(dwServerTime + 85);
-				}
-				else if (g_dwServerTime < dwServerTime - 500)
-				{
-					m_pTimerManager->SetServerTime(dwServerTime - 85);
-				}
-			}
-			g_pLastFixTime = dwServerTime;
-		}
 		m_pObjectManager->OnPacketView(packet);
 		return true;
 	}, [this] { m_pObjectManager->OnPacketEvent(0, nullptr); });
-	return ExtractedFlow::Next;
+	return false;
 }
 
-// Extracted from NewApp::MsgProc; behavior is unchanged.
-HRESULT NewApp::OnCloseMessage(HWND& hWnd)
+HRESULT NewApp::OnCloseMessage(HWND hWnd)
 {
 	if (g_pCurrentScene != nullptr && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
 	{

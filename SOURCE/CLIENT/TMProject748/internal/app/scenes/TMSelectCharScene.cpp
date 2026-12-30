@@ -15,11 +15,9 @@
 #include "TMEffectSkinMesh.h"
 #include "ClientDiagnostics.h"
 #include "WYD748Assets.h"
-#include "../../platform/windows/SocketTransport.h"
-#include "../../application/RequestCharacterLogin.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../game/entities/HumanPacketPolicy.h"
-#include "../../wire/CharacterLoginSender.h"
+#include "../../wire/CharacterLoginPacket.h"
 #include <memory>
 
 TMSelectCharScene::TMSelectCharScene() :
@@ -88,7 +86,6 @@ int TMSelectCharScene::InitializeScene()
 	PlaceCaptions(caption_placement::CharacterSelection, std::size(caption_placement::CharacterSelection));
 
 	g_pDevice->m_dwClearColor = 0x444433;
-	g_pDevice->m_nHeightShift = 0;
 
 	g_pObjectManager->m_pCamera->SetViewMode(0);
 

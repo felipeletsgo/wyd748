@@ -44,6 +44,7 @@ func TestL5PublicColosseumPrivateOverlap(t *testing.T) {
 	}
 	clock.Advance(11 * time.Minute)
 	w.tickColosseum(clock.Now())
+	settleWrites(w)
 	if public.X == 2630 && public.Y == 1726 {
 		t.Fatal("public player did not exit")
 	}
@@ -59,13 +60,16 @@ func overlappingEventRoom(t *testing.T) (*World, *Player, *Player, *criticalTest
 	entrant.X, entrant.Y, entrant.Char.X, entrant.Char.Y = 2630, 1726, 2630, 1726
 	public.X, public.Y, public.Char.X, public.Char.Y = 2620, 1726, 2620, 1726
 	w.updatePlayerSpatial(entrant)
+	settleWrites(w)
 	w.updatePlayerSpatial(public)
+	settleWrites(w)
 	rule := instanceTestRule()
 	rule.PartyMode = "solo"
 	rule.Instance.X, rule.Instance.Y = 2632, 1726
 	rule.Instance.SpawnX, rule.Instance.SpawnY = 2633, 1727
 	w.volatiles.Items[100] = rule
 	claimCriticalTestPlayers(t, w, entrant, public)
+	settleWrites(w)
 	gate, release := criticalGate(t)
 	backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
 	queue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}}, 1, 4)
@@ -75,6 +79,7 @@ func overlappingEventRoom(t *testing.T) (*World, *Player, *Player, *criticalTest
 		release()
 		awaitReadyCriticalResults(t, queue, 1)
 		w.processCriticalCompletions(1)
+		settleWrites(w)
 	}
 }
 
@@ -140,6 +145,7 @@ func TestPublicBossNoticesFollowAcknowledgedRoomMembership(t *testing.T) {
 	w, entrant, public, backend, settle := overlappingEventRoom(t)
 	outside, _ := networkedTestPlayer(3, "OutOfRange", 2653, 1726)
 	w.players[outside.Session], w.playersByID[outside.ID] = outside, outside
+	claimPlayers(w)
 	w.updatePlayerSpatial(outside)
 	cfg := testBossConfig()
 	cfg.Spawn.X, cfg.Spawn.Y = 2635, 1726
@@ -202,7 +208,7 @@ func TestPublicBossRespawnReachesPlayerAfterRoomExit(t *testing.T) {
 		t.Fatal("fixture did not install the room and retain its member")
 	}
 	clock := w.clock.(*fakeClock)
-	clock.Advance(instanceCombatDeadline(room).Sub(clock.Now()))
+	clock.Advance(room.CombatDeadline.Sub(clock.Now()))
 	w.tickItemInstances(clock.Now())
 	exit := awaitCriticalWrite(t, backend.entered)
 	if exit.instances == nil || w.gameplaySpaceForPlayer(entrant) != runtime || w.publicWorldPlayer(entrant) {
@@ -249,14 +255,14 @@ func TestL5PublicColosseumHeldClassAtDeadline(t *testing.T) {
 	}
 	clock.Advance(time.Minute)
 	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 8 || !w.colosseum.exits[p] || colosseumMobs(w) != 0 {
-		t.Fatal("stage opened with a restricted player still awaiting recall")
+	if w.colosseum.stage != 2 || !w.criticalPlayerReserved(p) {
+		t.Fatal("a held recall cancelled the run or let the restricted player act")
 	}
 	finish()
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 8 || colosseumArea.contains(p.X, p.Y) {
-		t.Fatal("late recall reopened the cancelled stage or failed to leave")
+	if w.colosseum.stage != 2 || colosseumArea.contains(p.X, p.Y) {
+		t.Fatal("the late recall did not remove the restricted player")
 	}
 }
 

@@ -33,6 +33,37 @@ namespace effect_visibility
     }
 }
 
+// Model of a familiar in equipment slot 13. Other items show no pet.
+namespace familiar_visual
+{
+struct Model
+{
+    int skinMesh, level;
+    short mesh, skin;
+    float scale;
+    bool bright;
+    int motion;
+};
+
+constexpr std::optional<Model> Find(int item)
+{
+    const auto angel = [](int skin) { return Model{32, 6, 3, static_cast<short>(skin), 1.0f, true, 5}; };
+    if (item >= 3900 && item <= 3908)
+        return angel((item - 3900) % 3);
+    switch (item)
+    {
+    case 753: return Model{20, 3, 2, 0, 0.09f, false, 7};
+    case 769: return Model{32, 4, 1, 0, 1.2f, true, 5};
+    case 1726: return Model{32, 5, 2, 0, 1.0f, false, 5};
+    case 3911: case 3912: case 3913: return angel(0);
+    case 3914: return angel(3);
+    case 3915: case 3916: return angel(4);
+    case 4060: return angel(1);
+    }
+    return std::nullopt;
+}
+}
+
 namespace ground_buff_visual
 {
     // Lift horizontal buff planes just enough to clear the terrain surface.

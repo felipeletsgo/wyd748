@@ -46,6 +46,7 @@ func TestLoadtestMetricsSeparateAttemptsFromAcceptedCombat(t *testing.T) {
 func TestLoadtestMovementCountsOnlyExecutedSteps(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	p.Account.Name = "bot0001"
+	claimPlayers(w)
 	w.loadtestAccountPrefix = "bot"
 	steps := loadtestCounter(loadtestMetrics, "movement_steps_executed")
 	rejections := loadtestCounter(loadtestMoveRejections, "queued_steps_limit")
@@ -74,6 +75,7 @@ func TestLoadtestDeathMetricRequiresTestAccount(t *testing.T) {
 	deaths := loadtestCounter(loadtestMetrics, "deaths")
 	w.publishPlayerDeath(p, 1000)
 	p.Account.Name = "bot0001"
+	claimPlayers(w)
 	p.DeadAt = time.Unix(1, 0)
 	w.publishPlayerDeath(p, 1000)
 	if got := loadtestCounter(loadtestMetrics, "deaths") - deaths; got != 1 {

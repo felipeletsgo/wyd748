@@ -31,7 +31,9 @@ type activityPlay struct {
 func newActivityPlay(t *testing.T, seed int64) *activityPlay {
 	w, p, clock := trailTestWorld(t)
 	p.Session = net.NewTestSession(77, 4096)
+	claimPlayers(w)
 	w.players = map[*net.Session]*Player{p.Session: p}
+	claimPlayers(w)
 	effectiveScore(p.Char).AttackRun = 3
 	return &activityPlay{t: t, w: w, p: p, clock: clock, rng: rand.New(rand.NewSource(seed)), time: clock.Now(), x: p.X, y: p.Y,
 		latency: func(r *rand.Rand) time.Duration {
@@ -439,6 +441,7 @@ func benchmarkActivityWorld() (*World, *Player, *Mob) {
 	w := worldWithNetworkedPlayers(p)
 	w.mobsByID = map[uint16]*Mob{}
 	m := trailTestMob(w, p, 1, 0, 0)
+	settleWrites(w)
 	w.mobsByID[m.ID] = m
 	return w, p, m
 }
@@ -460,6 +463,7 @@ func BenchmarkActivityPacket(b *testing.B) {
 				at = at.Add(time.Second)
 				move[24] = byte(i)
 				w.observeActivity(p, test.op, test.pkt, at)
+				settleWrites(w)
 			}
 		})
 	}
@@ -470,17 +474,22 @@ func BenchmarkActivityView1000(b *testing.B) {
 	w, p, _ := benchmarkActivityWorld()
 	w.players = map[*net.Session]*Player{}
 	for i := range 1000 {
-		other := *p
+		other, account, char := *p, *p.Account, *p.Char
+		char.UID = "" // claimPlayers gives each copy its own identity.
+		other.Account, other.Char, other.ID = &account, &char, uint16(i+1)
 		other.Session = net.NewTestSession(int64(i+1), 1)
 		w.players[other.Session] = &other
 	}
+	claimPlayers(w)
 	b.Run("copy", func(b *testing.B) {
 		b.ReportAllocs()
 		for range b.N {
 			w.activitySamples("")
+			settleWrites(w)
 		}
 	})
 	samples, online := w.activitySamples("")
+	settleWrites(w)
 	b.Run("score", func(b *testing.B) {
 		for range b.N {
 			scoreActivity(samples, online)

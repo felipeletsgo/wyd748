@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
-const sources = Object.fromEntries(['sanctions', 'staff-notices', 'maintenance', 'audit-log'].map(name => [name,
-  ts.transpileModule(readFileSync(new URL(`../src/scripts/${name}.ts`, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText,
-]));
 const setups = { sanctions: 'setupSanctions', 'staff-notices': 'setupStaffNotices', maintenance: 'setupMaintenance', 'audit-log': 'setupAuditLog' };
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function node(id = '') {
   return { id, value: '', disabled: false, hidden: false, textContent: '', className: '', type: '', colSpan: 0, children: [],
-    handlers: {}, attributes: {}, selectedOptions: [{ textContent: '1 hour' }],
+    handlers: {}, attributes: {}, selectedOptions: [{ textContent: '1 hora' }],
     reportValidity: () => true, scrollIntoView() {}, focus() {}, setAttribute(name, value) { this.attributes[name] = value; },
     append(...items) { this.children.push(...items); }, replaceChildren(...items) { this.children = items; },
     addEventListener(event, fn) { this.handlers[event] = fn; } };
@@ -28,16 +21,16 @@ function fixture(name, defaults = {}) {
     return elements.get(id);
   };
   let uuid = 0;
-  const context = { exports: {}, Object, Number, Math, JSON, URLSearchParams, Date, Error,
-    document: { documentElement: { lang: defaults.locale ?? "en" }, getElementById: element, createElement: () => node(), querySelectorAll: () => [] },
+  const page = { Object, Number, Math, JSON, URLSearchParams, Date, Error,
+    document: { documentElement: { lang: defaults.locale ?? 'pt-BR' }, getElementById: element, createElement: () => node(), querySelectorAll: () => [] },
     crypto: { randomUUID: () => `operation-${String(++uuid).padStart(10, '0')}` },
     window: { confirm: message => { confirmations.push(message); return true; }, prompt: message => { prompts.push(message); return 'appeal accepted'; } },
   };
-  vm.runInNewContext(sources[name], context);
-  const controller = context.exports[setups[name]](
+  const exports = loadPanel(name, page);
+  const controller = exports[setups[name]](
     async (path, method, body) => { calls.push({ path, method, body }); return respond(path, method, body); },
     () => 'Request failed.');
-  return { controller, element, calls, confirmations, prompts, context, respond: handler => { respond = handler; } };
+  return { controller, element, calls, confirmations, prompts, exports, respond: handler => { respond = handler; } };
 }
 
 const sanctionView = (sanctions = []) => ({ version: 1, asOf: '2026-10-21T15:00:00Z', account: 'player', sanctions,
@@ -64,12 +57,12 @@ test('Sanctions submit the selected kind and duration and retry with the same re
   f.element('sanction-form').handlers.submit({ preventDefault() {} }); await flush();
   const first = f.calls[1].body;
   assert.deepEqual({ ...first }, { version: 1, requestId: first.requestId, account: 'player', kind: 'ban', durationMinutes: 1440, reason: 'Botting in Dungeon' });
-  assert.match(f.confirmations[0], /disconnects the account now/);
-  assert.match(f.element('sanction-message').textContent, /Outcome not confirmed/);
+  assert.match(f.confirmations[0], /desconecta a conta agora/);
+  assert.match(f.element('sanction-message').textContent, /Resultado não confirmado/);
   assert.equal(f.element('sanction-retry').hidden, false);
   f.element('sanction-retry').handlers.click(); await flush(); await flush();
   assert.equal(f.calls[2].body.requestId, first.requestId);
-  assert.match(f.element('sanction-message').textContent, /no duplicate record created.*online sessions were updated/);
+  assert.match(f.element('sanction-message').textContent, /nenhum registro duplicado foi criado.*sessões online foram atualizadas/);
   assert.equal(f.element('sanction-retry').hidden, true);
 });
 
@@ -81,20 +74,20 @@ test('Sanctions refuse an invalid account and an empty reason', async () => {
   f.controller.open('player'); await flush();
   f.element('sanction-form').handlers.submit({ preventDefault() {} });
   assert.equal(f.calls.length, 1);
-  assert.match(f.element('sanction-message').textContent, /valid reason/);
+  assert.match(f.element('sanction-message').textContent, /motivo válido/);
 });
 
-test('Notices reject non-ASCII text and convert minutes to seconds', async () => {
-  const f = fixture('staff-notices', { 'notice-message': 'Evento às 20h', 'notice-delay': '5', 'notice-count': '3', 'notice-every': '10' });
+test('Notices accept accents, reject emoji and convert minutes to seconds', async () => {
+  const f = fixture('staff-notices', { 'notice-message': 'Evento 🎉', 'notice-delay': '5', 'notice-count': '3', 'notice-every': '10' });
   f.element('notice-form').handlers.submit({ preventDefault() {} });
   assert.equal(f.calls.length, 0);
-  assert.match(f.element('notice-message-status').textContent, /printable ASCII/);
-  f.element('notice-message').value = 'Double EXP at 20:00!';
+  assert.match(f.element('notice-message-status').textContent, /emoji não/);
+  f.element('notice-message').value = 'Promoção às 20:00!';
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false, delivered: 0,
     view: { version: 1, asOf: '2026-10-21T15:00:00Z', notices: [] } }));
   f.element('notice-form').handlers.submit({ preventDefault() {} }); await flush();
-  assert.deepEqual({ ...f.calls[0].body }, { version: 1, operationId: f.calls[0].body.operationId, message: 'Double EXP at 20:00!', delaySeconds: 300, repeatCount: 3, repeatEverySeconds: 600 });
-  assert.match(f.confirmations[0], /in 5 minutes, 3 times every 10 minutes/);
+  assert.deepEqual({ ...f.calls[0].body }, { version: 1, operationId: f.calls[0].body.operationId, message: 'Promoção às 20:00!', delaySeconds: 300, repeatCount: 3, repeatEverySeconds: 600 });
+  assert.match(f.confirmations[0], /em 5 minutos, 3 vezes, a cada 10 minutos/);
   assert.equal(f.element('notice-message').value, '');
   f.element('notice-message').value = 'Server event now!'; f.element('notice-delay').value = '0'; f.element('notice-count').value = '1';
   f.element('notice-form').handlers.submit({ preventDefault() {} }); await flush();
@@ -107,13 +100,13 @@ test('Player messages bind the observed session and epoch', async () => {
   f.controller.selectPlayer(player, 'z'.repeat(32));
   await f.element('player-message-form').handlers.submit({ preventDefault() {} });
   assert.equal(f.calls.length, 0);
-  assert.match(f.element('player-message-status').textContent, /Refresh data/);
+  assert.match(f.element('player-message-status').textContent, /Atualize os dados/);
   f.controller.selectPlayer(player, 'a'.repeat(32));
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'stale_target', replayed: false }));
   await f.element('player-message-form').handlers.submit({ preventDefault() {} });
   assert.equal(f.calls[0].path, '/staff/players/char-1/message');
   assert.equal(f.calls[0].body.account, 'player'); assert.equal(f.calls[0].body.expectedSessionId, 9);
-  assert.match(f.element('player-message-status').textContent, /no longer online/);
+  assert.match(f.element('player-message-status').textContent, /Sessão indisponível/);
 });
 
 const shutdownStatus = (overrides = {}) => ({ version: 1, asOf: '2026-10-21T15:00:00Z', scheduled: false, mode: '', at: null,
@@ -129,7 +122,7 @@ test('Maintenance schedules and cancels with the authoritative envelope', async 
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false, status: scheduled }));
   f.element('maintenance-form').handlers.submit({ preventDefault() {} }); await flush();
   assert.deepEqual({ ...f.calls[1].body }, { version: 1, operationId: f.calls[1].body.operationId, action: 'schedule', mode: 'shutdown', delaySeconds: 900, reason: 'Database upgrade' });
-  assert.match(f.confirmations[0], /stay offline until someone starts it again/);
+  assert.match(f.confirmations[0], /ficará offline até que alguém o inicie novamente/);
   assert.equal(f.element('maintenance-schedule').disabled, true);
   assert.equal(f.element('maintenance-cancel').disabled, false);
   f.element('maintenance-reason').value = 'Upgrade postponed';
@@ -143,7 +136,7 @@ test('Maintenance stays disabled without a process hook', async () => {
   f.respond(async () => shutdownStatus({ available: false }));
   await f.controller.refresh();
   assert.equal(f.element('maintenance-schedule').disabled, true);
-  assert.match(f.element('maintenance-state').textContent, /Unavailable/);
+  assert.match(f.element('maintenance-state').textContent, /Indisponível/);
 });
 
 test('Maintenance reschedules the pending plan without cancelling it first', async () => {
@@ -161,7 +154,7 @@ test('Maintenance reschedules the pending plan without cancelling it first', asy
   assert.equal(command.action, 'reschedule');
   assert.equal(command.mode, 'restart');
   assert.equal(command.delaySeconds, 1200);
-  assert.match(f.confirmations[0], /Reschedule a server restart in 20 min/);
+  assert.match(f.confirmations[0], /Reagendar o reinício do servidor em 20 min/);
 });
 
 test('Audit history filters, pages by keyset and summarizes details as text', async () => {
@@ -174,7 +167,7 @@ test('Audit history filters, pages by keyset and summarizes details as text', as
   assert.equal(f.element('audit-older').disabled, false);
   f.element('audit-older').handlers.click(); await flush();
   assert.equal(f.calls[1].path, '/staff/audit?limit=50&actor=operator&action=account.sanction&before=90');
-  const summary = f.context.exports.auditSummary(entry);
+  const summary = f.exports.auditSummary(entry);
   assert.ok(summary.startsWith('kind=ban · reason=<b>x</b>') && summary.length === 240 && summary.endsWith('…'));
 });
 
@@ -216,7 +209,7 @@ test('L12 time edits follow the displayed revision and reset clears intent', asy
   assert.equal(f.calls[2].body.expectedRevision, first.revision);
   assert.equal(f.calls[2].body.mode, 'shutdown');
   assert.equal(kind.value, 'restart');
-  assert.match(f.element('maintenance-message').textContent, /confirm again/);
+  assert.match(f.element('maintenance-message').textContent, /confirme novamente/);
   assert.equal(f.confirmations.length, 1);
   f.element('maintenance-cancel').handlers.click();
   await flush();
@@ -254,7 +247,7 @@ test('L12 boundary snapshot controls and peer drain remain consistent', async ()
       at: '2026-10-21T15:15:00.000000002Z', asOf: '2026-10-21T12:15:00.' + fraction + '-03:00', secondsRemaining: editable ? 0 : 10 });
     f.respond(async () => plan);
     await f.controller.refresh();
-    assert.match(f.element('maintenance-state').textContent, editable ? /1 s remaining/ : /locked/);
+    assert.match(f.element('maintenance-state').textContent, editable ? /1 s restantes/ : /bloqueadas/);
     for (const id of ['maintenance-settings','maintenance-reschedule','maintenance-cancel','maintenance-reason']) assert.equal(f.element(id).disabled, !editable);
     if (!editable) {
       f.element('maintenance-reschedule').handlers.click();
@@ -281,5 +274,5 @@ test('L12 failed read retires the prior snapshot and recovery retires the error'
   assert.equal(f.element('maintenance-message').textContent,'');
   assert.equal(f.element('maintenance-schedule').disabled,false);
   assert.equal(f.element('maintenance-actor').textContent,'—');
-  assert.match(f.element('maintenance-asof').textContent,/Snapshot/);
+  assert.match(f.element('maintenance-asof').textContent,/Leitura/);
 });

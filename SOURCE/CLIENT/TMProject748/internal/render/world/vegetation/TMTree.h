@@ -29,7 +29,6 @@ public:
     void RestoreDeviceObjects() override;
 
     // Invalida os recursos Direct3D mantidos pela skin mesh.
-    void InvalidateDeviceObjects() override;
 
     // Encaminha a posicao para o lifecycle comum de TMObject.
     void InitPosition(float fX, float fY, float fZ) override;

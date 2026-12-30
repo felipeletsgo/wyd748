@@ -90,32 +90,10 @@ func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, p
 	if !w.approveKibita(p, m, terms, previous) {
 		return true
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueAbilityResetProposal(p, proposal); err != nil {
-			log.Printf("[#%d] attribute reset admission: %v", s.ID, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Attribute_Reset_Unavailable_Please_Try_Again")))
-		}
-		return true
+	if err := w.queueAbilityResetProposal(p, proposal); err != nil {
+		log.Printf("[#%d] attribute reset admission: %v", s.ID, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Attribute_Reset_Unavailable_Please_Try_Again")))
 	}
-
-	snapshot := cloneCharacterState(p.Char)
-	*p.Char = proposal.char
-	if err := w.saveAccount(p.Account); err != nil {
-		*p.Char = snapshot
-		w.recalcPlayer(p.Char)
-		log.Printf("[#%d] save attribute reset at Skill_Master: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
-		return true
-	}
-
-	s.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
-	s.Send(playerScorePacket(p))
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	w.syncPlayerVitalsToObservers(p)
-	w.updatePartyMember(p)
-	s.Send(wire.MessagePanel(w.msg("_NN_Stat_Initialized")))
-	log.Printf("[#%d] Skill_Master reset %d point(s) for %q (premium=%t)",
-		s.ID, proposal.recovered, p.Char.Name, proposal.usePremium)
 	return true
 }
 
@@ -186,19 +164,4 @@ func (w *World) queueAbilityResetProposal(p *Player, proposal abilityResetPropos
 		log.Printf("[#%d] Skill_Master reset %d point(s) for %q (premium=%t)",
 			p.Session.ID, proposal.recovered, p.Char.Name, proposal.usePremium)
 	})
-}
-
-func (w *World) queueAbilityReset(p *Player, usePremium bool) error {
-	if p == nil || p.Account == nil || p.Char == nil || !abilityResetEquipmentEmpty(p.Char) ||
-		!bindCriticalPlayer(p).current(w) {
-		return errCriticalPersistenceIdentity
-	}
-	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
-		return conflict.busy()
-	}
-	proposal, rejectMsg := w.proposeAbilityReset(p.Char)
-	if rejectMsg != "" || proposal.usePremium != usePremium {
-		return errCriticalPersistenceIdentity
-	}
-	return w.queueAbilityResetProposal(p, proposal)
 }

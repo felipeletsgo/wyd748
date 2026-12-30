@@ -62,18 +62,18 @@ func TestDeleteCharacterRestoresSlotAfterStoreFailureAndToleratesSidecarFailure(
 		w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe"})
 		w.store.(*craftStore).err = errors.New("account write failed")
 		handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
-		if p.Account.Chars[0].Name != "Felipe" || !nameIsTaken(w, "Felipe") ||
+		if p.Account.Chars[0].Name != "Felipe" ||
 			session.QueuedPacketsForTest() == 0 {
-			t.Fatal("failed account write lost the character, name, or failure response")
+			t.Fatal("failed account write lost the character or failure response")
 		}
 	})
 
-	t.Run("derived sidecar cleanup fails after commit", func(t *testing.T) {
+	t.Run("the same transaction rejects the sidecar cleanup", func(t *testing.T) {
 		w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe", UID: "character-uid"})
 		w.store = &failingCharStateStore{craftStore: craftStore{}, err: errors.New("sidecar delete failed")}
 		handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
-		if p.Account.Chars[0].Name != "" || nameIsTaken(w, "Felipe") || session.QueuedPacketsForTest() == 0 {
-			t.Fatal("sidecar cleanup failure changed the committed character deletion")
+		if p.Account.Chars[0].Name != "Felipe" || session.QueuedPacketsForTest() == 0 {
+			t.Fatal("a rejected sidecar cleanup did not keep the whole character")
 		}
 	})
 }
@@ -107,10 +107,10 @@ func TestDeleteCharacterCriticalPersistenceSettlement(t *testing.T) {
 				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
 			}
 			deleted := tc.admit && tc.failure == nil
-			if (p.Account.Chars[0].Name == "") != deleted || nameIsTaken(w, "Felipe") == deleted ||
+			if (p.Account.Chars[0].Name == "") != deleted ||
 				session.QueuedPacketsForTest() == 0 {
-				t.Fatalf("deletion settlement inconsistent: char=%q nameTaken=%t packets=%d",
-					p.Account.Chars[0].Name, nameIsTaken(w, "Felipe"), session.QueuedPacketsForTest())
+				t.Fatalf("deletion settlement inconsistent: char=%q packets=%d",
+					p.Account.Chars[0].Name, session.QueuedPacketsForTest())
 			}
 		})
 	}
@@ -197,8 +197,8 @@ func TestCharacterDeleteRejectsStaleVerification(t *testing.T) {
 			}
 			tc.change(w, p, session)
 			w.handle(result)
-			if p.Account.Chars[0].Name != "Felipe" || !nameIsTaken(w, "Felipe") {
-				t.Fatal("stale verification deleted the character or released its name")
+			if p.Account.Chars[0].Name != "Felipe" {
+				t.Fatal("stale verification deleted the character")
 			}
 		})
 	}

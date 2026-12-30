@@ -13,29 +13,12 @@ func (w *World) gambleInstanceReserved() bool {
 	if w == nil || w.criticalWrites == nil {
 		return false
 	}
-	if _, ok := w.criticalWrites.queue.store.(criticalInstanceRowsStore); ok {
-		return w.criticalInstanceRuntimeReserved("")
-	}
-	return w.criticalInstanceReserved()
-}
-
-// Prepare one account/instance proposal on World. Neither RNG, mutable actors
-// nor sessions reach the worker. Shared pools and reciprocal trades remain
-// retained until completion; an unknown result cannot pay out or unlock them.
-func (w *World) queueGamble(p *Player, kind, bet uint32) error {
-	if p == nil || p.Char == nil {
-		return errCriticalPersistenceIdentity
-	}
-	if _, ok := validateGambleAdmission(p.Char, kind, bet, w.gambleJackpot); !ok {
-		return errCriticalPersistenceIdentity
-	}
-	return w.queueValidatedGamble(p, kind, bet)
+	return w.criticalInstanceRuntimeReserved("")
 }
 
 func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 	if p == nil || p.Account == nil || p.Char == nil || !p.InWorld || p.Session == nil ||
-		p.Session.IsClosed() || p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
-		p.Char != &p.Account.Chars[p.CharSlot] || playerCurHP(p.Char) == 0 ||
+		p.Session.IsClosed() || !p.holdsCharSlot() || playerCurHP(p.Char) == 0 ||
 		w.criticalWrites == nil {
 		return errCriticalPersistenceIdentity
 	}
@@ -55,11 +38,6 @@ func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
-	if _, certified := q.store.(criticalInstanceStore); !certified {
-		if _, legacy := q.store.(instanceRuntimeTransactionStore); !legacy {
-			return errCriticalPersistenceUnsupported
-		}
-	}
 	before := accountStateSnapshot(p.Account)
 	proposed := accountStateSnapshot(p.Account)
 	participants := []*Player{p}
@@ -73,15 +51,8 @@ func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 		accounts = append(accounts, retainedTrade.account)
 	}
 	at, generation := w.now(), w.criticalInstanceGeneration
-	var instanceKeys []store.InstanceParticipant
-	var filter map[string]uint64
-	if _, rows := q.store.(criticalInstanceRowsStore); rows {
-		instanceKeys = []store.InstanceParticipant{{Channel: w.instanceRowChannel()}}
-		filter = map[string]uint64{"": w.instanceDirtyRuntimes[""]}
-	} else if err := w.validateInstanceStateOwnership(); err != nil {
-		// Only a full snapshot can overwrite unrelated rooms.
-		return err
-	}
+	instanceKeys := []store.InstanceParticipant{{Channel: w.instanceRowChannel()}}
+	filter := map[string]uint64{"": w.instanceDirtyRuntimes[""]}
 	retained := w.instanceRowsSnapshotAt(at, filter)
 	instances := retained.Clone()
 	poolAdd := uint64((bet / 100) * 3)
@@ -90,7 +61,7 @@ func (w *World) queueValidatedGamble(p *Player, kind, bet uint32) error {
 	} else {
 		instances.GamblePool += poolAdd
 	}
-	outcome := w.rollGambleWithJackpot(kind, bet, instances.GambleJackpot)
+	outcome := w.rollGambleWithJackpot(bet, instances.GambleJackpot)
 	instances.GambleJackpot = gambleJackpotAfterSpin(instances.GambleJackpot, bet, outcome)
 	poolDebit := uint64(outcome.prize / 1000)
 	if poolDebit > instances.GamblePool {

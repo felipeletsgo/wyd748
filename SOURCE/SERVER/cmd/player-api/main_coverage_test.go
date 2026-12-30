@@ -2,24 +2,11 @@ package main
 
 import (
 	"flag"
-	"io"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 )
-
-func TestRunRejectsUnsafeListenerBeforeOpeningDependencies(t *testing.T) {
-	oldFlags, oldArgs := flag.CommandLine, os.Args
-	flags := flag.NewFlagSet("player-api-test", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	flag.CommandLine = flags
-	os.Args = []string{"player-api", "-addr", "0.0.0.0:8083"}
-	t.Cleanup(func() { flag.CommandLine, os.Args = oldFlags, oldArgs })
-	if err := run(); err == nil {
-		t.Fatal("non-loopback listener accepted")
-	}
-}
 
 func TestPlayerAPIMainReportsFailureAndExits(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestPlayerAPIMainHelperProcess$")

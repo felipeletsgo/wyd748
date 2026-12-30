@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include "TMSkillMagicShield.h"
 #include "TMObject.h"
 #include "TMHuman.h"
@@ -130,10 +131,7 @@ int TMSkillMagicShield::IsVisible()
 
 void TMSkillMagicShield::SetColor(unsigned int dwColor)
 {
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = ((unsigned int)0xFF0000 & dwColor) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = (unsigned char)dwColor;
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMSkillMagicShield::FrameMove(unsigned int dwServerTime)
@@ -180,11 +178,7 @@ int TMSkillMagicShield::FrameMove(unsigned int dwServerTime)
 		fDif *= 0.5f;
 
 	// Render applies the instance color without changing the cached meshes.
-	const auto dwA = cancellation ? static_cast<unsigned int>(static_cast<float>(m_dwA) * fDif) << 24 : 0u;
-	const auto dwR = static_cast<unsigned int>(static_cast<float>(m_dwR) * fDif) << 16;
-	const auto dwG = static_cast<unsigned int>(static_cast<float>(m_dwG) * fDif) << 8;
-	const auto dwB = static_cast<unsigned int>(static_cast<float>(m_dwB) * fDif);
-	m_dwMeshColor = dwB | dwG | dwR | dwA;
+	m_dwMeshColor = effect_visual::FadeArgb(cancellation ? m_dwA : 0, m_dwR, m_dwG, m_dwB, fDif);
 	m_fAngle = (float)(m_fProgress * WydToRadian(180)) * 2.0f;
 
 	return 1;

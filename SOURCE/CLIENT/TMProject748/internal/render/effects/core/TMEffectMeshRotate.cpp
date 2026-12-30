@@ -86,18 +86,12 @@ int TMEffectMeshRotate::Render()
 	const auto brightColor = [&]
 	{
 		const float fade = m_nType == 1 ? 1.0f : sinf(m_fScale * 3.1415927f);
-		const auto alpha = static_cast<unsigned int>(m_dwA * fade);
-		const auto red = static_cast<unsigned int>(m_dwR * fade);
-		const auto green = static_cast<unsigned int>(m_dwG * fade);
-		const auto blue = static_cast<unsigned int>(m_dwB * fade);
-		return blue | (green << 8) | (red << 16) | (alpha << 24);
+		return effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, fade);
 	};
 	const auto litMaterial = [&]
 	{
 		auto color = g_pCurrentScene->GroundGetColor(TMVector2{m_vecPosition.x, m_vecPosition.z});
-		color.r = effect_visual::LitChannel(color.r, g_pDevice->m_colorLight.r, 0.2f, 0.3f);
-		color.g = effect_visual::LitChannel(color.g, g_pDevice->m_colorLight.g, 0.2f, 0.3f);
-		color.b = effect_visual::LitChannel(color.b, g_pDevice->m_colorLight.b, 0.2f, 0.3f);
+		MixRgb(color, color, 0.2f, g_pDevice->m_colorLight, 0.3f);
 		color.a = 1.0f;
 		WydMaterial material{};
 		material.Ambient = material.Diffuse = material.Emissive = color;
@@ -295,8 +289,5 @@ int TMEffectMeshRotate::FrameMove(unsigned int dwServerTime)
 
 void TMEffectMeshRotate::SetColor(unsigned int dwColor)
 {
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = (dwColor & 0xFF0000) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = static_cast<unsigned char>(dwColor);
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }

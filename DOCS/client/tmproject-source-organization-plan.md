@@ -3,7 +3,7 @@
 This document combines the general source split, [TMFieldScene](#tmfieldscene) and [TMHuman](#tmhuman) records.
 Each record retains its own snapshot, scope and validation. Use the [architecture map](../architecture-map.md) for structure.
 
-The extraction scripts below use the historical `tmproject/` tree and pinned source bodies.
+The extraction records below use the historical `tmproject/` tree.
 For the current `SOURCE/CLIENT/` tree, use the architecture and contract tests in [Build-Client.ps1](../../SOURCE/CLIENT/Build-Client.ps1).
 
 Status: complete. File organization, data tables, method decomposition, test
@@ -56,15 +56,12 @@ These rules make code easy to find and keep the split maintainable.
 
 ## Gate for every batch
 
-- `python .agents/research/source-relocation.py --manifest .agents/research/relocations/<batch>.json`
-  proves every top-level definition of the baseline files appears exactly once
-  in the new files, token for token (comments, whitespace and includes ignored).
-  Mutations of literals, operators, dropped or duplicated definitions are
-  rejected (self-tested when the tool was introduced).
+- Compare moved definitions with the baseline token for token. The relocation tools that did this
+  work were removed on 2026-12-29 after the reorganization ended. They remain in Git history.
 - Release `Build-Client.ps1 -NoDeploy` (ArchitectureTests, SocketReceiveTests),
   and Debug Win32 compile/link once per phase.
-- For method extraction: `extract-method-tests.py` and the re-inlining check of
-  each spec; for include pruning: object identity per removed include.
+- For method extraction: inline each helper again and compare it with the original method.
+  For include pruning: object identity per removed include.
 - `go test ./...` in `SOURCE/SERVER/` when a client source that a server test reads
   moves: `internal/game/ground_item_collision_test.go` reads the ground-mask
   table, now in `BasedefTables.h`, and failed until it was pointed there.
@@ -85,7 +82,7 @@ These rules make code easy to find and keep the split maintainable.
 | `platform/windows/RenderDevice.cpp` (3,774) | `RenderDevice.cpp`, `RenderDeviceState.cpp`, `RenderDeviceShaders.cpp`, `RenderDevicePrimitives.cpp`, `RenderDeviceDiagnostics.cpp` | Device lifecycle and display modes; render, sampler and transform state; vertex declarations and shaders; 2D rectangles and UI geometry; state logging |
 | `render/world/terrain/TMGround.cpp` (4,504) | `TMGround.cpp`, `TMGroundData.cpp`, `TMGroundRender.cpp`, `TMGroundQueries.cpp`, `TMGroundAttach.cpp`, `TMGroundAttachTable.h` | Lifecycle and tile-map loading; static coordinate and checksum tables; rendering; height/mask/color/water queries; neighbor attachment; per-cell attachment flags |
 | `core/Basedef.h` (3,322) | `Basedef.h`, `BasedefLimits.h`, `BasedefStructs.h`, `BasedefPackets.h`, `BasedefTables.h` | Chapters in original order, each including the previous one: named colors, limits, opcodes and base parameter packets; game structures; wire packets with their layout checks; constant tables. `Basedef.h` includes them and declares the `BASE_*` functions. No `#pragma pack` is involved. |
-| `render/mesh/TMSkinMesh.cpp` (5,823) | `TMSkinMesh.cpp`, `TMSkinMeshCostumes.cpp`, `FallbackCostumeTable.h` | Mesh lifecycle, animation and rendering; costume and mantle selection; costume meshes for types without a native renderer |
+| `render/mesh/TMSkinMesh.cpp` (5,823) | `TMSkinMesh.cpp`, `TMSkinMeshCostumes.cpp` | Mesh lifecycle, animation and rendering; costume and mantle selection |
 
 Kept as they are, with the reason:
 
@@ -100,18 +97,16 @@ Kept as they are, with the reason:
 
 | Former code | Now | Equivalence evidence |
 | --- | --- | --- |
-| `TMGround::SetAttatchEnable`: 688-line branch chain | 97-row `ground_attach::kRules` in `TMGroundAttachTable.h` | `GroundAttachTableTests.cpp` compares the table with a literal copy of the chain over every cell from -64 to 320 on both axes |
-| `RenderDevice::InitVertexShader`: 101 vertex elements assigned field by field | 23 braced `D3DVERTEXELEMENT9` tables | `vertex-decl-tables.py --check --revision 71c4b313` compares every element value with the baseline assignments |
-| `TMSkinMesh::MantleException`: 30-entry `strcmp` chain | `kMantleExceptionTextures` list in `TMSkinMeshCostumes.cpp` | The same 30 names, extracted from the baseline by the applying script and pinned as a reviewed change |
-| `TMSkinMesh::SetCostume`: 4,460-line branch chain | 153-row `fallback_costume::kCostumes` plus `Apply` in `FallbackCostumeTable.h` | `fallback-costume-table.mjs --check` evaluates the baseline chain for types -64..1024 and parts -16..16 and requires the header to match; `FallbackCostumeTableTests.cpp` pins the selection rule. Types outside the table still delegate to `SetOldCostume`. |
+| `TMGround::SetAttatchEnable`: 688-line branch chain | 97-row `ground_attach::kRules` in `TMGroundAttachTable.h` | A literal copy of the chain matched every cell from -64 to 320 on both axes. `GroundAttachTableTests.cpp` keeps six known cells since 2026-12-29 |
+| `RenderDevice::InitVertexShader`: 101 vertex elements assigned field by field | 23 braced `D3DVERTEXELEMENT9` tables | A comparison with revision `71c4b313` matched every element value |
+| `TMSkinMesh::MantleException`: 30-entry `strcmp` chain | `skin_part::ReplaceTexture` and `HardcoreMantle` in `TMSkinMeshCostumes.cpp` | The same 30 names, extracted from the baseline by the applying script and pinned as a reviewed change |
+| `TMSkinMesh::SetCostume`: 4,460-line branch chain | 153-row `fallback_costume::kCostumes` plus `Apply` in `FallbackCostumeTable.h` | `fallback-costume-table.mjs --check` evaluates the baseline chain for types -64..1024 and parts -16..16 and requires the header to match; `FallbackCostumeTableTests.cpp` pinned the selection rule. The table and its tools were removed on 2026-12-29 with the [incomplete costumes](../bug-register.md#bug-129--full-audit-corrections). |
 
-Each replaced function is pinned as a reviewed change in its relocation
-manifest; any later edit to those bodies fails the gate until reviewed.
 The data conversions remove no costume, cell or vertex element.
 
 ## Method decomposition (phase 3)
 
-`.agents/research/extract-method.py` moves a statement block or a contiguous
+The extraction tool moved a statement block or a contiguous
 statement range of one method into a private helper and declares it in the
 class header. Each extraction is verified before writing: re-inlining every
 call must reproduce the original method token for token, and each helper body
@@ -136,11 +131,7 @@ Control flow that leaves the code has two verified forms:
 
 A block anchor may be the first line of a condition that continues on later
 lines; the block starts after the parenthesis that closes it. A helper can be
-decomposed again: `pin-extraction.py` then replaces the helper's pinned digest,
-because it is not in the baseline. `extract-method-tests.py` covers these
-rules (18 tests).
-`pin-extraction.py` records each verified extraction in the owner's relocation
-manifest. Specs live in `.agents/research/relocations/method-*.json`.
+decomposed again.
 
 Helpers marked * use flow mode.
 
@@ -195,12 +186,11 @@ supplied by the unit's own header. Run it after a Debug|Win32 build:
 
 The client is compiled without `/utf-8`, so non-ASCII bytes in literals depend
 on the file encoding and the build machine's code page.
-`.agents/research/literal-escape.py` rewrote every such literal (in
+A conversion on 2026-10-03 rewrote every such literal (in
 `NewAppWindow.cpp`, `TMScene.cpp`, `Basedef.cpp`, `DirShow.cpp` and
 `SEditableText.cpp`) as octal escapes holding the bytes compiled today. It also
 converted the CP949 comments of `ui/ItemEffect.h` to UTF-8 with BOM.
-`--against HEAD` compiles the 30 affected units with the old and the new files
-and requires identical objects; it passed. The multi-byte `'•'` mask
+The 30 affected units compiled to identical objects with the old and the new files. The multi-byte `'•'` mask
 literal became the single byte MSVC already kept, which removes C4305/C4309.
 
 Not changed, because the native 7.48 value is unverified (a Ghidra question,
@@ -220,7 +210,7 @@ restored mechanically.
 
 | Batch | Result |
 | --- | --- |
-| Tools | `source-relocation.py` (mutation-tested), `source-split.py`, `vcxproj-register.py`, `vertex-decl-tables.py`, `fallback-costume-table.mjs` |
+| Tools | `vcxproj-register.py` and `include-prune.py` remain. The relocation tools were removed after use |
 | Widget library, SGrid, Basedef | Relocation gates PASS (235, 66, 111 definitions); Release builds and tests PASS |
 | TMScene, NewApp, TMSelectCharScene, RenderDevice, TMGround, TMSkinMesh | Relocation gates PASS (57, 25, 20, 60, 24, 25 definitions); Release build and tests PASS after one test was moved from neighbor-delimited extraction to `source_contract::Method` |
 | Data tables | Attachment table: 152,881 oracle checks PASS; vertex declarations: 101 elements PASS; costume table: 153 types PASS |
@@ -639,14 +629,7 @@ healing, death and big-pool targets in the built client.
 
 The header review that closed Stage 2 was decided on 2026-10-02: private,
 non-virtual helper declarations may be added to `TMFieldScene.h`. They do not
-change the object layout or the virtual table. Each added header line, each
-extracted helper and each before/after method digest is pinned in
-`.agents/research/relocations/tmfieldscene-extractions.json` by
-`tmfieldscene-separation.py --pin <spec>`. `--with-policies` accepts only those
-pins and requires the header to equal the baseline once the pinned lines are
-removed. Extractions use `extract-method.py` (re-inlining verification and
-`ExtractedFlow` for early returns). Specs:
-`.agents/research/relocations/method-fieldscene-*.json`.
+change the object layout or the virtual table. Each extraction passed the re-inlining check.
 
 | Method | Lines before -> after | Helpers |
 | --- | --- | --- |
@@ -671,22 +654,15 @@ Not extracted yet, with the reason:
    the method, so it is not a self-contained range.
 4. `DispatchAttackSkillVisuals` (about 1,100 lines) and `SendAreaSkillRequest`
    (about 900 lines) are per-skill `if`/`else if` chains; their larger
-   branches can be extracted next with the same tooling.
+   branches can be extracted next.
 
 Built-client acceptance for these helpers is pending.
 
 <a id="tmfieldscene-reviewed-changes-after-the-relocation"></a>
 ### Reviewed changes after the relocation
 
-Behavior changes made after the relocation (the UI removal batches of the
-[UI compatibility matrix](ui-compatibility-matrix.md)) are recorded with
-`tmfieldscene-separation.py --review` in
-`.agents/research/relocations/tmfieldscene-reviews.json`: for every changed,
-added or removed definition, the digest it replaces and its reviewed digest,
-plus the header lines removed or added. `--with-policies` applies these after
-the Stage 3 extractions, so the gate still fails on any unrecorded edit and on
-any later edit to a reviewed body. `tmhuman-separation.py --review` does the
-same for `TMHuman` (method bodies only; its header must not change).
+Behavior changes made after the relocation are recorded in the
+[UI compatibility matrix](ui-compatibility-matrix.md) and the [bug register](../bug-register.md).
 
 <a id="tmfieldscene-remaining-work-after-stage-2-historical"></a>
 ### Remaining work after Stage 2 (historical)
@@ -734,13 +710,9 @@ declaration in the unchanged scene header.
 <a id="tmfieldscene-reproducible-acceptance-gates"></a>
 ### Reproducible acceptance gates
 
-Run from the repository root. The default relocation mode remains strict and
-intentionally rejects the Stage 2 dispatcher change; `--with-policies` accepts
-only its pinned transformation, not arbitrary changes to that method.
+Run from the repository root:
 
 ```powershell
-python .agents/research/tmfieldscene-separation.py --complete --with-policies
-python .agents/research/tmfieldscene-separation-tests.py
 pwsh -NoProfile -ExecutionPolicy Bypass -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
 & 'C:/Program Files/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/MSBuild.exe' SOURCE/CLIENT/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/ /m /nologo /v:minimal /clp:ErrorsOnly
 git diff --check
@@ -1086,12 +1058,10 @@ deployed candidate, global release approval, or `CLIENT_TESTED` result.
 All 128 definitions now have exactly one owner across the ten units below.
 `TMHuman.cpp` decreased from approximately 18,661 to 3,391 lines; total class
 storage and ownership remain unchanged. All complete bodies were mechanically
-preserved before specialization. The gate derives its counts from the baseline
-and current definitions (`method_counts.py`, audit A06). On 2026-10-03 it
-reports 128 baseline / 131 current definitions: 109 identical normalized
-bodies, 5 pinned extractions, 5 reviewed changes, 12 added and 9 removed. Later
-`TMHuman.h` edits (removed dead declarations) are accepted only as recorded,
-reviewed header lines; a normalized-body match is not a runtime assertion.
+preserved before specialization. On 2026-10-03 the comparison
+reported 128 baseline / 131 current definitions: 109 identical normalized
+bodies, 5 pinned extractions, 5 reviewed changes, 12 added and 9 removed.
+A normalized-body match is not a runtime assertion.
 
 The movement pilot was completed, UI was separated, and `SetMotion` now belongs
 to animation. Combat, appearance, mounts, rendering, effects and packets were
@@ -1312,22 +1282,9 @@ and the next unresolved dependency without creating a handoff per patch.
 <a id="tmhuman-completed-specialized-policy"></a>
 #### Completed specialized policy
 
-[`HumanCostumeRefinement.h`](../../SOURCE/CLIENT/TMProject748/internal/game/entities/HumanCostumeRefinement.h)
-extracts only the existing fixed body-refinement costume membership from
-`SetHumanCostume`. Its `constexpr` input/output is `int -> bool`; it has no
-scene, device, network or `TMHuman` dependency. The caller retains its existing
-six refinement and six legend-byte writes and all resource/mutable ownership.
-The two identical positive branches become one policy-selected branch; all
-other appearance selection, branch effects and return values are preserved.
-This is renderer membership, not new item validity or server refinement rules.
-
-[`HumanCostumeRefinementTests.cpp`](../../SOURCE/CLIENT/TMProject748/tests/HumanCostumeRefinementTests.cpp)
-uses an independent explicit list of the original 128 accepted IDs. It checks
-every signed-short value (65,536 runtime inputs), four out-of-domain integer
-inputs and compile-time boundary assertions, including holes 4306/4307/4308,
-4319/4375 and the upper edge 4420/4421. The test is part of ArchitectureTests.
-The relocation gate rejects any other changed method, signature, header,
-policy implementation or unreviewed version of this extraction.
+Historical: `HumanCostumeRefinement.h` held the body-refinement costume list of
+`SetHumanCostume`. The [removal of the incomplete costumes](../bug-register.md#bug-129--full-audit-corrections)
+on 2026-12-29 made the list unnecessary, so the header and its test are gone.
 
 <a id="tmhuman-acceptance-evidence-and-remaining-gates"></a>
 #### Acceptance evidence and remaining gates
@@ -1354,8 +1311,6 @@ appearance, so no arbitrary further file split was introduced.
 Final reproducible commands from the repository root:
 
 ```powershell
-python .agents/research/tmhuman-separation.py --complete --with-policies
-python .agents/research/tmhuman-separation-tests.py
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release -NoDeploy
 & 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe' SOURCE/CLIENT/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:\Users\xereca\Documents\PROJETOS\wyd-go\SOURCE\CLIENT\ /m /nologo /v:minimal
 pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/research/client748/skill-visual-audit.ps1
@@ -1395,10 +1350,7 @@ scoped language-migration/release completion is claimed.
 ### Third phase: method decomposition
 
 Private helper declarations may be added to `TMHuman.h` (decided 2026-10-02;
-no layout or virtual-table change). `tmhuman-separation.py --pin <spec>` records
-each added header line, helper digest and before/after method digest in
-`.agents/research/relocations/tmhuman-extractions.json`. `--with-policies`
-accepts only those pins. Specs: `.agents/research/relocations/method-tmhuman-*.json`.
+no layout or virtual-table change). Each extraction passed the re-inlining check.
 
 | Method | Lines before -> after | Helpers |
 | --- | --- | --- |
@@ -1416,13 +1368,7 @@ acceptance of this phase is pending.
 ### Complete relocation manifest
 
 Baseline: `77e8dcc7f1af929be1c6418d08b97c7dd8412713`, 128 definitions.
-The reproducible inventory and code/literal-token comparison are maintained in
-the [relocation gate](../../.agents/research/tmhuman-separation.py), with focused
-[regression tests](../../.agents/research/tmhuman-separation-tests.py).
-Use `--with-policies` for the final state: strict mechanical comparison alone
-intentionally rejects the documented second-phase extraction. Comments and whitespace are
-excluded from token comparison; all literals and code tokens remain covered.
-`TMHuman.h` is compared byte-for-byte after line-ending normalization.
+The token comparison of all definitions passed. Its tool was removed on 2026-12-29.
 
 The two static tables (`m_vecPickSize`, `m_dwNameColor`) stay in the core.
 There are no active namespace-scope functions, macros, or conditional compilation

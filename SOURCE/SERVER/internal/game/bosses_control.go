@@ -2,26 +2,13 @@ package game
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log"
-	"time"
 	"wydgo/internal/control"
 )
 
 // MODERNIZACAO_COMPATIVEL: administrative access to the existing boss lifecycle.
-type bossesReceipt struct {
-	command control.BossesCommand
-	result  control.BossesResult
-	at      time.Time
-}
-type bossesRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.BossesCommand
-	authorize func() bool
-	reply     chan control.BossesResult
-}
+type bossesReceipt = commandReceipt[control.BossesCommand, control.BossesResult]
+type bossesRequest = actorRequest[control.BossesCommand, control.BossesResult]
 
 func (w *World) BossesStatus(ctx context.Context) (control.BossesStatus, error) {
 	r, err := w.enqueueBosses(&bossesRequest{ctx: ctx})
@@ -34,35 +21,12 @@ func (w *World) BossesCommand(ctx context.Context, actor string, cmd control.Bos
 	return w.enqueueBosses(&bossesRequest{ctx: ctx, actor: actor, command: &cmd, authorize: authorize})
 }
 func (w *World) enqueueBosses(req *bossesRequest) (control.BossesResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.BossesResult{}, err
-	}
-	if !w.bossesPending.CompareAndSwap(false, true) {
-		return control.BossesResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.BossesResult, 1)
-	select {
-	case w.commands <- command{bosses: req, queuedAt: time.Now()}:
-	default:
-		w.bossesPending.Store(false)
-		return control.BossesResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.BossesResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.bossesPending, command{bosses: req}, req.reply)
 }
 
 func (w *World) bossesSnapshot() control.BossesStatus {
-	if w.bossesEpoch == "" {
-		var b [16]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			panic(err)
-		}
-		w.bossesEpoch = hex.EncodeToString(b[:])
-	}
+	ensureEpoch(&w.bossesEpoch)
 	s := control.BossesStatus{Version: 1, Epoch: w.bossesEpoch, AsOf: w.now().UTC(), Bosses: make([]control.BossStatus, 0, len(w.bossSpawns))}
 	for _, state := range w.bossSpawns {
 		b := control.BossStatus{ID: state.config.ID, Name: state.def.Name, Revision: state.revision,
@@ -96,12 +60,8 @@ func (w *World) handleBosses(req *bossesRequest) {
 	c := *req.command
 	result.OperationID = c.OperationID
 	finish := func(code string) { result.Code = code; req.reply <- result }
-	if c.Validate() != nil {
-		finish("invalid_command")
-		return
-	}
-	if req.actor == "" || req.authorize == nil || !req.authorize() {
-		finish("capability_required")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	if req.ctx.Err() != nil {
@@ -116,28 +76,20 @@ func (w *World) handleBosses(req *bossesRequest) {
 		return
 	}
 	key := req.actor + ":" + c.OperationID
-	if receipt, exists := w.bossesReceipts[key]; exists {
-		if receipt.command != c {
-			finish("operation_conflict")
-			return
-		}
-		result = receipt.result
-		result.Replayed = true
-		result.Status = w.bossesSnapshot()
-		req.reply <- result
+	previous, repeated, conflict := repeatedCommand(w.bossesReceipts, key, c, w.now())
+	if conflict {
+		finish("operation_conflict")
 		return
 	}
-	if len(w.bossesReceipts) >= 1024 {
-		now := w.now()
-		for k, entry := range w.bossesReceipts {
-			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
-				delete(w.bossesReceipts, k)
-			}
-		}
-		if len(w.bossesReceipts) >= 1024 {
-			finish("operation_capacity")
-			return
-		}
+	if repeated {
+		// Return the current state, not a copy from before later changes.
+		previous.Replayed, previous.Status = true, w.bossesSnapshot()
+		req.reply <- previous
+		return
+	}
+	if !receiptRoom(w.bossesReceipts, w.now()) {
+		finish("operation_capacity")
+		return
 	}
 	code := "unknown_boss"
 	for _, state := range w.bossSpawns {
@@ -159,13 +111,11 @@ func (w *World) handleBosses(req *bossesRequest) {
 		break
 	}
 	result.Code, result.Status = code, w.bossesSnapshot()
-	if w.bossesReceipts == nil {
-		w.bossesReceipts = make(map[string]bossesReceipt)
-	}
+
 	// Only retain the receipt, not a full catalog per operation.
 	receipt := result
 	receipt.Status = control.BossesStatus{}
-	w.bossesReceipts[key] = bossesReceipt{command: c, result: receipt, at: w.now()}
+	keepReceipt(&w.bossesReceipts, key, c, receipt, w.now())
 	log.Printf("[web-admin] bosses actor=%q operation=%q action=%q reason=%q result=%q boss=%q revision=%d",
 		req.actor, c.OperationID, c.Action, c.Reason, code, c.BossID, c.ExpectedRevision)
 	req.reply <- result

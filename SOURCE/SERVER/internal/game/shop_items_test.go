@@ -84,6 +84,7 @@ func TestRegionalMerchantStockOpensAndBuys(t *testing.T) {
 				copy(buy[28:36], quote[16+slot*8:24+slot*8])
 				copy(buy[36:40], quote[244+slot*4:248+slot*4])
 				w.handle(command{s: p.Session, pkt: buy})
+				settleWrites(w)
 				if p.Char.Gold != before || countInventoryItem(p.Char, item) == 0 {
 					t.Fatalf("item %d was not purchased at catalog price %d", item, price)
 				}
@@ -107,7 +108,7 @@ func amountItemDef(index uint16, amount int) model.ItemDef {
 }
 
 func TestInitShopItemDefaultsSeedsAmountWithoutCopyingStaticStats(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{
 			411: {
 				Index: 411,
@@ -118,7 +119,7 @@ func TestInitShopItemDefaultsSeedsAmountWithoutCopyingStaticStats(t *testing.T) 
 			},
 		},
 		npcs: []model.NPCDef{{Name: "Aki", Vende: []model.Item{{Index: 411}}}},
-	}
+	})
 	if err := w.initShopItemDefaults(); err != nil {
 		t.Fatalf("initShopItemDefaults: %v", err)
 	}
@@ -134,13 +135,13 @@ func TestInitShopItemDefaultsSeedsAmountWithoutCopyingStaticStats(t *testing.T) 
 }
 
 func TestInitShopItemDefaultsPreservesExplicitBundleOverride(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{685: amountItemDef(685, 20)},
 		npcs: []model.NPCDef{{
 			Name:  "Aki",
 			Vende: []model.Item{{Index: 685, Eff: [6]byte{effectAmount, 100}}},
 		}},
-	}
+	})
 	if err := w.initShopItemDefaults(); err != nil {
 		t.Fatalf("initShopItemDefaults: %v", err)
 	}
@@ -171,7 +172,7 @@ func TestInitShopItemDefaultsRejectsInvalidAmountStock(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := &World{items: tt.items, npcs: []model.NPCDef{{Name: "TestShop", Vende: []model.Item{tt.item}}}}
+			w := inlineWorld(&World{items: tt.items, npcs: []model.NPCDef{{Name: "TestShop", Vende: []model.Item{tt.item}}}})
 			if err := w.initShopItemDefaults(); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("erro=%v, esperado conter %q", err, tt.want)
 			}
@@ -180,10 +181,10 @@ func TestInitShopItemDefaultsRejectsInvalidAmountStock(t *testing.T) {
 }
 
 func TestInitShopItemDefaultsIgnoresSyntheticSkillStock(t *testing.T) {
-	w := &World{npcs: []model.NPCDef{{
+	w := inlineWorld(&World{npcs: []model.NPCDef{{
 		Name:  "SkillMaster",
 		Vende: []model.Item{{Index: 5000, Eff: [6]byte{1, 2}}},
-	}}}
+	}}})
 	want := w.npcs[0].Vende[0]
 	if err := w.initShopItemDefaults(); err != nil {
 		t.Fatalf("estoque sintetico nao deveria derrubar boot: %v", err)
@@ -217,6 +218,7 @@ func TestBuyItemKeepsSeededAmountAndAssignsUID(t *testing.T) {
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	binary.LittleEndian.PutUint16(buy[14:16], 0)
 	w.onBuyItem(p.Session, buy)
+	settleWrites(w)
 
 	item := p.Char.Inv[0]
 	if item.Index != 411 || item.UID == "" {
@@ -244,7 +246,7 @@ func TestAuthoritativeNPCShopsResolveMissingItemListAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadNPCs: %v", err)
 	}
-	w := &World{items: catalog.Items, npcs: npcs}
+	w := inlineWorld(&World{items: catalog.Items, npcs: npcs})
 	if err := w.initShopItemDefaults(); err != nil {
 		t.Fatalf("estoque real invalido: %v", err)
 	}

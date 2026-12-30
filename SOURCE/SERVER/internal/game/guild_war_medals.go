@@ -72,20 +72,10 @@ func (w *World) removeOrphanWarMedals(missing map[string]bool) error {
 	}
 	// Character UIDs are never reused. Recheck the current ledger and persist
 	// the active channel change through the versioned guild header transaction.
-	if w.criticalWrites != nil {
-		return w.queueScheduledGuildChange(func(registry *model.GuildRegistry) error {
-			registry.Wars.Medals = slices.DeleteFunc(registry.Wars.Medals, isOrphan)
-			return nil
-		}, nil)
-	}
-	return w.warCommit(func() error {
-		w.guilds.Wars.Medals = slices.DeleteFunc(w.guilds.Wars.Medals, isOrphan)
+	return w.queueScheduledGuildChange(func(registry *model.GuildRegistry) error {
+		registry.Wars.Medals = slices.DeleteFunc(registry.Wars.Medals, isOrphan)
 		return nil
-	})
-}
-
-func (w *World) startTowerRound(day string, start time.Time) {
-	startTowerRound(w.guilds, day, start)
+	}, nil)
 }
 
 func startTowerRound(registry *model.GuildRegistry, day string, start time.Time) {
@@ -106,9 +96,9 @@ func (w *World) publishTowerFinish() {
 	if s.Kingdom == 0 {
 		w.warNotice("Tower war over without a winning kingdom.")
 	} else if s.Kingdom != s.InitialKingdom && w.guilds.FindByID(s.Owner) != nil {
-		w.warNotice(fmt.Sprintf("Tower war over! Kingdom %d won; guild %s receives 100 fame. Eligible players receive a random medal.", s.Kingdom, w.warGuildName(s.Owner)))
+		w.warNotice(w.msg("_WG_Tower_War_Over_Kingdom_Won_Guild", w.kingdomName(s.Kingdom), w.warGuildName(s.Owner)))
 	} else {
-		w.warNotice(fmt.Sprintf("Tower war over! Kingdom %d defended; no guild fame awarded. Eligible players receive a random medal.", s.Kingdom))
+		w.warNotice(w.msg("_WG_Tower_War_Over_Kingdom_Defended_No", w.kingdomName(s.Kingdom)))
 	}
 }
 
@@ -195,7 +185,7 @@ func (w *World) deliverWarMedal() error {
 		claim := claims[i]
 		p := findPlayer(claim.CharacterUID)
 		if p == nil || p.medalRetry.waiting(claim.CharacterUID, now) || !p.InWorld || p.Account == nil || p.Char == nil || p.Session == nil || p.Session.IsClosed() ||
-			p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+			!p.holdsCharSlot() ||
 			accountSessionKey(p.Account.Name) != accountSessionKey(claim.Account) || w.activeTradeOpponent(p) != nil || w.criticalTradeReserved(p) {
 			continue
 		}
@@ -228,28 +218,16 @@ func (w *World) deliverWarMedal() error {
 			}
 			p.Session.Send(wire.MessagePanel(w.msgFor(p, key)))
 		}
-		if w.criticalWrites != nil {
-			proposed, account := w.criticalGuildSnapshot(), accountStateSnapshot(p.Account)
-			proposed.Wars.Medals = append(proposed.Wars.Medals[:i], proposed.Wars.Medals[i+1:]...)
-			account.Chars[p.CharSlot].Inv[slot] = item
-			err := w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
-				"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish, criticalGuildChangeHooks{reject: postpone,
-					economy: economy(model.EconomyReasonGuild, "war medal")})
-			if err != nil {
-				postpone()
-			}
-			return err
-		}
-		if err := w.guildEconomyCommit(p, func() error {
-			p.Char.Inv[slot] = item
-			w.guilds.Wars.Medals = append(w.guilds.Wars.Medals[:i], w.guilds.Wars.Medals[i+1:]...)
-			return nil
-		}); err != nil {
+		proposed, account := w.criticalGuildSnapshot(), accountStateSnapshot(p.Account)
+		proposed.Wars.Medals = append(proposed.Wars.Medals[:i], proposed.Wars.Medals[i+1:]...)
+		account.Chars[p.CharSlot].Inv[slot] = item
+		err = w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
+			"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish, criticalGuildChangeHooks{reject: postpone,
+				economy: economy(model.EconomyReasonGuild, "war medal")})
+		if err != nil {
 			postpone()
-			return err
 		}
-		publish()
-		return nil
+		return err
 	}
 	return nil
 }

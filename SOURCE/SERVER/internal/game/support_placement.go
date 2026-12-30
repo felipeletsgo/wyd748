@@ -97,7 +97,7 @@ func (w *World) pulseLife(p *Player, a *model.Affect, now time.Time) bool {
 	if oldHP == 0 {
 		return false
 	}
-	heal := uint32(maxInt(0, a.Level/2+a.Value))
+	heal := uint32(max(0, a.Level/2+a.Value))
 	restorePlayerHP(p.Char, heal)
 	hp := playerCurHP(p.Char)
 	w.sendToPlayerView(p, func() []byte { return wire.AuraOfLifeRecovery(p.ID, hp, heal) })

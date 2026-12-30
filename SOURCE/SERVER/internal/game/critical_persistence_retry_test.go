@@ -33,6 +33,11 @@ func (s *scriptedCriticalStore) SaveAccount(account *model.Account) error {
 	return nextScripted(&s.accountResults)
 }
 
+func (s *scriptedCriticalStore) SavePlayerStateBatch(_ *model.GuildRegistry, uid string, state *model.CharState, accounts ...*model.Account) error {
+	s.entered <- criticalWrite{accounts: accounts, character: &criticalCharacterState{uid: uid, state: state}}
+	return nextScripted(&s.accountResults)
+}
+
 func (s *scriptedCriticalStore) LoadInstanceState() (*model.InstanceStateSnapshot, error) {
 	return nil, nil
 }
@@ -64,8 +69,8 @@ func newRetryFixture(t *testing.T, account, instance []error) *retryFixture {
 		accountResults: account, instanceResults: instance}
 	queue := newCriticalTestQueue(t, backend, 1, 4)
 	w, p, final := criticalLifecycleTestWorld(t, queue)
-	w.criticalAccountContainment = true
 	f := &retryFixture{World: w, t: t, backend: backend, queue: queue, player: p, final: final, time: newFakeClock(w.now())}
+	settleWrites(w)
 	w.clock = f.time
 	return f
 }
@@ -300,7 +305,7 @@ func (s *rejectingRuntimeStore) SaveCriticalInstanceRows(state *model.InstanceSt
 func TestCriticalInstanceSaveIsolatesRejectedRoom(t *testing.T) {
 	f := newRetryFixture(t, nil, nil)
 	backend := &rejectingRuntimeStore{scriptedCriticalStore: f.backend, bad: "b", rejection: criticalCertifiedRejection(t), saved: map[string]int{}}
-	f.queue.store = backend
+	f.queue.store = certified(backend)
 	f.instanceStateDirty = false
 	for _, id := range []string{"b", "c", "d"} {
 		f.markInstanceRuntimeDirty(id)
@@ -324,7 +329,7 @@ func TestCriticalDisconnectShutdownKeepsPendingShopHonor(t *testing.T) {
 	p := f.player
 	// The production adapter stores the account and its counters together.
 	f.backend.failure = criticalCertifiedRejection(t)
-	f.queue.store = &criticalStateTestStore{&criticalBatchTestStore{f.backend.criticalTestStore}}
+	f.queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{f.backend.criticalTestStore}})
 	backend := &honorShutdownStore{}
 	f.store = backend
 	shop := &GhostShop{ID: ghostShopIDBase + p.ID, OwnerID: p.ID}

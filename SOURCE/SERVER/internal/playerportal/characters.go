@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -75,11 +76,14 @@ func subCelestialAdvice(detail CharacterDetail, evolution string, fame uint32, i
 		Checks: []AscensionCheck{{"celestial", r.Celestial}, {"level", r.Level}, {"fame", r.Fame}, {"sefirot", r.Sefirot}, {"idealStone", r.IdealStone}, {"noAlternate", r.NoAlternate}, {"face", r.Face}, {"rewardSpace", r.RewardSpace}}}
 }
 
-func celestialAdvice(rawEvolution string, level, mortalLevel uint32, idealStone bool) CelestialAscension {
-	r := model.EvaluateCelestialRequirements(rawEvolution, level, mortalLevel, idealStone)
+func celestialAdvice(rawEvolution string, level, mortalLevel uint32, idealStone bool, equipment []EquipmentItem) CelestialAscension {
+	helmetSlotFree := !slices.ContainsFunc(equipment, func(item EquipmentItem) bool {
+		return item.Slot == model.CelestialHelmetSlot && item.ItemID != 0
+	})
+	r := model.EvaluateCelestialRequirements(rawEvolution, level, mortalLevel, idealStone, helmetSlotFree)
 	return CelestialAscension{Applicable: r.Arch, RequirementsMet: r.Met(),
 		RequiredLevel: model.CelestialMinimumArchLevel + 1, RequiredMortalLevel: model.CelestialMinimumMortalLevel + 1,
-		Checks: []AscensionCheck{{"arch", r.Arch}, {"level", r.Level}, {"mortalLevel", r.MortalLevel}, {"idealStone", r.IdealStone}}}
+		Checks: []AscensionCheck{{"arch", r.Arch}, {"level", r.Level}, {"mortalLevel", r.MortalLevel}, {"idealStone", r.IdealStone}, {"helmetSlot", r.HelmetSlot}}}
 }
 
 func archAdvice(detail CharacterDetail, rawEvolution string, freeSlot bool) ArchAscension {
@@ -170,7 +174,7 @@ func (d *Database) CharacterDetail(ctx context.Context, name string, slot int) (
 	result.Fame = *saved.Fame
 	ideal, space := model.SavedIdealInventoryRequirements(saved.Inventory)
 	result.Ascension = archAdvice(result, saved.RawEvolution, saved.FreeSlot)
-	result.CelestialAscension = celestialAdvice(saved.RawEvolution, result.Level, saved.MortalLevel, ideal)
+	result.CelestialAscension = celestialAdvice(saved.RawEvolution, result.Level, saved.MortalLevel, ideal, result.Equipment)
 	result.SubCelestialAscension = subCelestialAdvice(result, saved.RawEvolution, *saved.Fame, ideal, saved.NoAlternate, saved.ValidFace, space)
 	return result, nil
 }

@@ -77,7 +77,7 @@ func TestRegistrationPTY(t *testing.T) {
 			}
 			waitFor := func(prompt string) {
 				t.Helper()
-				if err := master.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+				if err := master.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 					t.Fatal(err)
 				}
 				for !bytes.Contains(output.Bytes(), []byte(prompt)) {

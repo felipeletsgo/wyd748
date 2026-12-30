@@ -76,12 +76,12 @@ func TestOXCriticalTicketPersistsBeforeAdmission(t *testing.T) {
 				}
 			case "rejection":
 				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || w.isOXMember(p) ||
-					w.ox.admitting[p] || len(w.criticalTeleportTiles) != 0 || w.shuttingDown ||
+					w.ox.admitting[p] || len(w.criticalTeleportTiles) != 0 || contained(w) ||
 					!oxNoticeContains(p, "not consumed") {
 					t.Fatal("rejected admission lost the ticket, retained a fence or omitted the notice")
 				}
 			case "unknown":
-				if !w.shuttingDown || !w.criticalPlayerReserved(p) || !w.ox.admitting[p] ||
+				if !contained(w) || !w.criticalPlayerReserved(p) || !w.ox.admitting[p] ||
 					!reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || w.isOXMember(p) {
 					t.Fatal("unknown admission was not contained without speculative entry")
 				}
@@ -183,11 +183,11 @@ func TestOXCriticalRoundAtomicRewardsAndDepartures(t *testing.T) {
 						t.Fatal("certified rejection changed a participant or retained a fence")
 					}
 				}
-				if w.ox.settling || w.ox.phase != "question" || w.ox.round != 0 || len(w.criticalTeleportTiles) != 0 || w.shuttingDown {
+				if w.ox.settling || w.ox.phase != "question" || w.ox.round != 0 || len(w.criticalTeleportTiles) != 0 || contained(w) {
 					t.Fatal("rejected round advanced or retained destination reservations")
 				}
 			case "unknown":
-				if !w.shuttingDown || !w.ox.settling || !w.criticalPlayerReserved(winner) || winner.Char.Exp != 0 || w.ox.round != 0 {
+				if !contained(w) || !w.ox.settling || !w.criticalPlayerReserved(winner) || winner.Char.Exp != 0 || w.ox.round != 0 {
 					t.Fatal("unknown outcome published a reward or advanced without containment")
 				}
 			}

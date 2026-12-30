@@ -16,11 +16,10 @@ import (
 )
 
 // The rewards profile adds the sources that create value: monster kills,
-// quests, Donate and the city treasury. Donate points and treasury gold are
-// counted as two item numbers that the catalog does not use.
+// quests and Donate. Donate points are counted as one item number that the
+// catalog does not use.
 const (
-	economyDonate   = uint16(65535)
-	economyTreasury = uint16(65534)
+	economyDonate = uint16(65535)
 
 	economyCoin       = uint16(3393) // Wyden coin of 200 points
 	economyCoinValue  = int64(200)
@@ -70,23 +69,12 @@ func (e *economySimulation) addRewards() {
 	e.w.premiumCatalog = store.PremiumCatalog{Version: 1, Entries: []store.PremiumCatalogEntry{
 		{Slot: 0, Item: model.Item{Index: economyPotion}, Price: 150}, {Slot: 1, Item: model.Item{Index: economyCoin}, Price: 220}}}
 
-	// Every shop of the city pays its tax to the guild of the first account.
-	// No client packet withdraws this treasury, so only the credit is tested.
+	// The guild of the first account owns the city of the shop.
 	e.w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{{ID: 1, Name: "Economy",
 		Members: []model.GuildMember{{Character: "Economy00", Account: "economy00", Rank: model.GuildRankLeader}}}}}
 	e.w.guilds.Wars.Cities.Territories[0].Owner = 1
 	e.w.warNextTick = e.clock.Now().Add(365 * 24 * time.Hour)
 	e.st.guilds = e.w.guilds.Clone()
-}
-
-func treasuryOf(guilds *model.GuildRegistry) uint64 {
-	total := uint64(0)
-	if guilds != nil {
-		for _, territory := range guilds.Wars.Cities.Territories {
-			total += territory.Treasury
-		}
-	}
-	return total
 }
 
 // The store applies each credit once, as the PostgreSQL adapter does.

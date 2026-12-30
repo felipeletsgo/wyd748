@@ -170,7 +170,7 @@ func TestNightmareSoloOpensWithInstalledData(t *testing.T) {
 	clock := w.clock.(*fakeClock)
 	clock.Advance(3 * time.Minute)
 	w.tickItemInstances(clock.Now())
-	if len(inst.MobIDs) != want || remainingInstanceSeconds(instanceCombatDeadline(inst), clock.Now()) != 900 {
+	if len(inst.MobIDs) != want || remainingInstanceSeconds(inst.CombatDeadline, clock.Now()) != 900 {
 		t.Fatalf("Nightmare Normal did not start a 900-second combat with %d monsters: %+v", want, inst)
 	}
 	for id := range inst.MobIDs {

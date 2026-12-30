@@ -84,14 +84,14 @@ func (h *Handler) storageReply(w http.ResponseWriter, snapshot StorageSnapshot, 
 	reply(w, 200, map[string]any{"version": 1, "storage": snapshot, "source": "persisted snapshot"})
 }
 
-// Effect 61 is the instance quantity, not a static catalogue default. Mounts
-// 2330..2389 reuse that byte for HP and must always display one item.
+// EffectAmount is the instance quantity, not a static catalogue default. Baby and
+// adult mounts reuse that byte for HP and must always display one item.
 func storedQuantity(item StoredItem) uint16 {
-	if item.ItemID >= 2330 && item.ItemID <= 2389 {
+	if item.ItemID >= model.MountBabyBase && item.ItemID < model.MountAdultBase+model.MountTypeCount {
 		return 1
 	}
 	for pair := 0; pair < 3; pair++ {
-		if item.Effects[pair*2] == 61 {
+		if item.Effects[pair*2] == model.EffectAmount {
 			return max(1, uint16(item.Effects[pair*2+1]))
 		}
 	}

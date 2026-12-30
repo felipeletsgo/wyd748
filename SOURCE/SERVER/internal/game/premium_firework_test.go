@@ -58,6 +58,7 @@ func TestPremiumFireworkConsumesPersistsAndPublishesCustomPattern(t *testing.T) 
 
 	w.onUsePremiumFirework(owner.Session,
 		premiumFireworkPacket(0, owner.X, owner.Y, pattern))
+	settleWrites(w)
 
 	if item := owner.Char.Inv[0]; item.Index != 3442 || item.Eff[1] != 1 ||
 		item.UID != "00000000000000000000000000003442" {
@@ -85,14 +86,14 @@ func TestPremiumFireworkRollsBackBeforePublishingOnSaveFailure(t *testing.T) {
 
 	w.onUsePremiumFirework(owner.Session,
 		premiumFireworkPacket(0, owner.X, owner.Y, [16]byte{1}))
+	settleWrites(w)
 
 	if owner.Char.Inv[0] != before || !owner.LastPremiumFirework.IsZero() {
 		t.Fatalf("falha deixou mutacao parcial: item=%+v last=%v",
 			owner.Char.Inv[0], owner.LastPremiumFirework)
 	}
-	if store.saves != 1 || owner.Session.QueuedPacketsForTest() != 1 {
-		t.Fatalf("rollback nao ressincronizou: saves=%d packets=%d",
-			store.saves, owner.Session.QueuedPacketsForTest())
+	if store.saves != 1 || refusalPackets(t, owner) == 0 {
+		t.Fatalf("rollback nao ressincronizou: saves=%d", store.saves)
 	}
 	if observer.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("desenho foi publicado antes da persistencia")
@@ -131,6 +132,7 @@ func TestPremiumFireworkRejectsForgedItemBitmapAndPosition(t *testing.T) {
 			before := owner.Char.Inv[0]
 
 			w.onUsePremiumFirework(owner.Session, pkt)
+			settleWrites(w)
 
 			if owner.Char.Inv[0] != before || store.saves != 0 ||
 				observer.Session.QueuedPacketsForTest() != 0 {
@@ -149,7 +151,9 @@ func TestPremiumFireworkCooldownPreventsReplaySaveFlood(t *testing.T) {
 	w, owner, observer, _, store, clock := premiumFireworkWorld()
 	pkt := premiumFireworkPacket(0, owner.X, owner.Y, [16]byte{1})
 	w.onUsePremiumFirework(owner.Session, pkt)
+	settleWrites(w)
 	w.onUsePremiumFirework(owner.Session, pkt)
+	settleWrites(w)
 	if owner.Char.Inv[0].Eff[1] != 1 || store.saves != 1 ||
 		observer.Session.QueuedPacketsForTest() != 1 {
 		t.Fatalf("replay imediato passou: amount=%d saves=%d observer=%d",
@@ -158,6 +162,7 @@ func TestPremiumFireworkCooldownPreventsReplaySaveFlood(t *testing.T) {
 
 	clock.Advance(premiumFireworkCooldown)
 	w.onUsePremiumFirework(owner.Session, pkt)
+	settleWrites(w)
 	if owner.Char.Inv[0].Index != 0 || store.saves != 2 ||
 		observer.Session.QueuedPacketsForTest() != 2 {
 		t.Fatalf("uso apos cooldown falhou: item=%+v saves=%d observer=%d",
@@ -168,6 +173,7 @@ func TestPremiumFireworkCooldownPreventsReplaySaveFlood(t *testing.T) {
 func TestPremiumFireworkCannotFallBackToOrdinaryUseItem(t *testing.T) {
 	w, owner, observer, _, store, _ := premiumFireworkWorld()
 	w.onUseItem(owner.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if owner.Char.Inv[0].Eff[1] != 2 || store.saves != 0 ||
 		observer.Session.QueuedPacketsForTest() != 0 {
 		t.Fatalf("0x373 consumiu/publicou premium: item=%+v saves=%d observer=%d",

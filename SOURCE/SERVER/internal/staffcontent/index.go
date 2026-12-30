@@ -363,12 +363,6 @@ type SearchHit struct {
 	Name string `json:"name"`
 }
 
-// Search returns the first page for callers that need a smaller preview.
-func (ix *Index) Search(query string, limit int) []SearchHit {
-	hits, _, _ := ix.SearchPage(query, "", limit)
-	return hits
-}
-
 func (ix *Index) continuation(query string, pos int) string {
 	prefix := strconv.Itoa(pos)
 	sum := sha256.Sum256([]byte(ix.buildID + "|" + prefix + "|" + query))

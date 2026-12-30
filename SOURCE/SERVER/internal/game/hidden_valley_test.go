@@ -51,6 +51,7 @@ func TestHiddenValleyPortalRequiresActivatedMap(t *testing.T) {
 			}
 			before := *p.Char
 			w.onReqTeleport(p.Session, make([]byte, 16))
+			settleWrites(w)
 			if access == "active" {
 				if !inHiddenValley(p.X, p.Y) || p.Char.Gold != 1000 || st.saves != 1 {
 					t.Fatalf("authorized entry failed: position=(%d,%d), gold=%d, saves=%d", p.X, p.Y, p.Char.Gold, st.saves)
@@ -87,12 +88,14 @@ func TestHiddenValleyMapActivationAndRelogExpiry(t *testing.T) {
 			clock := newFakeClock(time.Unix(2_000_000_000, 0))
 			w.clock = clock
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			deadline := clock.Now().Add(time.Duration(duration) * time.Second)
 			if p.Char.Inv[0].Index != 0 || st.atomicSaves != 1 || st.state.SpecialCoins[hiddenValleyAccessCounter] != uint32(deadline.Unix()) {
 				t.Fatal("activation did not atomically consume one map and save its absolute expiry")
 			}
 			p.Char.Inv[0] = model.Item{Index: 100}
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if st.atomicSaves != 1 || p.Char.Inv[0].Index != 100 {
 				t.Fatal("duplicate activation consumed another map or extended access")
 			}
@@ -127,7 +130,7 @@ func TestHiddenValleyAlternativeTeleportMovementAndExpiryGuard(t *testing.T) {
 		t.Fatal("walking bypassed map activation")
 	}
 	p.SpecialCoins = map[string]uint32{hiddenValleyAccessCounter: uint32(clock.Now().Unix() + 60)}
-	if !w.teleportPlayer(p, 2281, 3688) {
+	if !teleportNow(w, p, 2281, 3688) {
 		t.Fatal("active access rejected a teleport")
 	}
 	w.tickHiddenValleyAccess(clock.Now())
@@ -136,6 +139,7 @@ func TestHiddenValleyAlternativeTeleportMovementAndExpiryGuard(t *testing.T) {
 	}
 	clock.Advance(time.Minute)
 	w.tickHiddenValleyAccess(clock.Now())
+	settleWrites(w)
 	if inHiddenValley(p.X, p.Y) || p.Char.X != p.X || p.Char.Y != p.Y {
 		t.Fatal("expired access did not recall the player to a synchronized home position")
 	}

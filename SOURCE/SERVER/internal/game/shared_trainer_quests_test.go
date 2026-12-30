@@ -73,6 +73,7 @@ func TestSharedNativeTrainersKeepQuestRouting(t *testing.T) {
 			w.registerMobSpatial(mob)
 			p.show(mob.ID)
 			w.onUseNPC(p.Session, useNPCPacket(mob.ID))
+			settleWrites(w)
 			if !questCompleted(p.Char, quest.ID) || backend.saves != 1 || p.CraftNPC != 0 {
 				t.Fatalf("trainer did not complete and persist quest: completed=%v saves=%d craft=%d", questCompleted(p.Char, quest.ID), backend.saves, p.CraftNPC)
 			}

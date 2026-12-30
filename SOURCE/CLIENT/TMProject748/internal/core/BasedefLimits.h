@@ -45,7 +45,6 @@
 #include "../wire/AutoTradeContract.h"
 #include "../wire/CapsuleInfoContract.h"
 #include "../wire/MessagePanelPacket.h"
-#include "../wire/LegacySceneMessagePacket.h"
 #include "../wire/ChatMessagePacket.h"
 #include "../wire/WhisperMessagePacket.h"
 #include "../wire/CharacterLogoutConfirmPacket.h"
@@ -53,12 +52,10 @@
 #include "../wire/CharacterLoginConfirmContract.h"
 #include "../wire/LoginPacketContract.h"
 #include "../wire/ClientIntegrityArrayContract.h"
-#include "../wire/TotoPurchasePacket.h"
 #include "../wire/ApplyBonusPacket.h"
 #include "../wire/UseItemPacket.h"
 #include "../wire/PKModePacket.h"
 #include "../wire/DelayStartPacket.h"
-#include "../wire/BillingNoticePacket.h"
 #include "../wire/PartyAddPacket.h"
 #include "../wire/PartyRemovePacket.h"
 #include "../wire/PartyRequestPacket.h"
@@ -67,7 +64,6 @@
 #include "../wire/MissingEntityRequestPacket.h"
 #include "../wire/RestartRecallPacket.h"
 #include "../wire/KeepalivePingPacket.h"
-#include "../wire/ChangeCityPacket.h"
 #include "../wire/ReqTeleportPacket.h"
 #include "../wire/UseNPCPacket.h"
 #include "../wire/GuildDeprivatePacket.h"
@@ -146,10 +142,7 @@ constexpr int MAX_GUILDZONE = 5;
 
 constexpr auto MAX_EFFECT_STRING_TABLE = 50;
 
-constexpr auto MAX_ITEM_PRICE_REPLACE = 100;
-
 constexpr auto MSG_RequestCapsuleInfo_Opcode = 0x2CD;
-constexpr auto MSG_DeleteItem_Opcode = 0x2E4;
 constexpr auto MSG_SplitItem_Opcode = 0x2E5;
 constexpr auto MSG_InviteGuild_Opcode = 0x3D5;
 struct MSG_STANDARDPARM2

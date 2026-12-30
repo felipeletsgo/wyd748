@@ -84,15 +84,9 @@ func (w *World) handleApprenticeCape(s *net.Session, p *Player, m *Mob, clickOK 
 		w.updatePartyMember(p)
 		s.Send(w.projectMessage(457))
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation("apprentice cape", images, publish, criticalLiveMutationOptions{reject: failed}); err != nil {
-			failed()
-		}
-	} else if err := w.saveAccount(p.Account); err != nil {
-		w.restoreCriticalPreimages(images)
+	if err := w.queueCriticalLiveMutation("apprentice cape", images, publish, criticalLiveMutationOptions{reject: failed}); err != nil {
 		failed()
-	} else {
-		publish()
 	}
+
 	return true
 }

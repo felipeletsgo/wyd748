@@ -71,5 +71,4 @@ public:
 	// The created IME context and the one it replaced (C-26).
 	ime_context::Binding<HWND, HIMC> m_imeBinding;
 	char m_szResultStr[512];
-	LPCANDIDATELIST m_lpCandList;
 };

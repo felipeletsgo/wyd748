@@ -37,8 +37,8 @@ func TestRuneTrackSettlementKeepsDeferredRewardPostgres(t *testing.T) {
 		}
 		p.Account.Name, p.Account.PasswordHash = "rt"+uid[:9], "rune-track-test-hash"
 		p.Char.Name, p.Char.UID = "RT"+uid[:9], uid
-		w.indexPlayerCharacter(p)
 	}
+	claimPlayers(w)
 	inst := enterRuneTrack(t, w, leader, clock, 0)
 	clock.Advance(31 * time.Second)
 	w.tickItemInstances(clock.Now())

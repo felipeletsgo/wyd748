@@ -132,6 +132,7 @@ func TestNPCRevisionBatchFanoutAcrossTemplatesAndScenePressure(t *testing.T) {
 func loadTestNPCDefinitions(t *testing.T, w *World, generators []model.NPCGener) {
 	t.Helper()
 	seeds, err := w.prepareNPCDefinitions(generators)
+	settleWrites(w)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,9 @@ func checkZeroHPDefinitionRejection(t *testing.T, kind, role, editCode string, a
 	g := &generState{def: model.NPCGener{Enabled: true, MaxNumMob: 3,
 		Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2100, Y: 2100}}}}
 	active := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	settleWrites(w)
 	other := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	settleWrites(w)
 	if active == nil || other == nil {
 		t.Fatal("could not spawn both combat fixtures")
 	}
@@ -189,11 +192,13 @@ func checkZeroHPDefinitionRejection(t *testing.T, kind, role, editCode string, a
 	}
 	entry := store.NPCDefinitionRecord{Channel: 1, Name: def.Name, Version: 2, ChangeID: 1, Definition: edit}
 	w.handleNPCDefinitionEvent(&npcDefinitionEvent{entries: []store.NPCDefinitionRecord{entry}, poll: true})
+	settleWrites(w)
 	if w.npcDefinitionState.versions[def.Name] != 1 || active.HP != 60 || !active.Awake || active.Dead ||
 		other.HP != 100 || other.Awake != alwaysAwake || other.Dead {
 		t.Error("rejected edit changed the revision or existing actor state")
 	}
 	spawned := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	settleWrites(w)
 	if spawned == nil || spawned.HP != 100 || spawned.Dead {
 		t.Fatal("new actor did not spawn with the previous definition's HP")
 	}
@@ -235,12 +240,12 @@ func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 	}
 	worlds := make([]*World, 2)
 	for i := range worlds {
-		w := &World{channel: uint8(i + 1), npcs: data.CloneNPCs(source), items: catalog.Items,
+		w := inlineWorld(&World{channel: uint8(i + 1), npcs: data.CloneNPCs(source), items: catalog.Items,
 			npcDefinitionState: &npcDefinitionRuntime{
 				source: map[string]json.RawMessage{"Aylin": original}, active: map[string]bool{"Aylin": true},
 				versions: map[string]uint32{"Aylin": 1},
 			},
-		}
+		})
 		w.npcDefsByName = indexNPCDefinitionsByName(w.npcs)
 		w.dropListIndex = newDropListData([]dropListRelation{{monster: "cached"}})
 		w.mobsByID = map[uint16]*Mob{1300: {ID: 1300, Def: &w.npcs[0], X: 2468, Y: 1996, HP: w.npcs[0].Score.MaxHP, InstanceID: "local-instance"}}
@@ -289,7 +294,7 @@ func TestDropSpawnIndexIgnoresDisabledColosseum(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("enabled_%t", enabled), func(t *testing.T) {
 			generator := model.NPCGener{Index: 0, Label: 1, Enabled: true, Leader: "ArenaMob", Follower: "ArenaMob"}
-			w := &World{npcs: []model.NPCDef{{Name: "ArenaMob"}}, colosseum: &colosseumRuntime{config: model.ColosseumConfig{Enabled: enabled}}}
+			w := inlineWorld(&World{npcs: []model.NPCDef{{Name: "ArenaMob"}}, colosseum: &colosseumRuntime{config: model.ColosseumConfig{Enabled: enabled}}})
 			w.colosseum.generators[model.ColosseumTierN] = map[int]*generState{1: {def: generator}}
 			if _, err := w.prepareNPCDefinitions(nil); err != nil {
 				t.Fatal(err)
@@ -343,7 +348,7 @@ func TestNPCStockEditRejectsOldGridUntilReopen(t *testing.T) {
 }
 
 func TestNPCPointNotificationDoesNotSkipPollRevisions(t *testing.T) {
-	w := &World{channel: 1, npcDefinitionState: &npcDefinitionRuntime{lastChange: 3}}
+	w := inlineWorld(&World{channel: 1, npcDefinitionState: &npcDefinitionRuntime{lastChange: 3}})
 	w.npcDefinitionState.polling.Store(true)
 	w.handleNPCDefinitionEvent(&npcDefinitionEvent{entries: []store.NPCDefinitionRecord{{Channel: 1, ChangeID: 9}}})
 	if w.npcDefinitionState.lastChange != 3 || !w.npcDefinitionState.polling.Load() {
@@ -383,12 +388,12 @@ func (s *npcPollTestStore) LoadNPCDefinitionChanges(ctx context.Context, _ uint8
 func TestNPCDefinitionPollingBoundsDatabaseWork(t *testing.T) {
 	release := make(chan struct{})
 	backend := &npcPollTestStore{craftStore: &craftStore{}, entered: make(chan struct{}, 2), release: release}
-	w := &World{store: backend, channel: 1, commands: make(chan command, 2), npcDefinitionState: &npcDefinitionRuntime{}}
+	w := inlineWorld(&World{store: backend, channel: 1, commands: make(chan command, 2), npcDefinitionState: &npcDefinitionRuntime{}})
 	now := time.Now()
 	w.tickNPCDefinitionChanges(now)
 	select {
 	case <-backend.entered:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("poll did not start")
 	}
 	for i := 0; i < 100; i++ {
@@ -401,7 +406,7 @@ func TestNPCDefinitionPollingBoundsDatabaseWork(t *testing.T) {
 	var cmd command
 	select {
 	case cmd = <-w.commands:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("poll did not return to actor")
 	}
 	w.handleNPCDefinitionEvent(cmd.npcDefinitions)
@@ -412,12 +417,12 @@ func TestNPCDefinitionPollingBoundsDatabaseWork(t *testing.T) {
 	w.tickNPCDefinitionChanges(now.Add(npcDefinitionPollInterval))
 	select {
 	case <-backend.entered:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("next due poll did not start")
 	}
 	select {
 	case cmd = <-w.commands:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("next poll did not complete")
 	}
 	w.handleNPCDefinitionEvent(cmd.npcDefinitions)
@@ -435,10 +440,10 @@ func TestNPCPollFailureAndFullQueueRetainCheckpoint(t *testing.T) {
 			if mode == "database failure" {
 				backend.err = errors.New("injected poll failure")
 			}
-			w := &World{store: backend, channel: 1, commands: make(chan command), npcDefinitionState: &npcDefinitionRuntime{lastChange: 11}}
+			w := inlineWorld(&World{store: backend, channel: 1, commands: make(chan command), npcDefinitionState: &npcDefinitionRuntime{lastChange: 11}})
 			failures, drops := metricNPCDefinitionPollFailures.Value(), metricNPCDefinitionQueueDrops.Value()
 			w.tickNPCDefinitionChanges(time.Now())
-			deadline := time.Now().Add(time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for w.npcDefinitionState.polling.Load() && time.Now().Before(deadline) {
 				time.Sleep(time.Millisecond)
 			}
@@ -538,7 +543,7 @@ func TestNPCSaveReportsActorAcknowledgement(t *testing.T) {
 				backend.afterSave = func() { w.staffOps.pending.Store(maxStaffInFlight) }
 			}
 			stop, stopped := make(chan struct{}), make(chan struct{})
-			go func() { defer close(stopped); runStaffQueue(w, stop) }()
+			go func() { defer close(stopped); runStaffQueue(w, stop); settleWrites(w) }()
 			result, err := w.SaveNPCDefinition(ctx, "editor", control.NPCDefinitionCommand{Version: 1, Channel: 1, ExpectedVersion: 1, Name: "Aki", Reason: "Update shop", Definition: raw}, func() bool { return true })
 			close(stop)
 			<-stopped

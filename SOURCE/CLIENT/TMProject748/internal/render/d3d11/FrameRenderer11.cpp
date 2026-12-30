@@ -192,7 +192,7 @@ HRESULT FrameRenderer11::Open(HWND window)
     const HRESULT result = device_.Open(window, driver_);
     if (FAILED(result))
         return result;
-    owner_.ApplyAdapterQuirks(device_.AdapterQuirks());
+    owner_.m_bNVIDIA = device_.VendorId() == 0x10DE;
     tiles_.reserve(textured_draw11::MaxTerrainTiles);
     return pipeline_.Create(device_.Device());
 }
@@ -866,7 +866,7 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
         if (!range.FaceCount) continue;
         const int textureIndex = mesh.m_nTextureIndex[i];
         const char alpha = mesh.TextureAlpha(textures, i);
-        style.minAlpha = StaticObjectMinAlpha(alpha, cutout, fade, reference.m_iVGAID, reference.m_dwBitCount);
+        style.minAlpha = StaticObjectMinAlpha(alpha, cutout, fade, reference.m_bNVIDIA, reference.m_dwBitCount);
         auto* texture = MeshTexture(textureIndex, mesh.UsesEffect(i), (std::max)(mesh.m_dwShowTime, 10000u), textures);
         if (SUCCEEDED(drawResult_))
             drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
@@ -913,7 +913,6 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
     style.surface.cull = special ? Cull::None : Cull::Clockwise;
     style.surface.anisotropy = reference.m_worldAnisotropy;
 
-    const bool compatibility = reference.m_bIntel || reference.m_bG400;
     const int grade = (std::min)(attachment.m_sMultiType, static_cast<short>(12));
     const auto& state = reference.m_dwRenderStateList;
     auto overlay = SelectSkinOverlay(attachment);
@@ -929,15 +928,15 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
         }
         else
         {
-            overlay = {440 + grade, -1, -1, alpha == 'C' && !compatibility ?
+            overlay = {440 + grade, -1, -1, alpha == 'C' ?
                 Overlay::AddBaseByOverlayAlpha : Overlay::Modulate, 2.0f};
         }
     }
     else if (overlay.op == Overlay::Dye)
     {
         overlay.texture = overlay.palette + grade - 1;
-        overlay.op = compatibility || reference.m_bTNT ? Overlay::Add : Overlay::DotProduct;
-        overlay.gain = overlay.op == Overlay::DotProduct && attachment.m_sLegendType != 120 ? 4.0f : 1.0f;
+        overlay.op = Overlay::DotProduct;
+        overlay.gain = attachment.m_sLegendType != 120 ? 4.0f : 1.0f;
     }
     else if (state[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS)
         style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
@@ -1002,7 +1001,7 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
         const auto tint = Rgb(ankhTint);
         style.replaceVertexColor = true;
         style.vertexColor = {tint.x, tint.y, tint.z, 1.0f};
-        style.minAlpha = reference.m_iVGAID == 1 ? 0 : reference.m_dwBitCount == 32 ? 0xdd : 0x0d;
+        style.minAlpha = reference.m_bNVIDIA ? 0 : reference.m_dwBitCount == 32 ? 0xdd : 0x0d;
     } else {
         WydLight lights[]{reference.m_light[0], reference.m_light[1]};
         native_inventory_lighting::Prepare(lights);
@@ -1016,7 +1015,6 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
     }
     PassState pass{ankh ? Blend::Additive : Blend::Premultiplied, Depth::Disabled, Sampling::LinearWrap};
     const char alpha = mesh.TextureAlpha(textures);
-    const bool oldHardware = reference.m_bIntel || reference.m_bG400 || reference.m_bTNT;
     auto overlay = SelectInventoryOverlay(grade, legend);
     if (overlay.op == Overlay::Dye) {
         if (hasSecondUv) {
@@ -1029,8 +1027,8 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
             style.dyeLightWeight = dye_pixel_shader::LightWeight(legend);
         } else {
             overlay.texture = overlay.palette + grade - 1;
-            overlay.op = oldHardware ? Overlay::Add : Overlay::DotProduct;
-            overlay.gain = oldHardware ? 1.0f : 4.0f;
+            overlay.op = Overlay::DotProduct;
+            overlay.gain = 4.0f;
             style.overlayAlpha = true;
             pass.overlay = MeshTexture(overlay.texture, true, 5000, textures);
             pass.dyeSheen = pass.dyePalette = nullptr;
@@ -1157,7 +1155,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     ++drawnSkinParts_;
 
     auto* scene = g_pCurrentScene;
-    if (!scene || !g_pObjectManager || g_pObjectManager->m_bTvControl) return;
+    if (!scene || !g_pObjectManager) return;
     if (scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD && !scene->m_pMouseOverHuman)
         memset(scene->m_TargetAffect, 0, sizeof(scene->m_TargetAffect));
     const auto* target = scene->m_pMouseOverHuman;

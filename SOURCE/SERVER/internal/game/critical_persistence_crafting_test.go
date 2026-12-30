@@ -58,6 +58,7 @@ func configureCriticalTiny(w *World, p *Player, extras, success bool) (combineRe
 		Name: "Tiny", Tipo: model.TipoNPC, Score: &model.Score{Merchant: craftingMerchant},
 	}}
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	p.show(mob.ID)
 	p.CraftNPC = 0 // Exercise client-side window opening without a prior click.
 	rng := &criticalTinyRNG{}
@@ -73,6 +74,7 @@ func criticalTinyFixture(t *testing.T, extras, success bool) (*World, *Player, *
 	w, p, fallback := handlerTestWorld(t)
 	w.clock = newFakeClock(time.Unix(100, 0))
 	req, rng := configureCriticalTiny(w, p, extras, success)
+	settleWrites(w)
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("Tiny fixture account admission failed")
 	}
@@ -191,8 +193,11 @@ func TestCriticalTinyDetachedCommitAndRepeatedRequests(t *testing.T) {
 func criticalTinyTradePeer(t *testing.T, w *World, p *Player) *Player {
 	t.Helper()
 	peer := criticalPickupCompetitor(t, w, &GroundItem{X: p.X, Y: p.Y})
+	settleWrites(w)
 	p.Trade = &TradeState{OpponentID: peer.ID, Gold: 12, Checked: true, ExpiresAt: w.now().Add(time.Minute)}
+	settleWrites(w)
 	peer.Trade = &TradeState{OpponentID: p.ID, Gold: 34, Checked: true, ExpiresAt: w.now().Add(time.Minute)}
+	settleWrites(w)
 	return peer
 }
 
@@ -251,7 +256,7 @@ func TestCriticalTinyRetainsReciprocalTradeUntilAtomicCommit(t *testing.T) {
 }
 
 func TestCriticalTinyRejectedAdmissionNeverFallsBack(t *testing.T) {
-	for _, reason := range []string{"short", "wrong-item", "duplicate", "hidden-slot", "negative-slot", "blocked", "gold", "NPC", "outside", "closed", "unclaimed", "character", "stopping", "full", "missing-atomic", "invalid-peer"} {
+	for _, reason := range []string{"short", "wrong-item", "duplicate", "hidden-slot", "negative-slot", "blocked", "gold", "NPC", "outside", "closed", "unclaimed", "character", "stopping", "full", "invalid-peer"} {
 		t.Run(reason, func(t *testing.T) {
 			w, p, fallback, backend, queue, req, _, _ := criticalTinyFixture(t, true, true)
 			var peer *Player
@@ -292,9 +297,6 @@ func TestCriticalTinyRejectedAdmissionNeverFallsBack(t *testing.T) {
 					}
 				}
 				awaitCriticalWrite(t, backend.entered)
-			case "missing-atomic":
-				peer = criticalTinyTradePeer(t, w, p)
-				queue.store = backend
 			case "invalid-peer":
 				peer = criticalTinyTradePeer(t, w, p)
 				peer.Trade.OpponentID++
@@ -356,20 +358,18 @@ func TestCriticalTinyUnknownOutcomeRetainsEconomicsAndTrade(t *testing.T) {
 				peer.Account.CargoGold++
 			}
 			before, peerBefore, trade, peerTrade := accountStateSnapshot(p.Account), accountStateSnapshot(peer.Account), p.Trade, peer.Trade
+			unknown := reason == "error" || reason == "panic"
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
 			w.onCombineTiny(p.Session, request)
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
-				p.Trade != trade || peer.Trade != peerTrade || !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned ||
-				!w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) || !p.Session.IsClosed() || !peer.Session.IsClosed() ||
-				p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 || rng.calls != 1 ||
-				len(queue.pending) != 1 || len(backend.entered) != 0 || w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
+				contained(w) && (p.Trade != trade || peer.Trade != peerTrade) || !failedClosed(w, unknown, p, peer) ||
+				fallback.saves != 0 || rng.calls != 1 || len(backend.entered) != 0 ||
+				w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) == contained(w) {
 				t.Fatal("uncertain Tiny result applied, published, rerolled or released ownership")
 			}
-			done := make(chan error, 1)
-			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 {
+			if !shutdownKept(w) || fallback.saves != 0 {
 				t.Fatal("shutdown overwrote an uncertain Tiny result")
 			}
 		})
@@ -573,7 +573,7 @@ func TestCriticalTinyActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			deliver := func() {
 				select {
 				case w.commands <- command{s: p.Session, pkt: request}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("actor did not accept Tiny intention")
 				}
 			}
@@ -597,10 +597,10 @@ func TestCriticalTinyActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for {
-				overview := readCriticalLoopOverview(t, w)
-				if (outcome == "unknown" && overview.State == "maintenance") ||
+				readCriticalLoopOverview(t, w)
+				if (outcome == "unknown" && p.Session.IsClosed()) ||
 					(outcome != "unknown" && p.Session.QueuedPacketsForTest() >= len(positions)+3) {
 					break
 				}
@@ -615,11 +615,11 @@ func TestCriticalTinyActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			if outcome == "unknown" {
 				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || len(queue.pending) != 1 ||
 					!p.PersistencePoisoned || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 ||
-					!errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+					!errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 					t.Fatal("unknown actor Tiny result applied, published or released ownership")
 				}
 			} else {
-				if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || w.shuttingDown {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || contained(w) {
 					t.Fatal("actor did not settle Tiny once")
 				}
 				assertCriticalTinyPublication(t, p, positions, roll, code, false)

@@ -46,7 +46,7 @@ func TestL23MapGroupsAndAdmission(t *testing.T) {
 	}
 	w.controlPending.Store(false)
 	stop, done := make(chan struct{}), make(chan struct{})
-	go func() { defer close(done); runStaffQueue(w, stop) }()
+	go func() { defer close(done); runStaffQueue(w, stop); settleWrites(w) }()
 	defer func() { close(stop); <-done }()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -128,6 +128,7 @@ func BenchmarkL23Map(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				s := w.mapSnapshot(2100, 2100, 32)
+				settleWrites(w)
 				if len(s.Players) != min(n, control.MaxMapPlayers) {
 					b.Fatal(s.Truncated)
 				}

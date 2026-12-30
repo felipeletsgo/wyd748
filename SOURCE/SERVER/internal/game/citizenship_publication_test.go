@@ -152,6 +152,7 @@ func TestCitizenshipKeepsActiveTransformationVisible(t *testing.T) {
 		Messages: model.QuestMessages{Success: "Citizenship granted."}}
 	quest.Rewards.Citizenship = true
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 	if p.Char.Citizenship != 3 {
 		t.Fatal("citizenship was not granted")
 	}

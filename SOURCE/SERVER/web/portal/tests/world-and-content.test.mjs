@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
-const load = (name, globals = {}) => {
-  const context = { exports: {}, Date, Math, Set, require: () => ({ auditSummary: () => '' }), ...globals };
-  vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/scripts/${name}.ts`, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, context);
-  return context.exports;
-};
 
 const deferred = () => {
   let resolve, reject;
@@ -33,7 +24,7 @@ function panelFixture(name) {
     return elements.get(id);
   };
   const document = { getElementById: element, createElement: makeElement };
-  const module = load(name, { document, URLSearchParams, Image: class { constructor() { images.push(this); } } });
+  const module = loadPanel(name, { document, URLSearchParams, Image: class { constructor() { images.push(this); } } });
   const controller = module[name === 'world-map' ? 'setupWorldMap' : 'setupInstances'](path => {
     const request = { path, ...deferred() }; requests.push(request); return request.promise;
   }, () => 'Request failed.');
@@ -79,7 +70,7 @@ for (const outcome of ['success', 'failure']) {
     if (outcome === 'success') f.requests[0].resolve(instanceView('OldInstance'));
     else f.requests[0].reject(new Error('Expired session'));
     await old;
-    assert.match(content(f.element('instances-rows')), /Not queried/);
+    assert.match(content(f.element('instances-rows')), /Não consultado/);
     assert.equal(f.element('instances-status').textContent, '');
     assert.equal(f.element('instances-refresh').disabled, true);
     await f.controller.refresh();
@@ -102,44 +93,44 @@ test('Map ignores terrain image callbacks from an expired session', () => {
 });
 
 test('Map pixels and cells convert with the 4x4 attribute scale', () => {
-  const { toPixel, toCell, zoneRows } = load('world-map');
+  const { toPixel, toCell, zoneRows } = loadPanel('world-map', {});
   assert.equal(toPixel(2103), 525);
   assert.equal(toCell(525, 1), 2100);
   assert.equal(toCell(5000, 1), 4095);
   const rows = zoneRows({ version: 1, x: 1342, y: 1466, terrainLoaded: true, height: -3, attribute: 0x12, walkable: false, blocked: true,
     teleportActivation: true, newbieZone: false, teleports: [{ name: 'Return', destX: 2100, destY: 2100, price: 0 }], questZones: [], clearAreas: [], instances: [] });
-  assert.deepEqual([...rows.map(r => r[0])], ['Cell', 'Terrain', 'Movement', 'Flags', 'Portal']);
-  assert.match(rows[1][1], /attribute 0x12/);
+  assert.deepEqual([...rows.map(r => r[0])], ['Célula', 'Terreno', 'Movimento', 'Marcas', 'Portal']);
+  assert.match(rows[1][1], /atributo 0x12/);
 });
 
 test('Instance deadlines show the earliest upcoming one', () => {
-  const { nextDeadline } = load('instances');
+  const { nextDeadline } = loadPanel('instances', {});
   const now = Date.parse('2026-10-22T12:00:00Z');
   const instance = { combatEnds: '2026-10-22T12:05:30Z', transitionAt: null, quizEnds: '2026-10-22T11:59:00Z', exitAt: '2026-10-22T12:01:00Z', hardDeadline: null, scheduleEnd: null };
-  assert.equal(nextDeadline(instance, now), 'exit in 1 min 0 s');
+  assert.equal(nextDeadline(instance, now), 'saída em 1 min 0 s');
   assert.equal(nextDeadline({ ...instance, combatEnds: null, exitAt: null }, now), '');
 });
 
 test('Content lines describe drop chances and spawns', () => {
-  const { chance, itemLines, mobLines } = load('content-index');
-  assert.equal(chance(0), 'every kill'); assert.equal(chance(1500), '1 in 1,500'); assert.equal(chance(80, true), 'every kill');
+  const { chance, itemLines, mobLines } = loadPanel('content-index', {});
+  assert.equal(chance(0), 'toda morte'); assert.equal(chance(1500), '1 em 1.500'); assert.equal(chance(80, true), 'toda morte');
   assert.deepEqual([...itemLines({ id: 400, name: 'Potion', soldBy: [{ npc: 'Merchant', slot: 2 }], quests: [],
     droppedBy: [{ mob: 'Wolf', slot: 0, oneIn: 80, always: false, baseOneIn: 1000 }, { mob: 'Pup', slot: 11, oneIn: 0, always: true, baseOneIn: 0 }] })],
-    ['Sold by Merchant (slot 2)', 'Dropped by Wolf · carry slot 0 · 1 in 80 per kill (base 1 in 1,000)', 'Dropped by Pup · carry slot 11 · every kill']);
+    ['Vendido por Merchant (posição 2)', 'Cai de Wolf · posição 0 · 1 em 80 por morte (base 1 em 1.000)', 'Cai de Pup · posição 11 · toda morte']);
   const lines = mobLines({ name: 'Wolf', kind: 'monster', level: 5, gold: 0, merchant: false, sells: [],
     drops: [{ itemId: 400, name: 'Potion', slot: 0, oneIn: 8, baseOneIn: 8 }],
     spawns: [{ generator: 3, enabled: false, role: 'leader', x: 1, y: 2, maxMobs: 4 },
       { generator: 5, enabled: true, reserved: 'item_instance', role: 'both', x: 3, y: 4, maxMobs: 1 }] });
-  assert.equal(lines[1], 'Spawns via NPCGener[3] as leader at 1, 2 · up to 4 · disabled');
-  assert.equal(lines[2], 'Reserved for item instance (no open-world spawn): NPCGener[5] as leader and follower at 3, 4 · up to 1');
-  assert.equal(lines[3], 'Drops Potion (400) · slot 0 · 1 in 8');
+  assert.equal(lines[1], 'Nasce por NPCGener[3] como líder em 1, 2 · até 4 · desligado');
+  assert.equal(lines[2], 'Reservado para instância aberta por item (não nasce no mundo aberto): NPCGener[5] como líder e seguidor em 3, 4 · até 1');
+  assert.equal(lines[3], 'Dropa Potion (400) · posição 0 · 1 em 8');
   const fixed = { slot: 7, oneIn: 0, always: false, fixedPercent: 30, baseOneIn: 900 };
-  assert.match(itemLines({ soldBy: [], quests: [], droppedBy: [{ ...fixed, mob: 'Rei_Taurus@' }] })[0], /30% per kill$/);
-  assert.match(mobLines({ spawns: [], sells: [], drops: [{ ...fixed, itemId: 4080 }] })[1], /30% per kill$/);
+  assert.match(itemLines({ soldBy: [], quests: [], droppedBy: [{ ...fixed, mob: 'Rei_Taurus@' }] })[0], /30% por morte$/);
+  assert.match(mobLines({ spawns: [], sells: [], drops: [{ ...fixed, itemId: 4080 }] })[1], /30% por morte$/);
 });
 
 test('Bug references must be distinct register IDs', () => {
-  const page = load('account-page');
+  const page = loadPanel('account-page', {});
   // account-page imports audit-log; only the pure helper is exercised here.
   assert.deepEqual([...page.bugRefs('bug-004, BUG-011')], ['BUG-004', 'BUG-011']);
   assert.equal(page.bugRefs('BUG-4'), undefined);

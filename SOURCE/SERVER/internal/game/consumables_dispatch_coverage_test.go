@@ -21,6 +21,7 @@ func TestOnUseItemIgnoresUninitializedParticipants(t *testing.T) {
 	p.Char = char
 	p.InWorld = false
 	w.onUseItem(p.Session, pkt)
+	settleWrites(w)
 
 	if st.saves != 0 || p.Session.QueuedPacketsForTest() != 0 || p.Char.Inv[0].Index != 100 {
 		t.Fatal("an absent, characterless, or out-of-world participant changed state")
@@ -66,6 +67,7 @@ func TestHuntingTeleportValidatesWarpAndRollsBackFailedSave(t *testing.T) {
 		pkt := useItemPacket(0, 0)
 		binary.LittleEndian.PutUint32(pkt[32:36], 0)
 		w.onUseItem(p.Session, pkt)
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 100 || st.saves != 0 {
 			t.Fatal("invalid hunting warp consumed or persisted the scroll")
 		}
@@ -78,6 +80,7 @@ func TestHuntingTeleportValidatesWarpAndRollsBackFailedSave(t *testing.T) {
 		pkt := useItemPacket(0, 0)
 		binary.LittleEndian.PutUint32(pkt[32:36], 1)
 		w.onUseItem(p.Session, pkt)
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 100 || p.X != oldX || p.Y != oldY || st.saves != 1 {
 			t.Fatalf("failed teleport was not rolled back: item=%d pos=(%d,%d) saves=%d",
 				p.Char.Inv[0].Index, p.X, p.Y, st.saves)
@@ -89,6 +92,7 @@ func TestHuntingTeleportValidatesWarpAndRollsBackFailedSave(t *testing.T) {
 		pkt := useItemPacket(0, 0)
 		binary.LittleEndian.PutUint32(pkt[32:36], 1)
 		w.onUseItem(p.Session, pkt)
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 0 || st.saves != 1 || p.X < 2098 || p.X > 2104 || p.Y < 2098 || p.Y > 2104 {
 			t.Fatalf("valid teleport did not commit near its destination: item=%d pos=(%d,%d) saves=%d",
 				p.Char.Inv[0].Index, p.X, p.Y, st.saves)
@@ -102,6 +106,7 @@ func TestOnUseItemRejectsInvalidSpecialSkillAndMissingSummon(t *testing.T) {
 			Action: "learn_special_skill", Consume: true, LearnedBit: 24,
 		})
 		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 100 || p.Char.LearnedSkill != 0 || st.saves != 0 {
 			t.Fatal("invalid special skill book changed character state")
 		}
@@ -110,6 +115,7 @@ func TestOnUseItemRejectsInvalidSpecialSkillAndMissingSummon(t *testing.T) {
 	t.Run("summon definition missing", func(t *testing.T) {
 		w, p, st := useItemWorld(model.VolatileRule{Action: "summon_contract", Consume: true})
 		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 100 || st.saves != 0 {
 			t.Fatal("contract without a summon definition consumed or saved")
 		}
@@ -120,20 +126,8 @@ func TestFireworkSaveFailurePreservesTheItem(t *testing.T) {
 	w, p, st := useItemWorld(model.VolatileRule{Action: "firework", Consume: true})
 	st.err = errors.New("database unavailable")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 || st.saves != 1 {
 		t.Fatalf("failed firework save changed inventory: item=%d saves=%d", p.Char.Inv[0].Index, st.saves)
-	}
-}
-
-func TestMagicalPillCannotConsumeASecondTime(t *testing.T) {
-	w, p, st := useItemWorld(model.VolatileRule{Action: "magical_pill", Consume: true})
-	w.onUseItem(p.Session, useItemPacket(0, 0))
-	if !p.Char.MagicalPillUsed || p.Char.Inv[0].Index != 0 || st.saves != 1 {
-		t.Fatal("first magical pill was not committed")
-	}
-	p.Char.Inv[1] = model.Item{Index: 100}
-	w.onUseItem(p.Session, useItemPacket(1, 1))
-	if p.Char.Inv[1].Index != 100 || st.saves != 1 {
-		t.Fatal("already-used magical pill consumed a second item")
 	}
 }

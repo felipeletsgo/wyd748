@@ -11,24 +11,9 @@ import (
 
 type criticalFenceTestStore struct {
 	*criticalStateTestStore
-	accountAutosaves int
-	sidecarAutosaves int
-	sidecarSaves     int
-	sidecarLoads     int
+	sidecarLoads int
 }
 
-func (s *criticalFenceTestStore) SaveAccountAsync(*model.Account) error {
-	s.accountAutosaves++
-	return nil
-}
-func (s *criticalFenceTestStore) SaveCharStateAsync(string, *model.CharState) error {
-	s.sidecarAutosaves++
-	return nil
-}
-func (s *criticalFenceTestStore) SaveCharState(string, *model.CharState) error {
-	s.sidecarSaves++
-	return nil
-}
 func (s *criticalFenceTestStore) LoadCharState(string) (*model.CharState, error) {
 	s.sidecarLoads++
 	return nil, nil
@@ -88,29 +73,11 @@ func TestCriticalFencesRejectPersistenceReadsAndAutosavesBeforeStoreAccess(t *te
 		t.Fatal(err)
 	}
 	awaitCriticalWrite(t, backend.entered)
-	for name, call := range map[string]func() error{
-		"account":          func() error { return world.saveAccount(player.Account) },
-		"account-autosave": func() error { return world.saveAccountAsync(player.Account) },
-		"account-with-fenced-uid": func() error {
-			return world.saveAccount(&model.Account{Name: "other", Chars: []model.Char{{UID: player.Char.UID}}})
-		},
-		"sidecar":       func() error { return world.saveCharStateResult(player) },
-		"aggregate":     func() error { return world.saveAccountAndCharStateResult(player) },
-		"load":          func() error { return world.loadCharStateInto(player) },
-		"uid-only-load": func() error { return world.loadCharStateInto(&Player{Char: player.Char}) },
-		"uid-only-save": func() error { return world.saveCharStateResult(&Player{Char: player.Char}) },
-		"replacement-account": func() error {
-			return world.saveAccountAndCharStateForUID(&model.Account{Name: "other"}, player.Char.UID, nil)
-		},
-	} {
-		if err := call(); !errors.Is(err, errCriticalPersistenceBusy) {
-			t.Fatalf("%s bypassed pending fence: %v", name, err)
-		}
-	}
-	world.saveCharStateAsync(player)
+
+	world.saveCharacterSoon(player)
 	world.autoSaveBucket = accountAutoSaveBucket(player.Account.Name)
 	world.autoSaveAccounts(time.Now())
-	if store.accountAutosaves != 0 || store.sidecarAutosaves != 0 || store.sidecarSaves != 0 || store.sidecarLoads != 0 || len(backend.entered) != 0 {
+	if store.sidecarLoads != 0 || len(backend.entered) != 0 {
 		t.Fatal("pending snapshot reached the persistence adapter")
 	}
 	if player.SpecialCoins["test"] != 7 {
@@ -122,8 +89,7 @@ func TestCriticalFencesRejectPersistenceReadsAndAutosavesBeforeStoreAccess(t *te
 	world.autoSaveBucket = accountAutoSaveBucket(player.Account.Name)
 	world.autoSaveAccounts(time.Now())
 	write := awaitCriticalWrite(t, backend.entered)
-	if len(write.accounts) != 1 || write.character == nil || write.character.uid != player.Char.UID ||
-		store.accountAutosaves != 0 || store.sidecarAutosaves != 0 {
+	if len(write.accounts) != 1 || write.character == nil || write.character.uid != player.Char.UID {
 		t.Fatal("autosave did not resume through the atomic coordinator after acknowledgement")
 	}
 	awaitReadyCriticalResults(t, queue, 1)

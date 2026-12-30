@@ -49,7 +49,7 @@ func startNoatumAssault(t *testing.T, w *World, clock *fakeClock) {
 	t.Helper()
 	for _, d := range []time.Duration{0, 5 * time.Minute, time.Minute} {
 		clock.Advance(d)
-		if err := w.tickNoatum(clock.Now()); err != nil {
+		if err := settled(w, w.tickNoatum(clock.Now())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,6 +138,7 @@ func TestShippedGateClasses(t *testing.T) {
 		attacker.X, attacker.Y = gate.X, gate.Y
 		attacker.show(gate.ID)
 		w.onUpdateGroundItem(attacker.Session, updateGroundItemPacket(gate.ID, uint32(gateOpen)))
+		settleWrites(w)
 		if gate.State != before {
 			t.Errorf("gate %d opened without a key", gate.Item.Index)
 		}

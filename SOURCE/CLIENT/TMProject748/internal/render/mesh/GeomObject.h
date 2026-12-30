@@ -34,7 +34,6 @@ public:
 	int nTextureSetIndex;
 	int nTextureIndex;
 	short sLegend;
-	short sSanc;
 	char strString[256];
 	int nLayer;
 	TMFont2* pFont;

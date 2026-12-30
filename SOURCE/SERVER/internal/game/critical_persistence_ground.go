@@ -15,8 +15,7 @@ var errPickupCapacity = errors.New("critical pickup: inventory full")
 // economy. The object remains registered until the identity-bound World commit.
 // A nonzero gold value selects currency; zero selects ordinary item pickup.
 func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, gold uint32) error {
-	if p == nil || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+	if p == nil || p.Account == nil || p.Char == nil || !p.holdsCharSlot() ||
 		g == nil || w.groundItems[g.ID] != g {
 		return errCriticalPersistenceIdentity
 	}
@@ -150,8 +149,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 // queueGroundDrop owns the unpublished allocation and proposed source removal.
 // The caller unregisters that allocation only if admission fails.
 func (w *World) queueGroundDrop(p *Player, g *GroundItem, req dropItemRequest, item model.Item) error {
-	if p == nil || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+	if p == nil || p.Account == nil || p.Char == nil || !p.holdsCharSlot() ||
 		g == nil || w.groundItems[g.ID] != g {
 		return errCriticalPersistenceIdentity
 	}

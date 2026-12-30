@@ -39,32 +39,16 @@ func (w *World) tickChaosRecovery(now time.Time) {
 		return
 	}
 	p := due
-	if w.criticalWrites != nil {
-		if err := w.submitChaosRecovery(p, now); err != nil {
-			p.persistenceRetryAt = now.Add(backgroundPersistenceRetryDelay)
-			log.Printf("CP recovery admission rejected: %v", err)
-		}
-		return
+	if err := w.submitChaosRecovery(p, now); err != nil {
+		p.persistenceRetryAt = now.Add(backgroundPersistenceRetryDelay)
+		log.Printf("CP recovery admission rejected: %v", err)
 	}
-	p.NextCPRecovery = now.Add(chaosRecoveryInterval)
-	oldCP := p.Char.CP
-	p.Char.CP = model.ClampCP(int(p.Char.CP) + 1)
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.CP = oldCP
-		var sessionID int64
-		if p.Session != nil {
-			sessionID = p.Session.ID
-		}
-		log.Printf("[#%d] CP recovery was not persisted: %v", sessionID, err)
-		return
-	}
-	w.publishChaosRecovery(p)
 }
 
 // Propose only detached state: a held worker must not expose recovered CP or
 // consume its deadline. The actor applies the result before releasing fences.
 func (w *World) submitChaosRecovery(p *Player, now time.Time) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.holdsCharSlot() {
 		return errCriticalPersistenceIdentity
 	}
 	proposal := accountStateSnapshot(p.Account)
@@ -214,19 +198,9 @@ func (w *World) commitPvPKillMutation(mutation *pvpKillMutation) {
 	if mutation == nil {
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation("PvP death", mutation.images, mutation.publish,
-			criticalLiveMutationOptions{reject: mutation.reject}); err != nil {
-			log.Printf("PvP CP changes were not admitted: %v", err)
-			mutation.reject()
-		}
-		return
-	}
-	if err := w.saveAccountsAtomic(mutation.accounts...); err != nil {
-		w.restoreCriticalPreimages(mutation.images)
-		log.Printf("PvP CP changes were not persisted: %v", err)
+	if err := w.queueCriticalLiveMutation("PvP death", mutation.images, mutation.publish,
+		criticalLiveMutationOptions{reject: mutation.reject}); err != nil {
+		log.Printf("PvP CP changes were not admitted: %v", err)
 		mutation.reject()
-		return
 	}
-	mutation.publish()
 }

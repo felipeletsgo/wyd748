@@ -41,7 +41,6 @@ func TestExactInboundPacketSizeCoversEveryConfirmed748Opcode(t *testing.T) {
 		wire.OpUseNPC:                  20,
 		wire.OpReqShopList:             16,
 		wire.OpMerchantBuyV1:           40, wire.OpMerchantRequestV1: 20, wire.OpSealSelectionV1: 28, wire.OpSealExtractV1: 60,
-		wire.OpBuyToto:           36,
 		wire.OpDoJackpotBet:      20,
 		wire.OpSellItem:          20,
 		wire.OpApplyBonus:        applyBonusPacketSize,
@@ -700,6 +699,7 @@ func TestMovementDoesNotGrantInteractionsAtFutureDestination(t *testing.T) {
 	binary.LittleEndian.PutUint32(get[12:16], placeInv)
 	binary.LittleEndian.PutUint16(get[20:22], ground.ID)
 	w.onGetItem(p.Session, get)
+	settleWrites(w)
 	if w.groundItems[ground.ID] == nil || p.Char.Inv[0].Index != 0 {
 		t.Fatal("an item at the future destination was picked up")
 	}
@@ -871,18 +871,20 @@ func TestGroundItemTransactionsRollbackOnSaveFailure(t *testing.T) {
 	binary.LittleEndian.PutUint32(drop[12:16], placeInv)
 	binary.LittleEndian.PutUint32(drop[16:20], 0)
 	w.onDropItem(p.Session, drop)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 412 || len(w.groundItems) != 0 {
 		t.Fatalf("a drop without a save did not roll back: inv=%d ground=%d", p.Char.Inv[0].Index, len(w.groundItems))
 	}
 
 	p.Char.Inv[0] = model.Item{}
 	g := &GroundItem{ID: 10001, Item: model.Item{Index: 412}, X: p.X, Y: p.Y}
-	w.groundItems[g.ID] = g
+	w.registerGroundItem(g)
 	get := make([]byte, 28)
 	binary.LittleEndian.PutUint32(get[12:16], placeInv)
 	binary.LittleEndian.PutUint32(get[16:20], 0)
 	binary.LittleEndian.PutUint16(get[20:22], g.ID)
 	w.onGetItem(p.Session, get)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || w.groundItems[g.ID] != g {
 		t.Fatal("a pickup without a save did not restore the inventory/ground object")
 	}
@@ -907,6 +909,7 @@ func TestShopOperationsRevalidateRangeAndRejectEquipmentSale(t *testing.T) {
 	// specifically exercises the server-side distance revalidation.
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	w.onBuyItem(p.Session, buy)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || p.Char.Gold != 5000 || p.ShopNPC != 0 {
 		t.Fatal("a remote purchase in a stale shop was accepted")
 	}
@@ -918,6 +921,7 @@ func TestShopOperationsRevalidateRangeAndRejectEquipmentSale(t *testing.T) {
 	binary.LittleEndian.PutUint16(sell[12:14], shop.ID)
 	sell[14], sell[16] = placeEquip, 0
 	w.onSellItem(p.Session, sell)
+	settleWrites(w)
 	if p.Char.Equip[0].Index != 400 || p.Char.Gold != 5000 {
 		t.Fatal("a forged sale of the face slot was accepted")
 	}

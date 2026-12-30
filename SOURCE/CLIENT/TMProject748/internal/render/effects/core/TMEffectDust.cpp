@@ -74,11 +74,7 @@ TMEffectDust::~TMEffectDust()
 
 int TMEffectDust::FrameMove(unsigned int dwServerTime)
 {
-    if (m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 &&
-        m_dwKey != TreeNode::m_VisualKey3 &&
-        m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
     {
         return 0;
     }
@@ -215,11 +211,7 @@ int TMEffectDust::Render()
     if (g_bHideEffect == 1)
         return 1;
 
-    if (m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 && 
-        m_dwKey != TreeNode::m_VisualKey3 &&
-        m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
     {
         return 0;
     }
@@ -235,22 +227,12 @@ int TMEffectDust::Render()
         {
             WydColorValue color = g_pCurrentScene->GroundGetColor(TMVector2{ m_vecPosition.x, m_vecPosition.z });
 
-            color.r = (color.r * 0.5f) + (g_pDevice->m_colorLight.r * 0.5f);
-            color.g = (color.g * 0.5f) + (g_pDevice->m_colorLight.g * 0.5f);
-            color.b = (color.b * 0.5f) + (g_pDevice->m_colorLight.b * 0.5f);
+            MixRgb(color, color, 0.5f, g_pDevice->m_colorLight, 0.5f);
             color.a = 1.0f;
-            materials.Specular.a = 1.0f;
+            materials.Diffuse = color;
+            materials.Specular = { 1.0f, 1.0f, 1.0f, 1.0f };
             materials.Emissive.a = 1.0f;
-            materials.Diffuse.r = color.r;
-            materials.Diffuse.g = color.g;
-            materials.Diffuse.b = color.b;
-            materials.Diffuse.a = 1.0f;
-            materials.Specular.r = 1.0f;
-            materials.Specular.g = 1.0f;
-            materials.Specular.b = 1.0f;
-            materials.Emissive.r = (g_pDevice->m_colorBackLight.r * 0.30000001f) + (color.r * 0.40000001f);
-            materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.30000001f) + (color.g * 0.40000001f);
-            materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.30000001f) + (color.b * 0.40000001f);
+            MixRgb(materials.Emissive, g_pDevice->m_colorBackLight, 0.3f, color, 0.4f);
         }
         else
         {

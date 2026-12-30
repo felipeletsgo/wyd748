@@ -20,7 +20,7 @@ func combatAccuracyPercent(defenderDex, accuracyBonusPoints, evasionBonusPoints 
 	concentration bool) int {
 	chance := combatBaseAccuracyPercent -
 		combatEvasionRatingPercent(defenderDex, evasionBonusPoints) +
-		maxInt(0, accuracyBonusPoints)/combatBonusPointsPerPercent
+		max(0, accuracyBonusPoints)/combatBonusPointsPerPercent
 	minimum := combatMinimumAccuracyPercent
 	if concentration {
 		chance += 15
@@ -32,15 +32,8 @@ func combatAccuracyPercent(defenderDex, accuracyBonusPoints, evasionBonusPoints 
 func combatEvasionRatingPercent(defenderDex, evasionBonusPoints int) int {
 	dexEvasion := clampInt(defenderDex, 0, combatDexterityForMaximumEvasion) *
 		combatMaximumEvasionPercent / combatDexterityForMaximumEvasion
-	bonusEvasion := maxInt(0, evasionBonusPoints) / combatBonusPointsPerPercent
+	bonusEvasion := max(0, evasionBonusPoints) / combatBonusPointsPerPercent
 	return clampInt(dexEvasion+bonusEvasion, 0, combatMaximumEvasionPercent)
-}
-
-func combatEvasionPercent(defenderDex, defenderEvasionPoints,
-	attackerAccuracyPoints int, attackerConcentration bool) int {
-	return clampInt(100-combatAccuracyPercent(defenderDex,
-		attackerAccuracyPoints, defenderEvasionPoints, attackerConcentration),
-		0, combatMaximumEvasionPercent)
 }
 
 func combatRollHits(chance int, intn func(int) int) bool {
@@ -61,7 +54,7 @@ func playerEvasionBonusPoints(ch *model.Char) int {
 	if ch == nil {
 		return 0
 	}
-	return maxInt(0, int(effectiveScore(ch).Evasion))
+	return max(0, int(effectiveScore(ch).Evasion))
 }
 
 // playerHasConcentration reports the 7.48 Foema passive Concentration (47).

@@ -45,7 +45,7 @@ func TestPhysicalDamageWrappersHandleMissingInputsAndResolveValidTargets(t *test
 	if got := mobHitsPlayer(mob, defender.Char); got == 0 {
 		t.Fatal("valid monster attack produced no damage against a zero-defense target")
 	}
-	w := &World{rng: fixedRNG{value: 0}}
+	w := inlineWorld(&World{rng: fixedRNG{value: 0}})
 	if got := w.playerHitsPlayer(attacker, defender); got == 0 {
 		t.Fatal("world player attack produced no damage against a zero-defense target")
 	}
@@ -93,9 +93,9 @@ func TestCriticalChanceMatchesCharacterPanelScale(t *testing.T) {
 }
 
 func TestCriticalReachesOneHundredPercent(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, StaticEffects: []model.StaticEffect{{Name: "EF_CRITICAL", Value: 600}}},
-	}}
+	}})
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{Str: 8, Int: 4, Dex: 7, Con: 6})}
 	ch.Equip[1] = model.Item{Index: 100}
 	ch.Equip[2] = model.Item{Index: 100}
@@ -209,39 +209,36 @@ func TestAcceptClientSkillIsIndependentFromPhysicalAttackCadence(t *testing.T) {
 	// old shared gate discarded it and produced one missing hit in short macro
 	// rotations.
 	binary.LittleEndian.PutUint32(skillPkt[8:12], 1200)
-	if !acceptClientSkill(p, skillPkt, 33, now.Add(10*time.Millisecond)) {
+	if !acceptClientSkill(p, skillPkt, 33) {
 		t.Fatal("valid skill was blocked by the last physical attack")
 	}
 }
 
-func TestAcceptClientSkillRejectsReplayAndOnlyBusyLoops(t *testing.T) {
+func TestAcceptClientSkillRejectsReplayAndRewindPerSkill(t *testing.T) {
 	p := &Player{}
 	pkt := make([]byte, 48)
-	now := time.Unix(20, 0)
 	binary.LittleEndian.PutUint32(pkt[8:12], 2000)
-	if !acceptClientSkill(p, pkt, 33, now) {
+	if !acceptClientSkill(p, pkt, 33) {
 		t.Fatal("first cast should be accepted")
 	}
-	if acceptClientSkill(p, pkt, 33, now.Add(time.Second)) {
+	if acceptClientSkill(p, pkt, 33) {
 		t.Fatal("replay of the same tick was accepted")
 	}
-	binary.LittleEndian.PutUint32(pkt[8:12], 2100)
-	if acceptClientSkill(p, pkt, 34, now.Add(50*time.Millisecond)) {
-		t.Fatal("skill busy loop was accepted")
+	binary.LittleEndian.PutUint32(pkt[8:12], 1900)
+	if acceptClientSkill(p, pkt, 33) {
+		t.Fatal("a rewound client tick was accepted")
 	}
-	binary.LittleEndian.PutUint32(pkt[8:12], 2200)
-	if !acceptClientSkill(p, pkt, 34, now.Add(skillPacketInterval)) {
-		t.Fatal("cast after the flood floor should be accepted")
+	binary.LittleEndian.PutUint32(pkt[8:12], 2100)
+	if !acceptClientSkill(p, pkt, 34) {
+		t.Fatal("another skill was blocked by the previous cast")
 	}
 }
 
 func TestPhysicalAttackIntervalIsFixedAndSpeedFeedsDoubleChance(t *testing.T) {
 	slow := &model.Char{Score: testScore(model.Score{AttackRun: 0x00})} // speed 0
 	fast := &model.Char{Score: testScore(model.Score{AttackRun: 0xF0})} // speed 15
-	slowInterval := attackIntervalFor(slow)
-	fastInterval := attackIntervalFor(fast)
-	if slowInterval != 900*time.Millisecond || fastInterval != slowInterval {
-		t.Fatalf("physical intervals=%v/%v want fixed 900ms", slowInterval, fastInterval)
+	if physicalAttackInterval != 900*time.Millisecond {
+		t.Fatalf("physical interval=%v want fixed 900ms", physicalAttackInterval)
 	}
 	if got := doubleHitChance(slow); got != 0 {
 		t.Fatalf("slow double chance=%d want=0", got)
@@ -295,7 +292,7 @@ func TestCourageAppliesFixedPvEBonusWithoutChangingScore(t *testing.T) {
 		t.Fatalf("Courage turned a miss into a hit: %d", got)
 	}
 
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.applyExtendedAffectStats(ch)
 	if ch.RuntimeScore.Attack != 500 || ch.RuntimeScore.MagicAttack != 700 ||
 		ch.RuntimeScore.Accuracy != 25 {

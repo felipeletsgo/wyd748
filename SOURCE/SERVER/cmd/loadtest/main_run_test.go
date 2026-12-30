@@ -33,7 +33,14 @@ func TestRunLoadtestValidationAndDatabaseErrors(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{name: "invalid bot count", args: []string{"-bots=991"}, want: "bots must be between 1 and 990"},
+		{name: "bot count below minimum", args: []string{"-bots=0"}, want: "bots must be between 1 and 990"},
+		{name: "zero ramp", args: []string{"-ramp=0s"}, want: "ramp and duration must be positive"},
+		{name: "zero duration", args: []string{"-duration=0s"}, want: "ramp and duration must be positive"},
+		{name: "missing terrain", args: []string{"-heightmap=missing-map.dat"}, want: "load terrain maps for load test movement"},
+		{name: "missing password", args: []string{"-bot-password-env=WYD_TEST_LOAD_PASSWORD"}, want: "environment variable WYD_TEST_LOAD_PASSWORD is empty"},
+		{name: "invalid password", args: []string{"-bot-password-env=WYD_TEST_LOAD_PASSWORD"}, env: map[string]string{"WYD_TEST_LOAD_PASSWORD": "abc"}, want: "must contain 4 to 10 visible ASCII characters"},
+		{name: "missing target database", args: []string{"-bot-password-env=WYD_TEST_LOAD_PASSWORD", "-database-url-env=WYD_TEST_LOAD_TARGET"}, env: map[string]string{"WYD_TEST_LOAD_PASSWORD": "abcd"}, want: "environment variable WYD_TEST_LOAD_TARGET is empty"},
+		{name: "bot count above maximum", args: []string{"-bots=991"}, want: "bots must be between 1 and 990"},
 		{name: "invalid player cohort", args: []string{"-bots=4", "-windows-per-player=0"}, want: "windows-per-player must be between 1 and bots"},
 		{name: "empty channel address", args: []string{"-servers=127.0.0.1:8281,"}, want: "servers must not contain an empty address"},
 		{name: "invalid channel address", args: []string{"-servers=127.0.0.1"}, want: "invalid TMSrv address"},
@@ -41,6 +48,7 @@ func TestRunLoadtestValidationAndDatabaseErrors(t *testing.T) {
 		{name: "unknown flag", args: []string{"-unknown"}, want: "flag provided but not defined"},
 		{name: "source slot below sentinel", args: []string{"-source-slot=-2"}, want: "source-slot must be -1 or a nonnegative slot"},
 		{name: "missing source database URL", args: []string{"-source-database-url-env=WYD_TEST_LOAD_SOURCE", "-provision-only"}, env: map[string]string{"WYD_LOADTEST_DATABASE_URL": "placeholder"}, want: "environment variable WYD_TEST_LOAD_SOURCE is empty"},
+		{name: "operational target database", args: []string{"-bot-password-env=WYD_TEST_LOAD_PASSWORD"}, env: map[string]string{"WYD_LOADTEST_DATABASE_URL": "postgres://u:p@127.0.0.1:1/wydgo", "WYD_TEST_LOAD_PASSWORD": "abcd"}, want: "is not disposable"},
 		{name: "invalid target database URL", args: []string{"-bot-password-env=WYD_TEST_LOAD_PASSWORD"}, env: map[string]string{"WYD_LOADTEST_DATABASE_URL": "invalid://target", "WYD_TEST_LOAD_PASSWORD": "abcd"}, want: "open load-test PostgreSQL database"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

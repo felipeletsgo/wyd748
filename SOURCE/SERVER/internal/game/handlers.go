@@ -133,7 +133,7 @@ func (w *World) onLogin(s *net.Session, pkt []byte) {
 		s.RejectAdmission(wire.MessagePanel(w.msg("_NN_Version_Not_Match_Rerun")))
 		return
 	}
-	if !w.allowLoginAttempt(s.RemoteIP(), accountName, w.now()) {
+	if !w.allowLoginAttempt(s.RemoteIP(), accountName, transferToken != "", w.now()) {
 		log.Printf("[#%d] LOGIN rate limited account=%q ip=%q", s.ID, accountName, s.RemoteIP())
 		w.rejectLoginBeforeAuth(s, "_WG_Too_Many_Login_Attempts_Try_Again", transferToken != "")
 		return
@@ -324,7 +324,6 @@ func (w *World) completeLogin(s *net.Session, result *loginResult, acc *model.Ac
 	// Arch stat bonuses follow the source Mortal's current level. Refresh them
 	// before syncProgression so this session starts with the correct budget.
 	refreshArchMortalLevel(acc)
-	accountRepaired := false
 	for i := range acc.Chars {
 		if acc.Chars[i].Name == "" {
 			continue
@@ -334,16 +333,8 @@ func (w *World) completeLogin(s *net.Session, result *loginResult, acc *model.Ac
 		filterShortSkills(&acc.Chars[i])
 		// GuildID/GuildRank are denormalized copies: the guild may have dissolved
 		// or the rank changed while this character was offline.
-		if w.repairGuildState(&acc.Chars[i], acc.Name) {
-			accountRepaired = true
-		}
-	}
-	if accountRepaired && w.criticalWrites == nil {
-		// Persist the repair now rather than repeating it on every login. With
-		// the coordinator, the idempotent repair rides the next account write.
-		if err := w.saveAccount(acc); err != nil {
-			log.Printf("[#%d] save account guild repair %q: %v", s.ID, acc.Name, err)
-		}
+		// The next account write carries this idempotent repair.
+		w.repairGuildState(&acc.Chars[i], acc.Name)
 	}
 	p := &Player{Session: s, Account: acc, CharSlot: -1}
 	w.players[s] = p
@@ -433,6 +424,16 @@ func (w *World) newCharacterFromTemplate(name string, class int) (model.Char, bo
 		return model.Char{}, false
 	}
 	created.UID = uid
+	// The live character keeps these identities. The store names only its copy,
+	// so an unnamed item would become another item at every save.
+	for _, items := range [][]model.Item{created.Equip[:], created.Inv[:]} {
+		for i := range items {
+			if items[i], err = materializeItem(items[i]); err != nil {
+				log.Printf("generate the item UIDs of %q: %v", name, err)
+				return model.Char{}, false
+			}
+		}
+	}
 	syncProgression(&created)
 	w.recalcPlayer(&created)
 	setPlayerCurHP(&created, playerMaxHP(&created))
@@ -465,11 +466,8 @@ func (w *World) onCreateCharacter(s *net.Session, pkt []byte) {
 		s.Send(wire.NewCharacterFail())
 		return
 	}
-	exists, err := w.characterNameTaken(name)
-	if err != nil || exists {
-		if err != nil {
-			log.Printf("[#%d] check name %q: %v", s.ID, name, err)
-		}
+	// The database decides a conflict with another account when the write commits.
+	if w.charNameClaimed(name) {
 		s.Send(wire.NewCharacterFail())
 		return
 	}
@@ -479,58 +477,36 @@ func (w *World) onCreateCharacter(s *net.Session, pkt []byte) {
 		s.Send(wire.NewCharacterFail())
 		return
 	}
-	if w.criticalWrites != nil {
-		claim, claimed := w.claimCharacterName(name)
-		if !claimed {
-			s.Send(wire.NewCharacterFail())
-			return
-		}
-		// Character selection holds no Char pointer; growing empty slots first
-		// keeps the pre-image and proposal the same length.
-		for len(p.Account.Chars) <= slot {
-			p.Account.Chars = append(p.Account.Chars, model.Char{})
-		}
-		images := criticalPreimages(p)
-		p.Account.Chars[slot] = created
-		err := w.queueCriticalLiveMutation("character creation", images, func() {
-			if !s.IsClosed() {
-				s.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, uint16(s.ID), p))
-			}
-			log.Printf("[#%d] character created: %q slot=%d class=%d spawn=(%d,%d)",
-				s.ID, name, slot, class, created.X, created.Y)
-		}, criticalLiveMutationOptions{
-			nameClaim: &criticalNameClaim{claim: claim},
-			reject: func() {
-				if !s.IsClosed() {
-					s.Send(wire.NewCharacterFail())
-				}
-			},
-		})
-		if err != nil {
-			log.Printf("[#%d] new character %q admission rejected: %v", s.ID, name, err)
-			s.Send(wire.NewCharacterFail())
-		}
-		return
-	}
-	previousChars := append([]model.Char(nil), p.Account.Chars...)
-	for len(p.Account.Chars) <= slot {
-		p.Account.Chars = append(p.Account.Chars, model.Char{})
-	}
-	p.Account.Chars[slot] = created
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Account.Chars = previousChars
-		log.Printf("[#%d] save new character %q: %v", s.ID, name, err)
+	claim, claimed := w.claimCharacterName(name)
+	if !claimed {
 		s.Send(wire.NewCharacterFail())
 		return
 	}
-	if !w.transactionalCharacterNames() && w.charNames != nil {
-		w.charNames[normalizeCharacterNameKey(name)] = struct{}{}
+	// Character selection holds no Char pointer; growing empty slots first
+	// keeps the pre-image and proposal the same length.
+	for len(p.Account.Chars) <= slot {
+		p.Account.Chars = append(p.Account.Chars, model.Char{})
 	}
-	// Character creation must return the selection aggregate in the ABI chosen
-	// by this session's login packet; stock and source structs are not isomorphic.
-	s.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, uint16(s.ID), p))
-	log.Printf("[#%d] character created: %q slot=%d class=%d spawn=(%d,%d)",
-		s.ID, name, slot, class, created.X, created.Y)
+	images := criticalPreimages(p)
+	p.Account.Chars[slot] = created
+	err := w.queueCriticalLiveMutation("character creation", images, func() {
+		if !s.IsClosed() {
+			s.Send(selectionUpdatePacket(wire.OpCNFNewCharacter, uint16(s.ID), p))
+		}
+		log.Printf("[#%d] character created: %q slot=%d class=%d spawn=(%d,%d)",
+			s.ID, name, slot, class, created.X, created.Y)
+	}, criticalLiveMutationOptions{
+		nameClaim: claim,
+		reject: func() {
+			if !s.IsClosed() {
+				s.Send(wire.NewCharacterFail())
+			}
+		},
+	})
+	if err != nil {
+		log.Printf("[#%d] new character %q admission rejected: %v", s.ID, name, err)
+		s.Send(wire.NewCharacterFail())
+	}
 }
 
 // onEnterWorld: 0x213. Place the character in the world and send the login
@@ -564,49 +540,9 @@ func (w *World) onEnterWorld(s *net.Session, pkt []byte) {
 	}
 	refreshArchMortalLevel(p.Account)
 	p.deleteRequest = nil
-	if w.criticalWrites != nil {
-		if err := w.prepareCriticalCharacterEntry(p, slot); err != nil {
-			log.Printf("[#%d] failed to prepare character entry: %v", s.ID, err)
-			w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
-		}
-		return
-	}
-	started := time.Now()
-	p.CharSlot = slot
-	p.Char = &p.Account.Chars[slot]
-	ch := p.Char
-	// Load authoritative sidecar state before replacing affects and coins in
-	// memory. A database failure must not erase or partially restore the state.
-	if err := w.loadCharStateInto(p); err != nil {
-		log.Printf("[#%d] failed to load character state for %q: %v", s.ID, ch.Name, err)
-		p.CharSlot = -1
-		p.Char = nil
-		w.rejectCharacterEntry(p, "_WG_Character_State_Could_Not_Loaded_Try")
-		return
-	}
-	w.migrateUnsupportedEquipment(p)
-	// First equip is the only activation boundary for costumes, premium mounts
-	// and fairies. Existing deadlines are checked before any score or appearance
-	// reaches the client; expired equipment is durably removed here.
-	if err := w.prepareTimedEquipmentForEnter(p, w.now()); err != nil {
-		log.Printf("[#%d] failed to prepare timed equipment for %q: %v", s.ID, ch.Name, err)
-		p.CharSlot = -1
-		p.Char = nil
-		w.rejectCharacterEntry(p, "_WG_Timed_Equipment_Could_Not_Validated_Try")
-		return
-	}
-	previousEmblem := ch.CapeEmblem
-	if w.ensureCapeEmblem(ch) {
-		if err := w.saveAccount(p.Account); err != nil {
-			ch.CapeEmblem = previousEmblem
-			p.CharSlot, p.Char = -1, nil
-			w.rejectCharacterEntry(p, "_WG_Cape_Emblem_Could_Not_Saved_Try")
-			return
-		}
-	}
-	w.publishCharacterEntry(p, slot)
-	if p.InWorld {
-		loginLatency.entry.record(time.Since(started))
+	if err := w.prepareCriticalCharacterEntry(p, slot); err != nil {
+		log.Printf("[#%d] failed to prepare character entry: %v", s.ID, err)
+		w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
 	}
 }
 
@@ -865,7 +801,7 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 		return
 	}
 	movesCargo := st == placeStorage || dt == placeStorage
-	if w.criticalWrites != nil && movesCargo {
+	if movesCargo {
 		targetID := binary.LittleEndian.Uint16(pkt[16:18])
 		if err := w.queueCargoItemSwap(p, st, sp, dt, dp, targetID); err != nil {
 			s.Send(wire.SendItem(p.ID, st, sp, *src))
@@ -875,10 +811,8 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 		}
 		return
 	}
-	if !movesCargo {
-		w.cancelTrade(p, "inventory changed")
-	}
-	if w.criticalWrites != nil && (st == placeEquip || dt == placeEquip) {
+	w.cancelTrade(p, "inventory changed")
+	if st == placeEquip || dt == placeEquip {
 		targetID := binary.LittleEndian.Uint16(pkt[16:18])
 		if err := w.queueEquipmentSwap(p, st, sp, dt, dp, targetID); err != nil {
 			s.Send(wire.SendItem(p.ID, st, sp, *src))
@@ -892,111 +826,24 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 		}
 		return
 	}
-	oldSrc, oldDst := *src, *dst
+	// Only a move inside the inventory arrives here. Autosave keeps it.
 	*src, *dst = *dst, *src
-	// The client cannot decide equipment eligibility. Stage the swap, validate
-	// every affected slot, and roll back if class, requirements, or nPos fail.
-	valid := true
-	if st == placeEquip {
-		valid = w.canEquip(p.Char, *src, sp)
-	}
-	if valid && dt == placeEquip {
-		valid = w.canEquip(p.Char, *dst, dp)
-	}
-	if !valid {
-		*src, *dst = oldSrc, oldDst
-		s.Send(wire.SendItem(p.ID, st, sp, *src))
-		s.Send(wire.SendItem(p.ID, dt, dp, *dst))
-		log.Printf("[#%d] SWAP equipment rejected %d/%d -> %d/%d", s.ID, st, sp, dt, dp)
-		return
-	}
-	// A lone off-hand weapon becomes the main weapon (W2PP _MSG_TradingItem).
-	oldMain, oldOff := p.Char.Equip[6], p.Char.Equip[7]
-	promoted := (st == placeEquip || dt == placeEquip) && w.promoteOffhandWeapon(p.Char)
-	restore := func() {
-		p.Char.Equip[6], p.Char.Equip[7] = oldMain, oldOff
-		*src, *dst = oldSrc, oldDst
-	}
-	// A first equip starts the server-owned deadline. The activation and the
-	// slot move are committed together before either is confirmed to the client.
-	timedActivated := false
-	horseActivated := false
-	activationNow := w.now()
-	for _, target := range []struct {
-		typ, pos byte
-		item     *model.Item
-	}{{st, sp, src}, {dt, dp, dst}} {
-		if target.typ != placeEquip {
-			timedActivated = pauseFairy(target.item, activationNow) || timedActivated
-			continue
-		}
-		activated, err := w.activateTimedItem(target.item, target.pos, activationNow)
-		if err != nil {
-			restore()
-			s.Send(wire.SendItem(p.ID, st, sp, *src))
-			s.Send(wire.SendItem(p.ID, dt, dp, *dst))
-			if errors.Is(err, errTimedItemExpired) {
-				s.Send(wire.MessagePanel(w.msg("_WG_Timed_Item_Has_Expired")))
-			} else {
-				s.Send(wire.MessagePanel(w.msg("_WG_Timed_Item_Could_Not_Activated")))
-			}
-			log.Printf("[#%d] timed equip rejected %d: %v", s.ID, target.item.Index, err)
-			return
-		}
-		timedActivated = timedActivated || activated
-		horseActivated = horseActivated || activated && target.pos == mountSlot && hasNativeHorseBinding(w.items[target.item.Index])
-	}
-	if st == placeStorage || dt == placeStorage || timedActivated || promoted {
-		if err := w.saveAccount(p.Account); err != nil {
-			restore()
-			s.Send(wire.SendItem(p.ID, st, sp, *src))
-			s.Send(wire.SendItem(p.ID, dt, dp, *dst))
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Item_Move_Was_Cancelled")))
-			log.Printf("[#%d] save item move: %v", s.ID, err)
-			return
-		}
-	}
-	if movesCargo {
-		w.cancelTrade(p, "inventory changed")
-	}
+	now := w.now()
+	pauseFairy(src, now)
+	pauseFairy(dst, now)
 	// FUN_00486808 and source OnPacketSwapItem consume a single 0x376 result.
 	// Two 0x182 snapshots update cells but do not finish cursor state.
 	targetID := binary.LittleEndian.Uint16(pkt[16:18])
 	s.Send(wire.SwapItem(p.ID, st, sp, dt, dp, targetID))
-	// Publish the deadline after first equip and refresh a fairy after pausing.
+	// Publish the paused deadline of a fairy.
 	for _, target := range []struct {
 		typ, pos byte
 		item     model.Item
 	}{{st, sp, *src}, {dt, dp, *dst}} {
-		if isFairyIndex(target.item.Index) || horseActivated && target.typ == placeEquip && target.pos == mountSlot {
+		if isFairyIndex(target.item.Index) {
 			s.Send(wire.SendItem(p.ID, target.typ, target.pos, target.item))
 		}
 	}
-	if promoted {
-		s.Send(wire.SendItem(p.ID, placeEquip, 6, p.Char.Equip[6]))
-		s.Send(wire.SendItem(p.ID, placeEquip, 7, p.Char.Equip[7]))
-	}
-	if st == placeEquip || dt == placeEquip {
-		if (st == placeEquip && sp == mountSlot) || (dt == placeEquip && dp == mountSlot) {
-			// Reset on the accepted slot move, even between two world ticks.
-			if st != dt || sp != dp {
-				p.NextMountTick = time.Time{}
-			}
-			w.resetEggIncubationClock(p)
-		}
-		// A newly equipped zero-state mount starts alive (HP/food/longevity).
-		if mount, _ := equippedMount(p.Char); mount != nil {
-			w.initFreshMount(mount)
-		}
-		w.recalcPlayer(p.Char)
-		s.Send(playerScorePacket(p))
-		s.Send(wire.UpdateEtc(p.ID, *p.Char))
-		w.syncPlayerVitalsToObservers(p)
-		w.syncCriaPet(p) // Equipped offspring spawns a pet; unequipping removes it.
-		// Incremental 0x36B updates owner and observers without position data.
-		w.refreshAppearance(p)
-	}
-	log.Printf("[#%d] SWAP ok %d/%d <-> %d/%d", s.ID, st, sp, dt, dp)
 }
 
 func (w *World) validCargoAccess(p *Player, pkt []byte) bool {
@@ -1095,33 +942,14 @@ func (w *World) onCargoGold(s *net.Session, pkt []byte, deposit bool) {
 			return
 		}
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCargoGoldTransfer(p, deposit, amount); err != nil {
-			log.Printf("[#%d] submit cargo transfer: %v", s.ID, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Transfer_Could_Not_Submitted_Please_Try")))
-		}
-		return
+	if err := w.queueCargoGoldTransfer(p, deposit, amount); err != nil {
+		log.Printf("[#%d] submit cargo transfer: %v", s.ID, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Transfer_Could_Not_Submitted_Please_Try")))
 	}
-	oldGold, oldCargo := p.Char.Gold, p.Account.CargoGold
-	if deposit {
-		p.Char.Gold = goldAfterCost(p.Char.Gold, amount)
-		p.Account.CargoGold = goldAfterCredit(p.Account.CargoGold, amount)
-	} else {
-		p.Account.CargoGold = goldAfterCost(p.Account.CargoGold, amount)
-		p.Char.Gold = goldAfterCredit(p.Char.Gold, amount)
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Gold, p.Account.CargoGold = oldGold, oldCargo
-		log.Printf("[#%d] save Cargo transfer: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Transfer_Was_Not_Applied")))
-		return
-	}
-	publishCargoGoldTransfer(p, deposit, amount)
 }
 
-// onUseNPC: 0x28B. A merchant click sends the shop list (0x17C).
 // clickOkAbsent distinguishes a short packet without ClickOk from a real zero
-// in instrumentation logs. Ordinary NPCs require a configured interaction.
+// in instrumentation logs.
 const clickOkAbsent = -1
 
 // parseUseNPCRequest reads 0x28B, the native _MSG_Quest packet
@@ -1139,6 +967,8 @@ func parseUseNPCRequest(pkt []byte) (npcID uint16, clickOk int32, ok bool) {
 	return npcID, clickOk, true
 }
 
+// onUseNPC: 0x28B. A merchant click sends the shop list (0x17C). Ordinary NPCs
+// require a configured interaction.
 func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 	p := w.players[s]
 	if p == nil {
@@ -1178,11 +1008,11 @@ func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.tr(npcInteractionMessage(err))))
 		return
 	}
-	log.Printf("[#%d] 0x%X npc=%q id=%d clickOk=%d dist=%d size=%d",
+	w.gameplayLogf("npc", "[#%d] 0x%X npc=%q id=%d clickOk=%d dist=%d size=%d",
 		s.ID, opcode, m.Def.Name, m.ID, clickOk, chebyshev(p.X, p.Y, m.X, m.Y), len(pkt))
 	// Each interaction opens exactly one authoritative context. Cargo must not
 	// reuse a stale banker after the player clicks another NPC.
-	p.ShopNPC, p.ShopTax, p.CraftNPC, p.CargoNPC = 0, 0, 0, 0
+	p.ShopNPC, p.CraftNPC, p.CargoNPC = 0, 0, 0
 	p.PremiumNPC, p.PremiumVersion = 0, 0
 	clearCityWarContext(p)
 
@@ -1241,18 +1071,14 @@ func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 			owner = w.guilds.Wars.Cities.Territories[city].Owner
 		}
 		setCityWarContext(p, m.ID, city, owner, w.now())
-		log.Printf("[#%d] tax collector opened: %q city=%s", s.ID, m.Def.Name, cityWarZones[city].name)
+		w.gameplayLogf("npc", "[#%d] city collector click: %q city=%s", s.ID, m.Def.Name, cityWarZones[city].name)
 		return
 	}
 	if shopType, isShop := shopTypeForMerchant(m.Def.Score.Merchant); isShop {
 		p.ShopNPC = m.ID // Bind the authoritative merchant for purchases.
 		display := shopDisplayList(m.Def.Vende, shopType)
 		// TMProject renders 27 shop entries; stock 7.48 keeps its 64-entry ABI.
-		_, tax, taxed := w.cityShopTax(m)
-		if taxed {
-			p.ShopTax = tax
-		}
-		w.offerShop(p, m, display, p.ShopTax, shopType)
+		w.offerShop(p, m, display, shopType)
 		if policyPkt := w.merchantPricePolicyPacket(m); policyPkt != nil {
 			s.Send(policyPkt)
 		}
@@ -1263,19 +1089,19 @@ func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 			log.Printf("[#%d] shop %q: %d items beyond the client limit of %d",
 				s.ID, m.Def.Name, dropped, clientShopSlots)
 		}
-		log.Printf("[#%d] shop opened: %q (%d displayed items)", s.ID, m.Def.Name, countShopItems(display))
+		w.gameplayLogf("npc", "[#%d] shop opened: %q (%d displayed items)", s.ID, m.Def.Name, countShopItems(display))
 		return
 	}
 	if m.Def.Score.Merchant == craftingMerchant {
 		// The client selects the window from the NPC's face/position. Retain
 		// authoritative context for the subsequent composition request.
 		p.CraftNPC = m.ID
-		log.Printf("[#%d] composer opened: %q", s.ID, m.Def.Name)
+		w.gameplayLogf("npc", "[#%d] composer opened: %q", s.ID, m.Def.Name)
 		return
 	}
 	if m.Def.Score.Merchant&0x0F == cargoMerchantType {
 		p.CargoNPC = m.ID
-		log.Printf("[#%d] Cargo opened: %q", s.ID, m.Def.Name)
+		w.gameplayLogf("npc", "[#%d] Cargo opened: %q", s.ID, m.Def.Name)
 		return
 	}
 	if w.handleAscensionNPC(s, p, m) {
@@ -1294,14 +1120,14 @@ func (w *World) onUseNPC(s *net.Session, pkt []byte) {
 	}
 	if kind, reserved := reservedNPCKind(m.Def); reserved {
 		// Known locally opened window (cargo): no additional action or message.
-		log.Printf("[#%d] click on %q (%s, no server-side action)", s.ID, m.Def.Name, kind)
+		w.gameplayLogf("npc", "[#%d] click on %q (%s, no server-side action)", s.ID, m.Def.Name, kind)
 		return
 	}
-	log.Printf("[#%d] click on %q without configured interaction", s.ID, m.Def.Name)
+	w.gameplayLogf("npc", "[#%d] click on %q without configured interaction", s.ID, m.Def.Name)
 	s.Send(wire.MessagePanel(w.msg("_WG_Character_Has_Nothing_Right_Now")))
 }
 
-// onBuyItem: 0x379. Charge the catalog price for Vende[sellSlot], add the item
+// onQuotedBuy: 0x379. Charge the catalog price for Vende[sellSlot], add the item
 // to Carry, and confirm with the native 0x379 response.
 func (w *World) onQuotedBuy(s *net.Session, pkt []byte) {
 	p := w.players[s]
@@ -1318,14 +1144,14 @@ func (w *World) onQuotedBuy(s *net.Session, pkt []byte) {
 	targetID := binary.LittleEndian.Uint16(pkt[12:14])
 	sellSlot := binary.LittleEndian.Uint16(pkt[14:16]) // TargetCarryPos@14
 	if p.ShopNPC == 0 {
-		log.Printf("[#%d] purchase without an open shop", s.ID)
+		w.gameplayLogf("shop", "[#%d] purchase without an open shop", s.ID)
 		s.Send(wire.MessagePanel(w.msg("_WG_Open_Merchant_Before_Buying_Item")))
 		return
 	}
 	if targetID != p.ShopNPC {
 		// Do not trust the client target. Return a panel to finish the click
 		// visually instead of failing silently.
-		log.Printf("[#%d] purchase merchant mismatch packet=%d open=%d", s.ID, targetID, p.ShopNPC)
+		w.gameplayLogf("shop", "[#%d] purchase merchant mismatch packet=%d open=%d", s.ID, targetID, p.ShopNPC)
 		s.Send(wire.MessagePanel(w.msg("_WG_Merchant_No_Longer_Available")))
 		return
 	}
@@ -1386,52 +1212,26 @@ func (w *World) onQuotedBuy(s *net.Session, pkt []byte) {
 		w.buyWithHonor(s, p, pkt, index, it, targetID, sellSlot)
 		return
 	}
-	basePrice := w.merchantPurchasePrice(p.Char, it)
-	totalPrice, treasury, city, _ := w.cityPriceForNPC(m, basePrice)
+	totalPrice := w.merchantPurchasePrice(p.Char, it)
 	if !p.shopQuote.accepts(pkt, index, it, totalPrice) {
 		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Shop_Item_No_Longer_Available")))
 		return
 	}
-	w.cancelTrade(p, "shop purchase")
 	if totalPrice > uint64(maxCharacterGold) || uint64(p.Char.Gold) < totalPrice {
-		log.Printf("[#%d] insufficient gold: item %d costs %d (base=%d), available=%d", s.ID, it.Index, totalPrice, basePrice, p.Char.Gold)
+		w.gameplayLogf("shop", "[#%d] insufficient gold: item %d costs %d, available=%d", s.ID, it.Index, totalPrice, p.Char.Gold)
 		// The 7.48 client displays the server's 0x101 panel rather than
 		// synthesizing this error. Every expected rejection needs a response.
 		s.Send(wire.MessagePanel(w.msg("_NN_Not_Enough_Money")))
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueShopPurchase(p, it, totalPrice, treasury, city, targetID, sellSlot); err != nil {
-			log.Printf("[#%d] submit merchant purchase item=%d: %v", s.ID, it.Index, err)
-			if errors.Is(err, errShopInventoryFull) {
-				s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_3")))
-			} else {
-				s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Submitted_Please_Try")))
-			}
-		}
-		return
-	}
-	dst, err := w.commitShopPurchase(p, it, totalPrice, city, treasury)
-	if err != nil {
+	if err := w.queueShopPurchase(p, it, totalPrice, targetID, sellSlot); err != nil {
+		log.Printf("[#%d] submit merchant purchase item=%d: %v", s.ID, it.Index, err)
 		if errors.Is(err, errShopInventoryFull) {
-			log.Printf("[#%d] inventory full, purchase aborted", s.ID)
 			s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_3")))
-			return
+		} else {
+			s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Submitted_Please_Try")))
 		}
-		log.Printf("[#%d] ERROR saving purchase item=%d: %v", s.ID, it.Index, err)
-		// After rollback, send a terminal result so the 7.48 UI does not appear
-		// to have ignored the purchase button.
-		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Completed")))
-		return
 	}
-	if dst < 0 {
-		log.Printf("[#%d] inventory full, purchase aborted", s.ID)
-		// Explain the rejection without changing authoritative gold.
-		s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_3")))
-		return
-	}
-	publishShopPurchase(p, targetID, sellSlot, dst)
-	log.Printf("[#%d] bought item %d for %d gold (base=%d) -> inv[%d] (remaining gold=%d)", s.ID, it.Index, totalPrice, basePrice, dst, p.Char.Gold)
 }
 
 func publishShopPurchase(p *Player, merchant, shopCell uint16, dst int) {
@@ -1439,107 +1239,6 @@ func publishShopPurchase(p *Player, merchant, shopCell uint16, dst int) {
 	// The client's shop may have changed while the server still owns the old context.
 	p.Session.Send(wire.SendItem(p.ID, placeInv, byte(dst), p.Char.Inv[dst]))
 	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-}
-
-// onBuyToto: 0x3CE. The wire/window flow belongs to 7.48; ticket identity and
-// the gold/inventory transaction are authoritative extensions. Never trust
-// Coin@20: the price comes from ItemList.
-func (w *World) onBuyToto(s *net.Session, pkt []byte) {
-	p := w.players[s]
-	if p == nil || p.Char == nil || p.Account == nil || !p.InWorld || w.shuttingDown ||
-		p.PersistencePoisoned || s.IsClosed() || w.criticalPlayerReserved(p) || playerCurHP(p.Char) == 0 || len(pkt) != 36 {
-		return
-	}
-	if peer := w.activeTradeOpponent(p); peer != nil && w.criticalPlayerReserved(peer) {
-		return
-	}
-	w.cancelTrade(p, "TOTO ticket purchase")
-
-	targetID := binary.LittleEndian.Uint16(pkt[12:14])
-	shopSlot := int16(binary.LittleEndian.Uint16(pkt[14:16]))
-	dst := int16(binary.LittleEndian.Uint16(pkt[16:18]))
-	match := int32(binary.LittleEndian.Uint32(pkt[24:28]))
-	scoreA := int32(binary.LittleEndian.Uint32(pkt[28:32]))
-	scoreB := int32(binary.LittleEndian.Uint32(pkt[32:36]))
-
-	if p.ShopNPC == 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Open_Merchant_Before_Buying_TOTO_Ticket")))
-		return
-	}
-	if targetID != p.ShopNPC {
-		s.Send(wire.MessagePanel(w.msg("_WG_Merchant_No_Longer_Available")))
-		return
-	}
-	m, err := w.resolveNPCInteraction(p, p.ShopNPC)
-	if err != nil {
-		p.retireLesson()
-		p.ShopNPC = 0
-		s.Send(wire.MessagePanel(w.msg("_WG_Merchant_No_Longer_Available_2")))
-		return
-	}
-	shopType, isShop := shopTypeForMerchant(m.Def.Score.Merchant)
-	if !isShop {
-		s.Send(wire.MessagePanel(w.msg("_NN_He_Is_Not_Merchant")))
-		return
-	}
-	if shopSlot < 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Shop_Item_No_Longer_Available")))
-		return
-	}
-	display := shopDisplayList(m.Def.Vende, shopType)
-	index, ok := shopSlotFromClient(uint16(shopSlot))
-	if !ok || index >= len(display) || display[index].Index != 4147 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Shop_Item_Not_TOTO_Ticket")))
-		return
-	}
-	if dst < 0 || dst >= model.PlayerCarrySlots || p.Char.Inv[dst].Index != 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Choose_Empty_Inventory_Slot")))
-		return
-	}
-	if match < 1 || match > 80 || scoreA < 0 || scoreA > 127 || scoreB < 0 || scoreB > 127 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Invalid_TOTO_Match_Or_Score")))
-		return
-	}
-	def, exists := w.items[4147]
-	if !exists {
-		s.Send(wire.MessagePanel(w.msg("_WG_TOTO_Tickets_Unavailable_Server")))
-		return
-	}
-	basePrice := uint64(def.Price)
-	totalPrice, treasury, city, _ := w.cityPriceForNPC(m, basePrice)
-	if totalPrice > uint64(maxCharacterGold) || uint64(p.Char.Gold) < totalPrice {
-		s.Send(wire.MessagePanel(w.msg("_NN_Not_Enough_Money")))
-		return
-	}
-
-	ticket, err := materializeItem(model.Item{
-		Index: 4147,
-		Eff:   [6]byte{64, byte(match), 65, byte(scoreA), 66, byte(scoreB)},
-	})
-	if err != nil {
-		log.Printf("[#%d] ERROR materializing TOTO ticket: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_TOTO_Ticket_Could_Not_Created")))
-		return
-	}
-	if w.criticalWrites != nil {
-		if err := w.queueTicketPurchase(p, ticket, int(dst), totalPrice, treasury, city); err != nil {
-			log.Printf("[#%d] submit TOTO purchase match=%d: %v", s.ID, match, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_TOTO_Purchase_Could_Not_Submitted_Please")))
-		}
-		return
-	}
-	if err := w.commitTicketPurchase(p, ticket, int(dst), totalPrice, city, treasury); err != nil {
-		log.Printf("[#%d] ERROR saving TOTO ticket match=%d: %v", s.ID, match, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_TOTO_Purchase_Could_Not_Completed")))
-		return
-	}
-
-	// 0x3CE has no server response. Publish only the two native snapshots
-	// needed to materialize the ticket and updated balance.
-	s.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	log.Printf("[#%d] bought TOTO match=%d score=%d-%d for %d gold (base=%d) -> inv[%d]",
-		s.ID, match, scoreA, scoreB, totalPrice, basePrice, dst)
 }
 
 // isScrollOrPotion lists the goods that the owner excludes from resale and from
@@ -1612,11 +1311,11 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 		}
 		hellStore := mobHasTemplate(m, w.npcRoles.HellGateShop)
 		if !hellStore && p.ShopNPC == 0 {
-			log.Printf("[#%d] sale without an open shop", s.ID)
+			w.gameplayLogf("shop", "[#%d] sale without an open shop", s.ID)
 			return
 		}
 		if !hellStore && targetID != p.ShopNPC {
-			log.Printf("[#%d] sale merchant mismatch packet=%d open=%d", s.ID, targetID, p.ShopNPC)
+			w.gameplayLogf("shop", "[#%d] sale merchant mismatch packet=%d open=%d", s.ID, targetID, p.ShopNPC)
 			s.Send(wire.MessagePanel(w.msg("_WG_Merchant_No_Longer_Available")))
 			return
 		}
@@ -1658,11 +1357,7 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 	if bargain && (!exists || def.Price < 4) {
 		return
 	}
-	city, taxRate, taxed := 0, uint32(0), false
-	if m != nil {
-		city, taxRate, taxed = w.cityShopTax(m)
-	}
-	basePrice, netPrice, treasury, valid := w.inventorySaleQuote(p.Char, *src, taxRate, taxed)
+	netPrice, valid := w.inventorySaleQuote(p.Char, *src)
 	if !valid {
 		s.Send(wire.SendItem(p.ID, myType, myPos, *src))
 		return
@@ -1688,23 +1383,12 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 		}
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueShopSale(p, int(myPos), netPrice, treasury, city); err != nil {
-			log.Printf("[#%d] submit merchant sale item=%d: %v", s.ID, sold, err)
-			// The item is unchanged on admission rejection, not optimistically sold.
-			s.Send(wire.MessagePanel(w.msg("_WG_Sale_Could_Not_Submitted_Please_Try")))
-			s.Send(wire.SendItem(p.ID, myType, myPos, *src))
-		}
-		return
+	if err := w.queueShopSale(p, int(myPos), netPrice); err != nil {
+		log.Printf("[#%d] submit merchant sale item=%d: %v", s.ID, sold, err)
+		// The item is unchanged on admission rejection, not optimistically sold.
+		s.Send(wire.MessagePanel(w.msg("_WG_Sale_Could_Not_Submitted_Please_Try")))
+		s.Send(wire.SendItem(p.ID, myType, myPos, *src))
 	}
-	if err := w.commitShopSale(p, src, netPrice, city, treasury); err != nil {
-		log.Printf("[#%d] ERROR saving sale item=%d: %v", s.ID, sold, err)
-		return
-	}
-	w.cancelTrade(p, "shop sale")
-	s.Send(wire.SendItem(p.ID, myType, myPos, *src)) // Slot now empty.
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))            // Update gold.
-	log.Printf("[#%d] sold item %d for %d gold (base=%d; city=%d; gold=%d)", s.ID, sold, netPrice, basePrice, city, p.Char.Gold)
 }
 
 // onMove: 0x366. PosX/Y@12 and Route[24] describe movement intent;
@@ -1931,28 +1615,6 @@ func stagePlayerHomeCity(p *Player) {
 	}
 }
 
-// The caller owns position rollback; this commit restores both Merchant fields
-// on failure. Quest teleports stage the same change in their wider transaction.
-func (w *World) savePlayerLocation(p *Player) error {
-	if p.Char.Score == nil {
-		return w.saveAccount(p.Account)
-	}
-	previousMerchant := p.Char.Score.Merchant
-	previousRuntimeMerchant := uint32(0)
-	if p.Char.RuntimeScore != nil {
-		previousRuntimeMerchant = p.Char.RuntimeScore.Merchant
-	}
-	stagePlayerHomeCity(p)
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Score.Merchant = previousMerchant
-		if p.Char.RuntimeScore != nil {
-			p.Char.RuntimeScore.Merchant = previousRuntimeMerchant
-		}
-		return err
-	}
-	return nil
-}
-
 func (w *World) bindPlayerHomeCity(p *Player) {
 	if p == nil {
 		return
@@ -1971,44 +1633,27 @@ func (w *World) bindPlayerHomeCityIndex(p *Player, city int) {
 	if city < 0 || city >= 4 || playerHomeCity(p.Char) == city {
 		return
 	}
-	if w.criticalWrites != nil {
-		if w.criticalTradeReserved(p) {
-			return
-		}
-		proposed := accountStateSnapshot(p.Account)
-		ch := &proposed.Chars[p.CharSlot]
-		oldX, oldY := p.X, p.Y
-		stageHomeCity(ch, city)
-		err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "hometown binding",
-			"Your return city could not be saved.", func() {
-				p.Char.Score.Merchant = ch.Score.Merchant
-				if p.Char.RuntimeScore != nil && ch.RuntimeScore != nil {
-					p.Char.RuntimeScore.Merchant = ch.RuntimeScore.Merchant
-				}
-			}, nil, false, criticalAccountMutationHooks{check: func() error {
-				if p.X != oldX || p.Y != oldY {
-					return errCriticalPersistenceIdentity
-				}
-				return nil
-			}})
-		if err != nil {
-			log.Printf("[#%d] hometown binding admission rejected: %v", p.Session.ID, err)
-		}
+	if w.criticalTradeReserved(p) {
 		return
 	}
-	previousMerchant := p.Char.Score.Merchant
-	previousRuntimeMerchant := uint32(0)
-	if p.Char.RuntimeScore != nil {
-		previousRuntimeMerchant = p.Char.RuntimeScore.Merchant
-	}
-	stageHomeCity(p.Char, city)
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Score.Merchant = previousMerchant
-		if p.Char.RuntimeScore != nil {
-			p.Char.RuntimeScore.Merchant = previousRuntimeMerchant
-		}
-		log.Printf("[#%d] ChangeCity failed to persist %s[%d]: %v",
-			p.Session.ID, cityWarZones[city].name, city, err)
+	proposed := accountStateSnapshot(p.Account)
+	ch := &proposed.Chars[p.CharSlot]
+	oldX, oldY := p.X, p.Y
+	stageHomeCity(ch, city)
+	err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "hometown binding",
+		"Your return city could not be saved.", func() {
+			p.Char.Score.Merchant = ch.Score.Merchant
+			if p.Char.RuntimeScore != nil && ch.RuntimeScore != nil {
+				p.Char.RuntimeScore.Merchant = ch.RuntimeScore.Merchant
+			}
+		}, nil, false, criticalAccountMutationHooks{check: func() error {
+			if p.X != oldX || p.Y != oldY {
+				return errCriticalPersistenceIdentity
+			}
+			return nil
+		}})
+	if err != nil {
+		log.Printf("[#%d] hometown binding admission rejected: %v", p.Session.ID, err)
 	}
 }
 
@@ -2022,62 +1667,7 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 	if p == nil || p.Char == nil || p.Account == nil || !p.InWorld {
 		return false
 	}
-	if w.criticalWrites != nil {
-		return w.queueCriticalRecall(p, reason)
-	}
-	dead := playerCurHP(p.Char) == 0
-	city, spawnX, spawnY := w.playerRecallSpawn(p.Char, dead)
-	x, y := w.findFreePlayerPosition(spawnX, spawnY, 3, p)
-	if !w.newbieZoneDestinationAllowed(p, x, y) {
-		return false
-	}
-	w.leavePlayerChallenge(p, false)
-	// Restart or recall also exits the instance. Without detaching the member,
-	// later cleanup could teleport them to the old room or block re-entry.
-	now := w.now()
-	wasInInstance := w.playerRuntimeInstanceID(p.ID) != ""
-	// Recall/restart is a definitive exit from a private Water room. Unlike a
-	// socket logout, it must not leave a UID pending that would reattach the
-	// character to the old room on the next login.
-	w.detachPlayerFromItemInstancesMode(p.ID, now, false)
-	if dead {
-		for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
-			if observer == p || observer.Session == nil || !observer.hasVisible(p.ID) {
-				continue
-			}
-			observer.Session.SendTransition(wire.RemoveMob(p.ID, 3))
-			observer.hide(p.ID)
-		}
-		hp := uint32(200)
-		if playerMaxHP(p.Char) < hp {
-			hp = playerMaxHP(p.Char)
-		}
-		setPlayerCurHP(p.Char, hp)
-		p.DeadAt = time.Time{}
-	}
-	p.X, p.Y = x, y
-	p.Char.X, p.Char.Y = p.X, p.Y
-	clearPublishedPlayerMove(p)
-	// Persist the safe position. A disk failure does not abort recall because
-	// the in-memory position is correct and autosave retries shortly.
-	if err := w.saveAccount(p.Account); err != nil {
-		log.Printf("[#%d] recall (%s): failed to save position: %v", p.ID, reason, err)
-	}
-	if p.Session != nil {
-		if wasInInstance {
-			clearItemInstanceHUD(p)
-		}
-		p.Session.Send(playerScorePacket(p))
-		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-	}
-	var retained []*Player
-	w.prepareWarpVisibility(p, &retained)
-	w.publishWarpVitals(p, retained)
-	w.publishPlayerWarp(p)
-	w.updatePartyMember(p)
-	log.Printf("[#%d] recall (%s) -> (%d,%d), bound city %s[%d], revived=%v",
-		p.ID, reason, p.X, p.Y, cityWarZones[city].name, city, dead)
-	return true
+	return w.queueCriticalRecall(p, reason)
 }
 
 // onRestart implements _MSG_Restart (0x289). The native flow restores HP and
@@ -2127,9 +1717,6 @@ func (w *World) onSetShortSkill(s *net.Session, pkt []byte) {
 	s.Send(w.formBar(p))
 }
 
-// filterShortSkills separates the learned-skill mask from visual shortcuts.
-// Clients may send global (class*24 + skill) or local indices;
-// remove shortcuts without a corresponding LearnedSkill bit.
 func emptyShortSkills() (slots [20]byte) {
 	for i := range slots {
 		slots[i] = 0xFF
@@ -2137,6 +1724,9 @@ func emptyShortSkills() (slots [20]byte) {
 	return slots
 }
 
+// filterShortSkills separates the learned-skill mask from visual shortcuts.
+// Clients may send global (class*24 + skill) or local indices;
+// remove shortcuts without a corresponding LearnedSkill bit.
 func filterShortSkills(ch *model.Char) {
 	for i, value := range ch.ShortSkill {
 		if value == 0xFF {
@@ -2203,33 +1793,23 @@ func (w *World) onSysQuit(s *net.Session) {
 		s.Send(wire.SysQuit(p.ID))
 		return
 	}
-	if w.criticalWrites != nil {
-		// The request has no limit in the client contract. The final save at the
-		// disconnection covers what changed since the last write.
-		if now := w.now(); now.Sub(p.sysQuitSavedAt).Abs() < sysQuitSaveInterval {
-			s.Send(wire.SysQuit(p.ID))
-			return
-		}
-		images := criticalPreimages(p)
-		p.Char.X, p.Char.Y = p.X, p.Y
-		err := w.queueCriticalLiveMutation("DelayStart", images, func() {
-			p.sysQuitSavedAt = w.now()
-			if !s.IsClosed() {
-				s.Send(wire.SysQuit(p.ID))
-			}
-		}, criticalLiveMutationOptions{})
-		if err != nil {
-			log.Printf("[#%d] DelayStart(0x3AE) admission rejected: %v", s.ID, err)
-		}
+	// The request has no limit in the client contract. The final save at the
+	// disconnection covers what changed since the last write.
+	if now := w.now(); now.Sub(p.sysQuitSavedAt).Abs() < sysQuitSaveInterval {
+		s.Send(wire.SysQuit(p.ID))
 		return
 	}
+	images := criticalPreimages(p)
 	p.Char.X, p.Char.Y = p.X, p.Y
-	if err := w.saveAccount(p.Account); err != nil {
-		log.Printf("[#%d] error saving during DelayStart(0x3AE): %v", s.ID, err)
-		return
+	err := w.queueCriticalLiveMutation("DelayStart", images, func() {
+		p.sysQuitSavedAt = w.now()
+		if !s.IsClosed() {
+			s.Send(wire.SysQuit(p.ID))
+		}
+	}, criticalLiveMutationOptions{})
+	if err != nil {
+		log.Printf("[#%d] DelayStart(0x3AE) admission rejected: %v", s.ID, err)
 	}
-	s.Send(wire.SysQuit(p.ID))
-	log.Printf("[#%d] DelayStart(0x3AE) ack (teleport/death/exit)", s.ID)
 }
 
 // attackRange is melee reach in tiles (Chebyshev distance).
@@ -2256,7 +1836,7 @@ func (w *World) physicalAttackRange(ch *model.Char) int {
 	if weaponRange <= 0 {
 		return attackRange + extra
 	}
-	return minInt(23, 2+weaponRange+3+extra)
+	return min(23, 2+weaponRange+3+extra)
 }
 
 // isLearnedClassSkill distinguishes actual skills from normal attacks.
@@ -2303,8 +1883,6 @@ func playerAttackPacket(ch *model.Char, packet []byte) []byte {
 // the native bonus-nibble thresholds are defined by doubleHitChance.
 const physicalAttackInterval = 900 * time.Millisecond
 
-func attackIntervalFor(_ *model.Char) time.Duration { return physicalAttackInterval }
-
 type clientAttackClock struct {
 	tick uint32
 }
@@ -2320,7 +1898,7 @@ func validateClientAttackClock(p *Player, pkt []byte, now time.Time) (clientAtta
 	if tick == 0 || tick == 0x0E0A1ACA {
 		return clientAttackClock{}, false
 	}
-	interval := attackIntervalFor(p.Char)
+	interval := physicalAttackInterval
 	if p.LastAttackTick != 0 {
 		// Unsigned subtraction preserves GetTickCount wrap, but a genuinely
 		// backward tick must not become a huge valid delta.
@@ -2342,24 +1920,10 @@ func commitClientAttackClock(p *Player, clock clientAttackClock, now time.Time) 
 	p.LastAttackAt = now
 }
 
-func acceptClientAttack(p *Player, pkt []byte, now time.Time) bool {
-	clock, ok := validateClientAttackClock(p, pkt, now)
-	if ok {
-		commitClientAttackClock(p, clock, now)
-	}
-	return ok
-}
-
-// skillPacketInterval is only a flood floor.  The authoritative cadence of a
-// spell is SkillData.Delay, enforced by onSkillAttack/SkillReady.  Keeping a
-// separate, short floor prevents a modified client from turning the attack
-// opcode into a busy loop without making a normal swing suppress a spell cast.
-// The old implementation shared LastAttackAt/LastAttackTick between physical
-// attacks and skills; an auto-attack arriving a few milliseconds before a
-// valid spell caused exactly the "three of four hits" symptom seen in-game.
-const skillPacketInterval = 200 * time.Millisecond
-
-func acceptClientSkill(p *Player, pkt []byte, skillIndex int, now time.Time) bool {
+// acceptClientSkill rejects a replayed or rewound client tick of one skill.
+// The cadence of a skill is its cooldown (SkillReady), separate from the
+// physical swing: an auto-attack must not suppress a spell packet.
+func acceptClientSkill(p *Player, pkt []byte, skillIndex int) bool {
 	if p == nil || len(pkt) < 12 || skillIndex < 0 {
 		return false
 	}
@@ -2377,11 +1941,7 @@ func acceptClientSkill(p *Player, pkt []byte, skillIndex int, now time.Time) boo
 			return false
 		}
 	}
-	if !p.LastSkillAt.IsZero() && now.Sub(p.LastSkillAt) < skillPacketInterval {
-		return false
-	}
 	p.LastSkillTicks[skillIndex] = tick
-	p.LastSkillAt = now
 	return true
 }
 
@@ -2458,7 +2018,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		// Skills have their own native SkillData.Delay.  Do not apply the
 		// physical swing limiter here: auto-attacks and spells are independent
 		// actions in the client and may legitimately alternate in one second.
-		if !acceptClientSkill(p, pkt, req.Skill, now) {
+		if !acceptClientSkill(p, pkt, req.Skill) {
 			metricSkillPacketRejected.Add(1)
 			return
 		}
@@ -2716,7 +2276,7 @@ func (result ironSpearSecondaryResult) wireTarget(committed bool) wire.SkillTarg
 
 func (w *World) sendPhysicalMobVitals(m *Mob) {
 	// Keep the resource projection negotiated by each observer.
-	w.sendToMobViewProtocol(m, func(observer *Player) []byte {
+	w.sendToMobView(m, func() []byte {
 		return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, m.Def.Score.MaxMP, m.Def.Score.MaxMP)
 	})
 }
@@ -2769,7 +2329,7 @@ func (w *World) settlePhysicalAttack(attacker, primary *Player, primaryLethal bo
 	}
 }
 
-func ironSpearBehindTile(attackerX, attackerY, primaryX, primaryY, x, y uint16) bool {
+func besideTile(primaryX, primaryY, x, y uint16) bool {
 	return (x != primaryX || y != primaryY) && chebyshev(primaryX, primaryY, x, y) <= 1
 }
 
@@ -2781,7 +2341,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 	// neither required nor trusted. Stable ID order prevents map-order changes.
 	id := uint16(0)
 	reachable := func(x, y uint16) bool {
-		return ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, x, y) &&
+		return besideTile(primaryX, primaryY, x, y) &&
 			w.combatLineOfSight(attacker.X, attacker.Y, x, y)
 	}
 	if attacker != nil && attacker.Char != nil {
@@ -2838,7 +2398,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 	if target == nil || target == attacker || !target.InWorld || target.Char == nil ||
 		playerCurHP(target.Char) == 0 || sameSupportGroup(attacker, target) ||
 		!w.canInitiatePvP(attacker, target) || !w.playersShareGameplaySpace(attacker, target) ||
-		!ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, target.X, target.Y) ||
+		!besideTile(primaryX, primaryY, target.X, target.Y) ||
 		!w.combatLineOfSight(attacker.X, attacker.Y, target.X, target.Y) {
 		return ironSpearSecondaryResult{}
 	}
@@ -2883,7 +2443,6 @@ func (w *World) publishIronSpearSecondary(result ironSpearSecondaryResult) {
 	w.updatePartyMember(result.player)
 }
 
-// killMobState handles monster death, XP, respawn, and death packets.
 // chebyshev = max(|dx|,|dy|), WYD's distance metric.
 func chebyshev(ax, ay, bx, by uint16) int {
 	dx, dy := absDiff(ax, bx), absDiff(ay, by)
@@ -3005,29 +2564,10 @@ func (w *World) onDropItem(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_NN_Cant_Drop_Here")))
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueGroundDrop(p, g, req, item); err != nil {
-			w.unregisterGroundItem(g)
-			log.Printf("[#%d] item drop admission rejected: %v", s.ID, err)
-		}
-		return
-	}
-	*src = model.Item{}
-	// Close the cross-player autosave window: another player must not
-	// collect and persist the item before its owner's removal is saved.
-	if err := w.saveAccount(p.Account); err != nil {
-		*src = item
+	if err := w.queueGroundDrop(p, g, req, item); err != nil {
 		w.unregisterGroundItem(g)
-		log.Printf("[#%d] drop canceled after save failure: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Item_Was_Not_Dropped")))
-		return
+		log.Printf("[#%d] item drop admission rejected: %v", s.ID, err)
 	}
-	w.publishItemSpawn(g)
-	// 0x175 detaches the cursor item and clears the slot. 0x182 confirms
-	// the same authoritative state as other Carry mutations.
-	s.Send(wire.CNFDropItem(uint32(req.srcType), uint32(req.srcPos), req.rotate, g.X, g.Y))
-	s.Send(wire.SendItem(p.ID, req.srcType, req.srcPos, *src))
-	log.Printf("[#%d] dropped item %d on the ground @(%d,%d)", s.ID, item.Index, g.X, g.Y)
 }
 
 // playerDropCell returns the cell the client reported under the character when
@@ -3085,64 +2625,28 @@ func (w *World) onGetItem(s *net.Session, pkt []byte) {
 			if value == 0 || p.Char.Gold > maxCharacterGold || value > maxCharacterGold-p.Char.Gold {
 				log.Printf("[#%d] currency item=%d volatile=%d rejected: value=%d gold=%d",
 					s.ID, g.Item.Index, code, value, p.Char.Gold)
-				return
-			}
-			oldGold := p.Char.Gold
-			if w.criticalWrites != nil {
-				if err := w.queueGroundPickup(p, g, int(req.destPos), value); err != nil {
-					log.Printf("[#%d] currency pickup admission rejected: %v", s.ID, err)
+				if value != 0 {
+					s.Send(wire.MessagePanel(w.msg("_NN_Cant_get_more_than_2G")))
 				}
 				return
 			}
-			p.Char.Gold = goldAfterCredit(p.Char.Gold, value)
-			if err := w.saveGroundPickup(p, g); err != nil {
-				p.Char.Gold = oldGold
-				log.Printf("[#%d] currency pickup canceled after save failure: %v", s.ID, err)
-				return
+			if err := w.queueGroundPickup(p, g, int(req.destPos), value); err != nil {
+				log.Printf("[#%d] currency pickup admission rejected: %v", s.ID, err)
 			}
-			w.publishItemRemove(g)
-			w.unregisterGroundItem(g)
-			s.Send(wire.UpdateEtc(p.ID, *p.Char))
-			w.gameplayLogf("pickup", "[#%d] picked up currency item=%d gold=+%d total=%d", s.ID, g.Item.Index, value, p.Char.Gold)
 			return
 		}
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueGroundPickup(p, g, int(req.destPos), 0); err != nil {
-			if errors.Is(err, errPickupCapacity) {
-				s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Inventory_Full_3")))
-			}
-			log.Printf("[#%d] item pickup admission rejected: %v", s.ID, err)
+	if err := w.queueGroundPickup(p, g, int(req.destPos), 0); err != nil {
+		if errors.Is(err, errPickupCapacity) {
+			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Inventory_Full_3")))
 		}
-		return
+		log.Printf("[#%d] item pickup admission rejected: %v", s.ID, err)
 	}
-	beforeInv := p.Char.Inv
-	slots, received := w.receiveLoot(p.Char, g.Item, int(req.destPos))
-	if !received || len(slots) == 0 {
-		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Inventory_Full_3")))
-		log.Printf("[#%d] pickup item %d: inventory full", s.ID, req.itemID)
-		return
-	}
-	slot := slots[0]
-	if err := w.saveGroundPickup(p, g); err != nil {
-		p.Char.Inv = beforeInv
-		log.Printf("[#%d] pickup canceled after save failure: %v", s.ID, err)
-		return
-	}
-	w.publishItemRemove(g)
-	w.unregisterGroundItem(g)
-	// 0x171 acknowledges pickup; 0x182 fixes the authoritative slot.
-	s.Send(wire.CNFGetItem(uint32(placeInv), uint32(slot)))
-	for _, pos := range slots {
-		s.Send(wire.SendItem(p.ID, placeInv, byte(pos), p.Char.Inv[pos]))
-	}
-	w.gameplayLogf("pickup", "[#%d] picked up item %d from the ground -> inv[%d]", s.ID, g.Item.Index, slot)
 }
 
 // onDisconnect persists and removes players on the World loop.
 // With the staged owner, final account/sidecar persistence retains identity
 // until actor acknowledgement, followed by serialized instance persistence.
-// The default production path remains synchronous until S2 activation gates.
 func (w *World) onDisconnect(s *net.Session) {
 	delete(w.authPending, s)
 	delete(w.security, s)
@@ -3161,27 +2665,14 @@ func (w *World) onDisconnect(s *net.Session) {
 		return
 	}
 	if p, ok := w.players[s]; ok {
-		// Account and character state form one PostgreSQL aggregate.
-		// After physical disconnect there is no reply to defer, but failure
-		// must poison RAM to prevent saving a later incomplete snapshot.
-		if p.InWorld && p.Account != nil && p.Char != nil && !p.PersistencePoisoned {
-			if err := w.saveAccountAndCharStateResult(p); err != nil {
-				p.PersistencePoisoned = true
-				log.Printf("[#%d] ERROR saving full state for %q: %v", s.ID, p.Account.Name, err)
-			}
-		} else if p.Account != nil && !p.PersistencePoisoned {
-			if err := w.saveAccount(p.Account); err != nil {
-				p.PersistencePoisoned = true
-				log.Printf("[#%d] ERROR saving account %q: %v", s.ID, p.Account.Name, err)
-			}
-		}
+		// Only a session with nothing to save arrives here: it has no account,
+		// or its isolated RAM must not overwrite the durable state.
 		w.finishDisconnect(s, p)
 	}
 }
 
-// The legacy path persists instance membership inline. The staged lifecycle
-// performs these steps separately and calls finishDisconnectAfterInstances only
-// after its detached instance snapshot has been acknowledged on World.
+// finishDisconnect removes a session that has no final save. The staged
+// lifecycle calls finishDisconnectAfterInstances after its own instance write.
 func (w *World) finishDisconnect(s *net.Session, p *Player) {
 	w.detachPlayerFromItemInstances(p.ID, w.now())
 	// Persist the UID-based Water membership immediately. Waiting for the
@@ -3276,29 +2767,8 @@ type characterNameClaim struct {
 	key string
 }
 
-// criticalNameClaim binds a temporary in-flight claim to a critical live
-// mutation until the durable outcome is conclusive.
-type criticalNameClaim struct {
-	claim   *characterNameClaim
-	release bool // false claims a new name; true releases the last owner's name
-}
-
 func normalizeCharacterNameKey(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
-}
-
-// transactionalCharacterNames reports whether the active persistence backend
-// enforces global character-name uniqueness inside each account transaction.
-func (w *World) transactionalCharacterNames() bool {
-	if w == nil {
-		return false
-	}
-	if w.criticalWrites != nil && w.criticalWrites.queue != nil && w.criticalWrites.queue.store != nil {
-		_, ok := w.criticalWrites.queue.store.(criticalAccountStore)
-		return ok
-	}
-	_, ok := w.store.(criticalAccountStore)
-	return ok
 }
 
 func (w *World) charNameClaimed(name string) bool {
@@ -3337,41 +2807,8 @@ func (w *World) releaseCharacterNameClaim(claim *characterNameClaim) {
 	}
 }
 
-func (w *World) settleCharacterNameClaim(op *criticalNameClaim, committed bool) {
-	if w == nil || op == nil || op.claim == nil {
-		return
-	}
-	w.releaseCharacterNameClaim(op.claim)
-	if !committed || w.transactionalCharacterNames() || w.charNames == nil {
-		return
-	}
-	if op.release {
-		delete(w.charNames, op.claim.key)
-	} else {
-		w.charNames[op.claim.key] = struct{}{}
-	}
-}
-
 func isCharacterNameConflict(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "already belongs to another account")
-}
-
-// characterNameTaken rejects locally in-flight or uncertain claims immediately.
-// Transactional backends (PostgreSQL) decide cross-account conflicts in the
-// persistence worker instead of blocking the world actor on a database scan.
-// Legacy stores use the startup index or fall back to CharacterNameExists.
-func (w *World) characterNameTaken(name string) (bool, error) {
-	if w.charNameClaimed(name) {
-		return true, nil
-	}
-	if w.transactionalCharacterNames() {
-		return false, nil
-	}
-	if w.charNames != nil {
-		_, taken := w.charNames[normalizeCharacterNameKey(name)]
-		return taken, nil
-	}
-	return w.store.CharacterNameExists(name)
 }
 
 // mobByID finds a living NPC/monster by ClientId; nil if absent.
@@ -3419,13 +2856,13 @@ func slotOf(ch *model.Char, typ, pos byte) *model.Item {
 	return nil
 }
 
-// clientEquipSlotSupported maintains the WYD-Go 7.48 projection.
-// Equip retains 16 positions for historical data and wire compatibility.
-// Native necklace slot 9 is supported; later NewSlot/Belt entries are not.
 func isFaceSlotEndpoint(place, pos byte) bool {
 	return place == placeEquip && pos == 0
 }
 
+// clientEquipSlotSupported maintains the WYD-Go 7.48 projection.
+// Equip retains 16 positions for historical data and wire compatibility.
+// Native necklace slot 9 is supported; later NewSlot/Belt entries are not.
 func clientEquipSlotSupported(pos byte) bool {
 	return pos < model.MaxEquipSlots
 }
@@ -3443,35 +2880,6 @@ func clientEquipProjection(ch *model.Char) [model.MaxEquipSlots]model.Item {
 		}
 	}
 	return equip
-}
-
-// migrateUnsupportedEquipment makes old saves usable without deletion.
-// Move items incorrectly stored in Necklace to visible Carry, then Cargo;
-// persistence failure rolls back the entire migration.
-func (w *World) migrateUnsupportedEquipment(p *Player) {
-	if p == nil || p.Char == nil || p.Account == nil || p.Char.Equip[9].Index == 0 {
-		return
-	}
-	sessionID := int64(0)
-	if p.Session != nil {
-		sessionID = p.Session.ID
-	}
-	item := p.Char.Equip[9]
-	if def, ok := w.items[item.Index]; ok && def.Pos&(1<<9) != 0 {
-		return
-	}
-	snapshot := snapshotTimedAccountItems(p.Account)
-	if !w.planUnsupportedEquipment(p) {
-		log.Printf("[#%d] incompatible equipment %d retained in Equip[9]: Carry and Cargo full",
-			sessionID, item.Index)
-		return
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		restoreTimedAccountItems(p.Account, snapshot)
-		log.Printf("[#%d] failed to migrate incompatible equipment %d: %v", sessionID, item.Index, err)
-		return
-	}
-	log.Printf("[#%d] incompatible equipment %d migrated from Equip[9] into storage", sessionID, item.Index)
 }
 
 // planUnsupportedEquipment changes only the supplied account. A staged entry
@@ -3570,7 +2978,7 @@ func transformFace(ch *model.Char, value int, face uint16) model.Item {
 	if ch == nil || value < 1 || value > len(transformBaseSanc) {
 		return item
 	}
-	nature := minInt(320, int(playerMastery(ch, 3)))
+	nature := min(320, int(playerMastery(ch, 3)))
 	level := int(playerLevel(ch))
 	if isCelestialEvolution(ch) {
 		level += 399 // W2PP MAX_LEVEL for every evolution above Arch.

@@ -41,8 +41,10 @@ func silverDragonFixture(t *testing.T) (*World, *Player, *craftStore, []byte) {
 		}
 		p.X, p.Y = origin.X-1, origin.Y
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 		m := &Mob{ID: 1100, X: origin.X, Y: origin.Y, Def: def}
 		w.registerMobSpatial(m)
+		settleWrites(w)
 		p.show(m.ID)
 	}
 	if count != 1 {
@@ -50,6 +52,7 @@ func silverDragonFixture(t *testing.T) (*World, *Player, *craftStore, []byte) {
 	}
 	p.Char.Gold = 2_000_000
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	return w, p, store, useNPCPacket(1100)
 }
 
@@ -79,6 +82,7 @@ func TestSilverDragonCreatesNativeReward(t *testing.T) {
 			p.Char.Inv[19] = circleTestItem(485, 1)
 			before := p.Char.Inv
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			reward := p.Char.Inv[0]
 			if reward.Index != 1726 || reward.Eff != [6]byte{43, byte(refinement)} || reward.UID == "" ||
 				reward.UID == before[0].UID || p.Char.Gold != 0 || store.saves != 1 || p.Session.QueuedPacketsForTest() == 0 {
@@ -141,6 +145,7 @@ func TestSilverDragonRejectsWithoutEconomicMutation(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || reason != "save" && store.saves != 0 {
 				t.Fatal("rejected or failed exchange changed the account")
 			}

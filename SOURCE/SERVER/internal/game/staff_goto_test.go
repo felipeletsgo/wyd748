@@ -25,10 +25,12 @@ func gotoTestWorld(t *testing.T, authorized bool) (*World, *Player) {
 func TestStaffGotoTeleportsAuthorizedAccount(t *testing.T) {
 	w, p := gotoTestWorld(t, true)
 	w.onMessageWhisper(p.Session, whisperPacket("goto", "2300 2200"))
+	settleWrites(w)
 	if p.X != 2300 || p.Y != 2200 {
 		t.Fatalf("whisper /goto left the player at (%d,%d)", p.X, p.Y)
 	}
 	w.onMessageChat(p.Session, chatPacket("/goto 2310,2210"))
+	settleWrites(w)
 	if p.X != 2310 || p.Y != 2210 {
 		t.Fatalf("chat /goto left the player at (%d,%d)", p.X, p.Y)
 	}
@@ -68,6 +70,7 @@ func TestStaffGotoRejectsUnsafePlayerStatesAndCityWar(t *testing.T) {
 		{name: "trade", setup: func(w *World, p *Player) {
 			peer, _ := networkedTestPlayer(2, "TradePeer", p.X+1, p.Y)
 			w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+			claimPlayers(w)
 			p.Trade, peer.Trade = &TradeState{OpponentID: peer.ID}, &TradeState{OpponentID: p.ID}
 		}},
 		{name: "ghost shop", setup: func(_ *World, p *Player) { p.GhostShop = &GhostShop{} }},
@@ -109,14 +112,14 @@ func TestStaffGotoRejectsBlockedSearchAndPersistenceFailure(t *testing.T) {
 		w, p := gotoTestWorld(t, true)
 		store := w.store.(*craftStore)
 		store.err = errors.New("injected teleport persistence failure")
-		if !w.staffGoto(p.Session, p, "2300 2200") || p.X != 2100 || p.Y != 2100 || store.saves != 1 {
+		if !settled(w, w.staffGoto(p.Session, p, "2300 2200")) || p.X != 2100 || p.Y != 2100 || store.saves != 1 {
 			t.Fatal("/goto moved the player or skipped the rejected persistence write")
 		}
 	})
 }
 
 func TestNearestWalkableSkipsWorldBoundary(t *testing.T) {
-	if _, _, ok := (&World{}).nearestWalkable(0, 0, 0); ok {
+	if _, _, ok := (inlineWorld(&World{})).nearestWalkable(0, 0, 0); ok {
 		t.Fatal("world boundary was accepted as a staff destination")
 	}
 }
@@ -141,7 +144,7 @@ func TestStaffGotoBlockedTargetUsesNearestWalkableTile(t *testing.T) {
 	if bx == 0 {
 		t.Fatal("no blocked tile next to a walkable one near Armia")
 	}
-	if !w.staffGoto(p.Session, p, formatGoto(bx, by)) {
+	if !settled(w, w.staffGoto(p.Session, p, formatGoto(bx, by))) {
 		t.Fatal("/goto was not consumed")
 	}
 	if !terrain.Walkable(p.X, p.Y) || chebyshev(p.X, p.Y, bx, by) > gotoSearchRadius+3 {

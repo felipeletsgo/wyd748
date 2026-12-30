@@ -7,11 +7,11 @@ namespace field_interaction
 {
 struct AutoRunTarget { int x; int y; };
 
-// FUN_004776c3: camera X/Z, maximum speed * 1.5, optionally reversed.
+// FUN_004776c3: camera X/Z, maximum speed * 1.5.
 constexpr AutoRunTarget AutoRunDestination(float x, float y, float cameraX,
-    float cameraZ, float speed, bool reverse)
+    float cameraZ, float speed)
 {
-    const float distance = speed * (reverse ? -1.5f : 1.5f);
+    const float distance = speed * 1.5f;
     return {static_cast<int>(x + cameraX * distance),
         static_cast<int>(y + cameraZ * distance)};
 }

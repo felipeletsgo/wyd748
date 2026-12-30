@@ -49,7 +49,7 @@ func (w *World) runeTrackCastAtTower(m, target *Mob, now time.Time) bool {
 		return false
 	}
 	label := inst.RuneTrack.Generators[target.ID]
-	if _, owned := inst.NPCIDs[target.ID]; !owned || label < 5715 || label > 5717 {
+	if _, owned := inst.NPCIDs[target.ID]; !owned || !runeTowers.contains(label) {
 		return false
 	}
 	skill, ok := w.runeTrackCombatSkill(m, now)

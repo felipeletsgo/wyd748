@@ -31,7 +31,7 @@ func TestSkillAffectUsesSkillDataWithoutIndexOverride(t *testing.T) {
 }
 
 func TestTKAffectFormulas759(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	base := model.Score{Level: 10, Attack: 100, Defense: 100, MaxHP: 1000,
 		CurHP: 1000, Str: 8, Int: 4, Dex: 7, Con: 6}
 	tests := []struct {
@@ -83,7 +83,7 @@ func TestSetAffectRefreshesSameType(t *testing.T) {
 func TestAthenaMasteryCapAndLifecycle(t *testing.T) {
 	now := time.Date(2026, 9, 16, 12, 0, 0, 0, time.UTC)
 	clock := newFakeClock(now)
-	w := &World{clock: clock}
+	w := inlineWorld(&World{clock: clock})
 	ch := &model.Char{Class: 1, Score: testScore(model.Score{
 		Level: 399, MaxHP: 100, CurHP: 100, MaxMP: 100, CurMP: 100,
 		Mastery: [4]uint32{300, 319, 320, 100},
@@ -95,7 +95,8 @@ func TestAthenaMasteryCapAndLifecycle(t *testing.T) {
 	result := w.applySupportSkill(p, skillCastRequest{}, model.SkillDef{
 		Index: 45, Name: "Toque da Athena", AffectType: 15,
 		AffectValue: 7, AffectTime: 10,
-	}, 320) // bonus 32 + 7; nunca ultrapassa o teto autoritativo de 320.
+	}, 320)
+	settleWrites(w) // bonus 32 + 7; nunca ultrapassa o teto autoritativo de 320.
 	if len(result) != 1 {
 		t.Fatal("Athena nao foi aplicada")
 	}
@@ -145,7 +146,7 @@ func TestBMTransformationUsesNative748Interpolation(t *testing.T) {
 		Attack: 100, Defense: 100, MaxHP: 1000, AttackRun: 0x11, Mastery: [4]uint32{0, 0, 120, 0},
 	})}
 	ch.Affects[0] = model.Affect{Type: 16, Value: 1, Level: 200, ExpiresAt: now.Add(time.Minute)}
-	(&World{}).applyAffectStats(ch)
+	(inlineWorld(&World{})).applyAffectStats(ch)
 	e := effectiveScore(ch)
 	if e.Attack != 140 || e.Defense != 110 || e.MaxHP != 1050 || e.ResistFire != 5 {
 		t.Fatalf("transformacao lobo incorreta: %+v", e)
@@ -181,7 +182,7 @@ func TestBMTransformationBonusesFollowOfficialServer(t *testing.T) {
 				Attack: 100, Defense: 100, MaxHP: 1000, AttackRun: 0x11,
 			})}
 			ch.Affects[0] = model.Affect{Type: 16, Value: tc.form, Level: 200, ExpiresAt: now.Add(time.Minute)}
-			attackSpeed := (&World{}).applyAffectStats(ch)
+			attackSpeed := (inlineWorld(&World{})).applyAffectStats(ch)
 			e := effectiveScore(ch)
 			got := want{int(e.Attack), int(e.Defense), int(e.MaxHP), int(e.ResistFire),
 				int(e.AttackRun & 0x0F), attackSpeed}
@@ -197,7 +198,7 @@ func TestBMTransformationBonusesFollowOfficialServer(t *testing.T) {
 
 func TestBMTransformationKeepsFullHPWhenAnotherBuffRecalculatesScore(t *testing.T) {
 	now := time.Now()
-	w := &World{clock: newFakeClock(now)}
+	w := inlineWorld(&World{clock: newFakeClock(now)})
 	ch := &model.Char{Class: 2, Score: testScore(model.Score{
 		Level: 100, MaxHP: 70, CurHP: 70, MaxMP: 55, CurMP: 55,
 		Int: 6, Con: 5, AttackRun: 0x11,

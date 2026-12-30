@@ -161,12 +161,4 @@ inline bool CopyStem(char* destination, std::size_t capacity, const char* source
     return true;
 }
 
-// UV animation writes tu2/tv2 of every vertex in every attribute range of a
-// shared mesh. Only a loaded RDVERTEX2 mesh with a vertex buffer qualifies.
-inline bool UvAnimatable(bool hasVertexBuffer, std::uint32_t loadedFvf, std::uint32_t loadedStride,
-    std::uint32_t attributes)
-{
-    return hasVertexBuffer && loadedFvf == UvAnimatedFvf && loadedStride == UvAnimatedStride
-        && attributes <= MaxAttributes;
-}
 }

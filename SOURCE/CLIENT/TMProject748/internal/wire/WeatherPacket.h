@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "../core/MapRegion.h"
 
 // 0x18B world weather (native receiver FUN_00492e7d): MSG_STANDARDPARM with
 // the weather in Parm. The same value arrives in MSG_CNFCharacterLogin.Weather.
@@ -25,7 +26,7 @@ inline int SkillDamageWeather(int weather, int fieldX, int fieldY)
 {
     if (weather == kWeatherHeavySnow)
         weather = kWeatherSnow;
-    if (fieldX > 26 && fieldX < 31 && fieldY > 20 && fieldY < 25)
+    if (map_region::IsSnowField({ fieldX, fieldY }))
         weather = kWeatherSnow;
     return weather;
 }

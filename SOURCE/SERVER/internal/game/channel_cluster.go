@@ -64,7 +64,7 @@ func (c *ChannelCluster) attach(w *World) error {
 		if first.charNameClaims == nil {
 			first.charNameClaims = make(map[string]*characterNameClaim)
 		}
-		w.guilds, w.accountSessions, w.charNames = first.guilds, first.accountSessions, first.charNames
+		w.guilds, w.accountSessions = first.guilds, first.accountSessions
 		w.charNameClaims = first.charNameClaims
 		w.authSlots, w.hashSlots = first.authSlots, first.hashSlots
 		w.authClientsByIP, w.authClientsByNetwork = first.authClientsByIP, first.authClientsByNetwork

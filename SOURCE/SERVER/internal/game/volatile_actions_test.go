@@ -25,7 +25,7 @@ func fireTigerCatalog() model.MountCatalog {
 }
 
 func TestMountEquipAddsStatBonus(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{2379: {Index: 2379}}, mounts: fireTigerCatalog()}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{2379: {Index: 2379}}, mounts: fireTigerCatalog()})
 	ch := mountTestChar()
 	w.recalcPlayer(ch)
 	baseAtk := effectiveScore(ch).Attack
@@ -52,7 +52,7 @@ func TestMountEquipAddsStatBonus(t *testing.T) {
 }
 
 func TestMountDamageScalesWithLevel(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{2379: {Index: 2379}}, mounts: fireTigerCatalog()}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{2379: {Index: 2379}}, mounts: fireTigerCatalog()})
 	ch := mountTestChar()
 	w.recalcPlayer(ch)
 	base := effectiveScore(ch).Attack
@@ -98,7 +98,7 @@ func TestMountStageAndTypeHelpers(t *testing.T) {
 func TestMountEssenceLevelsAndEvolves(t *testing.T) {
 	// Cria Pig (2330) no level 24: um amago (2390) casa e sobe pra 25 -> evolui pra
 	// adulta (2360), level zera, longevidade sobe. Cria nao possui gate percentual.
-	w := &World{rng: fixedRNG{value: 0}}
+	w := inlineWorld(&World{rng: fixedRNG{value: 0}})
 	mount := model.Item{Index: 2330}
 	mount.SetMountHP(5000)
 	mount.SetMountLevel(24)
@@ -123,7 +123,7 @@ func TestMountEssenceLevelsAndEvolves(t *testing.T) {
 }
 
 func TestMountAbsorbs25Percent(t *testing.T) {
-	w := &World{mounts: fireTigerCatalog()}
+	w := inlineWorld(&World{mounts: fireTigerCatalog()})
 	mount := model.Item{Index: 2379}
 	mount.SetMountHP(20000)
 	p := &Player{Char: mountTestChar()}
@@ -143,9 +143,9 @@ func TestMountAbsorbs25Percent(t *testing.T) {
 }
 
 func TestMountDamageAbsorptionUsesNativeTypeRate(t *testing.T) {
-	w := &World{mounts: model.MountCatalog{Types: map[int]model.MountStats{
+	w := inlineWorld(&World{mounts: model.MountCatalog{Types: map[int]model.MountStats{
 		19: {RiderDamagePct: 65},
-	}}}
+	}}})
 	mount := model.Item{Index: 2379}
 	mount.SetMountHP(20000)
 	p := &Player{Char: mountTestChar()}
@@ -160,7 +160,7 @@ func TestMountDamageAbsorptionUsesNativeTypeRate(t *testing.T) {
 }
 
 func TestMountFreshInitAndFeedRevive(t *testing.T) {
-	w := &World{mounts: fireTigerCatalog()}
+	w := inlineWorld(&World{mounts: fireTigerCatalog()})
 	fresh := model.Item{Index: 2379} // adulta, Eff zerado
 	if !w.initFreshMount(&fresh) {
 		t.Fatal("montaria nova deveria inicializar")
@@ -186,13 +186,13 @@ func TestMountFreshInitAndFeedRevive(t *testing.T) {
 }
 
 func TestInitShopMountsMakesMountsAlive(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		mounts: fireTigerCatalog(),
 		npcs: []model.NPCDef{{
 			Name:  "loja",
 			Vende: []model.Item{{Index: 2379}, {Index: 787}},
 		}},
-	}
+	})
 	w.initShopMounts()
 	m := w.npcs[0].Vende[0]
 	if m.MountHP() <= 0 || m.MountFood() <= 0 || m.MountLongev() <= 0 {
@@ -204,18 +204,20 @@ func TestInitShopMountsMakesMountsAlive(t *testing.T) {
 }
 
 func TestCriaHuntExpLevelsUpAndGatesWeakMobs(t *testing.T) {
-	w := &World{mounts: fireTigerCatalog()}
+	w := inlineWorld(&World{mounts: fireTigerCatalog()})
 	p := &Player{Char: mountTestChar()} // Session nil: os sends sao pulados
 	cria := model.Item{Index: 2349}     // Fire_Tiger's_Baby (tipo 19)
 	cria.SetMountHP(20000)
 	p.Char.Equip[14] = cria
 
 	strong := &Mob{Def: &model.NPCDef{Score: &model.Score{Level: 50}}}
-	w.grantMountHuntExp(p, strong) // 1a morte: progresso, sem subir
+	w.grantMountHuntExp(p, strong)
+	settleWrites(w) // 1a morte: progresso, sem subir
 	if p.Char.Equip[14].MountLevel() != 0 {
 		t.Fatalf("nao deveria subir com 1 morte, veio %d", p.Char.Equip[14].MountLevel())
 	}
-	w.grantMountHuntExp(p, strong) // 2a morte (criaKillsPerLevel=2): sobe pra 1
+	w.grantMountHuntExp(p, strong)
+	settleWrites(w) // 2a morte (criaKillsPerLevel=2): sobe pra 1
 	if p.Char.Equip[14].MountLevel() != 1 {
 		t.Fatalf("deveria subir pra level 1, veio %d", p.Char.Equip[14].MountLevel())
 	}
@@ -294,12 +296,12 @@ func TestTintAndUntintChangeSancCodeOnly(t *testing.T) {
 }
 
 func TestApplyReplictionRejectsWrongGradeAndHighSanc(t *testing.T) {
-	w := &World{volatiles: model.VolatileCatalog{Repliction: model.ReplictionCatalog{
+	w := inlineWorld(&World{volatiles: model.VolatileCatalog{Repliction: model.ReplictionCatalog{
 		Items: map[uint16]model.ReplictionItem{4016: {ItemLevel: 1, MaxSanc: 6}},
 		Pools: map[int][]model.ReplictionBonus{2: {
 			{Effect1: 4, Value1: 60, Effect2: 26, Value2: 18},
 		}},
-	}}}
+	}}})
 	def := model.ItemDef{
 		Index: 100, Pos: 2,
 		StaticEffects:      []model.StaticEffect{{Name: "EF_ITEMLEVEL", Value: 2}},

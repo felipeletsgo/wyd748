@@ -21,6 +21,7 @@ func newColosseumRehearsal(t *testing.T, start time.Time) *warRehearsal {
 	build := func() *World {
 		w, _ := colosseumWorld(t, start)
 		w.playersByCharacterUID = make(map[string]*Player)
+		claimPlayers(w)
 		return w
 	}
 	w := build()
@@ -30,10 +31,14 @@ func newColosseumRehearsal(t *testing.T, start time.Time) *warRehearsal {
 		p.Char.Gold = 1000
 		p.Char.Inv[0] = model.Item{Index: colosseumElixirItem, UID: fmt.Sprintf("%032x", 0x3170+i)}
 		w.players[p.Session], w.playersByID[p.ID], players[i] = p, p, p
+		claimPlayers(w)
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	h := newWarRehearsal(t, w, newFakeClock(start), build, players...)
+	settleWrites(w)
 	h.step = func(now time.Time) { h.w.tickColosseum(now) }
 	return h
 }

@@ -8,7 +8,7 @@ import (
 )
 
 func TestWorldOptionsInstallOptionalRuntimeDependencies(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	spawn := model.CharacterSpawn{X: 1200, Y: 1300}
 	WithLoadtestSpawn(spawn, "  TEST-")(w)
 	if w.loadtestSpawn != spawn || w.loadtestAccountPrefix != "test-" {

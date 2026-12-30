@@ -29,7 +29,7 @@ func TestRemoteTeleportUsesPeerResultAndLocalFallback(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			outbox := &ChannelOutbox{process: "staff-test", channel: 1, queue: make(chan store.ChannelMessage, 1)}
-			w := &World{outbox: outbox, remoteChannels: map[byte]bool{2: true}}
+			w := inlineWorld(&World{outbox: outbox, remoteChannels: map[byte]bool{2: true}})
 			go func() {
 				message := <-outbox.queue
 				var request outboxPayload
@@ -49,7 +49,7 @@ func TestRemoteTeleportUsesPeerResultAndLocalFallback(t *testing.T) {
 		})
 	}
 	local := control.TeleportResult{Code: "local"}
-	if got := (&World{}).remoteTeleport(context.Background(), "operator", control.TeleportCommand{}, local); got != local {
+	if got := (inlineWorld(&World{})).remoteTeleport(context.Background(), "operator", control.TeleportCommand{}, local); got != local {
 		t.Fatalf("no-peer fallback=%+v, want %+v", got, local)
 	}
 }
@@ -66,7 +66,7 @@ func awaitRemoteStaffReply(t *testing.T, outbox *ChannelOutbox) store.ChannelMes
 			t.Fatalf("unexpected remote staff reply message: %+v", message)
 		}
 		return message
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("remote staff request did not reply")
 		return store.ChannelMessage{}
 	}
@@ -111,6 +111,7 @@ func TestRemoteStaffRequestHandlesOverviewPresenceKickAndTeleport(t *testing.T) 
 		w, p, _ := handlerTestWorld(t)
 		w.outbox = outbox
 		p.Account.Name = "player"
+		claimPlayers(w)
 		body, _ := json.Marshal([]string{"player", "offline"})
 		w.onRemoteStaffRequest(outboxStaffPresence, outboxPayload{Request: "presence-request", ReplyTo: 2, Body: body})
 		message := awaitRemoteStaffReply(t, outbox)
@@ -159,7 +160,7 @@ func TestStaffReadsRetainResponsesWhenPeerIsMissing(t *testing.T) {
 	for _, kind := range []string{outboxStaffOverview, outboxStaffPresence} {
 		t.Run(kind, func(t *testing.T) {
 			outbox := &ChannelOutbox{process: "staff-test", channel: 1, queue: make(chan store.ChannelMessage, 2)}
-			w := &World{outbox: outbox, remoteChannels: map[byte]bool{2: true, 3: true}}
+			w := inlineWorld(&World{outbox: outbox, remoteChannels: map[byte]bool{2: true, 3: true}})
 			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			defer cancel()
 			local := control.Overview{Online: 1, Players: []control.Player{{UID: "local-player"}}}
@@ -289,7 +290,7 @@ func TestStaffOperationsReachOtherChannelProcessesPostgres(t *testing.T) {
 	}
 
 	// A whisper to a character that no process holds reports "not connected".
-	one.commands <- command{apply: func() { one.deliverWhisper(sender.Session, sender, "Nobody", "hello?") }}
+	one.commands <- command{apply: func() { one.deliverWhisper(sender.Session, sender, "Nobody", "hello?"); settleWrites(one) }}
 	deadline := time.Now().Add(10 * time.Second)
 	for notice := false; !notice; {
 		if time.Now().After(deadline) {

@@ -3,11 +3,30 @@ package game
 import (
 	"errors"
 	"log"
+	"maps"
 	"slices"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+// combineIngredientsMatch reports whether each ingredient of the request is the
+// item that its inventory slot holds, and no slot is used twice.
+func combineIngredientsMatch(ch *model.Char, req combineRequest) bool {
+	used := make(map[int]bool, combineSlots)
+	for i, item := range req.Items {
+		if item.Index == 0 {
+			continue
+		}
+		pos := int(req.Pos[i])
+		if pos < 0 || pos >= model.PlayerCarrySlots || used[pos] || ch.Inv[pos] != item ||
+			item.Index == blockedCombineItem {
+			return false
+		}
+		used[pos] = true
+	}
+	return true
+}
 
 // Tiny changes inventory and gold only. Plan once on a detached aggregate;
 // neither admission nor a worker may mutate live state or publish the roll.
@@ -19,24 +38,14 @@ func (w *World) queueTinyCraft(p *Player, req combineRequest, resultItem model.I
 // Tiny and skill crafting cancel trade only after acknowledgement; other
 // artisans retain it.
 func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultItem model.Item, roll percentRoll, artisan string) error {
-	if p == nil || !p.InWorld || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.controlsCharacter() {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
 		return conflict.busy()
 	}
-	used := make(map[int]bool, combineSlots)
-	for i, item := range req.Items {
-		if item.Index == 0 {
-			continue
-		}
-		pos := int(req.Pos[i])
-		if pos < 0 || pos >= model.PlayerCarrySlots || used[pos] || p.Char.Inv[pos] != item ||
-			item.Index == blockedCombineItem {
-			return errors.New("critical composition: stale or invalid ingredient")
-		}
-		used[pos] = true
+	if !combineIngredientsMatch(p.Char, req) {
+		return errors.New("critical composition: stale or invalid ingredient")
 	}
 	var expected model.Item
 	var chance, from, to int
@@ -108,11 +117,7 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		code = 1
 	}
 	prepared.Gold = goldAfterCost(prepared.Gold, cost)
-	positions := make([]int, 0, len(changed))
-	for pos := range changed {
-		positions = append(positions, pos)
-	}
-	slices.Sort(positions)
+	positions := slices.Sorted(maps.Keys(changed))
 
 	participants := []*Player{p}
 	accounts := []*model.Account{proposed}

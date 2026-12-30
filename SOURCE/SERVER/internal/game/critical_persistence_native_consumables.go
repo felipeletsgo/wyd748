@@ -16,6 +16,23 @@ type nativeConsumableRejection struct{ message string }
 
 func (e *nativeConsumableRejection) Error() string { return "native consumable rejected: " + e.message }
 
+// refuseConsumable restores the used slot and tells the player why the item was
+// not used. It reports whether a game rule refused the item; any other error is
+// an unavailable service.
+func (w *World) refuseConsumable(p *Player, slot byte, err error, action, unavailable string) bool {
+	resyncUsedItem(p.Session, p, slot)
+	var rejection *nativeConsumableRejection
+	if errors.As(err, &rejection) {
+		if rejection.message != "" {
+			p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
+		}
+		return true
+	}
+	p.Session.Send(wire.MessagePanel(w.msgFor(p, unavailable)))
+	log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, action, err)
+	return false
+}
+
 func criticalNativeConsumable(action string) bool {
 	return action == "refine_equipped" || action == "nightmare_ticket" || action == "mastery_reset" || action == "arch_crystal"
 }
@@ -107,22 +124,12 @@ func (w *World) admitNativeConsumable(p *Player, item *model.Item, slot byte, ru
 	if err := w.queueNativeConsumable(p, item, slot, rule, code); err != nil {
 		// The client may have optimistically consumed one unit. Rejections
 		// resynchronize the retained authoritative slot, without publishing gain.
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
+		w.refuseConsumable(p, slot, err, rule.Action, "_WG_Item_Use_Unavailable_Please_Try_Again")
 	}
 }
 
 func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, rule model.VolatileRule, code int) error {
-	if p == nil || !p.InWorld || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+	if !p.controlsCharacter() ||
 		int(slot) >= model.PlayerCarrySlots || item != &p.Char.Inv[slot] || item.Index == 0 || !criticalNativeConsumable(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}

@@ -11,7 +11,6 @@
 #include "../internal/platform/network/SocketEventPolicy.h"
 #include "../internal/platform/windows/ComApartment.h"
 #include "../internal/platform/windows/DirShowGraph.h"
-#include "../internal/platform/windows/DisplayModeQuery.h"
 #include "../internal/platform/diagnostics/LegacyLogFile.h"
 #include "../internal/platform/diagnostics/ModuleSiblingPath.h"
 #include "../internal/application/MixHelpRecord.h"
@@ -413,33 +412,6 @@ int RunPlatformSafetyTests(int& checks)
             "A18-09 one notification reads a bounded number of events");
     }
 
-    // C-36: every EnumDisplaySettings call receives dmSize and no driver extra.
-    {
-        struct Mode { DWORD width, height, bits; };
-        const std::vector<Mode> modes{{800, 600, 32}, {1024, 768, 32}, {1280, 720, 32}};
-        int calls = 0;
-        bool prepared = true;
-        const auto enumerate = [&](DWORD index, DEVMODEA* mode) -> BOOL {
-            ++calls;
-            prepared = prepared && mode->dmSize == sizeof(DEVMODEA) && mode->dmDriverExtra == 0 &&
-                mode->dmPelsWidth == 0;
-            // A driver may write output fields; the next query must reset them.
-            mode->dmDriverExtra = 4096;
-            mode->dmSize = 1;
-            if (index >= modes.size())
-                return FALSE;
-            mode->dmPelsWidth = modes[index].width;
-            mode->dmPelsHeight = modes[index].height;
-            mode->dmBitsPerPel = modes[index].bits;
-            return TRUE;
-        };
-        check(display_mode::HasMode<DEVMODEA>(enumerate, 1280, 720, 32) && calls == 3 && prepared,
-            "C-36 each display mode query is prepared with dmSize and zero dmDriverExtra");
-        calls = 0;
-        check(!display_mode::HasMode<DEVMODEA>(enumerate, 1280, 720, 16) && calls == 4 && prepared,
-            "C-36 an absent mode ends at the first failed query");
-    }
-
     // C-32: descriptor state, truncated length and closed-log writes.
     {
         check(legacy_log::FormattedLength(-1, 1024) == 0 && legacy_log::FormattedLength(0, 1024) == 0 &&
@@ -504,6 +476,43 @@ int RunPlatformSafetyTests(int& checks)
             std::strcmp(exact, "C:\\d\\abcdef") == 0 &&
             !diagnostics_path::ReplaceFileName("C:\\d\\x.exe", "abcdefg", exact, sizeof(exact)),
             "C-08 the bound accepts an exact fit and rejects one more byte");
+    }
+
+    // The diagnostics log and its previous copy stay bounded.
+    {
+        char directory[MAX_PATH]{};
+        char log[MAX_PATH]{};
+        const bool created = GetTempPathA(MAX_PATH, directory) != 0 &&
+            GetTempFileNameA(directory, "wyd", 0, log) != 0;
+        const std::string previous = std::string(log) + ".previous";
+        const auto write = [](const char* path, const char* text) {
+            FILE* file = nullptr;
+            if (fopen_s(&file, path, "wb") == 0 && file)
+            {
+                std::fputs(text, file);
+                std::fclose(file);
+            }
+        };
+        const auto read = [](const char* path) {
+            char text[32]{};
+            FILE* file = nullptr;
+            if (fopen_s(&file, path, "rb") == 0 && file)
+            {
+                std::fread(text, 1, sizeof(text) - 1, file);
+                std::fclose(file);
+            }
+            return std::string(text);
+        };
+        write(log, "short");
+        check(created && !diagnostics_path::RotateLog(log, previous.c_str(), 6) && read(log) == "short",
+            "a diagnostics log below the limit stays in place");
+        write(previous.c_str(), "older");
+        write(log, "longer");
+        check(diagnostics_path::RotateLog(log, previous.c_str(), 6) && read(log).empty() &&
+            read(previous.c_str()) == "longer" && !diagnostics_path::RotateLog(log, previous.c_str(), 6),
+            "a full diagnostics log replaces the previous copy once");
+        DeleteFileA(log);
+        DeleteFileA(previous.c_str());
     }
 
     // C-17: Mixhelp.dat indices, names and rows are data, bounded by the table.

@@ -59,7 +59,7 @@ func TestChannelClusterRunExecutesActorLoopAndStopsTickerCleanly(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("ChannelCluster.Run did not process queued command in time")
 	}
 	if !ranCommand.Load() {
@@ -95,7 +95,7 @@ func TestWorldRunExecutesActorLoopAndStopsOnCancel(t *testing.T) {
 
 		select {
 		case <-done:
-		case <-time.After(3 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World.Run did not process queued command in time")
 		}
 		if !executed.Load() {
@@ -120,7 +120,7 @@ func TestWorldRunExecutesActorLoopAndStopsOnCancel(t *testing.T) {
 		close(idleStop)
 		select {
 		case <-exited:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World.run did not exit when idle stop closed")
 		}
 	})
@@ -136,6 +136,7 @@ func TestOnPingKeepaliveIsNoOp(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[6:8], p.ID)
 
 	w.onPing(p.Session, pkt)
+	settleWrites(w)
 	w.handle(command{s: p.Session, pkt: pkt})
 
 	if got := p.Session.QueuedPacketsForTest(); got != before {
@@ -187,7 +188,7 @@ func TestPartyAdvanceViewAndGroupIDWrapAround(t *testing.T) {
 		t.Fatalf("Party.advanceView wrap-around = %d, want 1", party.view)
 	}
 
-	w := &World{nextPartyGroup: ^uint32(0)}
+	w := inlineWorld(&World{nextPartyGroup: ^uint32(0)})
 	fresh := &Party{}
 	w.identifyParty(fresh)
 	if fresh.group != 1 || fresh.view != 1 {

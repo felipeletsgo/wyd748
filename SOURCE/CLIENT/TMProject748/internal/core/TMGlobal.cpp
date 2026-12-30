@@ -56,7 +56,6 @@ unsigned int g_dwStartQuitGameTime;
 
 
 unsigned int g_dwServerTime;
-unsigned int g_pLastFixTime;
 
 unsigned int LastSendTime;
 
@@ -77,7 +76,6 @@ char g_pAttribute[1024][1024];
 
 int g_nBattleMaster;
 
-int g_bMoveServer;
 
 int g_bHideBackground = FALSE;
 

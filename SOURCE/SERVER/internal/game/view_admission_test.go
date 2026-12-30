@@ -25,7 +25,7 @@ func TestSceneAdmissionWithTwoSlots(t *testing.T) {
 			}
 			held := s.QueuedPacketsForTest()
 			if state == "moving" {
-				allocations := testing.AllocsPerRun(32, func() { w.showPlayerTo(p, subject) })
+				allocations := testing.AllocsPerRun(32, func() { w.showPlayerTo(p, subject); settleWrites(w) })
 				if allocations != 0 || s.QueuedPacketsForTest() != held || !p.sceneIncomplete || p.hasVisible(subject.ID) {
 					t.Fatalf("preflight allocations %.2f", allocations)
 				}

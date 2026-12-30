@@ -37,7 +37,7 @@ func TestKingNPCRoutesIdealStoneCraftBeforeKingdomJoin(t *testing.T) {
 		p.Char.Inv[i] = model.Item{Index: stone}
 	}
 	king := &Mob{Def: &model.NPCDef{Name: "King_Harabard"}}
-	if !w.handleKingdomNPC(p.Session, p, king) {
+	if !settled(w, w.handleKingdomNPC(p.Session, p, king)) {
 		t.Fatal("king did not claim the Ideal Stone recipe")
 	}
 	if st.saves != 1 || characterKingdom(p.Char) != model.KingdomNeutral ||
@@ -59,7 +59,7 @@ func TestKingdomBrokerNPCRoutesLeaveUsingWorldClock(t *testing.T) {
 	p.Char.Equip[model.CapeSlot] = model.Item{Index: 545}
 	p.Char.Inv[0] = model.Item{Index: model.SapphireItem, Eff: [6]byte{effectAmount, 16}}
 	broker := &Mob{Def: &model.NPCDef{Name: "Kingdom_Brocker"}}
-	if !w.handleKingdomNPC(p.Session, p, broker) {
+	if !settled(w, w.handleKingdomNPC(p.Session, p, broker)) {
 		t.Fatal("kingdom broker interaction was not claimed")
 	}
 	if st.saves != 1 || characterKingdom(p.Char) != model.KingdomNeutral || sapphireCount(p.Char) != 0 {

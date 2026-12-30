@@ -9,7 +9,7 @@ import (
 	"wydgo/internal/model"
 )
 
-func TestHuntressDiscountPurchaseTaxAndRejection(t *testing.T) {
+func TestHuntressDiscountPurchaseAndRejection(t *testing.T) {
 	for _, scenario := range []string{"purchase", "save-rejection", "insufficient-gold", "inventory-full"} {
 		t.Run(scenario, func(t *testing.T) {
 			w, store, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 400, Price: 8000})
@@ -20,7 +20,7 @@ func TestHuntressDiscountPurchaseTaxAndRejection(t *testing.T) {
 			case "save-rejection":
 				store.err = errors.New("rejected purchase")
 			case "insufficient-gold":
-				p.Char.Gold = 7391
+				p.Char.Gold = 6719
 			case "inventory-full":
 				for i := 0; i < model.PlayerCarrySlots; i++ {
 					p.Char.Inv[i] = model.Item{Index: 400}
@@ -31,12 +31,10 @@ func TestHuntressDiscountPurchaseTaxAndRejection(t *testing.T) {
 			binary.LittleEndian.PutUint16(request[12:14], shop.ID)
 			w.onBuyItem(p.Session, request)
 			if scenario == "purchase" {
-				if p.Char.Gold != 2608 || p.Char.Inv[0].Index != 400 ||
-					w.guilds.Wars.Cities.Territories[0].Treasury != 168 || store.gameSaves != 1 {
-					t.Fatalf("discounted purchase gold=%d treasury=%d", p.Char.Gold, w.guilds.Wars.Cities.Territories[0].Treasury)
+				if p.Char.Gold != 3280 || p.Char.Inv[0].Index != 400 || store.saves != 1 {
+					t.Fatalf("discounted purchase gold=%d", p.Char.Gold)
 				}
-			} else if p.Char.Gold != before.Gold || p.Char.Inv != before.Inv ||
-				w.guilds.Wars.Cities.Territories[0].Treasury != 0 {
+			} else if p.Char.Gold != before.Gold || p.Char.Inv != before.Inv {
 				t.Fatal("rejected discounted purchase changed state")
 			}
 		})
@@ -119,7 +117,7 @@ func TestArmorCriticalAlternateReplacesCatalog(t *testing.T) {
 	if armor.Index == 0 {
 		t.Fatal("missing real armor with 4.5% critical")
 	}
-	w := &World{items: items}
+	w := inlineWorld(&World{items: items})
 	for _, tc := range []struct {
 		base, sanc byte
 		want       int
@@ -200,7 +198,7 @@ func TestHuntressLifeDrainKillCommitRollbackAndReplay(t *testing.T) {
 }
 
 func TestHuntressSurvivalSpectralAndRegeneration(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := huntressSkillChar(0)
 	ch.Affects[0] = model.Affect{Type: 37, ExpiresAt: time.Now().Add(time.Minute)}
 	w.applyAffectStats(ch)
@@ -217,7 +215,7 @@ func TestHuntressSurvivalSpectralAndRegeneration(t *testing.T) {
 }
 
 func TestHuntressVisionUsesCaptureDropBonus(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := huntressSkillChar(1 << (91 - 72))
 	p := &Player{Char: ch}
 	if got := w.dropBonusFor(p); got != 19 {

@@ -64,7 +64,7 @@ func TestMaintenanceProcessWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	actorDone := make(chan struct{})
-	go func() { defer close(actorDone); w.run(nil, ctx.Done()) }()
+	go func() { defer close(actorDone); w.run(nil, ctx.Done()); settleWrites(w) }()
 	tickDone := make(chan struct{})
 	go func() {
 		defer close(tickDone)

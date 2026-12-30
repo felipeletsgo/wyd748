@@ -764,7 +764,7 @@ cross-process owner before the split:
 | Shared state | Current owner | Needed contract |
 | --- | --- | --- |
 | `accountSessions` | One map, one actor | Fenced account ownership generation in PostgreSQL |
-| `charNames` | One in-memory index | Unique name constraint plus a reserved-name read on creation |
+| `charNames` | One in-memory index, later removed | Unique name constraint in PostgreSQL; the creation write reports a used name |
 | `guilds` registry | One live registry, singleton row | Per-guild rows (W8) and versioned writes |
 | `authSlots`, `hashSlots`, auth and chat rate maps | Process memory | Per-process limits, or a shared limiter if global limits must hold |
 | `staffOps` bans, mutes, sanction versions | Process memory, loaded from PostgreSQL | Sanction version in PostgreSQL plus a change notification |

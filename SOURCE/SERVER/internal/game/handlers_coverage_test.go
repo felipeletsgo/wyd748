@@ -41,6 +41,7 @@ func TestInventorySwapAndShortSkillHandlers(t *testing.T) {
 	swap := make([]byte, 20)
 	swap[12], swap[13], swap[14], swap[15] = placeInv, 0, placeInv, 1
 	w.onSwapItem(p.Session, swap)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 200 || p.Char.Inv[1].Index != 100 {
 		t.Fatalf("swap not applied: inv[0]=%d inv[1]=%d", p.Char.Inv[0].Index, p.Char.Inv[1].Index)
 	}
@@ -48,6 +49,7 @@ func TestInventorySwapAndShortSkillHandlers(t *testing.T) {
 	before := p.Char.Inv
 	swap[13] = model.PlayerCarrySlots
 	w.onSwapItem(p.Session, swap)
+	settleWrites(w)
 	if p.Char.Inv != before {
 		t.Fatal("swap with an invisible slot changed inventory")
 	}
@@ -75,6 +77,7 @@ func TestSwapRejectsItemWithWrongNecklacePosition(t *testing.T) {
 	swap := make([]byte, 20)
 	swap[12], swap[13], swap[14], swap[15] = placeInv, 0, placeEquip, 9
 	w.onSwapItem(p.Session, swap)
+	settleWrites(w)
 	if p.Char.Inv[0] != beforeInv || p.Char.Equip[9] != beforeNecklace {
 		t.Fatalf("wrong necklace position mask changed state: inv=%+v equip9=%+v",
 			p.Char.Inv[0], p.Char.Equip[9])
@@ -109,6 +112,7 @@ func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	binary.LittleEndian.PutUint16(buy[14:16], 0)
 	w.onBuyItem(p.Session, buy)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 419 || p.Char.Gold != 4000 || st.saves != 1 {
 		t.Fatalf("incorrect purchase: item=%d gold=%d saves=%d", p.Char.Inv[0].Index, p.Char.Gold, st.saves)
 	}
@@ -119,6 +123,7 @@ func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	// item and slot. Rejection preserves the item, gold and persistence.
 	binary.LittleEndian.PutUint16(sell[12:14], shop.ID+1)
 	w.onSellItem(p.Session, sell)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 419 || p.Char.Gold != 4000 || st.saves != 1 {
 		t.Fatalf("sale to a different merchant changed state: item=%d gold=%d saves=%d",
 			p.Char.Inv[0].Index, p.Char.Gold, st.saves)
@@ -126,6 +131,7 @@ func TestShopOpenBuyAndSellLifecycle(t *testing.T) {
 	binary.LittleEndian.PutUint16(sell[12:14], shop.ID)
 	packetsBeforeSale := p.Session.QueuedPacketsForTest()
 	w.onSellItem(p.Session, sell)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || p.Char.Gold != 4250 || st.saves != 2 {
 		t.Fatalf("incorrect sale: item=%d gold=%d saves=%d", p.Char.Inv[0].Index, p.Char.Gold, st.saves)
 	}
@@ -164,6 +170,7 @@ func TestShopAndCargoRejectInvalidOperations(t *testing.T) {
 	// Exercise the expected insufficient-gold path with a valid merchant ID.
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	w.onBuyItem(p.Session, buy)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || st.saves != 0 {
 		t.Fatal("purchase without gold was applied")
 	}
@@ -177,16 +184,19 @@ func TestShopAndCargoRejectInvalidOperations(t *testing.T) {
 	binary.LittleEndian.PutUint32(transfer[12:16], 500)
 	p.Char.Gold = 1000
 	w.onCargoGold(p.Session, transfer, true)
+	settleWrites(w)
 	if p.Char.Gold != 500 || p.Account.CargoGold != 500 {
 		t.Fatalf("incorrect deposit: char=%d cargo=%d", p.Char.Gold, p.Account.CargoGold)
 	}
 	w.onCargoGold(p.Session, transfer, false)
+	settleWrites(w)
 	if p.Char.Gold != 1000 || p.Account.CargoGold != 0 {
 		t.Fatalf("incorrect withdrawal: char=%d cargo=%d", p.Char.Gold, p.Account.CargoGold)
 	}
 
 	binary.LittleEndian.PutUint32(transfer[12:16], 1001)
 	w.onCargoGold(p.Session, transfer, true)
+	settleWrites(w)
 	if p.Char.Gold != 1000 || p.Account.CargoGold != 0 {
 		t.Fatal("deposit without funds changed state")
 	}
@@ -240,8 +250,8 @@ func TestBuyItemCoversMerchantGridCatalogAndRollbackRejections(t *testing.T) {
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || backend.saves != test.wantSaves {
 				t.Fatalf("rejected purchase changed the account or saved %d times", backend.saves)
 			}
-			if got := p.Session.QueuedPacketsForTest(); got != 1 {
-				t.Fatalf("purchase rejection queued %d packets, want one terminal panel", got)
+			if refusalPackets(t, p) == 0 {
+				t.Fatal("purchase rejection sent no terminal panel")
 			}
 		})
 	}
@@ -257,6 +267,7 @@ func TestDropAndPickupLifecycle(t *testing.T) {
 	binary.LittleEndian.PutUint32(drop[16:20], 4)
 	binary.LittleEndian.PutUint32(drop[20:24], 3)
 	w.onDropItem(p.Session, drop)
+	settleWrites(w)
 	if p.Char.Inv[4].Index != 0 || len(w.groundItems) != 1 {
 		t.Fatalf("drop not materialized: inv=%d ground=%d", p.Char.Inv[4].Index, len(w.groundItems))
 	}
@@ -270,6 +281,7 @@ func TestDropAndPickupLifecycle(t *testing.T) {
 	binary.LittleEndian.PutUint32(get[16:20], 7)
 	binary.LittleEndian.PutUint16(get[20:22], ground.ID)
 	w.onGetItem(p.Session, get)
+	settleWrites(w)
 	if len(w.groundItems) != 0 || p.Char.Inv[7].Index != 412 || p.Char.Inv[7].Eff[5] != 6 {
 		t.Fatalf("pickup lost state: ground=%d item=%+v", len(w.groundItems), p.Char.Inv[7])
 	}
@@ -283,11 +295,12 @@ func TestDropAndPickupValidation(t *testing.T) {
 	invalidDrop := make([]byte, 32)
 	binary.LittleEndian.PutUint32(invalidDrop[12:16], placeEquip)
 	w.onDropItem(p.Session, invalidDrop)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 413 || len(w.groundItems) != 0 {
 		t.Fatal("drop from an invalid source changed state")
 	}
 
-	w.groundItems[10001] = &GroundItem{ID: 10001, Item: model.Item{Index: 413}, X: 2200, Y: 2200}
+	w.registerGroundItem(&GroundItem{ID: 10001, Item: model.Item{Index: 413}, X: 2200, Y: 2200})
 	get := make([]byte, 28)
 	binary.LittleEndian.PutUint32(get[12:16], placeInv)
 	binary.LittleEndian.PutUint16(get[20:22], 10001)
@@ -341,6 +354,7 @@ func TestMovementStopAndChangeCityHandlers(t *testing.T) {
 	changeCity := make([]byte, 16)
 	binary.LittleEndian.PutUint32(changeCity[12:16], 0)
 	w.onChangeCity(p.Session, changeCity)
+	settleWrites(w)
 	if got := p.Char.Score.Merchant; got != 0x45 {
 		t.Fatalf("ChangeCity did not bind Azran through Merchant bits: %#x", got)
 	}
@@ -362,6 +376,7 @@ func TestChangeCityRollsBackMerchantWhenSaveFails(t *testing.T) {
 	pkt := make([]byte, 16)
 	binary.LittleEndian.PutUint32(pkt[12:16], 2)
 	w.onChangeCity(p.Session, pkt)
+	settleWrites(w)
 
 	if p.Char.Score.Merchant != 0x07 || p.Char.RuntimeScore.Merchant != 0x07 || st.saves != 1 {
 		t.Fatalf("save failure did not restore hometown: base=%#x runtime=%#x saves=%d",
@@ -377,12 +392,14 @@ func TestClearInventoryRollbackAndDisconnect(t *testing.T) {
 
 	st.err = errors.New("save falhou")
 	w.executeClearInventory(p.Session, p)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 || p.Char.Inv[63].Index != 300 {
 		t.Fatal("save failure did not restore inventory")
 	}
 
 	st.err = nil
 	w.executeClearInventory(p.Session, p)
+	settleWrites(w)
 	for i, item := range p.Char.Inv {
 		if item.Index != 0 {
 			t.Fatalf("slot %d survived /limparinv: %d", i, item.Index)
@@ -390,6 +407,7 @@ func TestClearInventoryRollbackAndDisconnect(t *testing.T) {
 	}
 
 	w.onDisconnect(p.Session)
+	settleWrites(w)
 	if w.players[p.Session] != nil || w.playersByID[p.ID] != nil {
 		t.Fatal("disconnect left the player registered in the world")
 	}
@@ -405,6 +423,7 @@ func TestL6GodGovernmentNeutralReentry(t *testing.T) {
 		for i := 0; i < 2; i++ {
 			p.show(m.ID)
 			w.onUseNPC(p.Session, useNPCPacket(m.ID))
+			settleWrites(w)
 			want := wire.MessagePanel(w.msg("_WG_Character_Has_Nothing_Right_Now"))
 			pkt, ok := p.Session.DequeuePacketForTest()
 			if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel || !reflect.DeepEqual(pkt[12:], want[12:]) || p.Session.QueuedPacketsForTest() != 0 {

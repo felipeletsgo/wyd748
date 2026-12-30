@@ -14,6 +14,7 @@ import (
 
 func (w *World) spawnConfiguredBosses() error {
 	states, err := w.prepareBosses()
+	settleWrites(w)
 	if err != nil {
 		return err
 	}
@@ -315,6 +316,7 @@ func TestBossRegisterFailureLeavesNoPublishedOrphan(t *testing.T) {
 	w, _ := bossSpawnTestWorld()
 	p, session := networkedTestPlayer(1, "Observer", 2100, 2100)
 	w.players = map[*gameNet.Session]*Player{session: p}
+	claimPlayers(w)
 	w.playersByID = map[uint16]*Player{p.ID: p}
 	w.updatePlayerSpatial(p)
 	state := &bossSpawnState{config: w.bossCatalog.Bosses[0], def: &w.npcs[0]}
@@ -335,6 +337,7 @@ func TestBossDropsApplyChanceAmountAndInventoryFallback(t *testing.T) {
 	w, _ := bossSpawnTestWorld()
 	_, p, _ := handlerTestWorld(t)
 	w.players[p.Session] = p
+	claimPlayers(w)
 	w.playersByID[p.ID] = p
 	w.store = &craftStore{}
 	state := &bossSpawnState{config: w.bossCatalog.Bosses[0]}

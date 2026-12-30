@@ -24,7 +24,8 @@ func ghostShopBrowseWorld(t *testing.T, shopID uint16) (*World, *Player, *Player
 	shop.CarryPos[0], shop.Prices[0] = 7, 1000
 	seller.Account.Cargo[7] = shop.Items[0]
 	seller.GhostShop = shop
-	w.ghostShops[shop.ID] = shop
+	w.registerGhostShop(shop)
+	settleWrites(w)
 	buyer.BrowsingGhostShopID = 24999
 	return w, buyer, seller, shop, st
 }
@@ -118,6 +119,7 @@ func TestGhostShopBrowseRetainsLifecycleRejections(t *testing.T) {
 				seller.GhostShop = &GhostShop{ID: shop.ID}
 			}
 			w.onReqTradeList(buyer.Session, ghostShopBrowsePacket(uint32(shop.ID)))
+			settleWrites(w)
 			if buyer.BrowsingGhostShopID != 24999 || buyer.Session.QueuedPacketsForTest() != 0 ||
 				st.saves != 0 || st.batchSaves != 0 {
 				t.Fatal("rejected lifecycle state changed browse binding, publication, or persistence")

@@ -13,7 +13,7 @@ import (
 // Shutdown drains pending saves through a game-loop command. World owns the
 // mutable state, so the drain must not race with a handler or save stale data.
 
-// flushStore drains pending asynchronous writes.
+// flushStore drains derived work, such as the guild name export.
 type flushStore interface {
 	Flush()
 }
@@ -127,13 +127,8 @@ func (w *World) finishShutdownIfReady() {
 }
 
 // persistShutdownState runs only after accepted critical continuations settle.
-// Synchronous final writes remain intentional; normal gameplay is stopped.
+// It writes directly because gameplay and the coordinator have stopped.
 func (w *World) persistShutdownState() {
-	// Gameplay has stopped: the terminal snapshot is the only inline write
-	// permitted while a critical coordinator exists.
-	w.terminalPersistence = true
-	defer func() { w.terminalPersistence = false }()
-
 	saved, failed := 0, 0
 	var failures []error
 	// An aggregate contains every character on the account. A healthy sibling

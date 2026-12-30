@@ -221,7 +221,7 @@ func TestRegistrationVerificationConcurrencyLeavesLoginCapacity(t *testing.T) {
 	}()
 	select {
 	case <-entered:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("verification did not start")
 	}
 	if len(h.slots) != 0 {

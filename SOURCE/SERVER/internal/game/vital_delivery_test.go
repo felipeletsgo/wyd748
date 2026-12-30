@@ -22,7 +22,7 @@ func checkVitalDelivery(t *testing.T, viewer, subject *Player, score, vitals int
 		if op == wire.OpSetHpMp && !bytes.Equal(b[12:], wire.HpMp(subject.ID, wireScoreState(subject.Char))[12:]) {
 			t.Fatal("intermediate vitals")
 		}
-		if op == wire.OpUpdateScore && !bytes.Equal(b[12:152], observedPlayerScorePacket(viewer, subject)[12:152]) {
+		if op == wire.OpUpdateScore && !bytes.Equal(b[12:152], observedPlayerScorePacket(subject)[12:152]) {
 			t.Fatal("intermediate score")
 		}
 	}
@@ -103,10 +103,12 @@ func TestVitalDeliveryBlessingAndExpiry(t *testing.T) {
 	w, p, master, _ := carbMasterTestWorld(t, "Carb_Mstr5")
 	observer, _ := networkedTestPlayer(92, "Watcher", p.X, p.Y)
 	w.players[observer.Session], w.playersByID[observer.ID] = observer, observer
+	claimPlayers(w)
 	w.updatePlayerSpatial(observer)
 	w.updatePlayerSpatial(p)
 	observer.show(p.ID)
 	w.onUseNPC(p.Session, useNPCPacket(master.ID))
+	settleWrites(w)
 	for _, v := range []*Player{p, observer} {
 		checkVitalDelivery(t, v, p, 1, 0)
 	}
@@ -115,6 +117,7 @@ func TestVitalDeliveryBlessingAndExpiry(t *testing.T) {
 	p.Char.Affects[1] = model.Affect{Type: 11, Value: 15, ExpiresAt: now.Add(-time.Second)}
 	prior := playerCurHP(p.Char)
 	w.tickPlayerAffects(now)
+	settleWrites(w)
 	if playerCurHP(p.Char) >= prior || p.Char.Affects[1].Type != 0 {
 		t.Fatal("damage or expiry missing")
 	}
@@ -153,6 +156,7 @@ func TestVitalDeliveryDamageWhenHealthBonusExpires(t *testing.T) {
 			setPlayerCurHP(p.Char, start)
 			clock.Advance(time.Second)
 			w.tickPlayerAffects(clock.Now())
+			settleWrites(w)
 			if maxHP, hp := playerMaxHP(p.Char), playerCurHP(p.Char); maxHP != base || hp != min(base, start-damage) || p.Char.Affects[0].Type != 0 {
 				t.Fatalf("final HP = %d/%d, want %d/%d with potion removed", hp, maxHP, min(base, start-damage), base)
 			}

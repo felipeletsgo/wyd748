@@ -40,11 +40,14 @@ func installHellGatePortalTestInstance(w *World, p *Player, state string, x, y u
 		State:               state,
 		HardDeadline:        w.now().Add(time.Minute),
 	}
+	settleWrites(w)
 	w.itemInstances[inst.RuntimeID] = inst
 	w.setPlayerInstanceIndex(p.ID, inst.RuntimeID)
+	settleWrites(w)
 	p.X, p.Y = x, y
 	p.Char.X, p.Char.Y = x, y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	return inst
 }
 
@@ -52,6 +55,7 @@ func hellGatePortalTestWorld(t *testing.T, state string, x, y uint16) (*World, *
 	t.Helper()
 	w, p, _, store, clock := instanceTestWorld()
 	inst := installHellGatePortalTestInstance(w, p, state, x, y)
+	settleWrites(w)
 	p.Char.Gold = 1000
 	return w, p, inst, store, clock
 }
@@ -126,7 +130,7 @@ func TestHandleHellGatePortalConsumesNilInputs(t *testing.T) {
 	if (*World)(nil).handleHellGatePortal(nil) {
 		t.Fatal("nil world handled a portal request")
 	}
-	if (&World{}).handleHellGatePortal(nil) {
+	if (inlineWorld(&World{})).handleHellGatePortal(nil) {
 		t.Fatal("nil player handled a portal request")
 	}
 }
@@ -138,6 +142,7 @@ func TestHellGatePortalRejectsClosedPhasesBeforeGlobalRoute(t *testing.T) {
 			w.teleports = hellGateGlobalFallback()
 			before := accountStateSnapshot(p.Account)
 			w.onReqTeleport(p.Session, make([]byte, 16))
+			settleWrites(w)
 			if p.X != 1759 || p.Y != 3619 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
 				len(store.snapshots) != 0 || !itemInstanceHasMember(inst, p.ID) {
 				t.Fatalf("closed phase used the global route or changed state: pos=(%d,%d) snapshots=%d", p.X, p.Y, len(store.snapshots))
@@ -152,6 +157,7 @@ func TestHellGatePortalRequiresAnOpenDeadline(t *testing.T) {
 	clock.Advance(2 * time.Minute)
 	before := accountStateSnapshot(p.Account)
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if p.X != 1759 || p.Y != 3619 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
 		len(store.snapshots) != 0 || w.playerRuntimeInstanceID(p.ID) != inst.RuntimeID {
 		t.Fatal("expired Hell Gate portal was accepted or bypassed to the global route")
@@ -172,6 +178,7 @@ func TestHellGatePortalUsesNativeBlockAndPreservesMembership(t *testing.T) {
 			p.MoveAuthorityRoute = []byte{1, 2}
 
 			w.onReqTeleport(p.Session, make([]byte, 16))
+			settleWrites(w)
 			if p.X != 1811 || p.Y != 3606 || p.Char.X != 1811 || p.Char.Y != 3606 {
 				t.Fatalf("native 4x4 portal did not use its exact destination: (%d,%d)", p.X, p.Y)
 			}
@@ -208,6 +215,7 @@ func TestHellGatePortalRejectsRewardAndExitGrace(t *testing.T) {
 			test.apply(inst, w.now())
 			before := accountStateSnapshot(p.Account)
 			w.onReqTeleport(p.Session, make([]byte, 16))
+			settleWrites(w)
 			if p.X != 1759 || p.Y != 3619 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
 				len(store.snapshots) != 0 || w.playerRuntimeInstanceID(p.ID) != inst.RuntimeID {
 				t.Fatal("reward or exit-grace portal request was accepted or bypassed")
@@ -224,6 +232,7 @@ func TestHellGatePortalUsesNearestReachableFreeTileWhenAnchorIsPopulated(t *test
 	w.registerMobSpatial(anchorMob)
 
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if p.X == 1811 && p.Y == 3606 {
 		t.Fatal("portal correction selected the occupied room spawn anchor")
 	}
@@ -243,6 +252,7 @@ func TestHellGatePortalConsumesUnknownAndForeignMemberRequests(t *testing.T) {
 	w.teleports = []model.Teleport{{SourceX: 1761, SourceY: 3616, DestX: 1900, DestY: 3600}}
 	before := accountStateSnapshot(p.Account)
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if p.X != 1761 || p.Y != 3616 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
 		len(store.snapshots) != 0 || w.playerRuntimeInstanceID(p.ID) != inst.RuntimeID {
 		t.Fatal("unknown member portal request fell through to the global route")
@@ -250,6 +260,7 @@ func TestHellGatePortalConsumesUnknownAndForeignMemberRequests(t *testing.T) {
 
 	foreign, _ := networkedTestPlayer(3, "Foreign", 1759, 3619)
 	w.players[foreign.Session], w.playersByID[foreign.ID] = foreign, foreign
+	claimPlayers(w)
 	w.indexPlayerCharacter(foreign)
 	w.updatePlayerSpatial(foreign)
 	foreignCfg := cfgCopy(inst.Config)
@@ -269,6 +280,7 @@ func TestHellGatePortalConsumesUnknownAndForeignMemberRequests(t *testing.T) {
 	w.setPlayerInstanceIndex(foreign.ID, foreignInst.RuntimeID)
 	foreignBefore := accountStateSnapshot(foreign.Account)
 	w.onReqTeleport(foreign.Session, make([]byte, 16))
+	settleWrites(w)
 	if foreign.X != 1759 || foreign.Y != 3619 || !reflect.DeepEqual(accountStateSnapshot(foreign.Account), foreignBefore) ||
 		w.playerRuntimeInstanceID(foreign.ID) != foreignInst.RuntimeID || len(store.snapshots) != 0 {
 		t.Fatal("foreign instance member request fell through to the global route")
@@ -279,10 +291,12 @@ func TestHellGatePortalNonmemberFallsThroughToGlobalRoute(t *testing.T) {
 	w, _, _, _, _ := hellGatePortalTestWorld(t, "lich_puzzle", 1759, 3619)
 	nonmember, _ := networkedTestPlayer(3, "Nonmember", 1759, 3619)
 	w.players[nonmember.Session], w.playersByID[nonmember.ID] = nonmember, nonmember
+	claimPlayers(w)
 	w.indexPlayerCharacter(nonmember)
 	w.updatePlayerSpatial(nonmember)
 	w.teleports = hellGateGlobalFallback()
 	w.onReqTeleport(nonmember.Session, make([]byte, 16))
+	settleWrites(w)
 	if nonmember.X == 1759 && nonmember.Y == 3619 || w.playerRuntimeInstanceID(nonmember.ID) != "" {
 		t.Fatal("nonmember did not retain the ordinary global teleport path")
 	}
@@ -295,6 +309,7 @@ func TestHellGatePortalRollsBackAccountAndPositionOnPersistenceFailure(t *testin
 	before := accountStateSnapshot(p.Account)
 	beforeMembers := append([]uint16(nil), inst.MemberIDs...)
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if p.X != 1759 || p.Y != 3619 || p.Char.X != 1759 || p.Char.Y != 3619 ||
 		!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(inst.MemberIDs, beforeMembers) ||
 		w.playerRuntimeInstanceID(p.ID) != inst.RuntimeID {
@@ -329,8 +344,8 @@ func TestHellGatePortalCriticalRejectionRestoresPositionAndMembership(t *testing
 		t.Fatalf("critical portal reservation: got=%p want=%p all=%v", owner, leader, w.criticalTeleportTiles)
 	}
 	if !w.handleHellGatePortal(leader) || leader.X != 1759 || leader.Y != 3619 ||
-		len(w.criticalTeleportTiles) != 1 || !w.criticalInstanceReserved() {
-		t.Fatal("critical instance fencing did not consume the repeated portal request")
+		len(w.criticalTeleportTiles) != 1 || !w.criticalPlayerReserved(leader) {
+		t.Fatal("the held account did not consume the repeated portal request")
 	}
 
 	release()

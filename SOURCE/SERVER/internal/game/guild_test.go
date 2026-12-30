@@ -10,10 +10,10 @@ import (
 )
 
 func guildTestWorld(guilds ...model.Guild) *World {
-	return &World{guilds: &model.GuildRegistry{
+	return inlineWorld(&World{guilds: &model.GuildRegistry{
 		Version: model.GuildRegistryVersion,
 		Guilds:  guilds,
-	}}
+	}})
 }
 
 func guildWithMembers(id uint16, name string, members ...model.GuildMember) model.Guild {

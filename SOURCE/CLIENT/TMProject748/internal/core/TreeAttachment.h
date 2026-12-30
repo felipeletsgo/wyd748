@@ -2,20 +2,50 @@
 
 namespace tree_attachment
 {
-    // Walk descendants without consuming call stack; do not leave this subtree.
+    enum class Walk { Descend, SkipChildren, Stop };
+
+    // Visit the root and then its descendants, parents first, without call stack.
+    // The walk does not leave this subtree. It returns true when a visitor stops it.
+    // It does not read the tree after a stop, because the visitor can retire it.
+    template<class Node, class Visit>
+    bool WalkTree(Node* root, Visit visit)
+    {
+        Node* node = root;
+        while (node)
+        {
+            const Walk next = visit(node);
+            if (next == Walk::Stop) return true;
+            if (next == Walk::Descend && node->m_pDown)
+            {
+                node = static_cast<Node*>(node->m_pDown);
+                continue;
+            }
+            while (node && node != root && !node->m_pNextLink) node = static_cast<Node*>(node->m_pTop);
+            if (!node || node == root) break;
+            node = static_cast<Node*>(node->m_pNextLink);
+        }
+        return false;
+    }
+
+    // Deleted nodes and their children do not receive the event.
+    // The first node that answers 1 stops it.
+    template<class Node, class Send>
+    void SendEvent(Node* root, Send send)
+    {
+        WalkTree(root, [&](Node* node) {
+            if (node->m_cDeleted) return Walk::SkipChildren;
+            return send(node) == 1 ? Walk::Stop : Walk::Descend;
+        });
+    }
+
     // The visitor may update payload, but must not change the tree links.
     template<class Node, class Visit>
     void ForEachDescendant(Node* root, Visit visit)
     {
-        Node* node = root ? root->m_pDown : nullptr;
-        while (node)
-        {
-            visit(node);
-            if (node->m_pDown) { node = node->m_pDown; continue; }
-            while (node && node != root && !node->m_pNextLink) node = node->m_pTop;
-            if (!node || node == root) break;
-            node = node->m_pNextLink;
-        }
+        WalkTree(root, [&](Node* node) {
+            if (node != root) visit(node);
+            return Walk::Descend;
+        });
     }
 
     template<class Node, class Owner>

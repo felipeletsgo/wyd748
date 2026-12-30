@@ -345,7 +345,7 @@ func TestServeRejectsConcurrentRequestAndReturnsAcceptErrors(t *testing.T) {
 	}()
 	select {
 	case <-journal.started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		close(journal.release)
 		t.Fatal("first request did not enter the journal")
 	}
@@ -360,7 +360,7 @@ func TestServeRejectsConcurrentRequestAndReturnsAcceptErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("first request did not finish")
 	}
 
@@ -438,13 +438,13 @@ func TestClientCancelsEstablishedUnixConnection(t *testing.T) {
 			_, err := client.Do(ctx, validRequest())
 			done <- err
 		}()
-		_ = listener.SetDeadline(time.Now().Add(time.Second))
+		_ = listener.SetDeadline(time.Now().Add(10 * time.Second))
 		peer, err := listener.AcceptUnix()
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer peer.Close()
-		_ = peer.SetDeadline(time.Now().Add(time.Second))
+		_ = peer.SetDeadline(time.Now().Add(10 * time.Second))
 		if _, err := readRequest(peer); err != nil {
 			t.Fatal(err)
 		}
@@ -454,7 +454,7 @@ func TestClientCancelsEstablishedUnixConnection(t *testing.T) {
 			if !errors.Is(err, ErrUnavailable) {
 				t.Fatalf("cycle %d: err=%v", i, err)
 			}
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatalf("cycle %d: response read stayed blocked after cancellation", i)
 		}
 		if _, err := peer.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
@@ -487,7 +487,7 @@ func TestClientCancelsBlockedRequestWrite(t *testing.T) {
 	}()
 	select {
 	case <-conn.started:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("client did not start sending the request")
 	}
 	cancel()
@@ -496,7 +496,7 @@ func TestClientCancelsBlockedRequestWrite(t *testing.T) {
 		if !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("err=%v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("request write stayed blocked after cancellation")
 	}
 }

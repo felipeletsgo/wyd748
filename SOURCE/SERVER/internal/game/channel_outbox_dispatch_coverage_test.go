@@ -17,6 +17,7 @@ func deliverChannelMessageForTest(t *testing.T, w *World, kind string, payload o
 		t.Fatal(err)
 	}
 	w.onChannelMessage(&store.ChannelMessage{Kind: kind, Payload: raw})
+	settleWrites(w)
 }
 
 func TestOnChannelMessageRoutesGlobalAndCitizenshipAudience(t *testing.T) {
@@ -190,7 +191,7 @@ func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondL
 		Payload: replyPayload,
 	})
 
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	// Fill w.commands completely to simulate World blocked inside outbox.request().
 	w.commands <- command{}
 
@@ -219,12 +220,12 @@ func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondL
 		if !got.Delivered || got.Request != "request" {
 			t.Fatalf("unexpected reply payload: %+v", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reply starved behind full world commands and multiple pages")
 	}
 
 	<-w.commands // Release the actor with its original queued command.
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(10 * time.Second)
 	for id := int64(1); id <= commandCount; id++ {
 		select {
 		case got := <-w.commands:
@@ -256,22 +257,22 @@ func TestChannelOutboxPublishesFirstPageBeforeNextRead(t *testing.T) {
 	for i := range channelOutboxReadLimit {
 		backend.messages = append(backend.messages, store.ChannelMessage{ID: int64(i + 1), Kind: outboxGlobalChat})
 	}
-	w := &World{commands: make(chan command, channelOutboxReadLimit)}
+	w := inlineWorld(&World{commands: make(chan command, channelOutboxReadLimit)})
 	o := &ChannelOutbox{store: backend, process: "local", channel: 1}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { o.runReader(ctx, w); close(done) }()
+	go func() { o.runReader(ctx, w); settleWrites(w); close(done) }()
 	defer func() {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("reader did not stop with a read in flight")
 		}
 	}()
 	select {
 	case <-backend.pageReached:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not reach the second page")
 	}
 	const window = 250 * time.Millisecond

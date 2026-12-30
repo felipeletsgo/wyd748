@@ -183,6 +183,7 @@ func TestInviteGuildPacketRejectsProtocolAndStateEdges(t *testing.T) {
 			w, st := guildFlowWorld(actor, target)
 			w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC))
 			w.guildCommandCreate(actor.Session, actor, "InviteTests")
+			settleWrites(w)
 			guild := w.guilds.FindByName("InviteTests")
 			if guild == nil {
 				t.Fatal("guild fixture was not created")
@@ -212,12 +213,13 @@ func TestInviteGuildPacketChargesSubleaderCostAndAssignsRank(t *testing.T) {
 	w, st := guildFlowWorld(actor, target)
 	w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC))
 	w.guildCommandCreate(actor.Session, actor, "InviteSubs")
+	settleWrites(w)
 	guild := w.guilds.FindByName("InviteSubs")
 	if guild == nil {
 		t.Fatal("guild fixture was not created")
 	}
 	saves := st.gameSaves
-	w.onInviteGuild(actor.Session, inviteGuildPacket(actor.ID, target.ID, 1))
+	recruitGuildMember(w, actor, target, 1)
 	if target.Char.GuildID != guild.ID || target.Char.GuildRank != model.GuildRankSubFirst ||
 		actor.Char.Gold != 1_000_000 || guild.Member(target.Char.Name) == nil || st.gameSaves != saves+1 {
 		t.Fatalf("subleader recruitment not applied: target=%d/%d guildMember=%+v gold=%d saves=%d",

@@ -639,6 +639,7 @@ func TestExplosionBashWarpBringsHatchling(t *testing.T) {
 
 			w.onSkillAttack(caster, skillCastRequest{Skill: skillID, TargetID: targetID,
 				TargetX: anchorX, TargetY: anchorY, Motion: 5})
+			settleWrites(w)
 
 			if caster.X == oldCasterX && caster.Y == oldCasterY {
 				t.Fatal("fixture did not admit the warp")

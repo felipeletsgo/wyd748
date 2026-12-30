@@ -7,18 +7,6 @@ import (
 	"wydgo/internal/npccontent"
 )
 
-// itemEffectValue devolve o valor de um efeito dinamico do STRUCT_ITEM. O
-// segundo retorno distingue "efeito ausente" de um efeito presente com valor
-// zero, que e um estoque malformado e precisa ser reparado pelo catalogo.
-func itemEffectValue(item model.Item, effect byte) (byte, bool) {
-	for i := 0; i < 3; i++ {
-		if item.Eff[i*2] == effect {
-			return item.Eff[i*2+1], true
-		}
-	}
-	return 0, false
-}
-
 // seedShopItemAmount uses the same blueprint preparation as live content edits.
 func seedShopItemAmount(item *model.Item, def model.ItemDef) error {
 	return npccontent.SeedShopItemAmount(item, def)

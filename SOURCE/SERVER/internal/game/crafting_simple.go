@@ -75,81 +75,6 @@ func setItemSancRaw(item *model.Item, raw byte) bool {
 	return false
 }
 
-func (w *World) commitCombine(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{}, equipSlots map[int]struct{}, result uint32) bool {
-	return w.commitCombineWithSave(p, oldInv, oldEquip, oldGold, invSlots, equipSlots,
-		result, func() error { return w.saveAccount(p.Account) }, nil, "")
-}
-
-func (w *World) commitCombineRoll(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{},
-	equipSlots map[int]struct{}, result uint32, roll percentRoll) bool {
-	return w.commitCombineWithSave(p, oldInv, oldEquip, oldGold, invSlots, equipSlots,
-		result, func() error { return w.saveAccount(p.Account) }, nil, roll.message())
-}
-
-func (w *World) commitCombineWithPlayerState(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{},
-	equipSlots map[int]struct{}, result uint32) bool {
-	return w.commitCombineWithSave(p, oldInv, oldEquip, oldGold, invSlots, equipSlots,
-		result, func() error { return w.saveAccountAndCharStateResult(p) }, nil, "")
-}
-
-func (w *World) commitCombineWithRollback(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{},
-	equipSlots map[int]struct{}, result uint32, rollback func()) bool {
-	return w.commitCombineWithSave(p, oldInv, oldEquip, oldGold, invSlots, equipSlots,
-		result, func() error { return w.saveAccount(p.Account) }, rollback, "")
-}
-
-func (w *World) commitCombineWithRollbackRoll(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{},
-	equipSlots map[int]struct{}, result uint32, rollback func(), roll percentRoll) bool {
-	return w.commitCombineWithSave(p, oldInv, oldEquip, oldGold, invSlots, equipSlots,
-		result, func() error { return w.saveAccount(p.Account) }, rollback, roll.message())
-}
-
-func (w *World) commitCombineWithSave(p *Player, oldInv [model.MaxCarry]model.Item,
-	oldEquip [16]model.Item, oldGold uint32, invSlots map[int]struct{},
-	equipSlots map[int]struct{}, result uint32, persist func() error, rollback func(), resultMessage string) bool {
-	if err := persist(); err != nil {
-		p.Char.Inv, p.Char.Equip, p.Char.Gold = oldInv, oldEquip, oldGold
-		if rollback != nil {
-			rollback()
-		}
-		// Equipment compositions recalculate runtime stats before persistence.
-		// Restoring only the array left authoritative stats derived from the
-		// item whose database write failed.
-		if len(equipSlots) != 0 && p.Char.Score != nil {
-			w.recalcPlayer(p.Char)
-		}
-		for pos := range invSlots {
-			p.Session.Send(wire.SendItem(p.ID, placeInv, byte(pos), p.Char.Inv[pos]))
-		}
-		for pos := range equipSlots {
-			p.Session.Send(wire.SendItem(p.ID, placeEquip, byte(pos), p.Char.Equip[pos]))
-		}
-		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-		w.sendCombineResultMessage(p, 0, "Save failed. Reconnect to reload the authoritative state.")
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "composition", err)
-		return false
-	}
-	for pos := range invSlots {
-		p.Session.Send(wire.SendItem(p.ID, placeInv, byte(pos), p.Char.Inv[pos]))
-	}
-	for pos := range equipSlots {
-		p.Session.Send(wire.SendItem(p.ID, placeEquip, byte(pos), p.Char.Equip[pos]))
-	}
-	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-	if len(equipSlots) != 0 {
-		// Equipment changes score and must be published incrementally; never
-		// recreate an already visible character with CreateMob.
-		w.syncPlayerScoreAndVitals(p)
-	}
-	w.sendCombineResultMessage(p, result, resultMessage)
-	return true
-}
-
 // consumeCraftUnit spends one unit of a staged material and keeps the rest of
 // its stack. Effect 61 of a mount holds its health. A sapphire pack is one item.
 func consumeCraftUnit(item *model.Item) {
@@ -259,33 +184,12 @@ func (w *World) onCombineCompositor(s *net.Session, pkt []byte) {
 	if !ok {
 		return
 	}
-	resultItem, chance, breakdown, valid := w.compositorRecipe(req)
+	resultItem, chance, _, valid := w.compositorRecipe(req)
 	if !valid {
 		w.sendCombineResult(p, 0)
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitInventoryComposition(p, req, resultItem, w.rollPercent(chance), "Compositor")
-		return
-	}
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	changed := make(map[int]struct{}, combineSlots)
-	consumeCombineItems(p.Char, req, 0, 7, changed)
-	roll := w.rollPercent(chance)
-	success := roll.Success
-	if success {
-		pos := int(req.Pos[0])
-		p.Char.Inv[pos] = resultItem
-		changed[pos] = struct{}{}
-	}
-	code := uint32(2)
-	if success {
-		code = 1
-	}
-	if w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll) {
-		log.Printf("[#%d] CRAFT Compositor success=%t roll=%d/%d (base %d + %s)",
-			s.ID, success, roll.Roll, roll.Chance, w.gameplay.CompositorBaseChance, breakdown)
-	}
+	w.admitInventoryComposition(p, req, resultItem, w.rollPercent(chance), "Compositor")
 }
 
 func (w *World) agathaRecipe(req combineRequest) (model.Item, int, bool) {
@@ -337,29 +241,7 @@ func (w *World) onCombineAgatha(s *net.Session, pkt []byte) {
 		w.sendCombineResult(p, 0)
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Agatha")
-		return
-	}
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	changed := make(map[int]struct{}, combineSlots)
-	consumeCombineItems(p.Char, req, 2, 5, changed)
-	mainPos := int(req.Pos[0])
-	p.Char.Inv[mainPos] = model.Item{}
-	changed[mainPos] = struct{}{}
-	roll := w.rollPercent(chance)
-	success := roll.Success
-	if success {
-		donorPos := int(req.Pos[1])
-		p.Char.Inv[mainPos] = result
-		p.Char.Inv[donorPos] = model.Item{}
-		changed[donorPos] = struct{}{}
-	}
-	code := uint32(2)
-	if success {
-		code = 1
-	}
-	w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll)
+	w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Agatha")
 }
 
 func (w *World) aylinRecipe(req combineRequest) (model.Item, int, bool) {
@@ -430,29 +312,7 @@ func (w *World) onCombineAylin(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Aylin_Charges_Gold")))
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Aylin")
-		return
-	}
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	changed := make(map[int]struct{}, combineSlots)
-	consumeCombineItems(p.Char, req, 2, 6, changed)
-	// Server policy uses rolls 1..100 and succeeds when roll <= chance.
-	// Aylin therefore has exactly 40%, without the legacy 41st successful value.
-	roll := w.rollPercent(40)
-	success := roll.Success
-	if success {
-		mainPos, donorPos := int(req.Pos[0]), int(req.Pos[1])
-		p.Char.Inv[mainPos] = result
-		p.Char.Inv[donorPos] = model.Item{}
-		changed[mainPos], changed[donorPos] = struct{}{}, struct{}{}
-	}
-	p.Char.Gold = goldAfterCost(p.Char.Gold, aylinGoldCost)
-	code := uint32(2)
-	if success {
-		code = 1
-	}
-	w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll)
+	w.admitInventoryComposition(p, req, result, w.rollPercent(chance), "Aylin")
 }
 
 func (w *World) admitInventoryComposition(p *Player, req combineRequest, result model.Item, roll percentRoll, artisan string) {
@@ -520,56 +380,10 @@ func (w *World) onCombineLindy(s *net.Session, pkt []byte) {
 		}
 	}
 
-	if w.criticalWrites != nil {
-		if err := w.queueLindyCraft(p, req, cape); err != nil {
-			log.Printf("[#%d] Lindy composition admission rejected: %v", s.ID, err)
-			w.sendCombineRejection(p, "_WG_Composition_Unavailable_Please_Try_Again_Later")
-		}
-		return
+	if err := w.queueLindyCraft(p, req, cape); err != nil {
+		log.Printf("[#%d] Lindy composition admission rejected: %v", s.ID, err)
+		w.sendCombineRejection(p, "_WG_Composition_Unavailable_Please_Try_Again_Later")
 	}
-
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	oldFame := copyCounters(p)
-	old355, old370 := p.Char.ArchLevel355, p.Char.ArchLevel370
-	changedInv := make(map[int]struct{}, 7)
-	changedEquip := make(map[int]struct{}, 1)
-	consumeLindyItems(p.Char, req, changedInv)
-	// Only unlocking 355 creates the Elite cape. At 370, native behavior
-	// changes the flag/Fame while leaving the equipped cape intact.
-	if trava == archLockLevel355 {
-		p.Char.Equip[15] = cape
-		changedEquip[15] = struct{}{}
-	}
-	if trava == archLockLevel355 {
-		p.Char.ArchLevel355 = true
-	} else {
-		p.Char.ArchLevel370 = true
-	}
-	if trava == archLockLevel370 {
-		spendCounters(p, map[string]uint32{fameCounter: lindyLevel370FameCost})
-	}
-	if len(changedEquip) != 0 {
-		w.recalcPlayer(p.Char)
-	}
-	// Unlocking 355 changes only account/inventory/equipment. Unlocking 370
-	// also debits the Fame sidecar and needs the joint PostgreSQL transaction.
-	persisted := false
-	if trava == archLockLevel370 {
-		persisted = w.commitCombineWithPlayerState(
-			p, oldInv, oldEquip, oldGold, changedInv, changedEquip, 1)
-	} else {
-		persisted = w.commitCombine(
-			p, oldInv, oldEquip, oldGold, changedInv, changedEquip, 1)
-	}
-	if !persisted {
-		// commitCombine restored inventory/equipment; restore the other fields.
-		p.SpecialCoins = oldFame
-		p.Char.ArchLevel355, p.Char.ArchLevel370 = old355, old370
-		w.recalcPlayer(p.Char)
-		return
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Level_Limit_Has_Been_Lifted")))
-	log.Printf("[#%d] ARCH unlocked level %d (fame=%d)", s.ID, trava+1, counterBalance(p, fameCounter))
 }
 
 // consumeLindyItems spends both ten-unit packages and one unit of each other

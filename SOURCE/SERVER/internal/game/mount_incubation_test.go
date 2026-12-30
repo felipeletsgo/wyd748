@@ -43,6 +43,7 @@ func TestEggIncubationCriticalThreeRequiresWaitAndFinalPowder(t *testing.T) {
 	for wantProgress := 1; wantProgress <= 3; wantProgress++ {
 		putIncubationPowder(p)
 		w.onUseItem(p.Session, incubationUsePacket(0))
+		settleWrites(w)
 		egg := p.Char.Equip[mountSlot]
 		if eggProgress(egg) != wantProgress || eggDelay(egg) != 6 || p.Char.Inv[0].Index != 0 {
 			t.Fatalf("etapa %d: progresso=%d delay=%d po=%d",
@@ -52,6 +53,7 @@ func TestEggIncubationCriticalThreeRequiresWaitAndFinalPowder(t *testing.T) {
 		// Nem outra poeira nem o relogio antes de uma hora podem avancar.
 		putIncubationPowder(p)
 		w.onUseItem(p.Session, incubationUsePacket(0))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 100 || eggDelay(p.Char.Equip[mountSlot]) != 6 {
 			t.Fatalf("etapa %d consumiu poeira durante espera", wantProgress)
 		}
@@ -64,6 +66,7 @@ func TestEggIncubationCriticalThreeRequiresWaitAndFinalPowder(t *testing.T) {
 
 		clock.Advance(5*time.Hour + time.Minute)
 		w.tickEquippedEggIncubation(p, clock.Now())
+		settleWrites(w)
 		if got := eggDelay(p.Char.Equip[mountSlot]); got != 0 {
 			t.Fatalf("etapa %d terminou com %dh restantes", wantProgress, got)
 		}
@@ -75,6 +78,7 @@ func TestEggIncubationCriticalThreeRequiresWaitAndFinalPowder(t *testing.T) {
 	}
 	putIncubationPowder(p)
 	w.onUseItem(p.Session, incubationUsePacket(0))
+	settleWrites(w)
 	baby := p.Char.Equip[mountSlot]
 	if !model.IsMountBaby(baby.Index) || baby.MountHP() <= 0 || baby.MountLongev() < 10 ||
 		baby.MountLongev() > 30 || baby.MountFood() != 30 || p.Char.Inv[0].Index != 0 {
@@ -89,6 +93,7 @@ func TestEggIncubationCriticalThreeRequiresWaitAndFinalPowder(t *testing.T) {
 func TestEggIncubationRunsOnlyOnlineAndEquipped(t *testing.T) {
 	w, p, _, clock := incubationWorld(t, 3, 2) // extremo superior: 8 horas
 	w.onUseItem(p.Session, incubationUsePacket(0))
+	settleWrites(w)
 	if got := eggDelay(p.Char.Equip[mountSlot]); got != 8 {
 		t.Fatalf("delay maximo=%d, quer 8", got)
 	}
@@ -112,6 +117,7 @@ func TestEggIncubationRunsOnlyOnlineAndEquipped(t *testing.T) {
 	}
 	clock.Advance(time.Minute)
 	w.tickEquippedEggIncubation(p, clock.Now())
+	settleWrites(w)
 	if got := eggDelay(p.Char.Equip[mountSlot]); got != 7 {
 		t.Fatalf("ovo equipado nao debitou uma hora: %d", got)
 	}
@@ -131,6 +137,7 @@ func TestEggIncubationRollbackOnPersistenceFailure(t *testing.T) {
 		oldEgg, oldPowder := p.Char.Equip[mountSlot], p.Char.Inv[0]
 		st.err = errors.New("database unavailable")
 		w.onUseItem(p.Session, incubationUsePacket(0))
+		settleWrites(w)
 		if p.Char.Equip[mountSlot] != oldEgg || p.Char.Inv[0] != oldPowder {
 			t.Fatalf("falha de save alterou ovo/po: ovo=%+v po=%+v",
 				p.Char.Equip[mountSlot], p.Char.Inv[0])
@@ -140,14 +147,18 @@ func TestEggIncubationRollbackOnPersistenceFailure(t *testing.T) {
 	t.Run("elapsed hour", func(t *testing.T) {
 		w, p, st, clock := incubationWorld(t, 3, 0)
 		w.onUseItem(p.Session, incubationUsePacket(0))
+		settleWrites(w)
 		st.err = errors.New("database unavailable")
 		clock.Advance(6 * time.Hour)
 		w.tickEquippedEggIncubation(p, clock.Now())
+		settleWrites(w)
 		if got := eggDelay(p.Char.Equip[mountSlot]); got != 6 {
 			t.Fatalf("falha de save confirmou countdown: %d", got)
 		}
 		st.err = nil
+		clock.Advance(time.Minute)
 		w.tickEquippedEggIncubation(p, clock.Now())
+		settleWrites(w)
 		if got := eggDelay(p.Char.Equip[mountSlot]); got != 0 {
 			t.Fatalf("retry duravel nao concluiu countdown: %d", got)
 		}
@@ -158,6 +169,7 @@ func TestEggIncubationRejectsUnequippedEgg(t *testing.T) {
 	w, p, st, _ := incubationWorld(t, 3, 0)
 	p.Char.Inv[1], p.Char.Equip[mountSlot] = p.Char.Equip[mountSlot], model.Item{}
 	w.onUseItem(p.Session, useItemPacket(0, 1))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 100 || eggProgress(p.Char.Inv[1]) != 0 || st.saves != 0 {
 		t.Fatalf("ovo fora do slot foi incubado: po=%d egg=%+v saves=%d",
 			p.Char.Inv[0].Index, p.Char.Inv[1], st.saves)

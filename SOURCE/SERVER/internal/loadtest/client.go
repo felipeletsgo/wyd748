@@ -840,7 +840,8 @@ func (b *bot) sendMove() (bool, error) {
 		dx := signLoadtest(int(target.x) - int(x))
 		dy := signLoadtest(int(target.y) - int(y))
 		ok = false
-		for _, candidate := range orderedMoveCandidates(dx, dy) {
+		candidates, count := orderedMoveCandidates(dx, dy)
+		for _, candidate := range candidates[:count] {
 			nextX, nextY := int(x)+candidate[0], int(y)+candidate[1]
 			if nextX <= 0 || nextY <= 0 || nextX >= 4096 || nextY >= 4096 {
 				continue
@@ -1033,13 +1034,8 @@ var loadtestRouteSteps = [...]struct {
 	{code: '8', dx: 0, dy: 1}, {code: '9', dx: 1, dy: 1},
 }
 
-// loadtestClientRoute builds a bounded client proposal. The server still
+// loadtestClientRouteAvoidingGround builds a bounded client proposal. The server still
 // validates every step and advances only its own authoritative position.
-func loadtestClientRoute(terrain model.TerrainMap, fromX, fromY, targetX, targetY uint16,
-	maxSteps int) ([]byte, uint16, uint16, bool) {
-	return loadtestClientRouteAvoidingGround(terrain, fromX, fromY, targetX, targetY, maxSteps, nil, nil, false)
-}
-
 func loadtestClientRouteAvoidingGround(terrain model.TerrainMap, fromX, fromY, targetX, targetY uint16,
 	maxSteps int, heights map[int]byte, occupied map[uint32]struct{}, stopBesideTarget bool) ([]byte, uint16, uint16, bool) {
 	if fromX == 0 || fromY == 0 || targetX == 0 || targetY == 0 || fromX >= 4096 ||
@@ -1074,7 +1070,7 @@ func loadtestClientRouteAvoidingGround(terrain model.TerrainMap, fromX, fromY, t
 		}
 		dx := signLoadtest(int(targetX) - int(current.x))
 		dy := signLoadtest(int(targetY) - int(current.y))
-		candidates, candidateCount := orderedMoveCandidatesFixed(dx, dy)
+		candidates, candidateCount := orderedMoveCandidates(dx, dy)
 		for candidateIndex := 0; candidateIndex < candidateCount; candidateIndex++ {
 			candidate := candidates[candidateIndex]
 			nextX, nextY := int(current.x)+candidate[0], int(current.y)+candidate[1]
@@ -1135,10 +1131,6 @@ func loadtestClientRouteAvoidingGround(terrain model.TerrainMap, fromX, fromY, t
 	return route, end.x, end.y, true
 }
 
-func loadtestRouteEdgeAllowed(terrain model.TerrainMap, fromX, fromY, toX, toY uint16) bool {
-	return terrain.RouteStepAllowedWithHeights(fromX, fromY, toX, toY, nil)
-}
-
 func loadtestRouteStepCode(dx, dy int) byte {
 	for _, step := range loadtestRouteSteps {
 		if step.dx == dx && step.dy == dy {
@@ -1157,7 +1149,9 @@ func loadtestRouteStepDelta(code byte) (int, int) {
 	return 0, 0
 }
 
-func orderedMoveCandidatesFixed(dx, dy int) ([8][2]int, int) {
+// orderedMoveCandidates puts the target direction first, then the diagonals that
+// keep one component, then the other choices, without duplicates.
+func orderedMoveCandidates(dx, dy int) ([8][2]int, int) {
 	all := [8][2]int{{dx, dy}, {dx, 0}, {0, dy}, {dy, -dx}, {-dy, dx},
 		{-dx, -dy}, {-dx, 0}, {0, -dy}}
 	var result [8][2]int
@@ -1185,20 +1179,6 @@ func loadtestMoveKey(x, y uint16) uint32 {
 	return uint32(y)<<16 | uint32(x)
 }
 
-func (b *bot) setPendingMove(x, y uint16) {
-	b.moveMu.Lock()
-	b.lastMoveTarget = targetPosition{x: x, y: y}
-	b.moveMu.Unlock()
-}
-
-func (b *bot) clearPendingMove(x, y uint16) {
-	b.moveMu.Lock()
-	if b.lastMoveTarget == (targetPosition{x: x, y: y}) {
-		b.lastMoveTarget = targetPosition{}
-	}
-	b.moveMu.Unlock()
-}
-
 func (b *bot) applyServerCorrection(x, y uint16) {
 	b.moveMu.Lock()
 	defer b.moveMu.Unlock()
@@ -1217,36 +1197,9 @@ func (b *bot) applyServerCorrection(x, y uint16) {
 	b.applyServerPositionLocked(x, y)
 }
 
-func (b *bot) moveDestinationRejected(x, y uint16) bool {
-	b.moveMu.Lock()
-	rejected := b.moveDestinationRejectedLocked(x, y)
-	b.moveMu.Unlock()
-	return rejected
-}
-
 func (b *bot) moveDestinationRejectedLocked(x, y uint16) bool {
 	_, rejected := b.rejectedMoveTargets[loadtestMoveKey(x, y)]
 	return rejected
-}
-
-func orderedMoveCandidates(dx, dy int) [][2]int {
-	// Main direction, diagonals preserving one component and other choices.
-	// Remove duplicates to keep at most eight candidates.
-	all := [][2]int{{dx, dy}, {dx, 0}, {0, dy}, {dy, -dx}, {-dy, dx},
-		{-dx, -dy}, {-dx, 0}, {0, -dy}}
-	seen := make(map[[2]int]struct{}, len(all))
-	result := make([][2]int, 0, len(all))
-	for _, candidate := range all {
-		if candidate[0] == 0 && candidate[1] == 0 {
-			continue
-		}
-		if _, ok := seen[candidate]; ok {
-			continue
-		}
-		seen[candidate] = struct{}{}
-		result = append(result, candidate)
-	}
-	return result
 }
 
 func (b *bot) sendAttack() (bool, error) {

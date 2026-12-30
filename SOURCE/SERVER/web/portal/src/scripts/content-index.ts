@@ -1,87 +1,78 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el } from './panel';
 type Search = components['schemas']['ContentSearch'];
 type Item = components['schemas']['ContentItem'];
 type Mob = components['schemas']['ContentMob'];
 type Issues = components['schemas']['ContentIssues'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 // The server reports the effective rate the World rolls (level band, special
 // slots, cap) before the killer's drop bonus; zero or always means every kill.
-export const chance = (oneIn: number, always = false) => always || oneIn <= 0 ? 'every kill' : `1 in ${oneIn.toLocaleString('en-US')}`;
-const base = (oneIn: number, baseOneIn?: number) => baseOneIn && baseOneIn !== oneIn ? ` (base 1 in ${baseOneIn.toLocaleString('en-US')})` : '';
+export const chance = (oneIn: number, always = false) => always || oneIn <= 0 ? 'toda morte' : `1 em ${oneIn.toLocaleString('pt-BR')}`;
+const base = (oneIn: number, baseOneIn?: number) => baseOneIn && baseOneIn !== oneIn ? ` (base 1 em ${baseOneIn.toLocaleString('pt-BR')})` : '';
 function dropChance(drop: components['schemas']['ContentMobItem'] | Item['droppedBy'][number], perKill = false) {
-  if (drop.fixedPercent) return `${drop.fixedPercent}% per kill`;
+  if (drop.fixedPercent) return `${drop.fixedPercent}% por morte`;
   const rate = drop.oneIn ?? 0;
-  const suffix = perKill && !drop.always && rate > 0 ? ' per kill' : '';
+  const suffix = perKill && !drop.always && rate > 0 ? ' por morte' : '';
   return chance(rate, drop.always) + suffix + base(rate, drop.baseOneIn);
 }
-const roles: Record<string, string> = { leader: 'leader', follower: 'follower', both: 'leader and follower' };
-const reservations: Record<string, string> = { item_instance: 'item instance', colosseum: 'Colosseum' };
+const roles: Record<string, string> = { leader: 'líder', follower: 'seguidor', both: 'líder e seguidor' };
+const reservations: Record<string, string> = { item_instance: 'instância aberta por item', colosseum: 'Coliseu' };
 
-function questRole(q: Item['quests'][number], pt: boolean) {
-  const ids = q.alternatives?.join(pt ? ' ou ' : ' or ');
+function questRole(q: Item['quests'][number]) {
+  const ids = q.alternatives?.join(' ou ');
   switch (q.role) {
-    case 'exchange_input': return pt ? 'Arma +6 equipada por ' + ids : 'Exchange equipped +6 weapon for ' + ids;
-    case 'exchange_output': return pt ? 'Receba com uma destas armas +6 equipadas: ' + ids : 'Receive for one equipped +6 weapon from ' + ids;
+    case 'exchange_input': return 'Arma +6 equipada por ' + ids;
+    case 'exchange_output': return 'Receba com uma destas armas +6 equipadas: ' + ids;
     case 'recharge': {
-      const counter = pt && q.counter === 'Kefra entries' ? 'entradas em Kefra' : q.counter;
-      return pt ? 'Consome 1 apenas com saldo zero para adicionar ' + q.quantity + ' ' + counter
-        : 'Consumes 1 only at zero balance to add ' + q.quantity + ' ' + counter;
+      const counter = q.counter === 'Kefra entries' ? 'entradas em Kefra' : q.counter;
+      return 'Consome 1 apenas com saldo zero para adicionar ' + q.quantity + ' ' + counter;
     }
-    default: return pt ? { required: 'necessário', consumed: 'consumido', reward: 'recompensa' }[q.role] : q.role;
+    default: return { required: 'necessário', consumed: 'consumido', reward: 'recompensa' }[q.role];
   }
 }
 
-function bootLines(rows: Item['boot'], pt: boolean) {
+function bootLines(rows: Item['boot']) {
   if (!rows) return [];
-  if (!rows.length) return pt
-    ? ['Sem registros na inicializa\u00e7\u00e3o.', 'Cadastro original']
-    : ['No startup references.', 'Authored data'];
-  const source = pt
-    ? { referenced: 'Com referência de spawn', reserved: 'Reservado', unreferenced: 'Sem referência de spawn' }
-    : { referenced: 'Spawn reference', reserved: 'Reserved', unreferenced: 'No spawn reference' };
-  const kind = pt
-    ? { drop: 'Drop', sale: 'Venda', lesson: 'Treino', stock: 'Estoque', template: 'Modelo' }
-    : { drop: 'Drop', sale: 'Sale', lesson: 'Lesson', stock: 'Stock', template: 'Template' };
+  if (!rows.length) return ['Sem registros na inicializa\u00e7\u00e3o.', 'Cadastro original'];
+  const source = { referenced: 'Com referência de spawn', reserved: 'Reservado', unreferenced: 'Sem referência de spawn' };
+  const kind = { drop: 'Drop', sale: 'Venda', lesson: 'Treino', stock: 'Estoque', template: 'Modelo' };
   return [
-    pt ? 'Dados na inicialização. A disponibilidade atual pode mudar.' : 'Startup snapshot. Current availability may differ.',
+    'Dados na inicialização. A disponibilidade atual pode mudar.',
     ...rows.map(r => [
-      (pt ? 'Canal ' : 'Channel ') + r.channel, r.npc, source[r.source], ...(r.owners ?? []),
-      kind[r.kind], ...(r.kind === 'template' ? [] : ['#' + r.itemId, 'slot ' + r.slot]),
+      'Canal ' + r.channel, r.npc, source[r.source], ...(r.owners ?? []),
+      kind[r.kind], ...(r.kind === 'template' ? [] : ['#' + r.itemId, 'posição ' + r.slot]),
     ].join(' · ')),
-    pt ? 'Cadastro original' : 'Authored data',
+    'Cadastro original',
   ];
 }
 
-export function itemLines(item: Item, pt = false) {
+export function itemLines(item: Item) {
   return [
-    ...bootLines(item.boot, pt),
-    ...(item.taughtBy ?? []).map(s => (pt ? 'Habilidade ensinada por ' : 'Skill taught by ') + s.npc + ' · ' + s.slot),
+    ...bootLines(item.boot),
+    ...(item.taughtBy ?? []).map(s => 'Habilidade ensinada por ' + s.npc + ' · ' + s.slot),
     ...(item.authoredBy ?? []).filter(s => !item.soldBy.some(row => row.npc === s.npc) &&
       !item.taughtBy?.some(row => row.npc === s.npc && row.slot === s.slot))
-      .map(s => (pt ? 'Cadastro sem venda · ' : 'Authored only · ') + s.npc + ' · ' + s.slot),
-    ...item.soldBy.map(s => (item.boot ? (pt ? 'Venda \u00b7 ' : 'Sale \u00b7 ') : 'Sold by ') + `${s.npc} (slot ${s.slot})`),
-    ...item.droppedBy.map(d => (item.boot ? (pt ? 'Drop \u00b7 ' : 'Drop \u00b7 ') : 'Dropped by ') + `${d.mob} · carry slot ${d.slot} · ${dropChance(d, true)}`),
-    ...item.quests.map(q => (pt ? 'Missão ' : 'Quest ') + q.name + ' (#' + q.id + ') · ' + questRole(q, pt)),
+      .map(s => 'Cadastro sem venda · ' + s.npc + ' · ' + s.slot),
+    ...item.soldBy.map(s => (item.boot ? 'Venda \u00b7 ' : 'Vendido por ') + `${s.npc} (posição ${s.slot})`),
+    ...item.droppedBy.map(d => (item.boot ? 'Drop \u00b7 ' : 'Cai de ') + `${d.mob} · posição ${d.slot} · ${dropChance(d, true)}`),
+    ...item.quests.map(q => 'Missão ' + q.name + ' (#' + q.id + ') · ' + questRole(q)),
   ];
 }
 
-export function mobLines(mob: Mob, pt = false) {
+export function mobLines(mob: Mob) {
   return [
-    ...bootLines(mob.boot, pt),
-    `${mob.kind === 'monster' ? 'Monster' : 'NPC'} · level ${mob.level}${mob.gold ? ` · gold ${mob.gold}` : ''}${mob.merchant ? ' · merchant' : ''}`,
-    ...mob.spawns.map(s => `${s.reserved ? `Reserved for ${reservations[s.reserved] ?? s.reserved} (no open-world spawn): ` : 'Spawns via '}NPCGener[${s.generator}] as ${roles[s.role] ?? s.role} at ${s.x}, ${s.y} · up to ${s.maxMobs}${s.enabled ? '' : ' · disabled'}`),
-    ...mob.drops.map(d => (mob.boot ? (pt ? 'Drop \u00b7 ' : 'Drop \u00b7 ') : 'Drops ') + `${d.name || d.itemId} (${d.itemId}) · slot ${d.slot} · ${dropChance(d)}`),
-    ...(mob.lessons ?? []).map(d => (pt ? 'Ensina habilidade ' : 'Teaches skill ') + d.name + ' (' + d.itemId + ') · ' + d.slot),
+    ...bootLines(mob.boot),
+    `${mob.kind === 'monster' ? 'Monstro' : 'NPC'} · nível ${mob.level}${mob.gold ? ` · gold ${mob.gold}` : ''}${mob.merchant ? ' · vendedor' : ''}`,
+    ...mob.spawns.map(s => `${s.reserved ? `Reservado para ${reservations[s.reserved] ?? s.reserved} (não nasce no mundo aberto): ` : 'Nasce por '}NPCGener[${s.generator}] como ${roles[s.role] ?? s.role} em ${s.x}, ${s.y} · até ${s.maxMobs}${s.enabled ? '' : ' · desligado'}`),
+    ...mob.drops.map(d => (mob.boot ? 'Drop \u00b7 ' : 'Dropa ') + `${d.name || d.itemId} (${d.itemId}) · posição ${d.slot} · ${dropChance(d)}`),
+    ...(mob.lessons ?? []).map(d => 'Ensina habilidade ' + d.name + ' (' + d.itemId + ') · ' + d.slot),
     ...(mob.stock ?? []).filter(d => !mob.sells.length && !mob.lessons?.some(l => l.slot === d.slot))
-      .map(d => (pt ? 'Cadastro sem venda · ' : 'Authored only · ') + d.name + ' (' + d.itemId + ') · ' + d.slot),
-    ...mob.sells.map(d => (mob.boot ? (pt ? 'Venda \u00b7 ' : 'Sale \u00b7 ') : 'Sells ') + `${d.name || d.itemId} (${d.itemId}) · slot ${d.slot}`),
+      .map(d => 'Cadastro sem venda · ' + d.name + ' (' + d.itemId + ') · ' + d.slot),
+    ...mob.sells.map(d => (mob.boot ? 'Venda \u00b7 ' : 'Vende ') + `${d.name || d.itemId} (${d.itemId}) · posição ${d.slot}`),
   ];
 }
 
-export function setupContentIndex(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const pt = document.documentElement?.lang?.toLowerCase().startsWith('pt') ?? false;
+export function setupContentIndex(api: API, explain: Explain) {
   const input = el<HTMLInputElement>('content-query');
   let session = 0;
   let searchRequest = 0;
@@ -111,7 +102,7 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
     selectedDetailKey = selectionKey;
     detailBusy = { session: ownSession, request: requestId };
     syncBusy();
-    commitDetail('', [], 'Loading…');
+    commitDetail('', [], 'Carregando…');
     try {
       const detail = await load();
       if (ownSession !== session || requestId !== detailRequest || selectedDetailKey !== selectionKey) return;
@@ -131,11 +122,11 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
     return openDetail(`${kind}:${key}`, async () => {
       if (kind === 'item') {
         const item = await api<Item>(`/staff/content/items/${encodeURIComponent(key)}`);
-        const lines = itemLines(item, pt);
-        return { title: name, lines: lines.length ? lines : ['Not sold, dropped or used by any quest in the loaded data.'] };
+        const lines = itemLines(item);
+        return { title: name, lines: lines.length ? lines : ['Nos dados carregados, ninguém vende, dropa ou usa este item em missão.'] };
       }
       const mob = await api<Mob>(`/staff/content/mobs/${encodeURIComponent(key)}`);
-      return { title: name, lines: mobLines(mob, pt) };
+      return { title: name, lines: mobLines(mob) };
     });
   }
 
@@ -162,7 +153,7 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
     const requestId = ++searchRequest;
     searchBusy = { session: ownSession, request: requestId };
     syncBusy();
-    el('content-status').textContent = pt ? 'Pesquisando…' : 'Searching…';
+    el('content-status').textContent = 'Pesquisando…';
     try {
       const params = new URLSearchParams({ q: query });
       if (cursor) params.set('cursor', cursor);
@@ -171,18 +162,18 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
       const items = result.hits.map(hit => {
         const li = document.createElement('li');
         const button = document.createElement('button'); button.type = 'button'; button.className = 'button subtle';
-        const identity = hit.kind === 'item' ? 'Item ' + hit.key : (pt ? 'Modelo ' : 'Template ') + hit.key;
+        const identity = hit.kind === 'item' ? 'Item ' + hit.key : 'Modelo ' + hit.key;
         button.textContent = hit.key === hit.name ? identity : identity + ' · ' + hit.name;
         button.addEventListener('click', () => void open(hit.kind, hit.key, hit.name));
         li.append(button); return li;
       });
-      if (!items.length) { const li = document.createElement('li'); li.textContent = pt ? 'Nenhum resultado.' : 'No match.'; items.push(li); }
+      if (!items.length) { const li = document.createElement('li'); li.textContent = 'Nenhum resultado.'; items.push(li); }
       if (result.nextCursor) {
         const row = document.createElement('li');
         const next = document.createElement('button');
         next.type = 'button';
         next.className = 'button subtle';
-        next.textContent = pt ? 'Próxima página' : 'Next page';
+        next.textContent = 'Próxima página';
         next.addEventListener('click', () => {
           if (searchBusy || session !== ownSession || input.value.trim() !== query) return;
           detailRequest++;
@@ -195,13 +186,13 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
       }
       el('content-hits').replaceChildren(...items);
       if (cursor) items[0]?.querySelector('button')?.focus();
-      el('content-status').textContent = (pt ? 'Índice gerado em ' : 'Index built ') +
-        new Date(result.builtAt).toLocaleString(pt ? 'pt-BR' : 'en-US') + '.';
+      el('content-status').textContent = 'Índice gerado em ' +
+        new Date(result.builtAt).toLocaleString('pt-BR') + '.';
     } catch (error) {
       if (ownSession !== session || requestId !== searchRequest) return;
       if (cursor && error && typeof error === 'object' && 'code' in error && error.code === 'invalid_cursor') {
         clearSearch();
-        el('content-status').textContent = pt ? 'O índice mudou. Pesquise novamente.' : 'The index changed. Search again.';
+        el('content-status').textContent = 'O índice mudou. Pesquise novamente.';
       } else el('content-status').textContent = explain(error);
     } finally {
       if (ownSession === session && requestId === searchRequest) {
@@ -214,7 +205,7 @@ export function setupContentIndex(api: API, explain: (error: unknown) => string)
     void openDetail('issues', async () => {
       const result = await api<Issues>('/staff/content/issues');
       return {
-        title: `${result.issues.length} unresolved reference(s)`,
+        title: `${result.issues.length} referência(s) sem solução`,
         lines: result.issues.map(i => `${i.severity.toUpperCase()} · ${i.subject} · ${i.detail}`),
       };
     });

@@ -2,10 +2,9 @@ package game
 
 import "wydgo/internal/model"
 
-// Hell Gate purchases do not credit a treasury. Other ticket/merchant callers
-// remain synchronous until their guild/shared-resource operations are migrated.
+// Hell Gate purchases do not credit a treasury.
 func (w *World) queueHellStorePurchase(p *Player, item model.Item, dst int, price uint64, option int) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.holdsCharSlot() {
 		return errCriticalPersistenceIdentity
 	}
 	proposed := accountStateSnapshot(p.Account)

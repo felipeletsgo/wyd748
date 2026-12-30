@@ -240,10 +240,10 @@ func TestUpdateTradeOfferCannotChangeAndConfirmTogether(t *testing.T) {
 }
 
 func TestValidateTradableItemsUsesServerCatalog(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100},
 		101: {Index: 101, StaticEffects: []model.StaticEffect{{Name: "EF_NOTRADE", Value: 1}}},
-	}}
+	}})
 	var items [maxTradeItems]model.Item
 	items[0] = model.Item{Index: 100}
 	if err := w.validateTradableItems(items); err != nil {

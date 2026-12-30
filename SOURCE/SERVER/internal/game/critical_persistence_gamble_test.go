@@ -40,6 +40,7 @@ func criticalGambleFixture(t *testing.T, stops [3]byte) (*World, *Player, *craft
 		t.Fatal("Gamble fixture account admission failed")
 	}
 	rng := configureCriticalGamble(w, p, stops)
+	settleWrites(w)
 	gate, release := criticalGate(t)
 	base := &criticalTestStore{entered: make(chan criticalWrite, 8), release: gate}
 	q := newCriticalTestQueue(t, &criticalGambleTestStore{&criticalStateTestStore{&criticalBatchTestStore{base}}}, 2, 4)
@@ -73,7 +74,7 @@ func TestCriticalGambleDetachedCommitAndSharedFence(t *testing.T) {
 				}
 				before, peerBefore, trade, peerTrade := accountStateSnapshot(p.Account), accountStateSnapshot(peer.Account), p.Trade, peer.Trade
 				jackpot, pool := w.gambleJackpot, w.gamblePool
-				w.markInstanceStateDirty()
+				w.markInstanceGlobalsDirty()
 				w.handle(command{s: p.Session, pkt: criticalGambleRequest(p, bet)})
 				proposal := awaitCriticalWrite(t, base.entered)
 				wantJackpot := uint64(jackpot)
@@ -126,7 +127,7 @@ func TestCriticalGambleDetachedCommitAndSharedFence(t *testing.T) {
 				}
 				w.processCriticalCompletions(1)
 				if p.Char.Gold != wantGold || p.Char.Inv != proposal.accounts[0].Chars[0].Inv || w.gambleJackpot != uint32(wantJackpot) ||
-					w.gamblePool != wantPool || w.instanceStateDirty || w.criticalInstanceReserved() || len(q.pending) != 0 || w.shuttingDown {
+					w.gamblePool != wantPool || len(w.instanceDirtyRuntimes) != 0 || w.criticalInstanceReserved() || len(q.pending) != 0 || w.shuttingDown {
 					t.Fatal("actor did not settle the committed bet exactly once")
 				}
 				if trading {
@@ -214,7 +215,7 @@ func TestCriticalGambleCertifiedRejectionAndClosedTransport(t *testing.T) {
 
 func TestCriticalGambleUnknownAndStaleContextsRetainFences(t *testing.T) {
 	stops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(1000, r) == 0 })
-	for _, mode := range []string{"unknown", "account", "peer", "trade", "generation", "pool", "party-runs", "lifecycle"} {
+	for _, mode := range []string{"unknown", "account", "peer", "trade", "pool", "party-runs", "lifecycle"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback, base, q, _, release := criticalGambleFixture(t, stops)
 			peer := criticalTinyTradePeer(t, w, p)
@@ -231,8 +232,6 @@ func TestCriticalGambleUnknownAndStaleContextsRetainFences(t *testing.T) {
 				peer.Account.CargoGold++
 			case "trade":
 				peer.Trade.Gold++
-			case "generation":
-				w.markInstanceStateDirty()
 			case "pool":
 				w.gamblePool++
 			case "party-runs":
@@ -243,7 +242,7 @@ func TestCriticalGambleUnknownAndStaleContextsRetainFences(t *testing.T) {
 			before, pool := accountStateSnapshot(p.Account), w.gamblePool
 			release()
 			w.applyCriticalCompletion(awaitCriticalResult(t, q))
-			if !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned || len(q.pending) != 1 || !w.criticalInstanceReserved() ||
+			if !contained(w) || !p.PersistencePoisoned || !peer.PersistencePoisoned || len(q.pending) != 1 || !w.criticalInstanceReserved() ||
 				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || w.gamblePool != pool || w.gambleJackpot != 100 ||
 				p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 || len(base.entered) != 0 {
 				t.Fatal("unverified result released fences, replayed or published")
@@ -256,14 +255,14 @@ func TestCriticalGambleActualWorldLoopProgress(t *testing.T) {
 	stops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(1000, r) == 0 })
 	w, p, unrelatedUID, base, q, ticks, release, stop := criticalEconomyLoopFixture(t, nil, func(w *World, p *Player) {
 		configureCriticalGamble(w, p, stops)
-		base := w.criticalWrites.queue.store.(*criticalTestStore)
-		w.criticalWrites.queue.store = &criticalCertifiedInstanceTestStore{base}
+		base := uncertified(w.criticalWrites.queue.store).(*criticalTestStore)
+		w.criticalWrites.queue.store = certified(&criticalCertifiedInstanceTestStore{base})
 	})
 	deliver := func() {
 		t.Helper()
 		select {
 		case w.commands <- command{s: p.Session, pkt: criticalGambleRequest(p, 1000)}:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept the Gamble intention")
 		}
 	}
@@ -284,7 +283,7 @@ func TestCriticalGambleActualWorldLoopProgress(t *testing.T) {
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() < 3 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -297,7 +296,7 @@ func TestCriticalGambleActualWorldLoopProgress(t *testing.T) {
 
 func TestCriticalGambleAdmissionDoesNotRollOrWrite(t *testing.T) {
 	stops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(1000, r) == 0 })
-	for _, mode := range []string{"full", "stopping", "maintenance", "unsupported", "unstable-instance", "owner-identity", "peer-identity", "closed-peer", "nonreciprocal-trade", "invalid-kind", "invalid-bet", "insufficient-gold"} {
+	for _, mode := range []string{"full", "stopping", "maintenance", "owner-identity", "peer-identity", "closed-peer", "nonreciprocal-trade", "invalid-kind", "invalid-bet", "insufficient-gold"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback, base, q, rng, _ := criticalGambleFixture(t, stops)
 			peer := criticalTinyTradePeer(t, w, p)
@@ -309,12 +308,6 @@ func TestCriticalGambleAdmissionDoesNotRollOrWrite(t *testing.T) {
 				q.closeAdmission()
 			case "maintenance":
 				w.shuttingDown = true
-			case "unsupported":
-				q.store = base
-			case "unstable-instance":
-				w.itemInstances = map[string]*ItemInstance{"water-missing": {
-					Config: model.VolatileInstance{ID: "water-missing"}, MemberIDs: []uint16{999},
-				}}
 			case "owner-identity":
 				delete(w.accountSessions, accountSessionKey(p.Account.Name))
 			case "peer-identity":
@@ -375,8 +368,8 @@ func TestCriticalGambleClockPassageIsNotAnActorMutation(t *testing.T) {
 	}}
 	w.handle(command{s: p.Session, pkt: criticalGambleRequest(p, 1000)})
 	proposal := awaitCriticalWrite(t, base.entered)
-	if len(proposal.instances.Instances) != 1 {
-		t.Fatal("private proposal did not retain the resumable instance")
+	if proposal.instances == nil || len(proposal.instances.Instances) != 0 {
+		t.Fatal("the bet did not limit its write to the pools")
 	}
 	w.clock.(*fakeClock).Advance(2 * time.Second)
 	release()

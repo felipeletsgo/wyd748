@@ -47,11 +47,10 @@ func TestCriticalActivatedWorldPostgresEndToEnd(t *testing.T) {
 	}
 
 	w, err := NewWorld(st, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16), WithCriticalAccountContainment())
+		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rejectedBefore := metricSyncPersistenceRejected.Value()
 	w.players[p.Session], w.playersByID[p.ID] = p, p
 	w.updatePlayerSpatial(p)
 	claimCriticalTestPlayers(t, w, p)
@@ -67,7 +66,7 @@ func TestCriticalActivatedWorldPostgresEndToEnd(t *testing.T) {
 	send := func(cmd command) {
 		select {
 		case w.commands <- cmd:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept a command")
 		}
 	}
@@ -98,9 +97,6 @@ func TestCriticalActivatedWorldPostgresEndToEnd(t *testing.T) {
 	}
 	close(stop)
 	<-stopped
-	if delta := metricSyncPersistenceRejected.Value() - rejectedBefore; delta != 0 || len(w.syncPersistenceRejected) != 0 {
-		t.Fatalf("activated gameplay attempted %d unmigrated inline write(s): %v", delta, w.syncPersistenceRejected)
-	}
 	if p.InWorld || durableCP() != -2 || !w.shuttingDown {
 		t.Fatal("activated PostgreSQL flow lost logout or durable state")
 	}

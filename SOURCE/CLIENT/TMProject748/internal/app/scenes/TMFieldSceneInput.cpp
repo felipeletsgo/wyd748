@@ -89,8 +89,8 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	if (g_pObjectManager->m_stMobData.CurrentScore.CurHP <= 0 || m_pMyHuman->m_cCantMove)
 		return 1;
 
-	const int screenWidth = static_cast<int>(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift);
-	const int screenHeight = static_cast<int>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift);
+	const int screenWidth = static_cast<int>(g_pDevice->m_dwScreenWidth);
+	const int screenHeight = static_cast<int>(g_pDevice->m_dwScreenHeight);
 	if (nX <= 0 || nY <= 0 || nX >= screenWidth || nY >= screenHeight)
 		return 1;
 
@@ -607,8 +607,8 @@ void TMFieldScene::MouseMove(int nX, int nY)
 		m_pMouseOverHuman->m_pSkinMesh &&
 		nX > 0 &&
 		nY > 0 &&
-		nX < static_cast<int>(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift) &&
-		nY < static_cast<int>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift))
+		nX < static_cast<int>(g_pDevice->m_dwScreenWidth) &&
+		nY < static_cast<int>(g_pDevice->m_dwScreenHeight))
 	{
 		if (m_pMouseOverHuman->m_pSkinMesh->m_materials.Emissive.r >= 0.99900001f &&
 			m_pMouseOverHuman->m_pSkinMesh->m_materials.Emissive.g <= 0.001f &&

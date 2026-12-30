@@ -36,25 +36,20 @@ func TestClientProtocolPacketBuildersHandleMissingRecipients(t *testing.T) {
 		t.Fatal("affect builder returned no packet for a live player")
 	}
 
-	if observedPlayerScorePacket(nil, player) != nil ||
-		observedPlayerScorePacket(&Player{}, player) != nil ||
-		observedPlayerScorePacket(player, nil) != nil ||
-		observedPlayerScorePacket(player, &Player{Session: session}) != nil {
-		t.Fatal("observer score builder accepted an incomplete observer or subject")
+	if observedPlayerScorePacket(nil) != nil || observedPlayerScorePacket(&Player{Session: session}) != nil {
+		t.Fatal("observer score builder accepted an incomplete subject")
 	}
-	if len(observedPlayerScorePacket(player, player)) == 0 {
+	if len(observedPlayerScorePacket(player)) == 0 {
 		t.Fatal("observer score builder returned no packet for live players")
 	}
 }
 
 func TestCharacterSelectionPacketBuildersHandleMissingAccounts(t *testing.T) {
-	session := &gameNet.Session{}
 	player := &Player{Account: &model.Account{Name: "account"}}
-	if selectionUpdatePacket(nil, 1, 2, player) != nil || selectionUpdatePacket(session, 1, 2, nil) != nil ||
-		selectionUpdatePacket(session, 1, 2, &Player{}) != nil {
-		t.Fatal("selection update accepted a missing session, player, or account")
+	if selectionUpdatePacket(1, 2, nil) != nil || selectionUpdatePacket(1, 2, &Player{}) != nil {
+		t.Fatal("selection update accepted a missing player or account")
 	}
-	if len(selectionUpdatePacket(session, 1, 2, player)) == 0 {
+	if len(selectionUpdatePacket(1, 2, player)) == 0 {
 		t.Fatal("selection update returned no packet for an account")
 	}
 }

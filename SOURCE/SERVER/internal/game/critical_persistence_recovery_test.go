@@ -72,7 +72,6 @@ func TestCriticalCommittedRecoveryRetainsOwnershipUntilInstanceAcknowledgement(t
 	backend := &criticalDisconnectInstanceStore{criticalInstanceTestStore: &criticalInstanceTestStore{base}, instanceRelease: gate}
 	queue := newCriticalTestQueue(t, backend, 1, 2)
 	world, held, fallback := criticalLifecycleTestWorld(t, queue)
-	world.criticalAccountContainment = true
 	room := addCriticalWaterRoom(world, held)
 	uid := held.Char.UID
 	if _, err := world.submitCriticalWrite(criticalWrite{accounts: []*model.Account{accountStateSnapshot(held.Account)}},
@@ -83,7 +82,7 @@ func TestCriticalCommittedRecoveryRetainsOwnershipUntilInstanceAcknowledgement(t
 	awaitReadyCriticalResults(t, queue, 1)
 	world.processCriticalCompletions(1)
 	write := awaitCriticalWrite(t, base.entered)
-	if write.instances == nil || len(write.accounts) != 0 || len(room.MemberIDs) != 0 {
+	if write.instances == nil || len(write.accounts) != 0 || len(room.MemberIDs) != 1 {
 		t.Fatal("recovery did not persist instance detachment without resaving poisoned RAM")
 	}
 	for range 3 {

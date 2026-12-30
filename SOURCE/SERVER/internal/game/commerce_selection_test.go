@@ -21,7 +21,8 @@ func (w *World) fixtureQuote(p *Player, m *Mob) {
 	p.shopGeneration = 1
 	kind, _ := shopTypeForMerchant(m.Def.Score.Merchant)
 	items := shopDisplayList(m.Def.Vende, kind)
-	p.shopQuote, _ = w.buildShopQuote(p, m, items, kind, wire.ShopList(items, p.ShopTax, kind))
+	p.shopQuote, _ = w.buildShopQuote(p, m, items, kind, wire.ShopList(items, 0, kind))
+	settleWrites(w)
 }
 
 // Older domain fixtures supply native grid coordinates. Only tests translate them.
@@ -33,6 +34,7 @@ func (w *World) onBuyItem(s *net.Session, pkt []byte) {
 		if p != nil {
 			if m := w.mobsByID[p.ShopNPC]; m != nil && m.Def != nil && m.Def.Score != nil {
 				w.fixtureQuote(p, m)
+				settleWrites(w)
 				i, ok := shopSlotFromClient(binary.LittleEndian.Uint16(b[14:]))
 				if ok && i < 27 {
 					binary.LittleEndian.PutUint32(b[24:], 1)
@@ -44,6 +46,7 @@ func (w *World) onBuyItem(s *net.Session, pkt []byte) {
 		pkt = b
 	}
 	w.onQuotedBuy(s, pkt)
+	settleWrites(w)
 }
 
 func TestL6CommerceQuote(t *testing.T) {

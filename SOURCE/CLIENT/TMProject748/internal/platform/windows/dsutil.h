@@ -40,9 +40,6 @@ protected:
 
 public:
 	int m_nSoundVolume;
-	int m_bMute;	
-	LPDIRECTSOUND3DLISTENER m_pDSListener;
-	DS3DLISTENER m_dsListenerParams;
 
 public:
 	CSoundManager();
@@ -50,7 +47,6 @@ public:
 
 	HRESULT Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate);
 	HRESULT SetPrimaryBufferFormat(DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate);
-	HRESULT Get3DListenerInterface(LPDIRECTSOUND3DLISTENER* ppDSListener);
 
 	HRESULT Create(CSound** ppSound, LPTSTR strWaveFileName, DWORD dwCreationFlags = 0, GUID guid3DAlgorithm = GUID_NULL, DWORD dwNumBuffers = 1);
 	CSound* GetSoundData(int nIndex);
@@ -83,7 +79,7 @@ public:
 	LPDIRECTSOUNDBUFFER GetFreeBuffer();
 	LPDIRECTSOUNDBUFFER GetBuffer(DWORD dwIndex);
 
-	HRESULT Play(DWORD dwPriority = 0, DWORD dwFlags = 0, LONG lVolume = 0, LONG lFrequency = -1, LONG lPan = 0);
+	HRESULT Play(DWORD dwPriority = 0, DWORD dwFlags = 0);
 	HRESULT Stop();
 	HRESULT Reset();
 	BOOL    IsSoundPlaying();

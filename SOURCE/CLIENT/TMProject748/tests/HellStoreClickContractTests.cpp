@@ -1,4 +1,5 @@
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -11,22 +12,7 @@
 namespace {
 std::string ReadSceneUnit(const char* filename)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / "SOURCE/CLIENT/TMProject748/internal/app/scenes" / filename;
-        std::ifstream input(candidate, std::ios::binary);
-        if (input) {
-            std::string source{std::istreambuf_iterator<char>(input), {}};
-            source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
-            return source;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource(std::string("internal/app/scenes/") + filename);
 }
 }
 

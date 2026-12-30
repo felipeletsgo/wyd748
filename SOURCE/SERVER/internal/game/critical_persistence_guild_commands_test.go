@@ -26,7 +26,7 @@ func criticalGuildCreateFixture(t *testing.T) (*World, *Player, *guildFlowStore,
 	w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 100)
 	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
 	w.warConfig.Enabled = false
-	p.Char.GuildID, p.Char.GuildRank = 0, 0
+	p.Char.GuildID, p.Char.GuildRank, p.Char.Citizenship = 0, 0, 1
 	return w, p, fallback, base, q, release
 }
 
@@ -132,7 +132,7 @@ func TestCriticalGuildCreateUnknownAndStaleRetainFences(t *testing.T) {
 			case "registry":
 				w.guilds = w.criticalGuildSnapshot()
 			case "guild":
-				w.guilds.Wars.Kefra.Guild = 7
+				w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{ID: 9, Name: "Created"})
 			case "trade":
 				peer.Trade.Gold++
 			case "peer":
@@ -143,7 +143,7 @@ func TestCriticalGuildCreateUnknownAndStaleRetainFences(t *testing.T) {
 			before, retained := accountStateSnapshot(p.Account), w.criticalGuildSnapshot()
 			release()
 			w.applyCriticalCompletion(awaitCriticalResult(t, q))
-			if !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned || !w.criticalGuildReserved() ||
+			if !contained(w) || !p.PersistencePoisoned || !peer.PersistencePoisoned || !w.criticalGuildReserved() ||
 				len(q.pending) != 1 || len(base.entered) != 0 || fallback.gameSaves != 0 || p.Session.QueuedPacketsForTest() != 0 ||
 				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) {
 				t.Fatal("unknown/stale creation applied, published, replayed or released a fence")
@@ -153,7 +153,7 @@ func TestCriticalGuildCreateUnknownAndStaleRetainFences(t *testing.T) {
 }
 
 func TestCriticalGuildCreateAdmissionDoesNotWrite(t *testing.T) {
-	for _, mode := range []string{"full", "stopping", "maintenance", "unsupported", "closed", "identity", "invalid-name", "name-conflict", "member", "closed-peer", "nonreciprocal"} {
+	for _, mode := range []string{"full", "stopping", "maintenance", "closed", "identity", "invalid-name", "name-conflict", "member", "closed-peer", "nonreciprocal"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback, base, q, _ := criticalGuildCreateFixture(t)
 			name := "Created"
@@ -164,8 +164,6 @@ func TestCriticalGuildCreateAdmissionDoesNotWrite(t *testing.T) {
 				q.closeAdmission()
 			case "maintenance":
 				w.shuttingDown = true
-			case "unsupported":
-				q.store = base
 			case "closed":
 				p.Session.Close()
 			case "identity":
@@ -197,11 +195,18 @@ func TestCriticalGuildCommandsPreserveHeldRegistry(t *testing.T) {
 	w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{ID: 2, Name: "Other", WarTarget: 1,
 		Members: []model.GuildMember{{Character: other.Char.Name, Account: other.Account.Name, Rank: model.GuildRankLeader}}})
 	other.Char.GuildID, other.Char.GuildRank = 2, model.GuildRankLeader
-	other.GuildInviteFrom, other.GuildInviteUntil = 1, w.now().Add(time.Minute)
+	holdGuildInvitation(w, p, other, 0)
+	invitation := other.guildInvitation
 	registry := w.guilds
 	wantGold := p.Char.Gold + 100
 	before, retained := accountStateSnapshot(other.Account), w.criticalGuildSnapshot()
-	if err := w.withdrawCityTreasury(p, 0); err != nil {
+	proposed, account := w.criticalGuildSnapshot(), accountStateSnapshot(p.Account)
+	proposed.Guilds[0].Fame++
+	proposed.Guilds[1].Fame++
+	proposed.Wars.Kefra.Guild = 1
+	account.Chars[p.CharSlot].Gold = wantGold
+	if err := w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
+		"The guild test write failed.", func() { p.Char.Gold = wantGold }, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	awaitCriticalWrite(t, base.entered)
@@ -209,20 +214,31 @@ func TestCriticalGuildCommandsPreserveHeldRegistry(t *testing.T) {
 		name string
 		run  func()
 	}{
-		{"create", func() { w.guildCommandCreate(other.Session, other, "Blocked") }},
-		{"invite", func() { w.guildCommandInvite(other.Session, other, p.Char.Name) }},
-		{"accept", func() { w.guildCommandAccept(other.Session, other, "") }},
-		{"leave", func() { w.guildCommandLeave(other.Session, other, "") }},
-		{"expel", func() { w.guildCommandExpel(other.Session, other, p.Char.Name) }},
-		{"promote", func() { w.guildCommandSubLeader(other.Session, other, p.Char.Name) }},
+		{"create", func() { w.guildCommandCreate(other.Session, other, "Blocked"); settleWrites(w) }},
+		// This answer opens the window again. A refusal needs no write.
+		{"accept", func() {
+			answerGuildInvitation(w, other, wire.GuildInvitationAccept)
+			if prompts, _ := queuedGuildPackets(t, other.Session); len(prompts) != 1 {
+				t.Error("the invitation window did not open again")
+			}
+		}},
+		{"leave", func() { w.guildCommandLeave(other.Session, other, ""); settleWrites(w) }},
+		{"expel", func() { w.guildCommandExpel(other.Session, other, p.Char.Name); settleWrites(w) }},
+		{"promote", func() { w.guildCommandSubLeader(other.Session, other, p.Char.Name); settleWrites(w) }},
 		{"native-expel", func() {
 			w.onGuildDeprivate(other.Session, criticalGuildTestPacket(wire.OpGuildDeprivate, other.ID, p.ID, 0))
 		}},
-		{"native-recruit", func() { w.onInviteGuild(other.Session, criticalGuildTestPacket(wire.OpInviteGuild, other.ID, p.ID, 0)) }},
-		{"ally", func() { w.onGuildAlly(other.Session, criticalGuildTestPacket(wire.OpGuildAlly, other.ID, 2, 1)) }},
-		{"war", func() { w.onGuildWar(other.Session, criticalGuildTestPacket(wire.OpGuildWar, other.ID, 2, 0)) }},
-		{"cancel-direct", func() { w.cancelGuildWar(other.Session, &w.guilds.Guilds[1]) }},
-		{"expel-direct", func() { w.expelGuildMember(other.Session, other, &w.guilds.Guilds[0], p) }},
+		{"native-recruit", func() {
+			w.onInviteGuild(other.Session, criticalGuildTestPacket(wire.OpInviteGuild, other.ID, p.ID, 0))
+		}},
+		{"ally", func() {
+			w.onGuildAlly(other.Session, criticalGuildTestPacket(wire.OpGuildAlly, other.ID, 2, 1))
+		}},
+		{"war", func() {
+			w.onGuildWar(other.Session, criticalGuildTestPacket(wire.OpGuildWar, other.ID, 2, 0))
+		}},
+		{"cancel-direct", func() { w.cancelGuildWar(other.Session, &w.guilds.Guilds[1]); settleWrites(w) }},
+		{"expel-direct", func() { w.expelGuildMember(other.Session, other, &w.guilds.Guilds[0], p); settleWrites(w) }},
 	}
 	for _, phase := range []string{"held", "completed-unacknowledged"} {
 		if phase == "completed-unacknowledged" {
@@ -235,7 +251,7 @@ func TestCriticalGuildCommandsPreserveHeldRegistry(t *testing.T) {
 					call.run()
 				}
 				if w.guilds != registry || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
-					!reflect.DeepEqual(accountStateSnapshot(other.Account), before) || other.GuildInviteFrom != 1 ||
+					!reflect.DeepEqual(accountStateSnapshot(other.Account), before) || other.guildInvitation != invitation ||
 					!other.NextGuildInvite.IsZero() || fallback.gameSaves != 0 || len(base.entered) != 0 ||
 					p.Session.QueuedPacketsForTest() != 0 || other.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("guild command mutated retained context, saved or published before acknowledgement")
@@ -253,7 +269,7 @@ func TestCriticalGuildCreateDisconnectWaitsForFinalSave(t *testing.T) {
 	w, p, fallback, base, q, release := criticalGuildCreateFixture(t)
 	finalGate, releaseFinal := criticalGate(t)
 	t.Cleanup(releaseFinal)
-	q.store.(*criticalTreasuryTestStore).finalRelease = finalGate
+	uncertified(q.store).(*criticalTreasuryTestStore).finalRelease = finalGate
 	session, uid, key := p.Session, p.Char.UID, accountSessionKey(p.Account.Name)
 	reconnecting := gameNet.NewTestSession(3, 8)
 	before, retained := accountStateSnapshot(p.Account), w.criticalGuildSnapshot()
@@ -303,9 +319,10 @@ func TestCriticalGuildCreateDisconnectWaitsForFinalSave(t *testing.T) {
 
 func TestCriticalGuildCreateActualWorldLoopProgress(t *testing.T) {
 	w, p, unrelatedUID, base, q, ticks, release, stop := criticalEconomyLoopFixture(t, nil, func(w *World, p *Player) {
+		p.Char.Citizenship = 1
 		w.warConfig.Enabled = false
-		base := w.criticalWrites.queue.store.(*criticalTestStore)
-		w.criticalWrites.queue.store = &criticalTreasuryTestStore{criticalGameStateTestStore: &criticalGameStateTestStore{base}}
+		base := uncertified(w.criticalWrites.queue.store).(*criticalTestStore)
+		w.criticalWrites.queue.store = certified(&criticalTreasuryTestStore{criticalGameStateTestStore: &criticalGameStateTestStore{base}})
 	})
 	packet := wire.MessageChat(p.ID, "/create Created")
 	// Build leaves Size for transport encryption; direct actor delivery needs it.
@@ -314,7 +331,7 @@ func TestCriticalGuildCreateActualWorldLoopProgress(t *testing.T) {
 		t.Helper()
 		select {
 		case w.commands <- command{s: p.Session, pkt: packet}:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept the guild creation intention")
 		}
 	}
@@ -335,7 +352,7 @@ func TestCriticalGuildCreateActualWorldLoopProgress(t *testing.T) {
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() < 4 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -348,13 +365,13 @@ func TestCriticalGuildCreateActualWorldLoopProgress(t *testing.T) {
 }
 
 func TestCriticalGuildCommandsPreserveReservedTargetAccount(t *testing.T) {
-	for _, mode := range []string{"invite", "native-recruit", "expel", "native-expel", "promote", "succession"} {
+	for _, mode := range []string{"native-recruit", "expel", "native-expel", "promote", "succession"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 100)
 			w.clock = newFakeClock(time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC))
 			p.Char.Gold = guildSubInviteCost
 			target := criticalPickupCompetitor(t, w, &GroundItem{X: p.X, Y: p.Y})
-			if mode != "invite" && mode != "native-recruit" {
+			if mode != "native-recruit" {
 				w.guilds.Guilds[0].Members = append(w.guilds.Guilds[0].Members, model.GuildMember{
 					Character: target.Char.Name, Account: target.Account.Name, Rank: model.GuildRankMember,
 				})
@@ -377,8 +394,6 @@ func TestCriticalGuildCommandsPreserveReservedTargetAccount(t *testing.T) {
 				}
 				for range 2 {
 					switch mode {
-					case "invite":
-						w.guildCommandInvite(p.Session, p, target.Char.Name)
 					case "native-recruit":
 						w.onInviteGuild(p.Session, criticalGuildTestPacket(wire.OpInviteGuild, p.ID, target.ID, 0))
 					case "expel":
@@ -393,7 +408,7 @@ func TestCriticalGuildCommandsPreserveReservedTargetAccount(t *testing.T) {
 				}
 				if w.guilds != registry || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(target.Account), targetBefore) ||
-					target.GuildInviteFrom != 0 || !p.NextGuildInvite.IsZero() || fallback.gameSaves != 0 || len(base.entered) != 0 ||
+					target.guildInvitation != nil || !p.NextGuildInvite.IsZero() || fallback.gameSaves != 0 || len(base.entered) != 0 ||
 					p.Session.QueuedPacketsForTest() != 0 || target.Session.QueuedPacketsForTest() != 0 {
 					t.Fatalf("%s command mutated, saved or published a reserved target account", phase)
 				}

@@ -56,13 +56,28 @@ namespace render_control_list
         return false;
     }
 
+    // A geometry node has one link, so it may belong to only one layer.
+    // A listed node without a link is the tail of its layer. Only a node with a
+    // link needs the full search: it is a duplicate, or a retired list left it.
     template<class List, class Node>
-    bool Append(List& list, Node* node)
+    bool Contains(const List* lists, std::size_t count, const Node* node)
     {
-        if (!node) return false;
-        // Reject duplicate insertion instead of creating a self-link/cycle.
-        for (Node* current = list.pHeadGeom; current; current = current->m_pNextGeom)
-            if (current == node) return false;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if (lists[i].pTailGeom == node) return true;
+            if (!node->m_pNextGeom) continue;
+            for (const Node* current = lists[i].pHeadGeom; current; current = current->m_pNextGeom)
+                if (current == node) return true;
+        }
+        return false;
+    }
+
+    // Reject a duplicate insertion instead of creating a self-link or a cycle.
+    template<class List, class Node>
+    bool AppendUnique(List* lists, std::size_t count, std::size_t layer, Node* node)
+    {
+        if (!lists || !node || layer >= count || Contains(lists, count, node)) return false;
+        auto& list = lists[layer];
         node->m_pNextGeom = nullptr;
         if (list.pHeadGeom) list.pTailGeom->m_pNextGeom = node;
         else list.pHeadGeom = node;
@@ -71,14 +86,9 @@ namespace render_control_list
     }
 
     template<class List, class Node>
-    bool AppendUnique(List* lists, std::size_t count, std::size_t layer, Node* node)
+    bool Append(List& list, Node* node)
     {
-        if (!lists || !node || layer >= count) return false;
-        // A geometry node has one link, so it may belong to only one layer.
-        for (std::size_t i = 0; i < count; ++i)
-            for (Node* current = lists[i].pHeadGeom; current; current = current->m_pNextGeom)
-                if (current == node) return false;
-        return Append(lists[layer], node);
+        return AppendUnique(&list, 1, 0, node);
     }
 
     // SControlContainer::FrameMove raises the layer on every descent and never

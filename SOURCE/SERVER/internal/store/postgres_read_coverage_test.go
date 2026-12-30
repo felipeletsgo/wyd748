@@ -44,22 +44,8 @@ func TestPostgresBatchWritesAndPlayerDirectoryReads(t *testing.T) {
 	}
 	accounts[0].Chars[0].Gold = 321
 	accounts[1].Chars[0].Gold = 654
-	if err := st.SaveAccounts(accounts...); err != nil {
+	if err := st.SaveCriticalAccounts(accounts...); err != nil {
 		t.Fatalf("batch save: %v", err)
-	}
-
-	exists, err := st.CharacterNameExists(strings.ToLower(characterAName))
-	if err != nil || !exists {
-		t.Fatalf("character name exists=%t err=%v", exists, err)
-	}
-	names, err := st.CharacterNames()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{strings.ToLower(characterAName), strings.ToLower(characterBName)} {
-		if _, ok := names[name]; !ok {
-			t.Errorf("character name %q absent from PostgreSQL index", name)
-		}
 	}
 
 	uidA := accounts[0].Chars[0].UID
@@ -72,18 +58,16 @@ func TestPostgresBatchWritesAndPlayerDirectoryReads(t *testing.T) {
 		t.Fatalf("persistent player projection=%+v", player)
 	}
 	state := &model.CharState{SpecialCoins: map[string]uint32{"coverage": 17}}
-	if err := st.SaveCharStateAsync(uidA, state); err != nil {
+	if err := st.SavePlayerState(nil, accounts[0], uidA, state); err != nil {
 		t.Fatalf("async charstate save: %v", err)
 	}
-	st.Flush()
 	loadedState, err := st.LoadCharState(uidA)
 	if err != nil || loadedState == nil || loadedState.SpecialCoins["coverage"] != 17 {
 		t.Fatalf("async charstate=%+v err=%v", loadedState, err)
 	}
-	if err := st.SaveCharStateAsync(uidA, nil); err != nil {
+	if err := st.SavePlayerState(nil, accounts[0], uidA, nil); err != nil {
 		t.Fatalf("async charstate removal: %v", err)
 	}
-	st.Flush()
 	if loadedState, err = st.LoadCharState(uidA); err != nil || loadedState != nil {
 		t.Fatalf("removed charstate=%+v err=%v", loadedState, err)
 	}

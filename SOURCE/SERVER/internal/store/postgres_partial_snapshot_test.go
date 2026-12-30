@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"strings"
 	"testing"
 	"time"
@@ -83,18 +84,47 @@ func TestPartialSnapshotPhysicalWrites(t *testing.T) {
 	}
 }
 
+// countedAccountTx counts the statements of a write that changes nothing.
+type countedAccountTx struct {
+	pgx.Tx
+	statements int
+}
+
+func (tx *countedAccountTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	tx.statements++
+	return pgconn.NewCommandTag("INSERT 0 0"), nil
+}
+
+func (tx *countedAccountTx) QueryRow(context.Context, string, ...any) pgx.Row {
+	tx.statements++
+	return noRow{}
+}
+
+func (tx *countedAccountTx) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return noRows{}, nil // The item comparison is one statement for any roster.
+}
+
+type noRow struct{}
+
+func (noRow) Scan(...any) error { return pgx.ErrNoRows }
+
+type noRows struct{ pgx.Rows }
+
+func (noRows) Close()     {}
+func (noRows) Err() error { return nil }
+func (noRows) Next() bool { return false }
+
 func TestRosterStatementsAndForeignOwners(t *testing.T) {
 	for n := 1; n <= 4; n++ {
-		tx := newAccountSnapshotWriterTx()
-		calls := 0
-		tx.execFunc = func(query string, args ...any) (pgconn.CommandTag, error) {
-			calls++
-			return pgconn.NewCommandTag("INSERT 0 0"), nil
+		snapshot := &accountSnapshot{key: "account", payload: []byte(`{"name":"Account"}`)}
+		for i, name := range []string{"one", "two", "three", "four"}[:n] {
+			snapshot.characters = append(snapshot.characters, postgresCharacter{
+				uid: name, dbUID: pgtype.UUID{Bytes: [16]byte{byte(i + 1)}, Valid: true}, slot: i, nameKey: name, evolution: "mortal",
+			})
 		}
-		tx.queryRowFunc = func(query string, args ...any) pgx.Row { calls++; return accountSnapshotWriterRow{err: pgx.ErrNoRows} }
-		names := []string{"One", "Two", "Three", "Four"}
-		if err := writeAccountSnapshots(context.Background(), tx, []*accountSnapshot{accountSnapshotWriterFixture(names[:n]...)}, false); err != nil || calls != 8 {
-			t.Fatalf("slots %d got %d calls and %v", n, calls, err)
+		tx := &countedAccountTx{}
+		if err := writeAccountSnapshots(context.Background(), tx, []*accountSnapshot{snapshot}, false); err != nil || tx.statements != 8 {
+			t.Fatalf("slots %d got %d statements and %v", n, tx.statements, err)
 		}
 	}
 	st, accounts := criticalAccountsPostgresFixture(t)

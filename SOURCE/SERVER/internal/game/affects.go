@@ -52,10 +52,6 @@ func canSetAffectAt(ch *model.Char, affectType byte, value, level, durationUnits
 	return slot >= 0
 }
 
-func setAffect(ch *model.Char, affectType byte, value, level, durationUnits int) bool {
-	return setAffectAt(ch, affectType, value, level, durationUnits, time.Now())
-}
-
 func setAffectAt(ch *model.Char, affectType byte, value, level, durationUnits int, now time.Time) bool {
 	slot, expires := selectAffectSlot(ch, affectType, value, level, durationUnits, now)
 	if slot < 0 {
@@ -111,12 +107,6 @@ func removeFaceAffect(ch *model.Char) bool {
 	return removed
 }
 
-// activePlayerAffect returns the active affect of the requested type, or nil.
-// It mirrors activeMobAffect for mobs.
-func activePlayerAffect(ch *model.Char, affectType byte) *model.Affect {
-	return activePlayerAffectAt(ch, affectType, time.Now())
-}
-
 func activePlayerAffectAt(ch *model.Char, affectType byte, now time.Time) *model.Affect {
 	if ch == nil {
 		return nil
@@ -154,14 +144,6 @@ func absorbManaControlShareAt(ch *model.Char, damage uint32, manaPercent uint64,
 	return damage - absorbed
 }
 
-// accumulateAffect adds time to an existing affect (or creates one), with a cap.
-// It follows the WYD 7.48 roast chicken and EXP chest pattern: Affect.Time += X
-// up to a limit, rejecting further use at the cap. addUnits and maxUnits are
-// eight-second units. It returns false without consumption when already capped.
-func accumulateAffect(ch *model.Char, affectType byte, value, level, addUnits, maxUnits int) bool {
-	return accumulateAffectAt(ch, affectType, value, level, addUnits, maxUnits, time.Now())
-}
-
 func accumulateAffectAt(ch *model.Char, affectType byte, value, level, addUnits, maxUnits int, now time.Time) bool {
 	if ch == nil || affectType == 0 || maxUnits < 1 {
 		return false
@@ -178,7 +160,7 @@ func accumulateAffectAt(ch *model.Char, affectType byte, value, level, addUnits,
 			if remaining >= maxUnits {
 				return false // Already capped: further use/consumption is rejected.
 			}
-			total := minInt(remaining+addUnits, maxUnits)
+			total := min(remaining+addUnits, maxUnits)
 			a.Value, a.Level = value, level
 			a.ExpiresAt = now.Add(time.Duration(total) * unit)
 			if a.NextTick.IsZero() {
@@ -193,7 +175,7 @@ func accumulateAffectAt(ch *model.Char, affectType byte, value, level, addUnits,
 	if empty < 0 {
 		return false
 	}
-	total := minInt(addUnits, maxUnits)
+	total := min(addUnits, maxUnits)
 	ch.Affects[empty] = model.Affect{Type: affectType, ClientType: affectType, Value: value, Level: level,
 		ExpiresAt: now.Add(time.Duration(total) * unit), NextTick: now.Add(unit)}
 	return true
@@ -285,7 +267,7 @@ func sameSupportGroup(caster, target *Player) bool {
 }
 
 func supportSkillTargetLimit(ch *model.Char, skill model.SkillDef) int {
-	limit := maxInt(1, skill.MaxTarget)
+	limit := max(1, skill.MaxTarget)
 	if skill.Index != 41 && skill.Index != 44 {
 		return limit
 	}
@@ -314,7 +296,7 @@ func (w *World) supportTargets(p *Player, req skillCastRequest, skill model.Skil
 			(!revive && playerCurHP(target.Char) == 0) ||
 			!w.playersShareGameplaySpace(p, target) ||
 			(!sameSupportGroup(p, target) && skill.Index != cancellationSkill) ||
-			chebyshev(p.X, p.Y, target.X, target.Y) > maxInt(6, skill.Range) {
+			chebyshev(p.X, p.Y, target.X, target.Y) > max(6, skill.Range) {
 			return nil
 		}
 	}
@@ -328,7 +310,7 @@ func (w *World) supportTargets(p *Player, req skillCastRequest, skill model.Skil
 			if member != nil && member.InWorld && member.Char != nil &&
 				(revive || playerCurHP(member.Char) > 0) &&
 				w.playersShareGameplaySpace(p, member) &&
-				chebyshev(p.X, p.Y, member.X, member.Y) <= maxInt(6, skill.Range) {
+				chebyshev(p.X, p.Y, member.X, member.Y) <= max(6, skill.Range) {
 				// Reject the whole selected cast before charging its caster. Skipping
 				// a reserved member would silently apply a partial party operation.
 				if w.criticalPlayerReserved(member) {
@@ -345,7 +327,7 @@ func (w *World) supportTargets(p *Player, req skillCastRequest, skill model.Skil
 		target.Char != nil && w.playersShareGameplaySpace(p, target) &&
 		(revive || playerCurHP(target.Char) > 0) &&
 		(sameSupportGroup(p, target) || skill.Index == cancellationSkill) &&
-		chebyshev(p.X, p.Y, target.X, target.Y) <= maxInt(6, skill.Range) {
+		chebyshev(p.X, p.Y, target.X, target.Y) <= max(6, skill.Range) {
 		return []*Player{target}
 	}
 	if (req.TargetID == 0 || req.TargetID == p.ID) && (revive || playerCurHP(p.Char) > 0) {
@@ -441,7 +423,7 @@ func holyJudgementSacrifice(ch *model.Char) int {
 
 // foemaRevivalChance is the official TMSRVIN Bless Revival rate.
 func foemaRevivalChance(mastery int) int {
-	return minInt(90, 2*(mastery/15)+30)
+	return min(90, 2*(mastery/15)+30)
 }
 
 // Support buffs last from 5 minutes (mastery 0) to 10 minutes (mastery 320),
@@ -492,31 +474,6 @@ func soulLimitAffectSlot(ch *model.Char, affectType byte, now time.Time) int {
 	return free
 }
 
-func setSoulLimitAffectAt(ch *model.Char, affectType byte, value, level, durationUnits int, now time.Time) bool {
-	slot := soulLimitAffectSlot(ch, affectType, now)
-	if slot < 0 {
-		return false
-	}
-	if durationUnits < 0 {
-		durationUnits = 0
-	}
-	expires := now.Add(time.Duration(durationUnits*8) * time.Second)
-	for i := range ch.Affects {
-		if i != slot && ch.Affects[i].Type == affectType {
-			ch.Affects[i] = model.Affect{}
-		}
-	}
-	ch.Affects[slot] = model.Affect{
-		Type: affectType, ClientType: affectType, Value: value, Level: level,
-		ExpiresAt: expires, NextTick: now.Add(8 * time.Second),
-	}
-	return true
-}
-
-func (w *World) applySupportSkill(p *Player, req skillCastRequest, skill model.SkillDef, mastery int) []supportSkillResult {
-	return w.applySupportSkillToTargets(p, w.supportTargets(p, req, skill), skill, mastery)
-}
-
 func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill model.SkillDef, mastery int) []supportSkillResult {
 	placements, ok := w.planTimedSupport(p, targets, skill, mastery, w.now())
 	if !ok {
@@ -555,7 +512,7 @@ func (w *World) applyPlannedSupport(p *Player, targets []*Player, skill model.Sk
 			applied = true
 		case 31: // Bless Revival; official TMSRVIN skill 31.
 			if playerCurHP(target.Char) == 0 && w.intn(100) < foemaRevivalChance(mastery) {
-				setPlayerCurHP(target.Char, uint32(maxInt(1, int(playerMaxHP(target.Char)/2))))
+				setPlayerCurHP(target.Char, uint32(max(1, int(playerMaxHP(target.Char)/2))))
 				setPlayerCurMP(target.Char, playerMaxMP(target.Char)/2)
 				target.DeadAt = time.Time{}
 				// Success costs a tenth of the caster's base maximum MP.
@@ -657,7 +614,7 @@ func (w *World) applyPlannedSupport(p *Player, targets []*Player, skill model.Sk
 		}
 		// Display the calculated heal while the authoritative HP remains capped.
 		if skill.Index == 27 || skill.Index == 29 {
-			hpDelta = uint32(maxInt(0, foemaHealAmount(p.Char, skill.Index, mastery, skill.InstanceValue)))
+			hpDelta = uint32(max(0, foemaHealAmount(p.Char, skill.Index, mastery, skill.InstanceValue)))
 		}
 		mesh, ancient := playerVisualEquipment(target)
 		changed = append(changed, supportSkillResult{
@@ -677,7 +634,7 @@ func setMobAffectWithSourceAt(m *Mob, ownerID uint16, ownerCharacterUID string,
 	if m == nil || affectType == 0 {
 		return false
 	}
-	expires := now.Add(time.Duration(maxInt(1, durationUnits)*8) * time.Second)
+	expires := now.Add(time.Duration(max(1, durationUnits)*8) * time.Second)
 	slot := -1
 	for i := range m.Affects {
 		if m.Affects[i].Type == affectType {
@@ -698,10 +655,6 @@ func setMobAffectWithSourceAt(m *Mob, ownerID uint16, ownerCharacterUID string,
 		OwnerID: ownerID, OwnerCharacterUID: strings.TrimSpace(ownerCharacterUID),
 		ExpiresAt: expires, NextTick: now.Add(8 * time.Second)}
 	return true
-}
-
-func setPlayerOwnedMobAffect(m *Mob, owner *Player, affectType byte, value, level, durationUnits int) bool {
-	return setPlayerOwnedMobAffectAt(m, owner, affectType, value, level, durationUnits, time.Now())
 }
 
 func setPlayerOwnedMobAffectAt(m *Mob, owner *Player, affectType byte, value, level, durationUnits int, now time.Time) bool {
@@ -750,10 +703,6 @@ func (w *World) applySkillMobEffects(owner *Player, m *Mob, skill model.SkillDef
 	}
 }
 
-func activeMobAffect(m *Mob, affectType byte) *model.Affect {
-	return activeMobAffectAt(m, affectType, time.Now())
-}
-
 func activeMobAffectAt(m *Mob, affectType byte, now time.Time) *model.Affect {
 	if m == nil {
 		return nil
@@ -766,10 +715,6 @@ func activeMobAffectAt(m *Mob, affectType byte, now time.Time) *model.Affect {
 	return nil
 }
 
-func effectiveMobDefense(m *Mob) int {
-	return effectiveMobDefenseAt(m, time.Now())
-}
-
 func effectiveMobDefenseAt(m *Mob, now time.Time) int {
 	defense := int(m.Def.Score.Defense)
 	if m.guardKind == guardAsder {
@@ -780,7 +725,7 @@ func effectiveMobDefenseAt(m *Mob, now time.Time) int {
 	if a := activeMobAffectAt(m, 12, now); a != nil {
 		defense = defense * (100 - clampInt(a.Value, 0, 100)) / 100
 	}
-	return maxInt(0, defense)
+	return max(0, defense)
 }
 
 // The recovered native skill path applies an additional 3/2 defense factor
@@ -794,11 +739,7 @@ func effectiveMobElementalDefenseAt(m *Mob, now time.Time) int {
 	if m.Def.ClassInfo == 1 {
 		defense = defense * 3 / 2
 	}
-	return maxInt(0, defense)
-}
-
-func effectiveMobAttack(m *Mob) int {
-	return effectiveMobAttackAt(m, time.Now())
+	return max(0, defense)
 }
 
 func effectiveMobAttackAt(m *Mob, now time.Time) int {
@@ -806,24 +747,16 @@ func effectiveMobAttackAt(m *Mob, now time.Time) int {
 	if a := activeMobAffectAt(m, 10, now); a != nil {
 		attack -= a.Level/5 + a.Value
 	}
-	return maxInt(1, attack)
-}
-
-func effectiveMobAttackRun(m *Mob) byte {
-	return effectiveMobAttackRunAt(m, time.Now())
+	return max(1, attack)
 }
 
 func effectiveMobAttackRunAt(m *Mob, now time.Time) byte {
 	attackRun := m.Def.Score.AttackRun
 	if a := activeMobAffectAt(m, 1, now); a != nil {
-		run := maxInt(1, int(attackRun&0x0f)-a.Value)
+		run := max(1, int(attackRun&0x0f)-a.Value)
 		attackRun = attackRun&0xf0 | uint32(run)
 	}
 	return byte(attackRun & 0xff)
-}
-
-func effectiveMobResistances(m *Mob) model.ElementalResists {
-	return effectiveMobResistancesAt(m, time.Now())
 }
 
 func effectiveMobResistancesAt(m *Mob, now time.Time) model.ElementalResists {
@@ -833,7 +766,7 @@ func effectiveMobResistancesAt(m *Mob, now time.Time) model.ElementalResists {
 	}
 	if a := activeMobAffectAt(m, 3, now); a != nil {
 		reduce := func(value uint32) uint32 {
-			penalty := uint32(maxInt(0, a.Value))
+			penalty := uint32(max(0, a.Value))
 			if penalty >= value {
 				return 0
 			}
@@ -845,10 +778,6 @@ func effectiveMobResistancesAt(m *Mob, now time.Time) model.ElementalResists {
 		resist.Thunder = reduce(resist.Thunder)
 	}
 	return resist
-}
-
-func mobPublicExtended(m *Mob) *model.Score {
-	return mobPublicExtendedAt(m, time.Now())
 }
 
 func mobPublicExtendedAt(m *Mob, now time.Time) *model.Score {
@@ -875,7 +804,7 @@ func (w *World) publishMobAffects(m *Mob) {
 	}
 	w.schedulePoison(m)
 	now := w.now()
-	w.sendToMobViewProtocol(m, func(observer *Player) []byte {
+	w.sendToMobView(m, func() []byte {
 		// Mob score embeds STRUCT_SCORE, so each observer receives the ABI selected
 		// at login instead of interpreting another client's score layout.
 		return wire.MobScore(m.ID, mobPublicExtendedAt(m, now), m.Affects[:])
@@ -926,7 +855,6 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 		}
 		return uint32(result)
 	}
-	fixedMortalSoul := false
 	soulLimitApplied := false
 	for i := range ch.Affects {
 		a := &ch.Affects[i]
@@ -935,16 +863,16 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 		}
 		switch a.Type {
 		case 1: // Slow
-			run := maxInt(1, int(e.AttackRun&0x0F)-a.Value)
+			run := max(1, int(e.AttackRun&0x0F)-a.Value)
 			e.AttackRun = e.AttackRun&0xF0 | uint32(run)
 		case 2: // Speed
-			run := minInt(15, int(e.AttackRun&0x0F)+a.Value)
+			run := min(15, int(e.AttackRun&0x0F)+a.Value)
 			e.AttackRun = e.AttackRun&0xF0 | uint32(run)
 		case 3: // Pursuit
-			e.ResistFire = uint32(maxInt(0, int(e.ResistFire)-a.Value))
-			e.ResistIce = uint32(maxInt(0, int(e.ResistIce)-a.Value))
-			e.ResistHoly = uint32(maxInt(0, int(e.ResistHoly)-a.Value))
-			e.ResistThunder = uint32(maxInt(0, int(e.ResistThunder)-a.Value))
+			e.ResistFire = uint32(max(0, int(e.ResistFire)-a.Value))
+			e.ResistIce = uint32(max(0, int(e.ResistIce)-a.Value))
+			e.ResistHoly = uint32(max(0, int(e.ResistHoly)-a.Value))
+			e.ResistThunder = uint32(max(0, int(e.ResistThunder)-a.Value))
 		case 4: // Damage buffs (Kappa/Competent/Mental, food, Courage...).
 			// WYD 7.48 (Basedef.cpp:3900) uses a fixed bonus; this project's rule
 			// scales by tier. Value is the percentage bonus to physical and magic
@@ -1006,10 +934,10 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 			if ch.Class == 1 && learnedLocal(ch, 47-24) {
 				bonus = bonus * 120 / 100
 			}
-			value := uint32(maxInt(0, bonus))
+			value := uint32(max(0, bonus))
 			for j := range e.Mastery {
 				// Same mastery cap as recalculation and W2PP Type 15.
-				e.Mastery[j] = uint32(minInt(320, int(e.Mastery[j])+int(value)))
+				e.Mastery[j] = uint32(min(320, int(e.Mastery[j])+int(value)))
 			}
 		case 16: // BM transformations; official TMSRVIN sub_4BB4C0, table 0x640660.
 			// The 7.48 client form table at 0x5C36B0 holds the same base values.
@@ -1070,7 +998,7 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 				e.ResistIce = uint32(clampInt(int(e.ResistIce)+resistAdd, 0, 100))
 				e.ResistHoly = uint32(clampInt(int(e.ResistHoly)+resistAdd, 0, 100))
 				e.ResistThunder = uint32(clampInt(int(e.ResistThunder)+resistAdd, 0, 100))
-				run := minInt(15, int(e.AttackRun&0x0F)+b.run)
+				run := min(15, int(e.AttackRun&0x0F)+b.run)
 				attackSpeedPoints += b.attackSpeed + attackSpeedAdd
 				e.AttackRun = e.AttackRun&0xF0 | uint32(run)
 			}
@@ -1119,11 +1047,8 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 				{0, 40, 0, 80}, {0, 0, 40, 80},
 			}
 			config := int(ch.SoulInfo) - 1
-			mortalLearned := mortalSoulCharacter(ch) && ch.LearnedSkill&celestialSoulBit != 0
-			if mortalSoulCharacter(ch) && !mortalLearned {
-				fixedMortalSoul = true
-			}
-			if mortalLearned {
+			mortal := mortalSoulCharacter(ch)
+			if mortal {
 				// Official TMSRVIN sub_4BB4C0, affect 29, multiplier 1.
 				// Celestial SoulInfo mapping/formulas remain unchanged below.
 				bonuses = [10][4]int{
@@ -1135,16 +1060,16 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 					config = 0
 				}
 			}
-			if (isCelestialEvolution(ch) || mortalLearned) && config >= 0 && config < len(bonuses) {
+			if (isCelestialEvolution(ch) || mortal) && config >= 0 && config < len(bonuses) {
 				raw := ch.Score
-				if mortalLearned {
+				if mortal {
 					raw = e // The official Mortal branch includes equipped stats.
 				}
 				strAdd := int64(raw.Str/100) * int64(bonuses[config][0])
 				intAdd := int64(raw.Int/100) * int64(bonuses[config][1])
 				dexAdd := int64(raw.Dex/100) * int64(bonuses[config][2])
 				conAdd := int64(raw.Con/100) * int64(bonuses[config][3])
-				if mortalLearned {
+				if mortal {
 					strAdd = int64(raw.Str) * int64(bonuses[config][0]) / 100
 					intAdd = int64(raw.Int) * int64(bonuses[config][1]) / 100
 					dexAdd = int64(raw.Dex) * int64(bonuses[config][2]) / 100
@@ -1222,24 +1147,6 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 			e.MaxHP = add(e.MaxHP, hp)
 			e.MaxMP = add(e.MaxMP, -mana)
 		}
-	}
-	if fixedMortalSoul {
-		// Apply the fixed score after the other effects so later HP modifiers
-		// cannot turn the 10,000 limit into a percentage bonus. Base state is
-		// preserved and normal recalculation restores it on expiration.
-		intDelta := int64(2000) - int64(e.Int)
-		physicalDelta := int64(2000/3) - int64(e.Str/3)
-		e.Attack = add(e.Attack, physicalDelta)
-		magicDelta := physicalDelta
-		switch ch.Class {
-		case 0:
-			magicDelta = int64(2000/4+2000/40) - int64(e.Int/4+e.Int/40)
-		case 1, 2:
-			magicDelta = int64(2000/3+2000/30) - int64(e.Int/3+e.Int/30)
-		}
-		e.MagicAttack = add(e.MagicAttack, magicDelta*(100+4*int64(e.MagicAmp))/100*5/4)
-		e.MaxMP = add(e.MaxMP, manaFromInt(ch.Class, intDelta))
-		e.Str, e.Int, e.MaxHP = 2000, 2000, 10000
 	}
 	if e.CurHP > e.MaxHP {
 		e.CurHP = e.MaxHP
@@ -1335,7 +1242,7 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 			var reactions combatReactions
 			_, damage := w.applyMobEncounterDamage(&reactions, m, sourceID, rawDamage)
 			if playerOwner != nil {
-				w.sendToMobViewProtocol(m, func(observer *Player) []byte {
+				w.sendToMobView(m, func() []byte {
 					return playerAttackPacket(playerOwner.Char, wire.AttackHitWideResult(playerOwner.ID, m.ID,
 						playerOwner.X, playerOwner.Y, m.X, m.Y, damage, m.Def.Score.MaxHP,
 						playerOwner.Char.Exp, playerCombatMP(playerOwner.Char), 0, false))
@@ -1374,7 +1281,7 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 				}
 				break
 			}
-			w.sendToMobViewProtocol(m, func(observer *Player) []byte {
+			w.sendToMobView(m, func() []byte {
 				// Periodic effects share the same protocol boundary as direct hits.
 				return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP,
 					m.Def.Score.MaxMP, m.Def.Score.MaxMP)
@@ -1456,7 +1363,7 @@ func (w *World) tickPlayerAffects(now time.Time) {
 				// character in another; remove the stale cross-runtime affect.
 				owner := w.affectOwnerPlayer(a)
 				currentHP := playerCurHP(p.Char)
-				damage := uint32(clampInt(a.Level/2+a.Value, 1, maxInt(1, int(currentHP)-1)))
+				damage := uint32(clampInt(a.Level/2+a.Value, 1, max(1, int(currentHP)-1)))
 				// A player's poison deals no PvP damage in a safe cell.
 				if currentHP > 1 && (owner == nil || w.terrain.PvPZone(p.X, p.Y)) {
 					share := uint64(manaControlPercent)
@@ -1501,7 +1408,7 @@ func (w *World) tickPlayerAffects(now time.Time) {
 			// Removing the in-memory affect and waiting for autosave would allow
 			// a quick relog to resurrect it. Queue the expired character sidecar
 			// immediately for persistence outside the game loop.
-			w.saveCharStateAsync(p)
+			w.saveCharacterSoon(p)
 		}
 		w.publishPartyChange(p, before)
 		for _, i := range areaDue {
@@ -1587,7 +1494,7 @@ func (w *World) tickAreaDamageAffectAt(p *Player, affect *model.Affect, skillInd
 				killPlans = append(killPlans, plan)
 			}
 		} else {
-			w.sendToMobViewProtocol(m, func(observer *Player) []byte {
+			w.sendToMobView(m, func() []byte {
 				// Area effects must not collapse TMProject748 client resources to WORDs.
 				return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP,
 					m.Def.Score.MaxMP, m.Def.Score.MaxMP)

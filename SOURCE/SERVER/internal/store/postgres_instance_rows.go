@@ -421,11 +421,6 @@ type instanceRowQuerier interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
-// loadInstanceRows rebuilds the snapshot root from participant rows.
-func loadInstanceRows(ctx context.Context, q instanceRowQuerier) (*model.InstanceStateSnapshot, error) {
-	return loadInstanceRowsForChannel(ctx, q, 0)
-}
-
 func loadInstanceRowsForChannel(ctx context.Context, q instanceRowQuerier, ownedChannel byte) (*model.InstanceStateSnapshot, error) {
 	root := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
 	channel := func(id byte) *model.InstanceStateSnapshot {

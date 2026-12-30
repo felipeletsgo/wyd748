@@ -35,14 +35,8 @@ func (w *World) queueAccountAutoSave(p *Player, now time.Time) error {
 	if w.criticalWrites == nil || w.criticalWrites.queue == nil {
 		return errCriticalPersistenceUnsupported
 	}
-	write := criticalWrite{accounts: []*model.Account{p.Account}, economy: economy(model.EconomyReasonSession, "autosave")}
-	if _, atomic := w.criticalWrites.queue.store.(playerStateStore); atomic {
-		write.character = &criticalCharacterState{uid: p.Char.UID, state: buildAutosaveCharState(p, now)}
-	} else if _, sidecar := w.criticalWrites.queue.store.(charStateStore); sidecar {
-		return errCriticalPersistenceUnsupported
-	} else if _, sidecar := w.criticalWrites.queue.store.(asyncCharStateStore); sidecar {
-		return errCriticalPersistenceUnsupported
-	}
+	write := criticalWrite{accounts: []*model.Account{p.Account}, economy: economy(model.EconomyReasonSession, "autosave"),
+		character: &criticalCharacterState{uid: p.Char.UID, state: buildAutosaveCharState(p, now)}}
 	_, err := w.submitCriticalBackgroundWrite(write, p,
 		func(criticalPersistenceResult) error {
 			if p.autoSaveRejections > 0 {

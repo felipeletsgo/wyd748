@@ -146,7 +146,7 @@ unsigned int CPSock::ConnectServer(char* HostAddr, int Port, int ip, int WSA)
 
 	if (tSock == -1)
 	{
-		MessageBoxA(0, "Initialize socket fai", "ERROR", 0);
+		MessageBoxA(0, "The program cannot open a network socket.", "ERROR", 0);
 		return 0;
 	}
 
@@ -193,7 +193,7 @@ unsigned int CPSock::ConnectServer(char* HostAddr, int Port, int ip, int WSA)
 	}
 	else
 	{
-		MessageBoxA(0, "Binding fail", "ERROR", 0);
+		MessageBoxA(0, "The program cannot reserve a network port.", "ERROR", 0);
 		closesocket(tSock);
 		return 0;
 	}

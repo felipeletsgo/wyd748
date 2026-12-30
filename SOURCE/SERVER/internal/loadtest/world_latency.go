@@ -269,14 +269,6 @@ func latencyPhase(before, after worldSample, timeline RunTimeline, stableAt *tim
 	return phaseStable
 }
 
-func addLatencyInterval(phases map[string]*WorldLatencyPhase, name string, before, after worldSample) bool {
-	if !samplesContinuous(before, after) {
-		return false
-	}
-	appendLatencyInterval(phases, name, before, after)
-	return true
-}
-
 func appendLatencyInterval(phases map[string]*WorldLatencyPhase, name string, before, after worldSample) {
 	phase := phases[name]
 	if phase == nil {

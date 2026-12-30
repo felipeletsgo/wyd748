@@ -25,6 +25,9 @@ const (
 	MountEssenceHP    = 20000 // HP restored by an essence
 )
 
+// EffectAmount is EF_AMOUNT, the quantity of a stack.
+const EffectAmount = 61
+
 // MountStats are the base attributes of a mount type (native g_pMountBonus):
 // [AttackAdd, MagicAdd, Evasion, Resistance, Speed, RiderDamagePct]. Damage and
 // magic scale with the mount level; evasion, resistance and speed are flat.
@@ -54,6 +57,9 @@ type PremiumMountStats struct {
 	Resist       int    `json:"resist"`
 	Speed        int    `json:"speed"`
 	DurationDays int    `json:"durationDays"`
+	// RiderDamagePct is the share of damage kept by the rider. A timed horse
+	// has no HP, so the rest is removed. Zero removes nothing.
+	RiderDamagePct int `json:"riderDamagePct,omitempty"`
 }
 
 // MountCatalog resolves mount type attributes (0..29) and timed premium

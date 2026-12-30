@@ -3,19 +3,12 @@ package game
 import (
 	"context"
 	"log"
-	"time"
 
 	"wydgo/internal/control"
 )
 
 // MODERNIZACAO_COMPATIVEL: staff access to the Armia PvP door (7.59 "pkgate").
-type pvpDoorRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.PvPDoorCommand
-	authorize func() bool
-	reply     chan control.PvPDoorResult
-}
+type pvpDoorRequest = actorRequest[control.PvPDoorCommand, control.PvPDoorResult]
 
 func (w *World) PvPDoorStatus(ctx context.Context) (control.PvPDoorStatus, error) {
 	r, err := w.enqueuePvPDoor(&pvpDoorRequest{ctx: ctx})
@@ -31,25 +24,8 @@ func (w *World) PvPDoorCommand(ctx context.Context, actor string, cmd control.Pv
 }
 
 func (w *World) enqueuePvPDoor(req *pvpDoorRequest) (control.PvPDoorResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.PvPDoorResult{}, err
-	}
-	if !w.pvpDoorPending.CompareAndSwap(false, true) {
-		return control.PvPDoorResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.PvPDoorResult, 1)
-	select {
-	case w.commands <- command{pvpDoor: req, queuedAt: time.Now()}:
-	default:
-		w.pvpDoorPending.Store(false)
-		return control.PvPDoorResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.PvPDoorResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.pvpDoorPending, command{pvpDoor: req}, req.reply)
 }
 
 func (w *World) pvpDoorSnapshot() control.PvPDoorStatus {
@@ -76,14 +52,11 @@ func (w *World) handlePvPDoor(req *pvpDoorRequest) {
 		result.Code, result.Status = code, w.pvpDoorSnapshot()
 		req.reply <- result
 	}
-	switch {
-	case c.Validate() != nil:
-		finish("invalid_command")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
-	case req.actor == "" || req.authorize == nil || !req.authorize():
-		finish("capability_required")
-		return
-	case w.shuttingDown:
+	}
+	if w.shuttingDown {
 		finish("server_maintenance")
 		return
 	}

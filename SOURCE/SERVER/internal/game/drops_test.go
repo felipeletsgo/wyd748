@@ -8,7 +8,7 @@ import (
 )
 
 func TestDropRateForSlotUsesNativeLevelBands(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.dropRates[0] = 900
 	w.dropRates[8] = 999
 	w.dropRates[11] = 999
@@ -38,7 +38,7 @@ func TestDropRateForSlotUsesNativeLevelBands(t *testing.T) {
 }
 
 func TestDropRateIsClampedToNativeMaximum(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.dropRates[24] = 50000
 	rate, _ := w.dropRateForSlot(24, 100)
 	if rate != 32000 {

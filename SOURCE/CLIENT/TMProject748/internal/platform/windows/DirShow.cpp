@@ -7,7 +7,7 @@
 #include <new>
 
 int DS_SOUND_MANAGER::m_nMusicIndex = -1;
-char DS_SOUND_MANAGER::m_szMusicPathOrigin[15][256] = {
+char DS_SOUND_MANAGER::m_szMusicPathOrigin[13][256] = {
 	"music\\login.mp3",
 	"music\\town01.mp3",
 	"music\\field01.mp3",
@@ -20,12 +20,10 @@ char DS_SOUND_MANAGER::m_szMusicPathOrigin[15][256] = {
 	"music\\field03.mp3",
 	"music\\CastleWar.mp3",
 	"music\\kepra.mp3",
-	"music\\khepraBoss.mp3",
-	"",
-	""
+	"music\\khepraBoss.mp3"
 };
 
-char DS_SOUND_MANAGER::m_szMusicPath[15][256] = {
+char DS_SOUND_MANAGER::m_szMusicPath[13][256] = {
 	"music\\login.mp3",
 	"music\\town01.mp3",
 	"music\\field01.mp3",
@@ -38,50 +36,8 @@ char DS_SOUND_MANAGER::m_szMusicPath[15][256] = {
 	"music\\field03.mp3",
 	"music\\CastleWar.mp3",
 	"music\\kepra.mp3",
-	"music\\khepraBoss.mp3",
-	"",
-	""
+	"music\\khepraBoss.mp3"
 };
-
-void ConvertBGM(const char* szFileName)
-{
-	static char byte_801BB0[172] =
-	{
-	  '\261', '\335', '\260', '\255', '\273', '\352', '\303', '\243', '\276', '\306', '\260', '\241', '\300', '\332', '\300', '\317', '\270', '\270', '\300', '\314', '\303', '\265', '\272',
-	  '\300', '\272', '\274', '\274', '\366', '\267', '\317', '\276', '\306', '\270', '\247', '\264', '\344', '\260', '\355', '\275', '\305', '\272', '\361', '\307', '\317', '\261', '\270',
-	  '\263', '\252', '\277', '\354', '\270', '\256', '\263', '\252', '\266', '\363', '\301', '\301', '\300', '\272', '\263', '\252', '\266', '\363', '\273', '\365', '\263', '\252', '\266',
-	  '\363', '\300', '\307', '\276', '\356', '\270', '\260', '\300', '\314', '\264', '\302', '\300', '\317', '\302', '\357', '\300', '\317', '\276', '\356', '\263', '\263', '\264', '\317',
-	  '\264', '\331', '\300', '\341', '\262', '\331', '\267', '\257', '\261', '\342', '\276', '\370', '\264', '\302', '\263', '\252', '\266', '\363', '\277', '\354', '\270', '\256', '\263',
-	  '\252', '\266', '\363', '\301', '\301', '\300', '\272', '\263', '\252', '\266', '\363', '\271', '\253', '\261', '\303', '\310', '\255', '\271', '\253', '\261', '\303', '\310', '\255',
-	  '\277', '\354', '\270', '\256', '\263', '\252', '\266', '\363', '\262', '\311', '\273', '\357', '\303', '\265', '\270', '\256', '\260', '\255', '\273', '\352', '\277', '\241', '\277',
-	  '\354', '\270', '\256', '\263', '\252', '\266', '\363', '\262', '\311', '\0'
-	};
-
-	char source[MAX_PATH]{};
-	if (!asset_load::BoneSourcePath(szFileName, source, sizeof(source))) return;
-	const int handle = _open(source, _O_BINARY | _O_RDONLY);
-	if (handle < 0) return;
-	const int size = _filelength(handle);
-	if (size <= 0) { _close(handle); return; }
-	std::unique_ptr<unsigned char[]> buffer(new (std::nothrow) unsigned char[size]);
-	const bool complete = buffer && _read(handle, buffer.get(), size) == size;
-	_close(handle);
-	if (!complete) return;
-	const std::size_t keySize = sizeof(byte_801BB0) - 1;
-	for (int i = 0; i < size; ++i)
-		buffer[i] = static_cast<unsigned char>(buffer[i] - static_cast<unsigned char>(byte_801BB0[i % keySize]));
-
-	// Never truncate the destination until a complete sibling file is durable.
-	char temporary[MAX_PATH]{};
-	if (std::strlen(szFileName) + 5 >= sizeof(temporary)) return;
-	sprintf_s(temporary, "%s.tmp", szFileName);
-	const int output = _open(temporary, _O_BINARY | _O_WRONLY | _O_CREAT | _O_EXCL, _S_IREAD | _S_IWRITE);
-	if (output < 0) return;
-	const bool written = _write(output, buffer.get(), size) == size && _commit(output) == 0;
-	const bool closed = _close(output) == 0;
-	if (!written || !closed || !MoveFileExA(temporary, szFileName, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-		_unlink(temporary);
-}
 
 static_assert(dirshow_graph::kAbortEvent == EC_ERRORABORT &&
 	dirshow_graph::kStoppedEvent == EC_STREAM_ERROR_STOPPED &&
@@ -229,7 +185,7 @@ HRESULT DS_SOUND_CHANNEL::SetPosition(long long pos)
 }
 
 DS_SOUND_MANAGER::DS_SOUND_MANAGER(int channel_num, int lBGMVolume)
-	: m_lBGMVolume(lBGMVolume), channels(nullptr), init_flag(false), cur_channel(1), channel_num(0)
+	: m_lBGMVolume(lBGMVolume), channels(nullptr), init_flag(false), channel_num(0)
 {
 	if (channel_num < 1)
 		return;
@@ -245,30 +201,14 @@ DS_SOUND_MANAGER::~DS_SOUND_MANAGER()
 {
 	if (channels)
 		delete[] channels;
-
-	if (m_szMusicPathOrigin[13][0])
-		DeleteFileA(m_szMusicPathOrigin[13]);
-	if (m_szMusicPathOrigin[14][0])
-		DeleteFileA(m_szMusicPathOrigin[14]);
 }
 
-int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)
+int DS_SOUND_MANAGER::PlayBGM(const char* path)
 {
 	if (!init_flag || !path || !*path)
 		return -1;
 
-	int channel = 0;
-	if (BGM_flag == 1)
-		channel = 0;
-	else
-	{
-		if (channel_num < 2)
-			return -1;
-
-		channel = cur_channel;
-	}
-
-	auto& playback = channels[channel];
+	auto& playback = channels[0];
 	auto graph_builder = playback.GetGraphBuilder();
 	if (!graph_builder)
 		return -1;
@@ -293,7 +233,7 @@ int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)
 		result = pPin ? graph_builder->Render(pPin) : E_FAIL;
 	dirshow_graph::ReleaseAll(pPin, temp_filter);
 
-	if (SUCCEEDED(result) && BGM_flag)
+	if (SUCCEEDED(result))
 	{
 		const long volume = g_pApp->m_binactive ? m_lBGMVolume : -10000;
 		result = playback.SetVolume(volume);
@@ -301,7 +241,7 @@ int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)
 	if (SUCCEEDED(result))
 	{
 		playback.SetPosition(0ll);
-		result = BGM_flag ? playback.RunLoop(g_pApp->GetSafeHwnd()) : playback.Run();
+		result = playback.RunLoop(g_pApp->GetSafeHwnd());
 	}
 	if (FAILED(result))
 	{
@@ -309,26 +249,12 @@ int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)
 		return -1;
 	}
 
-	if (BGM_flag == 1)
-		return 0;
-
-	auto play_channel = cur_channel;
-	if (cur_channel + 1 == channel_num)
-		cur_channel = 1;
-	else
-		++cur_channel;
-
-	return play_channel;
-}
-
-int DS_SOUND_MANAGER::PlayBGM(const char* path)
-{
-	return PlaySoundA(path, 1);
+	return 0;
 }
 
 void DS_SOUND_MANAGER::PlayMusic(int nIndex)
 {
-	if (!init_flag || nIndex < 0 || nIndex >= 15 || nIndex == m_nMusicIndex)
+	if (!init_flag || nIndex < 0 || nIndex >= 13 || nIndex == m_nMusicIndex)
 		return;
 	const DWORD now = timeGetTime();
 	if (nIndex == m_failedMusicIndex && now - m_musicFailedAt < 1000u)
@@ -337,11 +263,6 @@ void DS_SOUND_MANAGER::PlayMusic(int nIndex)
 	if (SUCCEEDED(StopBGM()))
 	{
 		m_nMusicIndex = -1;
-
-		if (nIndex == 13)
-			ConvertBGM(m_szMusicPathOrigin[13]);
-		else if (nIndex == 14)
-			ConvertBGM(m_szMusicPathOrigin[14]);
 
 		struct _stat64i32 temp;
 		const char* path = _stat64i32(m_szMusicPath[nIndex], &temp)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -13,10 +12,7 @@ import (
 )
 
 func TestL8ChannelWarSettlementPostgres(t *testing.T) {
-	url := os.Getenv("WYD_TEST_EMPTY_GUILD_DATABASE_URL")
-	if url == "" {
-		t.Skip("requires a disposable empty guild database")
-	}
+	_, url := isolatedAuditProcessSchema(t, context.Background())
 	connect := func() *store.PostgresStore {
 		db, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: url, MaxConns: 3})
 		if err != nil {

@@ -20,22 +20,7 @@ namespace {
 
 std::string ReadProductFile(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    std::vector<std::filesystem::path> roots{std::filesystem::current_path()};
-    if (length && length < MAX_PATH)
-        roots.push_back(std::filesystem::path(executable).parent_path());
-    for (auto current : roots) {
-        for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-            std::ifstream input(current / relative, std::ios::binary);
-            if (!input)
-                input.open(current / "SOURCE/CLIENT/TMProject748" / relative, std::ios::binary);
-            if (input)
-                return std::string{std::istreambuf_iterator<char>(input), {}};
-            current = current.parent_path();
-        }
-    }
-    return {};
+    return test_fixture::ReadClientSource(relative);
 }
 
 // Returns the depth-1 data members of `className` that have no default member
@@ -336,8 +321,7 @@ int RunKillLabelLocaleChecks(int& checks)
             ui_text::kCombatTitle, ui_text::kCombatHint, ui_text::kPotionHint,
             ui_text::kMountFeedHint, ui_text::kMovementHint, ui_text::kCombatConfigHint,
             ui_text::kCharacterNameTooShort, ui_text::kCharacterNameTooLong,
-            ui_text::kCharacterNameLetters, ui_text::kQuizCountdown, ui_text::kTotoMatch,
-            ui_text::kTotoTeamA, ui_text::kTotoTeamB, ui_text::kTotoRemaining,
+            ui_text::kCharacterNameLetters, ui_text::kQuizCountdown, ui_text::kRemainingCount,
             ui_text::kCatalogItemFallback, ui_text::kNellComplete, ui_text::kNellRejected,
             ui_text::kNellWaiting, ui_text::kNellUnavailable, ui_text::kQuizSendRejected,
             ui_text::kLoginTimedOut, ui_text::kChannelStatusUnavailable, ui_text::kFieldActionPending,
@@ -390,7 +374,7 @@ int RunKillLabelLocaleChecks(int& checks)
         check(std::strcmp(ui_text::RowOr(strings, ui_text::kFieldActionPending, pendingFallback), pendingFallback) == 0,
             "CS-124/131 the missing pending action notice falls back to English");
         check(std::strcmp(strings[ui_text::kQuizCountdown], portuguese ? "%s  (10 segundos)" : "%s  (10 seconds)") == 0 &&
-            std::strcmp(strings[ui_text::kTotoRemaining], portuguese ? "Restam %d" : "%d Left") == 0 &&
+            std::strcmp(strings[ui_text::kRemainingCount], portuguese ? "Restam %d" : "%d Left") == 0 &&
             std::strcmp(strings[ui_text::kCatalogItemFallback], "Item %d") == 0,
             std::string(pack.relative) + " preserves countdown and item format arguments");
         check(std::strcmp(strings[ui_text::kShowExpOn], portuguese ? "Exibir EXP: LIGADO" : "Show Exp : ON") == 0 &&

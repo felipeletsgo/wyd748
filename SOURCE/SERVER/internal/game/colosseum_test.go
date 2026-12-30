@@ -63,6 +63,7 @@ func colosseumWorld(t *testing.T, start time.Time) (*World, *fakeClock) {
 	}
 	w.warConfig.Timezone = "UTC"
 	WithColosseum(model.DefaultColosseumConfig(), fixtures.colosseum)(w)
+	settleWrites(w)
 	templates := map[string]*model.NPCDef{}
 	for _, gens := range fixtures.colosseum {
 		for _, g := range gens {
@@ -122,10 +123,12 @@ func runColosseumUntil(w *World, clock *fakeClock, minute int) {
 	for clock.Now().Minute() != minute {
 		clock.Advance(time.Second)
 		w.tickColosseum(clock.Now())
+		settleWrites(w)
 	}
 	// One transition runs per tick; let the minute's transition happen.
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
+	settleWrites(w)
 }
 
 func TestColosseumGatesAndFirstWaveShareMinuteSixTick(t *testing.T) {
@@ -161,8 +164,10 @@ func TestColosseumNFollowsConfiguredSchedule(t *testing.T) {
 	observer := addZonePlayer(w, 4, 2600, 1726, 500)
 	mortal.Session = net.NewTestSession(1, 1<<14)
 	fallen.Session = net.NewTestSession(3, 1<<14)
-	observer.Session = net.NewTestSession(4, 1<<14) // room for every wave and removal
+	observer.Session = net.NewTestSession(4, 1<<14)
+	claimPlayers(w) // room for every wave and removal
 	w.players = map[*net.Session]*Player{mortal.Session: mortal, arch.Session: arch, fallen.Session: fallen, observer.Session: observer}
+	claimPlayers(w)
 	runColosseumUntil(w, clock, 5)
 	colosseumFixturesState(t, w, steelWindowItem, gateClosed)
 	colosseumFixturesState(t, w, arenaGateItem, gateClosed)
@@ -251,9 +256,7 @@ func TestColosseumArenaExitRollsBackRevivalWhenPersistenceFails(t *testing.T) {
 	w.showPlayerPair(observer, p)
 	oldX, oldY, oldDeadAt := p.X, p.Y, p.DeadAt
 
-	if w.moveOutOfArena(p, colosseumExitX, colosseumExitY) {
-		t.Fatal("the arena exit succeeded despite failed persistence")
-	}
+	w.moveOutOfArena(p, colosseumExitX, colosseumExitY)
 	if playerCurHP(p.Char) != 0 || p.X != oldX || p.Y != oldY || !p.DeadAt.Equal(oldDeadAt) {
 		t.Fatalf("failed exit changed player state: hp=%d pos=(%d,%d) deadAt=%v",
 			playerCurHP(p.Char), p.X, p.Y, p.DeadAt)

@@ -56,16 +56,19 @@ func waterRestartFixture(t *testing.T, family string, scroll uint16) (*World, *P
 		t.Fatal(err)
 	}
 	equipActiveSilverForWaterTest(t, w, leader)
+	settleWrites(w)
 	cfg := *first.Instance
 	cfg.ID, cfg.ChainStart, cfg.RewardItem, cfg.ChainNextItem = "water-"+family+"-boss", false, 0, scroll
 	inst := &ItemInstance{Config: cfg, RuntimeID: cfg.ID, LeaderID: leader.ID,
 		MemberIDs: []uint16{leader.ID, member.ID}, MobIDs: make(map[uint16]struct{}),
 		RewardGranted: true, ExitAt: clock.Now().Add(10 * time.Second), HardDeadline: clock.Now().Add(time.Minute)}
 	w.itemInstances[inst.RuntimeID] = inst
-	w.indexInstanceMembers(inst)
+	indexMembers(w, inst)
+	settleWrites(w)
 	for _, p := range []*Player{leader, member} {
 		p.X, p.Y, p.Char.X, p.Char.Y = 2202, 2202, 2202, 2202
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	return w, leader, member, inst, clock
 }
@@ -81,6 +84,7 @@ func TestWaterSilverRestartsAllFamiliesAfterTerminalExit(t *testing.T) {
 			}
 			clock.Advance(10 * time.Second)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			next := w.itemInstanceForPlayer(leader.ID)
 			if next == nil || next.Config.ID != "water-"+family+"-1" ||
 				w.itemInstanceForPlayer(member.ID) != next || w.itemInstances[boss.RuntimeID] != nil ||
@@ -117,6 +121,7 @@ func TestWaterSilverRestartStopsWithoutEligibleFairyOrScroll(t *testing.T) {
 			original := leader.Char.Inv[5]
 			clock.Advance(10 * time.Second)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if w.itemInstanceForPlayer(leader.ID) != nil || leader.Char.Inv[5] != original {
 				t.Fatal("ineligible restart opened a room or consumed a scroll")
 			}

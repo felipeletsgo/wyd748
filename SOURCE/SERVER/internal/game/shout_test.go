@@ -35,6 +35,7 @@ func TestShoutMuteKeepsItemAndBlocksPublicationUntilExpiry(t *testing.T) {
 	}
 	clock.Advance(time.Minute)
 	w.dispatchChatCommand(sender.Session, sender, "spk", "announcement")
+	settleWrites(w)
 	item.Eff[1] = 2 // One announcement spends one unit of the stack.
 	if sender.Char.Inv[0] != item || st.saves != 1 || recipient.Session.QueuedPacketsForTest() != 1 {
 		t.Fatal("expiry did not restore payment and publication to the existing audience")
@@ -62,6 +63,7 @@ func TestShoutPublishesNativeNamedChatOnlyAfterPayment(t *testing.T) {
 				text = ""
 			}
 			w.executeShout(sender.Session, sender, text)
+			settleWrites(w)
 			if scenario != "success" {
 				if recipient.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("unpaid/rejected shout reached a recipient")

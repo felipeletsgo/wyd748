@@ -178,30 +178,42 @@ func (s *PostgresStore) readSanctions(ctx context.Context, account string, limit
 // ActiveSanctionState returns the latest end of each active sanction kind.
 func (s *PostgresStore) ActiveSanctionState(ctx context.Context, account string) (SanctionState, error) {
 	key := strings.ToLower(strings.TrimSpace(account))
+	states, err := s.ActiveSanctionStates(ctx, []string{key})
+	return states[key], err
+}
+
+// ActiveSanctionStates reads several account keys together. An account without
+// an active sanction has no entry.
+func (s *PostgresStore) ActiveSanctionStates(ctx context.Context, keys []string) (map[string]SanctionState, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT kind, MAX(COALESCE(expires_at, $2::timestamptz))
+		SELECT account_key, kind, MAX(COALESCE(expires_at, $2::timestamptz))
 		FROM account_sanctions
-		WHERE account_key=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
-		GROUP BY kind`, key, PermanentSanction)
+		WHERE account_key = ANY($1::text[]) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+		GROUP BY account_key, kind`, keys, PermanentSanction)
 	if err != nil {
-		return SanctionState{}, err
+		return nil, err
 	}
 	defer rows.Close()
-	var state SanctionState
+	states := make(map[string]SanctionState)
 	for rows.Next() {
-		var kind string
+		var key, kind string
 		var until time.Time
-		if err := rows.Scan(&kind, &until); err != nil {
-			return SanctionState{}, err
+		if err := rows.Scan(&key, &kind, &until); err != nil {
+			return nil, err
 		}
+		state := states[key]
 		switch kind {
 		case control.SanctionBan:
 			state.BanUntil = until.UTC()
 		case control.SanctionMute:
 			state.MuteUntil = until.UTC()
 		}
+		states[key] = state
 	}
-	return state, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return states, nil
 }
 
 // AppendStaffAudit persists one staff panel event.

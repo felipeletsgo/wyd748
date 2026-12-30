@@ -36,6 +36,7 @@ func hellStoreWorld(t *testing.T) (*World, *Player, *craftStore, *Mob) {
 		Name: hellStoreNPCName, Tipo: model.TipoNPC, Score: &model.Score{},
 	}}
 	w.registerMobSpatial(store)
+	settleWrites(w)
 	p.show(store.ID)
 	p.Char.Gold = 20_000_000
 	return w, p, st, store
@@ -119,6 +120,7 @@ func TestHellStoreSellsARolledItemOfTheChosenCategory(t *testing.T) {
 			t.Fatalf("option %d: native 24-byte request rejected at ingress", option)
 		}
 		w.handle(command{s: p.Session, pkt: packet})
+		settleWrites(w)
 		item := p.Char.Inv[7]
 		if p.Char.Gold != uint32(20_000_000-price) || st.saves != 1 {
 			t.Fatalf("option %d: gold=%d saves=%d", option, p.Char.Gold, st.saves)
@@ -175,6 +177,7 @@ func TestHellStoreRejectsInvalidPurchasesWithoutCharging(t *testing.T) {
 		packet := tc.setup(w, p, store)
 		gold, inv := p.Char.Gold, p.Char.Inv
 		w.onHellStoreBuy(p.Session, packet)
+		settleWrites(w)
 		if p.Char.Gold != gold || p.Char.Inv != inv || st.saves != 0 {
 			t.Fatalf("%s: purchase changed the character", tc.name)
 		}
@@ -186,6 +189,7 @@ func TestHellStoreRejectsInvalidPurchasesWithoutCharging(t *testing.T) {
 
 	w, p, _, store := hellStoreWorld(t)
 	w.onHellStoreBuy(p.Session, hellStorePacket(p.ID+1, store.ID, hellStoreWeapon, 3))
+	settleWrites(w)
 	if p.Session.QueuedPacketsForTest() != 0 || violationsFor(w, p) != 1 || p.Char.Gold != 20_000_000 {
 		t.Fatal("request with another session id was not refused as a violation")
 	}
@@ -195,6 +199,7 @@ func TestHellStoreRollsBackWhenTheAccountCannotBeSaved(t *testing.T) {
 	w, p, st, store := hellStoreWorld(t)
 	st.err = errors.New("disk full")
 	w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, store.ID, hellStoreAmulet, 4))
+	settleWrites(w)
 	if p.Char.Gold != 20_000_000 || p.Char.Inv[4].Index != 0 {
 		t.Fatalf("failed save kept the purchase: gold=%d item=%+v", p.Char.Gold, p.Char.Inv[4])
 	}

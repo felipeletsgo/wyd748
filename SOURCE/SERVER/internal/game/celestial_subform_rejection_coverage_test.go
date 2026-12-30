@@ -11,8 +11,10 @@ import (
 func subCelestialRejectionWorld(t *testing.T) (*World, *Player, *craftStore) {
 	t.Helper()
 	w, p, st := newCelestialWorld(t, 399)
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	reenterCelestialTestCharacter(t, w, p)
+	settleWrites(w)
 	p.Char.Score.Level = model.SubCelestialMinimumLevel
 	p.Char.Equip[sefirotSlot] = model.Item{Index: 1763}
 	p.Char.Inv[0] = model.Item{Index: idealStoneItem}
@@ -53,7 +55,7 @@ func TestSubCelestialRejectsInvalidStateAndRestoresInventory(t *testing.T) {
 			beforeFame := counterBalance(p, fameCounter)
 			beforeAlternate := p.Char.AlternateCelestial
 
-			w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+			w.admitCelestialConsumable(p, 0, "celestial_ideal")
 
 			if p.Char.Inv != beforeInventory || p.Char.Equip != beforeEquip ||
 				counterBalance(p, fameCounter) != beforeFame || p.Char.AlternateCelestial != beforeAlternate || st.saves != 1 {
@@ -76,7 +78,8 @@ func TestMysteriousStoneSaveFailureRestoresBothCelestialForms(t *testing.T) {
 	before := cloneCharacterState(p.Char)
 	st.err = errors.New("database unavailable")
 
-	w.useMysteriousStone(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_switch")
+	settleWrites(w)
 
 	if !reflect.DeepEqual(p.Char, &before) || st.saves != 2 {
 		t.Fatalf("failed form switch did not restore both forms: evolution=%s item=%+v saves=%d",

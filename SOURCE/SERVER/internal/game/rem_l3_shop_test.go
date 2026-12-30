@@ -66,33 +66,33 @@ func TestRemL3ShopHonorScheduleCutoffAndLogDedup(t *testing.T) {
 	}
 
 	shop := &GhostShop{ID: ghostShopIDBase + 1, OwnerID: 1}
-	w := &World{
+	w := inlineWorld(&World{
 		ghostShops:       map[uint16]*GhostShop{shop.ID: shop},
 		ghostShopHonorAt: map[*GhostShop]time.Time{shop: next},
-	}
+	})
 
-	cutoff1 := freezeGhostShopClosingCutoff(shop, base.Add(15*time.Minute))
-	cutoff2 := freezeGhostShopClosingCutoff(shop, base.Add(45*time.Minute))
+	cutoff1 := w.freezeGhostShopClose(shop, base.Add(15*time.Minute), "test", nil).closingCutoff
+	cutoff2 := w.freezeGhostShopClose(shop, base.Add(45*time.Minute), "test", nil).closingCutoff
 	if !cutoff2.Equal(cutoff1) {
 		t.Fatalf("frozen cutoff changed from %v to %v", cutoff1, cutoff2)
 	}
-	if !isGhostShopClosing(shop) {
+	if !w.ghostShopClosing(shop) {
 		t.Fatalf("expected shop to be marked closing")
 	}
 
-	if !markInvalidGhostShopHonorLogged(shop) {
+	if !w.markWorldInvalidGhostShopHonorLogged(shop) {
 		t.Fatalf("first invalid overcap flag should log")
 	}
-	if markInvalidGhostShopHonorLogged(shop) {
+	if w.markWorldInvalidGhostShopHonorLogged(shop) {
 		t.Fatalf("second invalid overcap flag should be deduplicated")
 	}
-	clearInvalidGhostShopHonorFlag(shop)
-	if !markInvalidGhostShopHonorLogged(shop) {
+	w.clearWorldInvalidGhostShopHonorFlag(shop)
+	if !w.markWorldInvalidGhostShopHonorLogged(shop) {
 		t.Fatalf("invalid overcap flag should re-arm after clear")
 	}
 
 	w.unregisterGhostShop(shop)
-	if isGhostShopClosing(shop) {
+	if w.ghostShopClosing(shop) {
 		t.Fatalf("expected closing state to clear on unregister")
 	}
 	if _, exists := w.ghostShopHonorAt[shop]; exists {
@@ -109,10 +109,10 @@ func TestRemL3ShopCloseFencesPoisonedOwner(t *testing.T) {
 		GhostShop:           shop,
 		PersistencePoisoned: true,
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		ghostShops:       map[uint16]*GhostShop{shop.ID: shop},
 		ghostShopHonorAt: map[*GhostShop]time.Time{shop: next},
-	}
+	})
 
 	called := false
 	w.closeGhostShopWithCallback(owner, "closed by player", func() {
@@ -134,7 +134,7 @@ func TestRemL3ShopCloseFencesPoisonedOwner(t *testing.T) {
 }
 
 func TestRemL3ShopItemSoldFilterRequiresMatchingSubscription(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	shop := &GhostShop{ID: ghostShopIDBase + 3, OwnerID: 3}
 
 	unsubscribed := &Player{ID: 10, BrowsingGhostShopID: 0}

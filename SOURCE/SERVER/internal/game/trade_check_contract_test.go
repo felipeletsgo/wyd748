@@ -21,9 +21,13 @@ func tradeCheckContractWorld(t *testing.T) (*World, *Player, *Player, *batchGame
 	a.Char.Gold, b.Char.Gold = 1000, 2000
 	w.items[100], w.items[200] = model.ItemDef{Index: 100}, model.ItemDef{Index: 200}
 	w.onTrade(a.Session, tradeOfferPacket(b.ID, a.Char, 0, false))
+	settleWrites(w)
 	w.onTrade(b.Session, tradeOfferPacket(a.ID, b.Char, 0, false))
+	settleWrites(w)
 	w.onTrade(a.Session, tradeOfferPacket(b.ID, a.Char, 100, false, 0))
+	settleWrites(w)
 	w.onTrade(b.Session, tradeOfferPacket(a.ID, b.Char, 200, false, 0))
+	settleWrites(w)
 	if a.Trade == nil || b.Trade == nil || a.Trade.Checked || b.Trade.Checked {
 		t.Fatal("fixture did not establish two unchecked offers")
 	}
@@ -78,6 +82,7 @@ func TestTradeCheckContractPublicationAndRepetition(t *testing.T) {
 	binary.LittleEndian.PutUint32(request[168:], b.Trade.revision)
 	for attempt := 0; attempt < 2; attempt++ {
 		w.onTradeDecision(a.Session, request)
+		settleWrites(w)
 		assertFirstTradeCheck(t, a, b, store)
 		if a.Char.Inv != beforeA || b.Char.Inv != beforeB || a.Char.Gold != 1000 || b.Char.Gold != 2000 {
 			t.Fatal("first or repeated check transferred items or gold")
@@ -87,6 +92,7 @@ func TestTradeCheckContractPublicationAndRepetition(t *testing.T) {
 	// stale local success acknowledgement or persist an economic transaction.
 	request[152] = 0
 	w.onTradeDecision(a.Session, request)
+	settleWrites(w)
 	peer := tradeCheckResponse(t, b)
 	if len(peer) != 772 || wire.ParseHeader(peer).Type != wire.OpTradeState || peer[157] != tradeUpdate || peer[152] != 0 ||
 		binary.LittleEndian.Uint64(peer[160:]) != a.Trade.id || binary.LittleEndian.Uint32(peer[168:]) != a.Trade.revision ||
@@ -131,6 +137,7 @@ func TestTradeCheckContractRejections(t *testing.T) {
 			beforeA, beforeB := a.Char.Inv, b.Char.Inv
 			request := tc.mutate(w, a, b, tradeOfferPacket(b.ID, a.Char, 100, true, 0))
 			w.onTrade(a.Session, request)
+			settleWrites(w)
 			if a.Char.Inv != beforeA || b.Char.Inv != beforeB || a.Char.Gold != 1000 || b.Char.Gold != 2000 ||
 				store.saves != 0 || store.batchSaves != 0 || (a.Trade != nil && a.Trade.Checked) || (b.Trade != nil && b.Trade.Checked) {
 				t.Fatal("rejected check mutated economic or confirmation state")

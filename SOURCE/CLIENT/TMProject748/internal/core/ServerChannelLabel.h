@@ -24,10 +24,10 @@ inline bool AppendFullChannelLabel(char* label, std::size_t capacity, const char
     return true;
 }
 
-inline void MarkChannel(char* text, std::size_t size, ChannelCapacity::State state, bool portuguese)
+inline void MarkChannel(char* text, std::size_t size, ChannelCapacity::State state, const char* full)
 {
     if (state == ChannelCapacity::State::Full)
-        AppendFullChannelLabel(text, size, portuguese ? "LOT." : "FULL");
+        AppendFullChannelLabel(text, size, full);
     else if (state == ChannelCapacity::State::Unknown)
         AppendFullChannelLabel(text, size, "?");
 }

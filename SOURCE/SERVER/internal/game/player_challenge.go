@@ -204,23 +204,11 @@ func (w *World) startPlayerChallenge(decision *challengeDecision) string {
 }
 
 func (w *World) challengeLanding(side int, used map[[2]uint16]bool) (uint16, uint16, bool) {
-	x := [...]uint16{147, 189}[side]
-	for r := 0; r <= 20; r++ {
-		for dy := -r; dy <= r; dy++ {
-			for dx := -r; dx <= r; dx++ {
-				if max(absInt(dx), absInt(dy)) != r {
-					continue
-				}
-				pos := [2]uint16{uint16(int(x) + dx), uint16(4045 + dy)}
-				if !used[pos] && challengeArena.contains(pos[0], pos[1]) &&
-					w.terrain.Walkable(pos[0], pos[1]) && w.terrain.PvPZone(pos[0], pos[1]) &&
-					!w.positionOccupiedInGameplaySpace(pos[0], pos[1], challengeSpace, nil, nil, nil) {
-					return pos[0], pos[1], true
-				}
-			}
-		}
-	}
-	return 0, 0, false
+	return ringSearch([...]uint16{147, 189}[side], 4045, 0, 20, func(x, y uint16) bool {
+		return !used[[2]uint16{x, y}] && challengeArena.contains(x, y) &&
+			w.terrain.Walkable(x, y) && w.terrain.PvPZone(x, y) &&
+			!w.positionOccupiedInGameplaySpace(x, y, challengeSpace, nil, nil, nil)
+	})
 }
 
 func (w *World) changeChallengeEncounter(p *Player, id uint64) {

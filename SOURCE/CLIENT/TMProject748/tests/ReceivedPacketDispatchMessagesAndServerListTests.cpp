@@ -18,73 +18,11 @@ int RunReceivedPacketDispatchMessagesAndServerListTests(int& checks)
     messagePanel[4] = 0x01;
     messagePanel[5] = 0x01;
     std::memcpy(messagePanel.data() + 12, "Inventory clear", 16);
-    int panelCalls = 0;
-    const auto receivePanel = [&](const PacketView& view) {
-        ++panelCalls;
-        check(view.data == messagePanel.data() && view.size == 108 && view.opcode == 0x101,
-            "MessagePanel preserves buffer, length and opcode");
-    };
-    for (std::size_t n = 0; n < 108; ++n)
-        check(!received_packet::Dispatch({0x101, messagePanel.data(), n}, receivePanel),
-            "MessagePanel rejects every truncated prefix");
-    check(!received_packet::Dispatch({0x101, messagePanel.data(), 109}, receivePanel),
-        "oversized MessagePanel rejected");
-    check(!received_packet::Dispatch({0x101, nullptr, 108}, receivePanel),
-        "null MessagePanel rejected");
-    check(!received_packet::Dispatch({0x119, messagePanel.data(), 108}, receivePanel),
-        "MessagePanel Type cannot be hidden");
-    messagePanel[4] = 0x19;
-    check(!received_packet::Dispatch({0x101, messagePanel.data(), 108}, receivePanel),
-        "mismatched MessagePanel Type rejected");
-    messagePanel[4] = 0x01;
-    messagePanel[0] = 107;
-    check(!received_packet::Dispatch({0x101, messagePanel.data(), 108}, receivePanel),
-        "mismatched MessagePanel Size rejected");
-    messagePanel[0] = 108;
-    check(panelCalls == 0, "invalid MessagePanel does not reach the consumer");
-    const auto panelBefore = messagePanel;
-    check(received_packet::Dispatch({0x101, messagePanel.data(), 108}, receivePanel) && panelCalls == 1,
-        "valid MessagePanel delivered once");
     MSG_MessagePanel decodedPanel{};
     std::memcpy(&decodedPanel, messagePanel.data(), sizeof(decodedPanel));
     check(decodedPanel.Header.ID == 0 && std::strcmp(decodedPanel.String, "Inventory clear") == 0 &&
         decodedPanel.String[95] == 0,
         "MessagePanel preserves zero ID, text and final terminator");
-    check(messagePanel == panelBefore, "gate preserves every MessagePanel byte");
-    // Fixtures independent of the structs: validate the actual and declared length
-    // and both discriminators before any scene callback.
-    for (unsigned int opcode : {0x102u, 0x104u})
-    {
-        const std::size_t length = opcode == 0x102 ? 116 : 152;
-        std::array<char, 154> raw{};
-        char* frame = raw.data() + 1;
-        frame[0] = static_cast<char>(length);
-        frame[4] = static_cast<char>(opcode & 255);
-        frame[5] = 1;
-        const auto snapshot = raw;
-        int calls = 0;
-        const auto receiver = [&](const PacketView& view) {
-            ++calls;
-            check(view.data == frame && view.size == length,
-                "opaque message preserves buffer and length");
-        };
-        for (std::size_t n = 0; n < length; ++n)
-            check(!received_packet::Dispatch({opcode, frame, n}, receiver),
-                "opaque message rejects every truncated prefix");
-        check(!received_packet::Dispatch({opcode, frame, length + 1}, receiver), "excess rejected");
-        check(!received_packet::Dispatch({opcode, nullptr, length}, receiver), "null frame rejected");
-        check(!received_packet::Dispatch({0x119, frame, length}, receiver), "Type cannot be hidden");
-        frame[0] = 12;
-        check(!received_packet::Dispatch({opcode, frame, length}, receiver), "mismatched Size rejected");
-        frame[0] = static_cast<char>(length);
-        frame[4] = 0x19;
-        check(!received_packet::Dispatch({opcode, frame, length}, receiver), "mismatched opcode rejected");
-        frame[4] = static_cast<char>(opcode & 255);
-        check(calls == 0, "opaque rejections do not run the callback");
-        check(received_packet::Dispatch({opcode, frame, length}, receiver) && calls == 1,
-            "opaque message delivered once");
-        check(raw == snapshot, "opaque bytes preserved");
-    }
     // Go MessageChat frame: 108 bytes, sender ID and text at offset 12.
     std::array<char, 109> chat{};
     chat[0] = 108;
@@ -97,61 +35,6 @@ int RunReceivedPacketDispatchMessagesAndServerListTests(int& checks)
     std::memcpy(&decodedChat, chat.data(), 108);
     check(decodedChat.Header.ID == 0x1234 && std::strcmp(decodedChat.String, "Hello") == 0,
         "chat fixture confirms the ID and the text offset");
-    int chatCalls = 0;
-    const auto chatReceiver = [&](const PacketView& view) {
-        ++chatCalls;
-        check(view.data == chat.data() && view.size == 108, "chat preserves the borrowed buffer");
-    };
-    for (std::size_t size = 0; size < 108; ++size)
-        check(!received_packet::Dispatch({0x333, chat.data(), size}, chatReceiver), "truncated chat rejected");
-    check(!received_packet::Dispatch({0x333, chat.data(), 109}, chatReceiver), "oversized chat rejected");
-    check(!received_packet::Dispatch({0x333, nullptr, 108}, chatReceiver), "null chat rejected");
-    check(!received_packet::Dispatch({0x119, chat.data(), 108}, chatReceiver), "chat Type cannot be hidden");
-    chat[4] = 0x19;
-    check(!received_packet::Dispatch({0x333, chat.data(), 108}, chatReceiver), "mismatched chat opcode rejected");
-    chat[4] = 0x33;
-    chat[0] = 107;
-    check(!received_packet::Dispatch({0x333, chat.data(), 108}, chatReceiver), "mismatched chat Size rejected");
-    chat[0] = 108;
-    check(chatCalls == 0, "invalid chat does not reach the consumer");
-    const auto chatSnapshot = chat;
-    check(received_packet::Dispatch({0x333, chat.data(), 108}, chatReceiver) && chatCalls == 1,
-        "valid chat delivered once");
-    check(chat == chatSnapshot, "gate does not modify the text or header");
-    for (unsigned int opcode : {0x105u, 0x106u})
-    {
-        std::array<char, 109> frame{};
-        frame[0] = 108;
-        frame[4] = static_cast<char>(opcode & 255);
-        frame[5] = 1;
-        // -938 little-endian, the same index as the party invitation in Go.
-        frame[14] = 0x56;
-        frame[15] = static_cast<char>(0xFC);
-        if (opcode == 0x106) std::memcpy(frame.data() + 16, "Leader", 7);
-        int calls = 0;
-        const auto receiveExtension = [&](const PacketView& view) {
-            ++calls;
-            check(view.data == frame.data() && view.size == 108 && view.opcode == opcode,
-                "extension preserves the frame for the existing parser");
-        };
-        for (std::size_t n = 0; n < 108; ++n)
-            check(!received_packet::Dispatch({opcode, frame.data(), n}, receiveExtension),
-                "extension rejects every prefix");
-        check(!received_packet::Dispatch({opcode, nullptr, 108}, receiveExtension), "null extension");
-        check(!received_packet::Dispatch({opcode, frame.data(), 109}, receiveExtension), "oversized extension");
-        check(!received_packet::Dispatch({0x119, frame.data(), 108}, receiveExtension), "extension Type hidden");
-        frame[4] = 0x19;
-        check(!received_packet::Dispatch({opcode, frame.data(), 108}, receiveExtension), "mismatched extension Type");
-        frame[4] = static_cast<char>(opcode & 255);
-        frame[0] = 107;
-        check(!received_packet::Dispatch({opcode, frame.data(), 108}, receiveExtension), "mismatched extension Size");
-        frame[0] = 108;
-        check(calls == 0, "invalid extension without callback");
-        const auto before = frame;
-        check(received_packet::Dispatch({opcode, frame.data(), 108}, receiveExtension) && calls == 1,
-            "valid extension delivered once");
-        check(before == frame, "signed index and CSV preserved");
-    }
     std::array<char, 81> migration{};
     migration[0] = 80;
     migration[4] = 0x2A;

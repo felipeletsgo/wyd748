@@ -9,7 +9,6 @@
 #include "TMUtil.h"
 #include "ItemEffect.h"
 #include "SellConfirmationText.h"
-#include "NativeSaleQuote.h"
 #include "SGridSupport.h"
 #include "GridItemPresentation.h"
 #include "ServerSaleQuote.h"
@@ -17,9 +16,6 @@
 #include "TMHuman.h"
 #include "../app/scenes/InventoryCellSlots.h"
 
-
-static_assert(EF_VOLATILE == native_sale_quote::VolatileEffect,
-	"Native sale quote requires ability type 38");
 
 long long WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID)
 {
@@ -486,47 +482,38 @@ int SGridControl::AddItem(SGridControlItem* ipNewItem, int inCellIndexX, int inC
 	if (m_dwControlID == TMG_CARGO_GRID &&
 		inventory_cell_slots::CargoSlot(true, inCellIndexX, inCellIndexY) < 0)
 		return 0;
-	return grid_insertion::Execute(m_pItemList, m_nNumItem, ipNewItem, [&]()
-	{
-
-	// Validate before mutation; preserve legacy clipping and overlap behavior.
-	if (!grid_occupancy::FillClipped(m_pbFilled, m_nColumnGridCount, m_nRowGridCount,
-		inCellIndexX, inCellIndexY, ipNewItem->m_nCellWidth, ipNewItem->m_nCellHeight, 1))
-		return 0;
-
-	ipNewItem->SetGridControl(this);
-	ipNewItem->m_nCellIndexX = inCellIndexX;
-	ipNewItem->m_nCellIndexY = inCellIndexY;
-	m_pItemList[m_nNumItem++] = ipNewItem;
-
-	WYD748_ApplyGridMeshScale(ipNewItem);
-
-	return 1;
-	});
+	return InsertItem(ipNewItem, inCellIndexX, inCellIndexY, false);
 }
 
 int SGridControl::AddSkillItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)
 {
+	return InsertItem(ipNewItem, inCellIndexX, inCellIndexY, true);
+}
+
+int SGridControl::InsertItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY, bool skillSize)
+{
 	return grid_insertion::Execute(m_pItemList, m_nNumItem, ipNewItem, [&]()
 	{
+		// Validate before mutation; preserve legacy clipping and overlap behavior.
+		if (!grid_occupancy::FillClipped(m_pbFilled, m_nColumnGridCount, m_nRowGridCount,
+			inCellIndexX, inCellIndexY, ipNewItem->m_nCellWidth, ipNewItem->m_nCellHeight, 1))
+			return 0;
 
-	// Validate before mutation; preserve legacy clipping and overlap behavior.
-	if (!grid_occupancy::FillClipped(m_pbFilled, m_nColumnGridCount, m_nRowGridCount,
-		inCellIndexX, inCellIndexY, ipNewItem->m_nCellWidth, ipNewItem->m_nCellHeight, 1))
-		return 0;
+		ipNewItem->SetGridControl(this);
+		ipNewItem->m_nCellIndexX = inCellIndexX;
+		ipNewItem->m_nCellIndexY = inCellIndexY;
+		if (skillSize)
+		{
+			ipNewItem->m_nWidth = 23.0f * RenderDevice::m_fUIScaleX;
+			ipNewItem->m_nHeight = 24.0f * RenderDevice::m_fUIScaleY;
+			ipNewItem->m_GCObj.m_fWidth = ipNewItem->m_nWidth;
+			ipNewItem->m_GCObj.m_fHeight = ipNewItem->m_nHeight;
+		}
+		m_pItemList[m_nNumItem++] = ipNewItem;
 
-	ipNewItem->SetGridControl(this);
-	ipNewItem->m_nCellIndexX = inCellIndexX;
-	ipNewItem->m_nCellIndexY = inCellIndexY;
-	ipNewItem->m_nWidth = 23.0f * RenderDevice::m_fUIScaleX;
-	ipNewItem->m_nHeight = 24.0f * RenderDevice::m_fUIScaleY;
-	ipNewItem->m_GCObj.m_fWidth = ipNewItem->m_nWidth;
-	ipNewItem->m_GCObj.m_fHeight = ipNewItem->m_nHeight;
-	m_pItemList[m_nNumItem++] = ipNewItem;
+		WYD748_ApplyGridMeshScale(ipNewItem);
 
-	WYD748_ApplyGridMeshScale(ipNewItem);
-
-	return 1;
+		return 1;
 	});
 }
 
@@ -618,150 +605,99 @@ int SGridControl::CanChangeItem(SGridControlItem* item)
 	return CheckType(m_eItemType, m_eGridType) != 0 || GetEquipmentDropSlot(*item) >= 0;
 }
 
-SGridControlItem* SGridControl::PickupItem(int inCellIndexX, int inCellIndexY)
+void SGridControl::ForgetItem(const SGridControlItem* item)
 {
-	SGridControlItem* pItem = nullptr;
-	int nIndex = -1;
+	if (m_pLastMouseOverItem == item)
+	{
+		m_pLastMouseOverItem = nullptr;
+		m_sLastMouseOverIndex = -1;
+	}
+	if (m_pLastAttachedItem == item)
+		m_pLastAttachedItem = nullptr;
+	if (m_pSellItem == item)
+		m_pSellItem = nullptr;
+}
 
+// Marks the items under the cell and returns the last one.
+template <typename Hit>
+SGridControlItem* SGridControl::FindOver(Hit hit)
+{
+	if (HoldsOneItem())
+	{
+		if (m_pItemList[0])
+			m_pItemList[0]->m_bOver = 1;
+		return m_pItemList[0];
+	}
+
+	SGridControlItem* found = nullptr;
 	for (int i = 0; i < m_nNumItem; ++i)
 	{
-		pItem = m_pItemList[i];
-		if (pItem && pItem->PtInItem(inCellIndexX, inCellIndexY) == 1)
-		{
-			nIndex = i;
-			break;
-		}
-		pItem = nullptr;
+		auto* item = m_pItemList[i];
+		if (!item)
+			continue;
+		item->m_bOver = hit(*item) ? 1 : 0;
+		if (item->m_bOver)
+			found = item;
 	}
-	if (!pItem)
-		return nullptr;
+	return found;
+}
 
+// Takes one item out of the list. The caller owns the result.
+SGridControlItem* SGridControl::RemoveItem(int index)
+{
+	auto* item = m_pItemList[index];
 	// Removal uses the same clipping as insertion. Even an inconsistent visual
 	// must leave the list without reading outside the occupancy buffer.
 	grid_occupancy::FillClipped(m_pbFilled, m_nColumnGridCount, m_nRowGridCount,
-		pItem->m_nCellIndexX, pItem->m_nCellIndexY, pItem->m_nCellWidth, pItem->m_nCellHeight, 0);
-	if (nIndex != -1 && m_nNumItem > nIndex && nIndex >= 0)
-	{
-		for (int j = nIndex + 1; j < m_nNumItem; ++j)
-			m_pItemList[j - 1] = m_pItemList[j];
+		item->m_nCellIndexX, item->m_nCellIndexY, item->m_nCellWidth, item->m_nCellHeight, 0);
+	for (int next = index + 1; next < m_nNumItem; ++next)
+		m_pItemList[next - 1] = m_pItemList[next];
+	m_pItemList[--m_nNumItem] = nullptr;
+	return item;
+}
 
-		m_pItemList[m_nNumItem - 1] = nullptr;
-		m_nNumItem--;
-	}
-
-	return pItem;
+SGridControlItem* SGridControl::PickupItem(int inCellIndexX, int inCellIndexY)
+{
+	for (int i = 0; i < m_nNumItem; ++i)
+		if (m_pItemList[i] && m_pItemList[i]->PtInItem(inCellIndexX, inCellIndexY) == 1)
+			return RemoveItem(i);
+	return nullptr;
 }
 
 SGridControlItem* SGridControl::PickupAtItem(int inCellIndexX, int inCellIndexY)
 {
-	SGridControlItem* pItem = nullptr;
-	int nIndex = -1;
 	for (int i = 0; i < m_nNumItem; ++i)
-	{
-		pItem = m_pItemList[i];
-		if (pItem && pItem->PtAtItem(inCellIndexX, inCellIndexY) == 1)
-		{
-			nIndex = i;
-			break;
-		}
-		pItem = nullptr;
-	}
-	if (!pItem)
-		return nullptr;
+		if (m_pItemList[i] && m_pItemList[i]->PtAtItem(inCellIndexX, inCellIndexY) == 1)
+			return RemoveItem(i);
+	return nullptr;
+}
 
-	// Removal uses the same clipping as insertion. Even an inconsistent visual
-	// must leave the list without reading outside the occupancy buffer.
-	grid_occupancy::FillClipped(m_pbFilled, m_nColumnGridCount, m_nRowGridCount,
-		pItem->m_nCellIndexX, pItem->m_nCellIndexY, pItem->m_nCellWidth, pItem->m_nCellHeight, 0);
-	if (nIndex != -1 && m_nNumItem > nIndex && nIndex >= 0)
-	{
-		for (int j = nIndex + 1; j < m_nNumItem; ++j)
-			m_pItemList[j - 1] = m_pItemList[j];
-
-		m_pItemList[m_nNumItem - 1] = nullptr;
-		m_nNumItem--;
-	}
-
-	return pItem;
+// Equipment and single-cell grids show the first item for every cell.
+bool SGridControl::HoldsOneItem() const
+{
+	return m_eItemType != TMEITEMTYPE::ITEMTYPE_NONE || WYD748_IsCenteredSingleCellGrid(m_eGridType);
 }
 
 SGridControlItem* SGridControl::SelectItem(int inCellIndexX, int inCellIndexY)
 {
-	SGridControlItem* pItemReturn = nullptr;
-	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
-	{
-		for (int i = 0; i < m_nNumItem; ++i)
-		{
-			auto pItem = m_pItemList[i];
-			if (!pItem)
-				continue;
-			if (pItem->PtInItem(inCellIndexX, inCellIndexY) == 1)
-				pItemReturn = pItem;
-		}
-	}
-	else
-		pItemReturn = m_pItemList[0];
+	if (HoldsOneItem())
+		return m_pItemList[0];
 
-	return pItemReturn;
+	SGridControlItem* found = nullptr;
+	for (int i = 0; i < m_nNumItem; ++i)
+		if (m_pItemList[i] && m_pItemList[i]->PtInItem(inCellIndexX, inCellIndexY) == 1)
+			found = m_pItemList[i];
+	return found;
 }
 
 SGridControlItem* SGridControl::GetItem(int inCellIndexX, int inCellIndexY)
 {
-	SGridControlItem* pItemReturn = nullptr;
-	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
-	{
-		for (int i = 0; i < m_nNumItem; ++i)
-		{
-			auto pItem = m_pItemList[i];
-			if (!pItem)
-				continue;
-			if (pItem->PtInItem(inCellIndexX, inCellIndexY) == 1)
-			{
-				pItem->m_bOver = 1;
-				pItemReturn = pItem;
-			}
-			else
-				pItem->m_bOver = 0;
-		}
-	}
-	else if (m_pItemList[0])
-	{
-		m_pItemList[0]->m_bOver = 1;;
-		pItemReturn = m_pItemList[0];
-	}
-
-	return pItemReturn;
+	return FindOver([=](SGridControlItem& item) { return item.PtInItem(inCellIndexX, inCellIndexY) == 1; });
 }
 
 SGridControlItem* SGridControl::GetAtItem(int inCellIndexX, int inCellIndexY)
 {
-	SGridControlItem* pItemReturn = nullptr;
-	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
-	{
-		for (int i = 0; i < m_nNumItem; ++i)
-		{
-			auto pItem = m_pItemList[i];
-			if (!pItem)
-				continue;
-			if (pItem->PtAtItem(inCellIndexX, inCellIndexY) == 1)
-			{
-				pItem->m_bOver = 1;
-				pItemReturn = pItem;
-			}
-			else
-				pItem->m_bOver = 0;
-		}
-	}
-	else if (m_pItemList[0])
-	{
-		m_pItemList[0]->m_bOver = 1;;
-		pItemReturn = m_pItemList[0];
-	}
-
-	return pItemReturn;
+	return FindOver([=](SGridControlItem& item) { return item.PtAtItem(inCellIndexX, inCellIndexY) == 1; });
 }
 
 void SGridControl::Empty()

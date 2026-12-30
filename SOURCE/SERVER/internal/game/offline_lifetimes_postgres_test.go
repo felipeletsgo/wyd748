@@ -22,7 +22,7 @@ func TestLifetimesSurviveEveryExitThroughPostgres(t *testing.T) {
 				t.Fatal(err)
 			}
 			uid := account.Chars[0].UID
-			if err := pg.SaveCharState(uid, &model.CharState{Version: model.CharStateVersion, SavedUnixNano: clock.Now().UnixNano(),
+			if err := pg.SavePlayerState(nil, account, uid, &model.CharState{Version: model.CharStateVersion, SavedUnixNano: clock.Now().UnixNano(),
 				Affects: []model.PersistedAffect{
 					{Type: 2, Value: 1, ExpiresUnix: clock.Now().Add(time.Hour).Unix()},
 					{Type: 4, Value: 1, SourceItemIndex: 787, ExpiresUnix: clock.Now().Add(2 * time.Hour).Unix()},
@@ -93,6 +93,7 @@ func enterOfflineLifetimeWorld(t *testing.T, pg *store.PostgresStore, clock *fak
 	}
 	w, p, session := newEnterWorldPlayer(t, 1000, 1000)
 	w.clock, w.store, p.Account = clock, pg, account
+	claimPlayers(w)
 	w.items = map[uint16]model.ItemDef{3914: premiumTestDef(3914, fairySlot)}
 	w.volatiles = model.VolatileCatalog{
 		ItemCodes: map[uint16]int{787: 10, 3378: 67},
@@ -106,7 +107,9 @@ func enterOfflineLifetimeWorld(t *testing.T, pg *store.PostgresStore, clock *fak
 	queue.now = w.now
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	w.onEnterWorld(session, enterWorldPacket(0))
+	settleWrites(w)
 	settleOfflineLifetime(t, w, func() bool { return p.InWorld })
+	settleWrites(w)
 	return w, p, session
 }
 
@@ -118,6 +121,8 @@ func settleOfflineLifetime(t *testing.T, w *World, done func() bool) {
 			t.Fatal("critical write did not settle")
 		}
 		w.processCriticalCompletions(4)
+		settleWrites(w)
 		w.resumeCriticalDisconnects(4)
+		settleWrites(w)
 	}
 }

@@ -361,11 +361,11 @@ int BASE_Get3DTo2DPos(float fX, float fY, float fZ, int* pX, int* pY)
     if (vPosTransformed.z >= 1.0f)
         return 0;
 
-    int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)) / 2.0f);
-    int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)) / 2.0f);
+    int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth)) / 2.0f);
+    int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight)) / 2.0f);
 
-    if (vPosInX <= 0 || vPosInX >= (int)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift) ||
-        vPosInY <= 0 || vPosInY >= (int)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift))
+    if (vPosInX <= 0 || vPosInX >= (int)(g_pDevice->m_dwScreenWidth) ||
+        vPosInY <= 0 || vPosInY >= (int)(g_pDevice->m_dwScreenHeight))
     {
         return 0;
     }

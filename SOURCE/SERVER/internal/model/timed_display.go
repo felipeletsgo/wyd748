@@ -14,7 +14,7 @@ import "time"
 //     EF_YEAR=year-2000, EF_WMONTH=month ("expire time 2026 year 10 month 15 day").
 //
 // The remaining time is a snapshot taken when the item is sent. Dates use the
-// server process time zone (TZ in the service unit). Occupied effect pairs are
+// game timezone, which the server sets at startup. Occupied effect pairs are
 // never overwritten and the projection is never persisted.
 const (
 	EffectWDay    = 106

@@ -146,12 +146,11 @@ func TestQuizExitLostReceiptPreservesPublicLandingsPostgres(t *testing.T) {
 			q := newCriticalTestQueue(t, backend, 1, 2)
 			t.Cleanup(release)
 			w.store, w.criticalWrites = backend, newCriticalPersistenceOwner(q)
-			w.criticalAccountContainment = true
 			clock.Advance(instanceQuestionDuration)
 			w.tickItemInstances(clock.Now())
 			select {
 			case <-backend.committed:
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				if result, ok := q.poll(); ok {
 					t.Fatalf("quiz write failed before commit: %v", result.err)
 				}

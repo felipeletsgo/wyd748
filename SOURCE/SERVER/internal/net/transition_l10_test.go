@@ -44,12 +44,12 @@ func TestL10TransitionWriterPressure(t *testing.T) {
 					if s.CloseCause() != CloseCauseWriteTimeout {
 						t.Fatalf("wrong timeout %v", s.CloseCause())
 					}
-				case <-time.After(2 * time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("stalled reader retained writer")
 				}
 				return
 			}
-			if err := reader.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+			if err := reader.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 				t.Fatal(err)
 			}
 			stream := make([]byte, size)

@@ -7,7 +7,7 @@ import "wydgo/internal/model"
 func (w *World) queueTrade(a, b *Player, aInv, bInv [model.MaxCarry]model.Item, aGold, bGold uint32) error {
 	for _, p := range []*Player{a, b} {
 		if p == nil || p.Account == nil || p.Char == nil || p.Trade == nil ||
-			p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+			!p.holdsCharSlot() {
 			return errCriticalPersistenceIdentity
 		}
 	}

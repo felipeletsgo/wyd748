@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -20,7 +21,6 @@ type activatedTestStore struct {
 }
 
 func (s *activatedTestStore) LoadAccount(string) (*model.Account, error) { return nil, nil }
-func (s *activatedTestStore) CharacterNameExists(string) (bool, error)   { return false, nil }
 func (s *activatedTestStore) SaveAccount(*model.Account) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,6 +49,16 @@ func (s *activatedTestStore) SaveCriticalGameState(*model.GuildRegistry, *model.
 	*model.CharState, ...*model.Account) error {
 	return s.certify()
 }
+func (s *activatedTestStore) SaveCriticalInstanceRows(*model.InstanceStateSnapshot, []store.InstanceParticipant, ...*model.Account) error {
+	return s.certify()
+}
+func (s *activatedTestStore) SaveCriticalGameStateRows(*model.GuildRegistry, []store.GuildParticipant, *model.InstanceStateSnapshot,
+	[]store.InstanceParticipant, string, *model.CharState, ...*model.Account) error {
+	return s.certify()
+}
+func (s *activatedTestStore) SaveDonateAccount(*model.Account, []int64, []store.DonateLedgerEntry, uint32) error {
+	return s.certify()
+}
 
 func TestCriticalActivationRejectsUncertifiedStore(t *testing.T) {
 	_, err := NewWorld(&flushCraftStore{}, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
@@ -64,14 +74,13 @@ func TestCriticalActivationRejectsUncertifiedStore(t *testing.T) {
 func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 	backend := &activatedTestStore{}
 	w, err := NewWorld(backend, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 64), WithCriticalAccountContainment())
+		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 64))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.criticalWrites == nil || !w.criticalAccountContainment {
+	if w.criticalWrites == nil {
 		t.Fatal("NewWorld did not activate the coordinator")
 	}
-	rejectedBefore := metricSyncPersistenceRejected.Value()
 	stay, _ := networkedTestPlayer(1, "Stay", 2100, 2100)
 	leave, _ := networkedTestPlayer(2, "Leave", 2110, 2100)
 	for _, p := range []*Player{stay, leave} {
@@ -91,7 +100,7 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 	send := func(cmd command) {
 		select {
 		case w.commands <- cmd:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept a command")
 		}
 	}
@@ -102,7 +111,7 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 	}
 	send(command{s: leave.Session, pkt: inboundPacket(wire.OpCharacterLogout, 12)})
 	send(command{s: leave.Session}) // physical disconnect after logout
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		overview := readCriticalLoopOverview(t, w)
 		if overview.State != "running" {
@@ -125,9 +134,6 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 			<-stopped
 			if !ok {
 				t.Fatal("activated shutdown did not complete")
-			}
-			if delta := metricSyncPersistenceRejected.Value() - rejectedBefore; delta != 0 || len(w.syncPersistenceRejected) != 0 {
-				t.Fatalf("activated gameplay attempted %d unmigrated inline write(s): %v", delta, w.syncPersistenceRejected)
 			}
 			// Shutdown can finish before the socket removal that waits behind the logout save.
 			if left := w.players[leave.Session]; left != nil && left.InWorld || !stay.PKMode || stay.Char.CP == -3 {

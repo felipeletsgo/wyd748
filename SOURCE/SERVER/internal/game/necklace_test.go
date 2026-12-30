@@ -43,6 +43,7 @@ func TestMysticAmuletInstalledCatalogAndSwap(t *testing.T) {
 				request := make([]byte, 20)
 				request[12], request[14], request[15] = placeInv, placeEquip, 9
 				w.onSwapItem(p.Session, request)
+				settleWrites(w)
 				if p.Char.Equip[9] != item || p.Char.Inv[0] != (model.Item{}) || clientEquipProjection(p.Char)[9] != item {
 					t.Fatal("equip lost the item identity/effects or omitted the client projection")
 				}
@@ -53,6 +54,7 @@ func TestMysticAmuletInstalledCatalogAndSwap(t *testing.T) {
 				}
 				request[12], request[13], request[14], request[15] = placeEquip, 9, placeInv, 1
 				w.onSwapItem(p.Session, request)
+				settleWrites(w)
 				if p.Char.Inv[1] != item || p.Char.Equip[9] != (model.Item{}) || effectiveScore(p.Char).Mastery != before {
 					t.Fatal("unequip failed to preserve the item or remove its mastery bonus")
 				}
@@ -68,6 +70,7 @@ func TestMysticAmuletPreservedOnEntry(t *testing.T) {
 	p.Account.Chars[0].Score.Level = 92
 	p.Account.Chars[0].Equip[9] = item
 	w.onEnterWorld(session, enterWorldPacket(0))
+	settleWrites(w)
 	if !p.InWorld || p.Char.Equip[9] != item || p.Char.Inv[0] != (model.Item{}) || clientEquipProjection(p.Char)[9] != item {
 		t.Fatal("entry migrated or hid a valid necklace")
 	}

@@ -143,6 +143,8 @@ in progress. No publication or restart is authorized by this register.
 | BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
 | BUG-123 | P1 | Item icons leave their inventory, equipment and shop cells at resolutions wider than 4:3 | Corrected in source for client revision 16. `AUTOMATED TESTED` and checked in the local client at eight resolutions. Published in patch `48216`. [Wide item icons](#bug-123--wide-item-icons) |
 | BUG-124 | P2 | Parts of the client picture and the sky differ from the native 7.48 client | Corrected in source for client revision 16. Published in patch `48216`. [Native presentation differences](#bug-124--native-presentation-differences) |
+| BUG-129 | P2 | Full source audit of 2026-12-29: approved corrections in the server, portal, panel and client | Corrected in source for client revision 17. `AUTOMATED TESTED`. Not published and not active. `CLIENT-TESTED` pending. [Audit corrections](#bug-129--full-audit-corrections) |
+| BUG-128 | P2 | A ban or mute can fail to reach a player on another channel | Corrected in source. `AUTOMATED TESTED`. Not active on the server. [Sanction recheck](#bug-128--sanction-recheck) |
 | BUG-127 | P2 | A second action inside one round trip can wait for the acknowledgement of the first | Corrected in source for client revision 16. `AUTOMATED TESTED`. Published in patch `48216`. `CLIENT-TESTED` pending. [Delayed client packets](#bug-127--delayed-client-packets) |
 | BUG-126 | P2 | Monsters stand still at the edge of the view until the player comes closer | Corrected in source and `AUTOMATED TESTED`. Active since release `20261228T052320Z`. `CLIENT-TESTED` pending. [Visible monsters asleep](#bug-126--visible-monsters-asleep) |
 | BUG-125 | P2 | The character selection hall, the login lances and the character size differ from 7.48. Two Help pages are empty | Corrected in source for client revision 16. Published in patch `48216`. [Selection hall, Help and character size](#bug-125--selection-hall-help-and-character-size) |
@@ -599,6 +601,115 @@ Monsters also stop at route points, and monsters without a route do not move.
 **Evidence.** `mob_view_activation_test.go` failed before the correction and passes after it. It checks each tile of an approach and a departure in six directions, and a patrol at 32 tiles without aggro.
 Two older tests used positions for the 20-tile range. They now calculate them from the wake range. The Go suite and vet pass, with the PostgreSQL tests skipped.
 The owner declined a load measurement for this change. The active area around one player grows about 3.2 times. **CLIENT-TESTED.** Pending.
+
+### BUG-129 — Full audit corrections
+
+The owner approved these corrections on 2026-12-29. They are in the source only: no patch is published and no server is active with them. Client revision 17 is mandatory for them.
+
+| Subject | New behavior | Classification |
+| --- | --- | --- |
+| Guild recruitment | A founder needs citizenship. The invited player accepts or refuses in a [window](wire-opcode-catalog.md#guild-invitation-window-v1). Only the same recruiter and guild can replace an open window. An answer during another write is not lost. The text invitation is gone | `EXTENSAO_COORDENADA` |
+| Kibita | The exchange of Lac scrap for one hour of Soul is gone. [Kibita](server/kibita-soul.md) | `MODERNIZACAO_COMPATIVEL` |
+| Clock | All server rules and dates use the Brasilia time. [Game clock](server/operations.md#game-clock) | `MODERNIZACAO_COMPATIVEL` |
+| Timed premium mounts | The ten mounts absorb 20 % of the damage, by owner selection. They lose no HP and end at their expiry | `MODERNIZACAO_COMPATIVEL` |
+| Equipment rules | The server and the client share one set of restrictions | `MODERNIZACAO_COMPATIVEL` |
+| Personal shop | A logout or character change closes the shop and saves the earned honor. It also works during a background save and after a refused save | `MODERNIZACAO_COMPATIVEL` |
+| Mount master | A warning comes before a treatment that can destroy the mount. A mount without life points is refused without a charge | `MODERNIZACAO_COMPATIVEL` |
+| Inventory deletion | A trash button to the left of the gold asks in a window and replaces the typed `/clearinv`. The server deletes nothing without the `confirm` argument, which the client sends after the answer. `UI/InventoryTrash.wyt` has the bin of the KR 7.70 `UI/Inventory2.wyt` | `EXTENSAO_COORDENADA` |
+| Empty castle login | The still camera of the castle scene has a negative angle. The camera then selected no map sector, and the walls, columns and trees stayed hidden. The native code has the same rule (`0x4EFEF1`). `TMCamera::UpdateCameraPosition` turns the angle by 360 degrees before the selection | `MODERNIZACAO_COMPATIVEL` |
+| BM summons | A new cast gives living creatures the present INT, CON, mastery and level of the owner. The share of lost HP stays. [Summons](server/operations.md#bm-learned-summons-2026-11-08) | `MODERNIZACAO_COMPATIVEL` |
+| Party and duel invitations | The same player can invite the same target one time in 2 seconds | `MODERNIZACAO_COMPATIVEL` |
+| Login limit | Login attempts count for each account and origin. A limit for all origins stays | `MODERNIZACAO_COMPATIVEL` |
+| Registration limit | Only requests with a human verification use the shared quota. [Limits](server/public-launch.md#registration-flood-controls-2026-10-12) | `MODERNIZACAO_COMPATIVEL` |
+| Celestial advice | The site and the game use one rule, which includes the helmet slot | `MODERNIZACAO_COMPATIVEL` |
+| Poison | A held poison effect does not pass to another character of the account | `MODERNIZACAO_COMPATIVEL` |
+| OX event | Each event shuffles the questions. The reward of each round stays | `MODERNIZACAO_COMPATIVEL` |
+| Corrupted Crystal | A database failure starts a new attempt in the same window | `MODERNIZACAO_COMPATIVEL` |
+| Colosseum | A player whose payment is late leaves the run and keeps the entry. The other players continue | `MODERNIZACAO_COMPATIVEL` |
+| Staff events | Global drop and quiz run on all channels with one shared limit. Boss, OX and Colosseum commands select a channel. The quiz rounds of the channels keep the same phase. [Event channels](server/staff-operations.md#event-channels) | `EXTENSAO_COORDENADA` |
+| Content files | A missing file stops the start. [Content files](server/operations.md#content-files) | `MODERNIZACAO_COMPATIVEL` |
+| Test databases | Tests and the load tool refuse a database that is not disposable | `MODERNIZACAO_COMPATIVEL` |
+| Client costumes | The 53 incomplete renderers are gone. Their numbers show the normal body. The 143 cataloged costumes stay | `MODERNIZACAO_COMPATIVEL` |
+| Client texts | A repeated party invitation shows its notice. Player shops show the full price. A high brightness darkens a text one time | `MODERNIZACAO_COMPATIVEL` |
+| Client mesh cache | The cache holds 2,048 entries, more than the 1,597 mesh files | `MODERNIZACAO_COMPATIVEL` |
+| Character commands | A lookup of another player finds a character on the other channel. Notices show names of items, guilds and kingdoms, not numbers | `MODERNIZACAO_COMPATIVEL` |
+| Refusals | An expired Kibita confirmation, gold above the limit and a lost seal name get an answer or a new attempt | `MODERNIZACAO_COMPATIVEL` |
+| Shop purchase and TOTO | An open trade closes only after the purchase commits | `MODERNIZACAO_COMPATIVEL` |
+| Route search | The search leaves out cells that cannot reach the target. The longest search fell from 0.37 ms to 0.08 ms with the same result | `MODERNIZACAO_COMPATIVEL` |
+| Login limit on transfer | A channel transfer uses the origin limit, not the password limit | `MODERNIZACAO_COMPATIVEL` |
+| Guild mark requests | They have their own quota: 600 per minute for each network and 3,000 in total | `MODERNIZACAO_COMPATIVEL` |
+| Staff notices | Accents are valid | `MODERNIZACAO_COMPATIVEL` |
+| Staff audit | A refused read of items, logins, actions or notes of a player stays in the history | `MODERNIZACAO_COMPATIVEL` |
+| Server log | Routine chat, click, bag and refusal lines need verbose mode. A room reports each reward failure cause one time | `MODERNIZACAO_COMPATIVEL` |
+| Content files | An unknown field or an unclosed quote stops the start. A variant room inherits all fields | `MODERNIZACAO_COMPATIVEL` |
+| Quest experience | It uses the global rate. No current quest gives experience | `MODERNIZACAO_COMPATIVEL` |
+| Client draw list | The check for a repeated control no longer reads the complete list. With 2,000 controls it fell from 11.3 ms to 0.13 ms for each frame | `MODERNIZACAO_COMPATIVEL` |
+| Client bag | A move between bag and cargo does not rebuild the character | `MODERNIZACAO_COMPATIVEL` |
+| Client log | A log of 1 MB moves to `client-debug.previous.log`, and a new one starts | `MODERNIZACAO_COMPATIVEL` |
+| Staff panel | Only in Portuguese, by owner decision | `MODERNIZACAO_COMPATIVEL` |
+| City tax and treasury | Shops have no tax and there is no collection. The saved fields stay | `EXTENSAO_COORDENADA` |
+| TOTO ticket and test amulet `6015` | Both are gone from the server and the client | `EXTENSAO_COORDENADA` |
+| Old instance versions | Only the current Rune Track and Hell Gate rules stay. An older saved room does not load | `MODERNIZACAO_COMPATIVEL` |
+| Skill interval | A skill with a recharge of zero has its own minimum of 200 ms | `MODERNIZACAO_COMPATIVEL` |
+| Database upgrades | The steps from versions 22 to 27 are gone. The mechanism stays. [Upgrade](server/operations.md#upgrade-an-installed-database) | `MODERNIZACAO_COMPATIVEL` |
+| Unused client code | The client has no code for 21 packets that the server never sent, old display adapters, retired grid modes and music that cannot play | `MODERNIZACAO_COMPATIVEL` |
+| Save path | The game has one write path: the persistence queue. The older inline path, the file store and the second autosave worker are gone. The saved format does not change | `MODERNIZACAO_COMPATIVEL` |
+| Big Cube without an item prize | The room closes at the last correct answer. Before, the winner waited for an empty prize period | `MODERNIZACAO_COMPATIVEL` |
+| Active fairy | A move of a running fairy inside the bag is valid. Before, the server refused it | `MODERNIZACAO_COMPATIVEL` |
+| Schema check | PostgreSQL compares the installed schema with a temporary reference. The check now includes functions, default values and complete view definitions. The own SQL reader is gone | `MODERNIZACAO_COMPATIVEL` |
+| Database indexes | A new database has an index for the Mortal of an Arch and lacks two repeated indexes. With 100,000 characters, a character removal fell from 17 ms to 1 ms. [Schema check](server/operations.md#upgrade-an-installed-database) | `MODERNIZACAO_COMPATIVEL` |
+| API description | It has every route. A test compares both, and CI compares the generated types | `MODERNIZACAO_COMPATIVEL` |
+| Area and automatic skills | The cone skill 94 skips the own guild, allies, party, merchants, towns and closed targets. Automatic Heal All sends nothing without a member in range. Automatic Backpack sends no useless packet. Rapid Hit centers on its target. [Target rules](client/combat-control.md#one-rule-for-area-targets) | `MODERNIZACAO_COMPATIVEL` |
+| Client texts and packets | Texts come from the language tables. The packets of WYD-Go have structures with a checked size. The bytes do not change | `MODERNIZACAO_COMPATIVEL` |
+| Client scenes and grids | Repeated code of scenes, grids, effects, skins and tooltips has one owner. The reference frames do not change | `MODERNIZACAO_COMPATIVEL` |
+| Shield in the bag | Ctrl and right click on a shield exchanges it with the equipped shield | `MODERNIZACAO_COMPATIVEL` |
+| Refine powder on a bag item | The client tells the player to equip the item | `MODERNIZACAO_COMPATIVEL` |
+| Colosseum settlement | All tiers use one settlement path. A group has a maximum of 64 payers; more payers use more groups. The separate credit operation is gone | `MODERNIZACAO_COMPATIVEL` |
+| Staff receipts | The receipts of all commands expire after 24 hours, also when the same operation arrives again | `MODERNIZACAO_COMPATIVEL` |
+| Staff panel events | The panel shows the refusal reason of bosses, quiz and global drop, also from the other channel and while a quiz reward is saved. It shows the room times after a restore | `MODERNIZACAO_COMPATIVEL` |
+| Server and site structure | Repeated kingdom, item, room, boss and panel code has one owner. The economy simulations give the same results | `MODERNIZACAO_COMPATIVEL` |
+| Server and client tests | One helper makes the isolated database schemas. One table checks each fixed packet. Tests that repeated a rule, or that compared source text of the store, are gone | `MODERNIZACAO_COMPATIVEL` |
+| Starting items | The items of a new character get their identity at creation. Before, each save of the first session gave them a new identity, which filled the item history. This defect is older than the audit | `MODERNIZACAO_COMPATIVEL` |
+| Refusal tests | A test that expects no change now lets each queued write finish first. Before, 252 checks in 178 tests could pass before a wrong write ended. They showed no product defect | `MODERNIZACAO_COMPATIVEL` |
+
+**Evidence.** On 2026-12-29 the complete Go suite and the tests that need PostgreSQL passed on a disposable database. Race checks passed for the lookup, shop and channel message flows.
+The Release build of the client passed its architecture, socket, crash capture and WARP gates. The site and panel tests passed.
+The build also runs ten render and combat modes that no routine ran before. After the removals the complete Go suite, the store suite, the store and payment race checks and the client gates passed again.
+The 37 frames and metric files of the field gate are byte-identical to the set of 2026-12-16.
+The build of the final source is the client with SHA-256 `7C778E7F6BB1`. It passed the same gates.
+
+On 2026-12-30 the complete Go suite passed with every test database: 5,036 tests passed and 11 optional probes were skipped.
+The game suite passed three more times in random order. Twelve corrected defects were planted again, one at a time, and the tests found all twelve.
+The same database tests passed on PostgreSQL 18. The race checks passed for each package. The six economy simulations gave the reference results.
+On one disposable database, 300 and 450 simulated players used two channel processes without a lost session. A stopped database, a killed channel and cut clients left no economy difference.
+The 7.48.216 server opened the same database before and after the new server.
+
+On the same day, 300 simulated players used two channel processes for two hours. Another 660 logins entered and left during that time.
+No session was lost. Memory and goroutines stayed constant. The economy audit of 8,746 items found no difference.
+In the first four minutes, 22 writes were refused at their time limit, and each one was canceled. The server refused no write after that.
+
+The server with the corrections of that review then ran for 77 minutes with 400 simulated players and 420 more logins.
+No session was lost, and the audit of 11,300 items found no difference. The server refused and canceled 47 of 904,000 writes, in short bursts.
+
+An external review of this change by Antigravity (Gemini Neon, high effort) is complete, in eleven parts. The combat, client entity and render parts found no defect.
+The server parts found defects in the logout with an open personal shop, the quiz of two channels, `/parry`, guild invitations and staff events.
+A test in the game then showed the defect of the starting items. All of them are corrected. Each new test fails without its correction. The complete Go suite, the database tests of the game and the race checks of the changed flows passed again.
+The site part found that a channel change dropped a pending staff command, and two texts in English. The channel field now waits for the answer.
+The interface part found that a right click on a guild member without an alliance did not reach the item below. It also asked for a closed rule for players without a guild when there is no war.
+
+The render test `--inventory-trash` loads the shipped interface, draws the trash button and clicks it. The icon stays between the left border and the gold.
+
+**Limits.** **CLIENT-TESTED** is pending. The Colosseum, guild and shop purchase changes affect durable state. The external review covered them. No person reviewed them.
+The old scene files (1.3 MB) and the unused NPC templates stay, by owner decision and by the same rule. The repeated failure scenarios of the persistence tests stay until after the launch.
+The Premium shop reads its icons from the client. A run of the shop page alone, with the real browser component, showed them.
+
+### BUG-128 — Sanction recheck
+
+- **Cause.** The message that carries a sanction to another channel is best effort. A full queue or one failed read dropped it, and nothing tried again.
+- **Effect.** A banned player stayed connected on the other channel until the next login. The stored ban was correct.
+- **Correction.** Each channel compares its connected accounts with the stored sanctions one time each minute (`sanction_recheck.go`). One query reads all accounts.
+- **Proof.** `TestSanctionRecheckAppliesALostMessage` covers a lost ban, a lost mute, a lost revocation and a failed read.
+- **Classification.** `MODERNIZACAO_COMPATIVEL`.
 
 ### BUG-127 — Delayed client packets
 
@@ -5574,7 +5685,7 @@ at 133 ms/hash, 300 attempts/minute consume about 0.67 CPU core on average,
 before other work. Do not weaken password hashing or add unbounded queues.
 
 **D10 — database service dependency.**
-The tracked [unit](../tools/deployment/vps/wyd-game.service) has both `After=`
+The tracked unit has both `After=`
 and `Requires=postgresql@18-main.service`. Explicit database stop/restart
 propagates to the game according to the
 [systemd dependency contract](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Requires=).
@@ -6206,7 +6317,7 @@ link to the migration remain unverified.
 
 - **Owner report, 2026-12-01.** A character above level 35 can still enter
   the Training quest area. The report does not identify the entry route.
-- **Historical evidence.** The [October 15 release receipt](server/public-launch.md#guild-marks-and-gameplay-release--2026-10-15)
+- **Historical evidence.** The [October 15 release receipt](server/public-launch-history.md#guild-marks-and-gameplay-release--2026-10-15)
   records the server's level-35 return and entry block for the training field.
 - **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The movement step
   already rejected entry at level 35 and above. It informed observers of the stop.
@@ -6572,7 +6683,7 @@ Logs are in `build/temporary/client-build/client-audit-fixes/2026-12-02/`.
 | --- | --- |
 | Wolf and bear select absolute animation cuts on foot | **Corrected.** `PARIDADE_NATIVA`. Native `0x51E1E8–0x51E222` selects the stance bank on foot. Mounted `0x51E021–0x51E044` uses absolute cuts. Native `0x51BD38–0x51BD62` selects bank zero for class 26. All 28 unmounted columns resolve to the same cuts with the active bank. The second bank has seven clips and remains selectable through the table. Both forms keep the original stance. [Animation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAnimation.cpp#L108) |
 | Level-up quest notices display a generic message or access an invalid level | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Bound the level search and select the latest reached subject. Use the EN/PT Quest Log title if the catalog has one subject at that level. Keep the generic notice for several subjects and give a dedicated notice file precedence when supplied. Preserve the current character and tier checks. The active EN and PT catalogs each have 41 entries and 21 levels with a unique subject. [Level notice](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp#L1344) |
-| Native HP mode and long panel layouts rejected | **Corrected.** `PARIDADE_NATIVA`. Read the signed HP mode at byte 14 for the 16-byte packet (`0x488DE8`). Read four 96-byte lines for the 400-byte panel (`0x482623–0x482672`). Keep acceptance of the existing layouts of at least 18 and 528 bytes. This is a client receive change. [Decoder](../SOURCE/CLIENT/TMProject748/internal/wire/FieldNoticeContract.h#L7) |
+| Native HP mode and long panel layouts rejected | **Corrected.** `PARIDADE_NATIVA`. Read the signed HP mode at byte 14 for the 16-byte packet (`0x488DE8`). Read four 96-byte lines for the 400-byte panel (`0x482623–0x482672`). Keep acceptance of the existing layouts of at least 18 and 528 bytes. This is a client receive change. Decoder |
 | Wide effects table exceeds the cache capacity | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Accept 600 wide rows for the evidenced KR table. Preserve all row IDs and decode the active 512 compact rows. Limit lookup and retirement to the populated range. [Texture loading](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp#L283) |
 | Rigid Fenrir mesh is suppressed | **Native behavior.** The active `bt010201.msh` is byte-identical to the native asset. It has zero influences and zero palette entries. The native renderer takes the ordinary branch for skeleton 42 and rejects zero influences at `0x4C4FD3` before the indexed draw. Keep the part hidden. [Renderer](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CMesh.cpp#L119) |
 | Old IDs 3993 through 3999 lack current mount definitions | **Already migrated.** The active server and client item catalogs leave these IDs unassigned. The import manifest maps the KR versions to current item IDs, including Blood Spider 6013 and Deer 6014. [Mount manifest](../tools/client-assets/inputs/Mounts-KR.json#L1180) |
@@ -8106,7 +8217,8 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
   reuses the Crystal Amulet (563) appearance, has no level requirement, is
   untradeable (`EF_NOTRADE`) and adds 100000 STR/INT/DEX/CON in the server
   catalog. ShopAmulet sells it for 1,000 gold. Test:
-  `TestLimitTestAmuletAddsAttributesAndIsSold`. Remove it after the limit tests.
+  `TestLimitTestAmuletAddsAttributesAndIsSold`. Removed on 2026-12-29 with
+  [BUG-129](#bug-129--full-audit-corrections). The number stays free.
 - 32-bit limits (`EXTENSAO_COORDENADA`): the client catalog effect value is now
   32-bit in memory (`STRUCT_STATICEFFECT`, runtime `STRUCT_ITEMLIST` 204 bytes)
   while `ItemList.bin` keeps the native 140-byte rows. `ItemListWide.csv`
@@ -10236,6 +10348,8 @@ records build provenance, server activation, and the owner decision.
   for 4378, 4382, 4417, 6301, and 6400. The Go catalog has no rows for those
   IDs. The only legacy selector call excludes 6301 and 6400. Keep the
   dormant case values and the native base renderer's HelmSkin behavior.
+- **Superseded in part.** [BUG-129](#bug-129--full-audit-corrections) removed the 53
+  incomplete renderers and the fallback table.
 - **AUTOMATED TESTED.** The ordering contract and published costume table
   checks passed. The table covers 143 items, 135 renderers, and 187 textures.
 - **CLIENT-TESTED pending.** Equip and remove the Skeleton Set and one
@@ -10489,7 +10603,7 @@ records build provenance, server activation, and the owner decision.
 - **False positive for modern Intel GPUs.** The DXGI adapter classifier enables
   the Intel override for named 810 and 82810 devices. Keep the class 44 smoke
   blend and its named legacy exceptions.
-  [Adapter classifier](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+  Adapter classifier
   [Death effect](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp)
 - **AUTOMATED TESTED.** The architecture suite distinguishes UHD and Iris Xe
   from 82810 and checks the Savage4 flag.
@@ -10861,7 +10975,7 @@ records build provenance, server activation, and the owner decision.
   `0x291`. Keep its header and layout check for the notification that Go still
   accepts. Confirmed movement and teleports already bind the hometown.
   [Wire contract](wire-opcode-catalog.md)
-  [Field history](client/port-748.md#october-7-field-compatibility-follow-up)
+  [Field history](client/port-748-history.md#october-7-field-compatibility-follow-up)
 - **AUTOMATED TESTED.** Four Go tests passed. They cover confirmed position,
   duplicate notifications, reload, recall, teleport settlement, and rollback.
   [Hometown tests](../SOURCE/SERVER/internal/game/home_city_test.go)
@@ -11203,7 +11317,7 @@ records build provenance, server activation, and the owner decision.
   repeated `God2Exception` condition. Item 4152 still selects type 1 through
   the older handler. Keep the legacy handlers and mantle calculation.
   [Texture selection](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
-  [Costume fallback](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMeshCostumes.cpp#L294)
+  [Costume fallback](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMeshCostumes.cpp)
 - **B13#16, partial.** Remove the intermediate frame-table size write.
   The loader publishes the checked allocation size. `LoadMesh` reads
   `m_nSkinMeshIndex` to access the live cache. Keep the animation clock
@@ -11605,7 +11719,7 @@ records build provenance, server activation, and the owner decision.
   The type branch sets both values before scene insertion. Keep the three
   later selections. DX11 applies quirks from the DXGI adapter name.
   [Meteor Storm](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMeteorStorm.cpp)
-  [Adapter name matching](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+  Adapter name matching
 
 ### B16#09. Double Swing changes the shared mesh scale
 
@@ -12340,7 +12454,7 @@ installation and gameplay acceptance remain pending.
   Its later challenge branch was unreachable. The current server admits
   city-war collectors with exact merchant type 6. Balmus, Kara, and
   Empis all use that type. The native wire record covers the challenge
-  handshake. [Collector check](../SOURCE/SERVER/internal/game/guild_economy.go#L32)
+  handshake. Collector check
   [Native challenge contract](../.agents/research/client748/flows/transport/challenge-confirm-request.md)
 
 ### B04b#08. The quest prompt accepts ID zero
@@ -14193,7 +14307,7 @@ Results and captures are under `build/temporary/client-build/visual-pickup-merge
   feature level 11_0. The leaf draw keeps its scene, key, and distance checks.
 - **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. These flags come from
   the named adapter descriptions. Hardware and WARP use the same leaf path.
-  [Adapter classifier](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+  Adapter classifier
   [Leaf draw](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp)
 
 ### DX11 startup and render state validation
@@ -16606,7 +16720,7 @@ Strict TypeScript passed. Browser rendering and live notification delivery were 
 
 ## Batch 120 - 2026-12-17
 
-WEB-06 and WEB-58. [Existing v22 preflight](server/operations.md#check-guild-mark-access-on-existing-v22-databases).
+WEB-06 and WEB-58. The v22 preflight no longer applies: installed databases have v28.
 An isolated PostgreSQL 16 database reproduced two distinct activation failures.
 The server refused the catalog without the mark view. Applying the canonical views restored startup.
 The original installer privileges left the portal lookup with SQLSTATE 42501.
@@ -16618,7 +16732,7 @@ No production migration or privilege change occurred. Live access and client ref
 
 MODERNIZACAO_COMPATIVEL. WEB-06 and WEB-58. Supersedes the local permission gap recorded in batch 120.
 Both [installation paths](server/public-launch.md) grant SELECT on the guild mark view to wyd_player.
-The [existing database check](server/operations.md#check-guild-mark-access-on-existing-v22-databases) still applies before activation.
+The check of an existing v22 database no longer applies: installed databases have v28.
 
 AUTOMATED TESTED. PostgreSQL 16 accepted the installer SQL and the updater grant block separately.
 The portal read the guild generation without direct access to guild rows, character names or view writes.
@@ -16656,7 +16770,7 @@ The [launch population](server/data-layout.md#launch-population) lists their lab
 AUTOMATED TESTED. The general-population test failed on 14 groups before the corrections and passed afterward.
 
 STATICALLY VERIFIED. The December 10 local QA snapshot contains four accounts and zero filled capsules.
-ECON-01 still requires a [census of the launch account dataset](server/public-launch.md#legacy-spirits-seal-census).
+ECON-01 still requires a census of the launch account dataset.
 The initial PostgreSQL 16 check used equipment arrays. The candidate validation below supersedes that check.
 
 Release retention now previews verified configuration snapshots under the release lock.
@@ -16667,7 +16781,7 @@ The installed host and historical recovery copies remain pending operator review
 
 ## December 17 candidate validation
 
-ECON-01. Correct the [read-only capsule census](server/public-launch.md#legacy-spirits-seal-census) for named equipment slots.
+ECON-01. Correct the read-only capsule census for named equipment slots.
 AUTOMATED TESTED. PostgreSQL 16.16 rejected the old query on equipment serialized by the server.
 The corrected query matched the server's asset guard. It flagged 79 of 82 synthetic capsules from three accounts.
 It counted one additional capsule with an unsupported equipment format separately.
@@ -17529,7 +17643,7 @@ The final packet retained 80 current HP with 120 maximum HP and face 245.
 The EN view showed the initial and final models in the same position.
 See `party-2sojxrby/npc-revision-acceptance.json`. The earlier 300-observer measurement used automated queues.
 
-ECON-01. Correct the [read-only launch census](server/public-launch.md#legacy-spirits-seal-census) for malformed asset data.
+ECON-01. Correct the read-only launch census for malformed asset data.
 The old query reported zero unexpected snapshots for twelve malformed cases. It counted six capsules as requiring recovery.
 A non-array capsule collection aborted the old census.
 AUTOMATED TESTED on disposable PostgreSQL 18.7. The revised census reported twelve malformed snapshots and two malformed account payloads.

@@ -3,7 +3,6 @@ package game
 import (
 	"context"
 	"log"
-	"time"
 
 	"wydgo/internal/control"
 	"wydgo/internal/model"
@@ -61,17 +60,6 @@ func (w *World) oxPlayers(side warRect) []*Player {
 	return out
 }
 
-// clearOXSide moves the losing side out of the arena; the dead are revived.
-func (w *World) clearOXSide(side warRect) int {
-	moved := 0
-	for _, p := range w.oxPlayers(side) {
-		if w.moveOutOfArena(p, oxExitX, oxExitY) {
-			moved++
-		}
-	}
-	return moved
-}
-
 // useOXTicket consumes the ticket and teleports into the OX arena; critical
 // persistence admits it through admitTeleportConsumable.
 func (w *World) useOXTicket(s *net.Session, p *Player, item *model.Item, slot byte, rule model.VolatileRule) {
@@ -84,31 +72,10 @@ func (w *World) useOXTicket(s *net.Session, p *Player, item *model.Item, slot by
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitTeleportConsumable(p, slot, rule, useItemRequest{})
-		return
-	}
-	oldItem := *item
-	w.ox.admitting[p] = true
-	if rule.Consume {
-		consumeOne(item)
-	}
-	if !w.teleportPlayer(p, rule.X, rule.Y) {
-		*item = oldItem
-	} else {
-		w.admitOXMember(p)
-	}
-	delete(w.ox.admitting, p)
-	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
+	w.admitTeleportConsumable(p, slot, rule, useItemRequest{})
 }
 
-type oxEventRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.OXEventCommand
-	authorize func() bool
-	reply     chan control.OXEventResult
-}
+type oxEventRequest = actorRequest[control.OXEventCommand, control.OXEventResult]
 
 func (w *World) OXEventStatus(ctx context.Context) (control.OXEventStatus, error) {
 	r, err := w.enqueueOXEvent(&oxEventRequest{ctx: ctx})
@@ -124,25 +91,8 @@ func (w *World) OXEventCommand(ctx context.Context, actor string, cmd control.OX
 }
 
 func (w *World) enqueueOXEvent(req *oxEventRequest) (control.OXEventResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.OXEventResult{}, err
-	}
-	if !w.oxEventPending.CompareAndSwap(false, true) {
-		return control.OXEventResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.OXEventResult, 1)
-	select {
-	case w.commands <- command{oxEvent: req, queuedAt: time.Now()}:
-	default:
-		w.oxEventPending.Store(false)
-		return control.OXEventResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.OXEventResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.oxEventPending, command{oxEvent: req}, req.reply)
 }
 
 func (w *World) oxEventSnapshot() control.OXEventStatus {
@@ -185,14 +135,11 @@ func (w *World) handleOXEvent(req *oxEventRequest) {
 		result.Code, result.Status = code, w.oxEventSnapshot()
 		req.reply <- result
 	}
-	switch {
-	case c.Validate() != nil:
-		finish("invalid_command")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
-	case req.actor == "" || req.authorize == nil || !req.authorize():
-		finish("capability_required")
-		return
-	case w.shuttingDown:
+	}
+	if w.shuttingDown {
 		finish("server_maintenance")
 		return
 	}

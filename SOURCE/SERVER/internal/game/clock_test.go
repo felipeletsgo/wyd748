@@ -8,7 +8,7 @@ import (
 func TestWorldClockFallsBackToRealWhenUnset(t *testing.T) {
 	// A World built directly in a test (without NewWorld) has no clock; now()
 	// must still work, otherwise every older test would start to panic.
-	w := &World{}
+	w := inlineWorld(&World{})
 	if w.now().IsZero() {
 		t.Fatal("now() without a clock should fall back to the real clock")
 	}
@@ -23,7 +23,7 @@ func TestWorldClockFallsBackToRealWhenUnset(t *testing.T) {
 func TestWorldUsesInjectedClockAndRNG(t *testing.T) {
 	start := time.Date(2026, 7, 24, 12, 0, 0, 0, time.UTC)
 	clock := newFakeClock(start)
-	w := &World{clock: clock, rng: fixedRNG{value: 3}}
+	w := inlineWorld(&World{clock: clock, rng: fixedRNG{value: 3}})
 
 	if !w.now().Equal(start) {
 		t.Fatalf("now()=%v, want %v", w.now(), start)
@@ -67,6 +67,7 @@ func TestQuestZoneResetHonorsDeadlineWithFakeClock(t *testing.T) {
 	// After ten minutes, the next tick recalls.
 	clock.Advance(questZoneResetInterval)
 	w.tick()
+	settleWrites(w)
 	if !nearRecall(inside) {
 		t.Fatalf("not recalled after the deadline: (%d,%d)", inside.X, inside.Y)
 	}
@@ -81,7 +82,7 @@ func TestQuestZoneResetHonorsDeadlineWithFakeClock(t *testing.T) {
 func TestWorldOptionsInjectClockAndRNG(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	fake := newFakeClock(start)
-	w := &World{clock: realClock{}, rng: realRNG{}}
+	w := inlineWorld(&World{clock: realClock{}, rng: realRNG{}})
 
 	WithClock(fake)(w)
 	WithRNG(fixedRNG{value: 7})(w)

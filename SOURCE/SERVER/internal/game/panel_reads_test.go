@@ -21,7 +21,7 @@ func TestOverviewFiltersRunInTheSamePass(t *testing.T) {
 	add(1, "a", 0, 100, 7, 2100, 2100)
 	add(2, "b", 1, 300, 7, 2110, 2095)
 	add(3, "c", 0, 350, 9, 3000, 3000)
-	w := &World{players: players}
+	w := inlineWorld(&World{players: players})
 	run := func(q control.Query) []string {
 		req := &controlRequest{ctx: context.Background(), query: q, reply: make(chan control.Overview, 1)}
 		w.handleControl(req)
@@ -86,7 +86,7 @@ func TestLoopLagIsBucketed(t *testing.T) {
 		before = v.Value()
 	}
 	start := time.Now()
-	w := &World{channel: 250}
+	w := inlineWorld(&World{channel: 250})
 	w.lastTickStart = start.Add(-worldTickInterval - 40*time.Millisecond)
 	w.observeTick(start, time.Millisecond)
 	if v, ok := buckets.Get("<=50ms").(*expvar.Int); !ok || v.Value() != before+1 {
@@ -97,6 +97,7 @@ func TestLoopLagIsBucketed(t *testing.T) {
 func TestMapSnapshotIsBoundedAndShareTheOverviewGate(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	snapshot := w.mapSnapshot(p.X, p.Y, 16)
 	if len(snapshot.Players) != 1 || snapshot.Players[0].Account != "player" || snapshot.Truncated {
 		t.Fatal(snapshot)
@@ -114,7 +115,7 @@ func TestMapSnapshotIsBoundedAndShareTheOverviewGate(t *testing.T) {
 		t.Fatal("oversized radius accepted")
 	}
 	done := make(chan error, 1)
-	go func() { _, err := w.MapSnapshot(context.Background(), p.X, p.Y, 16); done <- err }()
+	go func() { _, err := w.MapSnapshot(context.Background(), p.X, p.Y, 16); settleWrites(w); done <- err }()
 	w.handle(<-w.commands)
 	if err := <-done; err != nil || w.controlPending.Load() {
 		t.Fatal("gate not released", err)

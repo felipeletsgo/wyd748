@@ -252,6 +252,26 @@ int RunAuditSafetyTests(int& checks)
     check(!leaf.m_pOwner, "final deletion detaches an effect attached after initial retirement");
     tree_attachment::ClearOwner(&subtree, static_cast<int*>(nullptr));
     check(!sibling.m_pOwner && outsideSubtree.m_pOwner == &owner, "clear-all remains bounded to descendants");
+    {
+        using tree_attachment::Walk;
+        std::vector<OwnedNode*> seen;
+        const auto walk = [&](Walk atBranch) {
+            seen.clear();
+            return tree_attachment::WalkTree(&subtree, [&](OwnedNode* node) {
+                seen.push_back(node);
+                return node == &branch ? atBranch : Walk::Descend;
+            });
+        };
+        check(!walk(Walk::Descend) && seen == std::vector<OwnedNode*>{&subtree, &branch, &leaf, &sibling},
+            "a tree walk visits parents first and does not follow the link of its root");
+        check(!walk(Walk::SkipChildren) && seen == std::vector<OwnedNode*>{&subtree, &branch, &sibling},
+            "a tree walk skips the children of a rejected node");
+        check(walk(Walk::Stop) && seen == std::vector<OwnedNode*>{&subtree, &branch},
+            "a tree walk stops when a visitor asks for it");
+        check(!tree_attachment::WalkTree(&outsideSubtree, [&](OwnedNode*) { return Walk::Descend; }) &&
+            !tree_attachment::WalkTree(static_cast<OwnedNode*>(nullptr), [&](OwnedNode*) { return Walk::Stop; }),
+            "a tree walk accepts a root without children and an empty root");
+    }
     std::vector<OwnedNode> deep(10000);
     for (std::size_t i = 0; i < deep.size(); ++i)
     {
@@ -324,11 +344,6 @@ int RunAuditSafetyTests(int& checks)
         check(!asset_load::AnimationMapping(skeleton, 199), "index at animation bank boundary");
         check(!asset_load::AnimationMapping(skeleton, 6100), "animation bank capacity");
     }
-    char source[260]{};
-    check(asset_load::BoneSourcePath("mesh\\ed.dat", source, sizeof(source)) && !std::strcmp(source, "mesh\\ed.bon"), "BGM extension replacement");
-    check(!asset_load::BoneSourcePath("", source, sizeof(source)), "empty BGM slot");
-    check(!asset_load::BoneSourcePath("sound.wav", source, sizeof(source)), "unestablished BGM format");
-    check(asset_load::BoneSourcePath("%s.dat", source, sizeof(source)) && !std::strcmp(source, "%s.bon"), "BGM path is data");
 
     static char table[2000][128]{};
     char payload[96]{1, 0}, text[128]{};

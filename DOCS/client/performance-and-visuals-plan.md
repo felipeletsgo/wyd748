@@ -318,7 +318,7 @@ CLIENT-TESTED remains pending for login during clear weather, rain-to-snow and
 clear transitions, snow-region crossings, dungeon/aura entry/exit, sound changes,
 idle recovery and logout. The candidate is built with `Build-Client.ps1 -NoDeploy`;
 the local runtime was not installed. The validated executable was subsequently
-published in [launcher patch 10004](launcher.md#published-patch-10004-2026-10-12),
+published in [launcher patch 10004](launcher-history.md#published-patch-10004-2026-10-12),
 with public feed and download hashes verified. Launcher extraction and gameplay
 remain pending human validation.
 See [native outdoor weather](#native-outdoor-weather) for the later DX9 and

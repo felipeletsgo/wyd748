@@ -40,7 +40,7 @@ func (w *World) convertArchMonsterStone(target *model.Item, powderCode int) (per
 	}
 	roll := percentRoll{Roll: w.intn(100) + 1}
 	for _, row := range archStoneThresholds {
-		roll.Chance = maxInt(roll.Chance, row[target.Index-1752])
+		roll.Chance = max(roll.Chance, row[target.Index-1752])
 	}
 	// The cutoff includes roll 1, which the conversion always rejects.
 	roll.Chance = max(0, roll.Chance-1)

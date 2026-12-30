@@ -28,13 +28,13 @@ func TestCriticalGuildPlansReserveOnlyTheirGuilds(t *testing.T) {
 	backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
 	q := newCriticalTestQueue(t, &criticalGuildRowsTestStore{backend}, 2, 4)
 	t.Cleanup(release)
-	w := &World{guilds: &model.GuildRegistry{Version: model.GuildRegistryVersion,
-		Guilds: []model.Guild{{ID: 1, Name: "One", Fame: 10}, {ID: 2, Name: "Two", Fame: 20}}}}
+	w := inlineWorld(&World{guilds: &model.GuildRegistry{Version: model.GuildRegistryVersion,
+		Guilds: []model.Guild{{ID: 1, Name: "One", Fame: 10}, {ID: 2, Name: "Two", Fame: 20}}}})
 	w.criticalWrites = newCriticalPersistenceOwner(q)
 	planFor := func(id uint16, fame uint32) *criticalGuildPlan {
 		retained, proposed := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
 		proposed.FindByID(id).Fame = fame
-		return newCriticalGuildPlan(w.guilds, retained, proposed, true)
+		return newCriticalGuildPlan(w.guilds, retained, proposed)
 	}
 	one, two := planFor(1, 11), planFor(2, 22)
 	if keys := one.keys(); len(keys) != 1 || keys[0].GuildID != 1 {
@@ -68,11 +68,11 @@ func TestCriticalGuildPlansReserveOnlyTheirGuilds(t *testing.T) {
 
 // A changed guild that references another guild pulls the target into scope.
 func TestCriticalGuildPlanIncludesReferencedGuild(t *testing.T) {
-	w := &World{guilds: &model.GuildRegistry{Version: model.GuildRegistryVersion,
-		Guilds: []model.Guild{{ID: 1, Name: "One"}, {ID: 2, Name: "Two"}}}}
+	w := inlineWorld(&World{guilds: &model.GuildRegistry{Version: model.GuildRegistryVersion,
+		Guilds: []model.Guild{{ID: 1, Name: "One"}, {ID: 2, Name: "Two"}}}})
 	retained, proposed := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
 	proposed.FindByID(1).Ally = 2
-	keys := newCriticalGuildPlan(w.guilds, retained, proposed, true).keys()
+	keys := newCriticalGuildPlan(w.guilds, retained, proposed).keys()
 	if len(keys) != 2 || keys[0].GuildID != 1 || keys[1].GuildID != 2 {
 		t.Fatalf("alliance plan keys %+v, want guilds 1 and 2", keys)
 	}

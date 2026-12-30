@@ -136,6 +136,10 @@ inline bool IsRelocate(const char* name, const char* localizedRelocate)
         !std::strcmp(name, "Relocate") || !std::strcmp(name, "relocate");
 }
 
+// The trash button of the inventory asks in this window. The client sends the
+// command and the argument that the server requires only after the player confirms.
+constexpr unsigned int kClearInventoryPrompt = 0x7F53;
+
 enum class Command
 {
     Whisper, SummonGuild, Kingdom, Speaker, GuildCreate, GuildHandover,

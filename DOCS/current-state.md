@@ -78,6 +78,7 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
+The source uses client revision 17 for the unpublished [audit corrections](bug-register.md#bug-129--full-audit-corrections).
 Published patch `48216` uses client revision 16 (`0x07480010`). It has the [guild board](protocol/guild-board.md) and the corrections of [BUG-123 to BUG-127](bug-register.md#bug-123--wide-item-icons).
 Published patch `48215` uses client revision 15 (`0x0748000F`). It includes the [500 ms potion delay](server/combat-penalty-plan.md#potion-delay). `Lainy_` sells the Huntress grade C armor for the [grade C price](server/data-layout.md#equipment-prices-in-npc-shops).
 The active server also pauses [buffs and equipped fairies offline](bug-register.md#bug-119--offline-lifetimes).
@@ -106,7 +107,7 @@ patch archive. The successor to the 7.48.2 baseline keeps the current protocol
 and prefix. See the [reset procedure](client/launcher.md#7482-full-client-reset).
 
 The active server and the source use PostgreSQL schema v28, which adds the [history sums](server/staff-operations.md#economy-history-retention).
-An installed v27 database needs the [database upgrade](server/operations.md#upgrade-an-installed-database) or a new empty database.
+An installed v27 database needs a new empty database. The [upgrades from v22 to v27](server/operations.md#upgrade-an-installed-database) were removed.
 The startup gate rejects other schemas before it fences game connections. See
 [database setup](server/operations.md#prepare-postgresql) and the
 [v22 candidate evidence](../.agents/research/release-history.md#postgresql-v22-beta-candidate-for-7482).

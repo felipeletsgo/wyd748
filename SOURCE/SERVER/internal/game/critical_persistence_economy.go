@@ -40,8 +40,6 @@ var economyReasonByOperation = map[string]model.EconomyReason{
 	"instance exit":                       model.EconomyReasonInstanceEntry,
 	"Hell Gate timed portal":              model.EconomyReasonInstanceEntry,
 	"instance quiz answer":                model.EconomyReasonInstanceReward,
-	"Hell Gate EXP reward":                model.EconomyReasonInstanceReward,
-	"deferred Hell Gate EXP":              model.EconomyReasonInstanceReward,
 	"Uxmal reward":                        model.EconomyReasonInstanceReward,
 	"Big Cube answer":                     model.EconomyReasonWorldEvent,
 	"quiz reward":                         model.EconomyReasonWorldEvent,
@@ -55,6 +53,7 @@ var economyReasonByOperation = map[string]model.EconomyReason{
 	"Mystic Land reward":                  model.EconomyReasonWorldEvent,
 	"Hell Gate store purchase":            model.EconomyReasonShopPurchase,
 	"shop sale":                           model.EconomyReasonShopSale,
+	"merchant purchase":                   model.EconomyReasonShopPurchase,
 	"honor merchant purchase":             model.EconomyReasonShopPurchase,
 	"Bargain sale":                        model.EconomyReasonShopSale,
 	"ghost_shop_honor":                    model.EconomyReasonPlayerShop,
@@ -92,7 +91,6 @@ var economyReasonByOperation = map[string]model.EconomyReason{
 	"delete":                              model.EconomyReasonDiscard,
 	"clear inventory":                     model.EconomyReasonDiscard,
 	"colosseum_elixir":                    model.EconomyReasonColosseum,
-	"colosseum_credit_settlement":         model.EconomyReasonColosseum,
 	"colosseum_credit_finalization":       model.EconomyReasonColosseum,
 	"colosseum_credit_refund":             model.EconomyReasonColosseum,
 	"Silver Dragon Grewpain creation":     model.EconomyReasonNPCService,
@@ -134,8 +132,8 @@ func (q *criticalPersistence) stampEconomy(accounts []*model.Account, operation 
 	}
 }
 
-// stampDirectEconomy is for the synchronous writes that remain, such as the
-// final save of a shutdown. They do not pass the coordinator.
+// stampDirectEconomy is for the final save of a shutdown, which runs after the
+// coordinator closed.
 func (w *World) stampDirectEconomy(snapshot *model.Account, uid string, operation *model.EconomyOperation) {
 	if _, records := w.store.(economyHistoryStore); !records {
 		return

@@ -143,8 +143,6 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 		}
 
 		m_pHellgateStore->SetVisible(1);
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		SetInventoryGridType(TMEGRIDTYPE::GRID_SELL);
 		SetEquipGridState(0);
 	}
@@ -152,8 +150,6 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 	{
 		if (m_nCoinMsgType == 12)
 			SetInVisibleInputCoin();
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		m_pHellgateStore->SetVisible(0);
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(0);
@@ -469,39 +465,7 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 	if (!knownMerchant)
 		return 1;
 
-	SGridControlItem* pDestItem{};
-	if (pSell->MyType == 0)
-	{
-		SGridControl* pGridDest[MAX_EQUIPITEM]{};
-
-		pGridDest[0] = nullptr; // face slot: no grid (A04-03)
-		pGridDest[1] = m_pGridHelm;
-		pGridDest[2] = m_pGridCoat;
-		pGridDest[3] = m_pGridPants;
-		pGridDest[4] = m_pGridGloves;
-		pGridDest[5] = m_pGridBoots;
-		pGridDest[6] = m_pGridLeft;
-		pGridDest[7] = m_pGridRight;
-		pGridDest[8] = m_pGridRing;
-		pGridDest[9] = m_pGridNecklace;
-		pGridDest[10] = m_pGridOrb;
-		pGridDest[11] = m_pGridCabuncle;
-		pGridDest[12] = m_pGridGuild;
-		pGridDest[13] = m_pGridEvent;
-		pGridDest[14] = m_pGridDRing;
-		pGridDest[15] = m_pGridMantua;
-		if (pGridDest[pSell->MyPos])
-			pDestItem = pGridDest[pSell->MyPos]->PickupItem(0, 0);
-	}
-	else
-	{
-		// Resolve Carry through the active topology, not newer 15-slot pages.
-		int cellX = 0;
-		int cellY = 0;
-		GetCarryCellForSlot(pSell->MyPos, cellX, cellY);
-		SGridControl* carryGrid = GetCarryGridForSlot(pSell->MyPos);
-		pDestItem = carryGrid ? carryGrid->PickupAtItem(cellX, cellY) : nullptr;
-	}
+	SGridControlItem* pDestItem = PickupFrom(pSell->MyType, pSell->MyPos);
 	if (!pDestItem)
 		return 1;
 
@@ -509,15 +473,7 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 	const int itemIndex = hasItem ? pDestItem->m_pItem->sIndex : 0;
 	// Pickup transferred ownership out of the grid. Clear only aliases to
 	// this visual, including when a partially constructed item has no payload.
-	if (SGridControl::m_pLastMouseOverItem == pDestItem)
-	{
-		SGridControl::m_pLastMouseOverItem = nullptr;
-		SGridControl::m_sLastMouseOverIndex = -1;
-	}
-	if (SGridControl::m_pLastAttachedItem == pDestItem)
-		SGridControl::m_pLastAttachedItem = nullptr;
-	if (SGridControl::m_pSellItem == pDestItem)
-		SGridControl::m_pSellItem = nullptr;
+	SGridControl::ForgetItem(pDestItem);
 	if (g_pCursor && g_pCursor->m_pAttachedItem == pDestItem)
 		g_pCursor->DetachItem();
 	SAFE_DELETE(pDestItem);
@@ -543,12 +499,6 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 	return 1;
 }
 
-int TMFieldScene::OnPacketCloseShop(MSG_STANDARD* pStd)
-{
-	SetVisibleShop(0);
-	return 1;
-}
-
 int TMFieldScene::OnPacketMerchantPricePolicy(const merchant_price_policy::Packet* packet)
 {
 	if (!packet)
@@ -564,13 +514,6 @@ int TMFieldScene::OnPacketMerchantPricePolicy(const merchant_price_policy::Packe
 		m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_dwMessage == 890 &&
 		m_pMessageBox->m_npcTarget == parsed.MerchantID)
 		CancelFieldConfirmation();
-	return 1;
-}
-
-int TMFieldScene::OnPacketItemPrice(MSG_STANDARDPARM2* pStd)
-{
-	g_pItemList[412].nPrice = pStd->Parm1;
-	g_pItemList[413].nPrice = pStd->Parm2;
 	return 1;
 }
 
@@ -739,6 +682,9 @@ void TMFieldScene::TickNpcInteractions()
 	if (now - m_lastNpcInteractionCheck < 200)
 		return;
 	m_lastNpcInteractionCheck = now;
+	if (m_guildInvitation.Identity.ID && now - m_guildInvitationTime >= guild_invitation::LifetimeMs &&
+		m_pMessageBox && m_pMessageBox->m_dwMessage == guild_invitation::Opcode)
+		CancelFieldConfirmation();
 	const unsigned int owners[]{m_sShopTarget, m_dwHellStoreID, m_mixNpcTarget, m_pendingChallengeNPC,
 		m_pCargoPanel && m_pCargoPanel->IsVisible() ? m_dwCargoID : 0,
 		m_pMessageBox && m_pMessageBox->IsVisible() ? m_pMessageBox->m_npcTarget : 0};
@@ -758,7 +704,7 @@ void TMFieldScene::CloseActorInteractions(unsigned int actorID)
 	if (m_recruitTarget == actorID)
     {
         m_recruitTarget = 0;
-        if (m_pMessageBox && m_pMessageBox->m_dwMessage == 0xE7B)
+        if (m_pMessageBox && m_pMessageBox->m_dwMessage == recruit_fee::Opcode)
             CancelFieldConfirmation();
     }
     if (m_pendingChallengeNPC == actorID)
@@ -839,13 +785,11 @@ void TMFieldScene::RequestMerchantList(unsigned short merchant)
     m_shopPending = merchant ? m_shopSequence : 0;
     m_sShopTarget = merchant;
     if (!m_pMyHuman) return;
-    struct Request { MSG_STANDARD header; unsigned short npc, version; unsigned int generation; };
-    static_assert(sizeof(Request) == 20);
-    Request request{};
-    request.header.Type = 0x7F45;
-    request.header.ID = m_pMyHuman->m_dwID;
-    request.npc = merchant;
-    request.version = 1;
-    request.generation = m_shopSequence;
-    SendPacket({request.header.Type, reinterpret_cast<char*>(&request), sizeof(request)});
+    merchant_list::Packet request{};
+    request.Header.Type = merchant_list::Opcode;
+    request.Header.ID = m_pMyHuman->m_dwID;
+    request.Npc = merchant;
+    request.Version = 1;
+    request.Generation = m_shopSequence;
+    SendPacket({request.Header.Type, reinterpret_cast<char*>(&request), sizeof(request)});
 }

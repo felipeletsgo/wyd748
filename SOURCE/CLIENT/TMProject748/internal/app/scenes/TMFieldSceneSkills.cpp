@@ -6,6 +6,7 @@
 #include "DirShow.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "../../application/CCModePolicy.h"
 #include "../../application/CannonTargeting.h"
@@ -43,6 +44,7 @@
 #include "../../application/SkillDamagePreview.h"
 #include "../../application/FieldInteractionPolicy.h"
 #include "../../application/SkillRequestPolicy.h"
+#include "../../application/SkillTargetRules.h"
 #include "../../wire/SkillAttackRequest.h"
 #include "ClientDiagnostics.h"
 #include "TMHuman.h"
@@ -76,6 +78,52 @@ IVector2 SkillTargetCell(const TMHuman& target, bool useReportedPosition)
 	if (useReportedPosition && reported.x >= 0 && reported.y >= 0)
 		return reported;
 	return {static_cast<int>(target.m_vecPosition.x), static_cast<int>(target.m_vecPosition.y)};
+}
+
+// Kefra in its large form takes hits from any side.
+bool IsLargeKefra(const TMHuman& human)
+{
+	return human.m_nClass == 56 && !human.m_stLookInfo.FaceMesh;
+}
+
+bool IsUnseenShadow(const TMHuman& target, const TMHuman& caster)
+{
+	return target.m_cShadow == 1 && target.m_nClass == 66 && !caster.m_JewelGlasses;
+}
+
+// Cape guards accept attacks only from another cape.
+bool IsGuardOfOwnCape(const TMHuman& target, const TMHuman& caster)
+{
+	return (target.m_stScore.Merchant & 0xF) == 15 &&
+		(!caster.m_cMantua || caster.m_cMantua > 0 && target.m_cMantua == caster.m_cMantua);
+}
+
+bool IsInSkillFreeRoom(const TMHuman& human)
+{
+	const int x = static_cast<int>(human.m_vecPosition.x), y = static_cast<int>(human.m_vecPosition.y);
+	return x >= 2362 && x <= 2370 && y >= 3927 && y <= 3935;
+}
+
+int HasSpectralForce()
+{
+	return g_pObjectManager->m_stMobData.LearnedSkill[0] & 0x20000000 ? 1 : 0;
+}
+
+bool CarriesSkillWeapon(int skill)
+{
+	return skill_request::SkillWeaponAllowed(skill, BASE_GetItemAbility(&g_pObjectManager->m_stMobData.Equip[6], 21));
+}
+
+skill_target::Actor SkillActor(TMHuman& human)
+{
+	return {human.m_dwID > 0 && human.m_dwID < 1000, human.m_bParty == 1, human.m_cSummons == 1,
+		human.IsInPKZone() == 1, human.IsInTown() == 1, human.m_usGuild, human.m_cMantua};
+}
+
+bool IsAreaCandidate(const skill_target::Caster& caster, TMHuman& human)
+{
+	return HasSelectableSkillIdentity(&human) && human.m_cDie != 1 &&
+		(human.m_dwID < 1000 || human.m_cSummons || !human.IsMerchant()) && caster.MayHitInArea(SkillActor(human));
 }
 }
 
@@ -129,9 +177,7 @@ int TMFieldScene::GetSkillDelay(int skillIndex) const
 {
 	if (skillIndex < 0 || skillIndex >= 248)
 		return 1;
-	return skill_cooldown::DelaySeconds(skill_damage_preview::CooldownSeconds(skillIndex, g_pSpell[skillIndex].Delay),
-		true, m_nMySanc,
-		m_pMyHuman && m_pMyHuman->m_DilpunchJewel == 1);
+	return skill_cooldown::DelaySeconds(skill_damage_preview::CooldownSeconds(skillIndex, g_pSpell[skillIndex].Delay));
 }
 
 bool TMFieldScene::IsSkillCoolingDown(int skillIndex, unsigned int now) const
@@ -175,24 +221,52 @@ void TMFieldScene::UpdateSkillCooldownUI(unsigned int now)
 	}
 }
 
+// Portals, the Alt key, hiding and a stun stop every cast.
+bool TMFieldScene::CastBlocked() const
+{
+	return m_pPotalPanel && m_pPotalPanel->m_bVisible == 1 || g_pEventTranslator->m_bAlt == 1 ||
+		m_pMyHuman->m_cHide == 1 || m_pMyHuman->m_cCantAttk;
+}
+
+// The skill of the selected belt slot, or -1 when it names no castable skill.
+int TMFieldScene::SelectedCastSkill() const
+{
+	// A05-02: an empty belt slot (raw 255) must not wrap to skill 94, and a
+	// selection outside the 20 belt slots names no skill.
+	const int slot = g_pObjectManager->m_cSelectShortSkill;
+	if (!field_action::ValidShortSkillSlot(slot))
+		return -1;
+	const int skill = field_action::ResolveShortSkill(static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[slot]));
+	return skill >= 0 && IsValidClassSkill(skill) ? skill : -1;
+}
+
+IVector2 TMFieldScene::CasterCell(bool useMoveStop) const
+{
+	if (useMoveStop && m_stMoveStop.NextX)
+		return {m_stMoveStop.NextX, m_stMoveStop.NextY};
+	return {static_cast<int>(m_pMyHuman->m_vecPosition.x), static_cast<int>(m_pMyHuman->m_vecPosition.y)};
+}
+
+bool TMFieldScene::HasClearPath(IVector2 from, IVector2 to) const
+{
+	int x = to.x, y = to.y;
+	BASE_GetHitPosition(from.x, from.y, &x, &y, (char*)m_HeightMapData, 8);
+	return x == to.x && y == to.y;
+}
+
+skill_target::Caster TMFieldScene::SkillCaster() const
+{
+	return {m_bPK != 0, m_pMyHuman->IsInPKZone() == 1, m_pMyHuman->IsInTown() == 1, m_pMyHuman->m_usGuild,
+		g_pObjectManager->m_usAllyGuild, g_pObjectManager->m_usWarGuild, m_pMyHuman->m_cMantua};
+}
+
 int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)
 {
-	if (m_pPotalPanel && m_pPotalPanel->m_bVisible == 1)
-		return 0;
-	if (g_pEventTranslator->m_bAlt == 1)
-		return 0;
-	if (m_pMyHuman->m_cHide == 1)
-		return 0;
-	if (m_pMyHuman->m_cCantAttk)
+	if (CastBlocked())
 		return 0;
 	m_pTargetItem = 0;
 	if (m_pMyHuman->m_bSkillBlack == 1)
 		return 0;
-
-	int nSpecForce = 0;
-	auto pMobData = &g_pObjectManager->m_stMobData;
-	if (pMobData && pMobData->LearnedSkill[0] & 0x20000000)
-		nSpecForce = 1;
 
 	TMHuman* pOver = pTarget ? pTarget : m_pMouseOverHuman;
 	if (!HasSelectableSkillIdentity(pOver))
@@ -205,164 +279,66 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 	const bool afterApproach = invocation == skill_request::Invocation::Approach;
 	const auto pickupOrStop = [&] { return manual && !pTarget ? GetItemFromGround(dwServerTime) : 0; };
 
-	if (pOver && pOver->m_cShadow == 1 && pOver->m_nClass == 66 && !m_pMyHuman->m_JewelGlasses)
+	if (pOver && IsUnseenShadow(*pOver, *m_pMyHuman))
 		return 0;
 
 	m_pTargetHuman = nullptr;
 
-	// A05-02: an empty belt slot (raw 255) must not wrap to skill 94, and a
-	// selection outside the 20 belt slots names no skill.
-	const int selectedSlot = g_pObjectManager->m_cSelectShortSkill;
-	if (!field_action::ValidShortSkillSlot(selectedSlot))
+	const int skill = SelectedCastSkill();
+	if (skill < 0 || !CarriesSkillWeapon(skill))
 		return 0;
-	const int resolvedSkill = field_action::ResolveShortSkill(
-		static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[selectedSlot]));
-	if (resolvedSkill < 0)
-		return 0;
-	char cSkillIndex = static_cast<char>(resolvedSkill);
+	const auto& spell = g_pSpell[skill];
+	SkillCast cast{skill, dwServerTime, pOver, vec, HasSpectralForce(), bMoving == 1, manual, afterApproach, false, -1};
 
-	int nCannonIndex = -1;
-
-	if (!IsValidClassSkill((unsigned char)cSkillIndex))
-		return 0;
-
-	int ItemType = BASE_GetItemAbility(&pMobData->Equip[6], 21);
-	if (!skill_request::SkillWeaponAllowed((unsigned char)cSkillIndex, ItemType))
-		return 0;
-	// Backpack opens Cargo locally from anywhere; the server accepts Cargo
-	// moves for a Huntress who learned it, with no banker ID.
-	if ((unsigned char)cSkillIndex == skill_request::BackpackSkill)
+	switch (skill)
 	{
+	case skill_request::BackpackSkill:
+		// Backpack opens Cargo locally from anywhere; the server accepts Cargo
+		// moves for a Huntress who learned it, with no banker ID.
 		if (m_pCargoPanel && !m_pCargoPanel->IsVisible())
 		{
 			TMFieldScene::m_dwCargoID = 0;
 			SetVisibleCargo(1);
 		}
 		return 1;
-	}
-
-	switch (cSkillIndex)
-	{
 	case 99:
 		return 0;
 	case skill_request::BargainSkill:
 		return 0; // Use the selected skill on a Carry item.
 	case 97:
-		bool bFind = false;
-		for (int i = 0; i < 100; ++i)
+		for (int id = 15001; id <= 15100 && cast.cannon < 0; ++id)
 		{
-			auto pItem = (TMCannon*)g_pObjectManager->GetItemByID(i + 15001);
-			if (pItem && pItem->m_stItem.sIndex == 746 &&
-				m_pMyHuman->m_vecPosition.x == pItem->m_vecBasePosition.x &&
-				m_pMyHuman->m_vecPosition.y == pItem->m_vecBasePosition.y)
-			{
-				bFind = 1;
-				nCannonIndex = i + 15001;
-				break;
-			}
+			const auto* cannon = static_cast<TMCannon*>(g_pObjectManager->GetItemByID(id));
+			if (cannon && cannon->m_stItem.sIndex == 746 &&
+				m_pMyHuman->m_vecPosition.x == cannon->m_vecBasePosition.x &&
+				m_pMyHuman->m_vecPosition.y == cannon->m_vecBasePosition.y)
+				cast.cannon = id;
 		}
-		if (!bFind)
+		if (cast.cannon < 0)
 			// Conjure Cannon is a skill request, not a pickup fallback. The
 			// server requires a cannon on the player's exact tile as well.
 			return 1;
 		break;
 	}
 
-	if ((unsigned char)cSkillIndex >= 248)
+	if (m_stAutoTrade.TargetID == m_pMyHuman->m_dwID || spell.Passive == 1)
 		return pickupOrStop();
-	if (m_stAutoTrade.TargetID == m_pMyHuman->m_dwID)
+	if (pOver && spell.Aggressive == 1 && SkillCaster().IgnoresOnClick(SkillActor(*pOver)))
 		return pickupOrStop();
-	if (g_pSpell[(unsigned char)cSkillIndex].Passive == 1)
-		return pickupOrStop();
-
-	if (pOver)
-	{
-		if (g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && pOver && pOver->m_bParty == 1)
-			return pickupOrStop();
-		if (g_pSpell[(unsigned __int8)cSkillIndex].Aggressive == 1 && pOver && m_pMyHuman->m_usGuild && g_pObjectManager->m_usAllyGuild &&
-			(m_pMyHuman->m_usGuild == pOver->m_usGuild || g_pObjectManager->m_usAllyGuild == pOver->m_usGuild))
-		{
-			return pickupOrStop();
-		}
-	}
-
-	if (g_bCastleWar)
-	{
-		if (!TMFieldScene::m_bPK && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			if (pOver)
-			{
-				if (pOver->m_cMantua == m_pMyHuman->m_cMantua)
-				{
-					if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000) && pOver->IsInPKZone() == 1)
-						return pickupOrStop();
-				}
-			}
-		}
-		if (!TMFieldScene::m_bPK
-			&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-			&& pOver
-			&& pOver->m_cSummons == 1
-			&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
-			&& pOver->m_usGuild)
-		{
-			return pickupOrStop();
-		}
-	}
-	else
-	{
-		if (!TMFieldScene::m_bPK && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && m_pMyHuman->m_cMantua > 0)
-		{
-			if (pOver)
-			{
-				if (!pOver->m_cMantua)
-				{
-					if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000) && pOver->IsInPKZone() == 1)
-						return pickupOrStop();
-				}
-			}
-		}
-		if (!TMFieldScene::m_bPK
-			&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-			&& pOver
-			&& pOver->m_cSummons == 1
-			&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
-			&& pOver->m_usGuild)
-		{
-			return pickupOrStop();
-		}
-	}
-
-	if (pOver && pOver->m_nClass == 66 && pOver->m_cShadow == 1 && !m_pMyHuman->m_JewelGlasses)
-		return 0;
-	if (IsSkillCoolingDown((unsigned char)cSkillIndex, dwServerTime))
-		return 0;
-
-	if ((int)m_pMyHuman->m_vecPosition.x >= 2362 && (int)m_pMyHuman->m_vecPosition.x <= 2370 &&
-		(int)m_pMyHuman->m_vecPosition.y >= 3927 && (int)m_pMyHuman->m_vecPosition.y <= 3935)
+	if (IsSkillCoolingDown(skill, dwServerTime) || IsInSkillFreeRoom(*m_pMyHuman))
 		return 0;
 
 	// A03-04: wrap-safe "now > last attack + 1000".
 	if (field_time::After(dwServerTime, m_dwOldAttackTime, 1000) &&
 		skill_request::CanCastAtMotion(m_pMyHuman->m_eMotion) &&
-		skill_request::UsesAreaRequest(g_pSpell[(unsigned char)cSkillIndex].TargetType))
-	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = SendAreaSkillRequest(bMoving, cSkillIndex, dwServerTime, nCannonIndex, nSpecForce, pMobData, pOver, vec, extractedResult, afterApproach, manual);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
-	}
+		skill_request::UsesAreaRequest(spell.TargetType))
+		return SendAreaSkillRequest(cast);
 
-	if (g_pSpell[(unsigned char)cSkillIndex].TargetType == 2 && !pOver)
-	{
-		pOver = m_pMyHuman;
-		pOver->m_bMouseOver = 1;
-	}
 	// WYD-Go: Samaritan is a self buff; it ignores the selected player or
 	// monster, as the server does.
-	if (skill_request::IsSelfOnlySkill(cSkillIndex))
+	if (spell.TargetType == 2 && !pOver || skill_request::IsSelfOnlySkill(skill))
 	{
-		pOver = m_pMyHuman;
+		pOver = cast.over = m_pMyHuman;
 		pOver->m_bMouseOver = 1;
 	}
 	if (!pOver || (pOver->m_bMouseOver != 1 && !pTarget) ||
@@ -373,233 +349,61 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 		return pickupOrStop();
 	}
 
-	if (m_pMyHuman->m_cHide == 1)
-		return 1;
-	if (m_stAutoTrade.TargetID == m_pMyHuman->m_dwID)
-		return 1;
-
-	if (SkillManaCost(static_cast<unsigned char>(cSkillIndex)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
+	if (SkillManaCost(static_cast<unsigned char>(skill)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
 	{
 		ReportInsufficientMana(dwServerTime);
 		return 1;
 	}
 
-	if (pOver->IsInPKZone() == 1 && !m_pMyHuman->IsInPKZone())
+	const auto caster = SkillCaster();
+	const auto target = SkillActor(*pOver);
+	if (target.inPkZone && !caster.inPkZone || !caster.MaySelect(target, spell.Aggressive == 1))
 		return 1;
-	if ((m_pMyHuman->IsInTown() == 1 || pOver->IsInTown() == 1) && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		return 1;
-
-	if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_bParty == 1)
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& !pOver->IsInPKZone())
-	{
-		return 1;
-	}
-	if ((pOver->m_dwID && pOver->m_dwID < 1000 || pOver->m_bParty == 1)
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& !m_pMyHuman->IsInPKZone())
-	{
-		return 1;
-	}
-	if (pOver->IsInPKZone() == 1
-		&& !m_pMyHuman->IsInPKZone()
-		&& !g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		return 1;
-	}
-	if (!pOver->IsInPKZone()
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& (pOver->m_cSummons == 1 || pOver->m_bParty == 1))
-	{
-		return 1;
-	}
-	if (!TMFieldScene::m_bPK
-		&& pOver->m_cSummons == 1
-		&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
-		&& pOver->m_usGuild)
-	{
-		if (!g_bCastleWar)
-			return 1;
-		if (m_pMyHuman->m_cMantua > 0
-			&& m_pMyHuman->m_cMantua == pOver->m_cMantua)
-		{
-			return 1;
-		}
-	}
-	if (!TMFieldScene::m_bPK)
-	{
-		if (pOver->m_usGuild)
-		{
-			if (g_pObjectManager->m_usWarGuild != pOver->m_usGuild && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-			{
-				if (pOver->m_dwID > 0 && pOver->m_dwID < 1000 && pOver->IsInPKZone() == 1)
-				{
-					if (!g_bCastleWar)
-						return 1;
-					if (m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
-						return 1;
-				}
-			}
-		}
-	}
-
-	if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && m_pMyHuman->m_cMantua == 3)
-	{
-		if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_cMantua > 0 && pOver->m_cMantua != 4) && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			return 1;
-		}
-	}
-	if (!g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		// A05-03: the old "ID <= 0 && ID >= 1000" test was never true, so a
-		// support skill on a monster was echoed although WYD-Go ignores it.
-		if (field_action::IsNonPlayerTarget(pOver->m_dwID, pOver->m_bParty != 0, pOver->m_cSummons != 0))
-			return 1;
-	}
-	if (pOver
-		&& pOver->m_usGuild
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& (m_pMyHuman->m_usGuild == pOver->m_usGuild
-			|| g_pObjectManager->m_usAllyGuild == pOver->m_usGuild))
-	{
-		return 1;
-	}
-	if (pOver && !TMFieldScene::m_bPK && pOver->m_cSummons == 1 && !pOver->m_usGuild)
-	{
-		if (!g_bCastleWar)
-			return 1;
-		if (m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
-			return 1;
-	}
-
-	if (field_action::IsNonPlayerTarget(pOver->m_dwID, pOver->m_bParty != 0, pOver->m_cSummons != 0) && pOver->IsMerchant()
+	if (field_action::IsNonPlayerTarget(pOver->m_dwID, target.party, target.summon) && pOver->IsMerchant()
 		|| pOver->m_TradeDesc[0]
 		|| field_time::NotAfter(dwServerTime, m_dwOldAttackTime, 1000))
-	{
 		return pickupOrStop();
-	}
-	if ((pOver->m_stScore.Merchant & 0xF) == 15 && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-	{
-		if (!m_pMyHuman->m_cMantua)
-			return 1;
-		if (pOver->m_cMantua > 0
-			&& m_pMyHuman->m_cMantua > 0
-			&& pOver->m_cMantua == m_pMyHuman->m_cMantua)
-		{
-			return 1;
-		}
-	}
+	if (spell.Aggressive == 1 && IsGuardOfOwnCape(*pOver, *m_pMyHuman))
+		return 1;
 
-	const bool targetedMonsterCast = manual && UsesReportedMonsterPosition(*pOver, g_pSpell[resolvedSkill]);
+	const bool targetedMonsterCast = manual && UsesReportedMonsterPosition(*pOver, spell);
 	const auto targetCell = SkillTargetCell(*pOver, targetedMonsterCast);
-	int nTX = targetCell.x;
-	int nTY = targetCell.y;
-	int nSX = (int)m_pMyHuman->m_vecPosition.x;
-	int nSY = (int)m_pMyHuman->m_vecPosition.y;
-	if (!afterApproach && m_stMoveStop.NextX)
+	const auto start = CasterCell(!afterApproach);
+	const int reach = skill_cast::Range(spell.Range, spell.Aggressive != 0, pOver->m_dwID, cast.spectral);
+	const bool clearPath = HasClearPath(start, targetCell);
+	if (!clearPath || skill_cast::Distance(start.x, start.y, targetCell.x, targetCell.y) > reach)
 	{
-		nSX = m_stMoveStop.NextX;
-		nSY = m_stMoveStop.NextY;
-	}
-
-	const int nDistance = skill_cast::Distance(nSX, nSY, nTX, nTY);
-	const auto& spell = g_pSpell[resolvedSkill];
-	const int reach = skill_cast::Range(spell.Range, spell.Aggressive != 0, pOver->m_dwID, nSpecForce != 0);
-	int nDX = nTX, nDY = nTY;
-	BASE_GetHitPosition(nSX, nSY, &nDX, &nDY, (char*)m_HeightMapData, 8);
-	if (nDistance > reach || nDX != nTX || nDY != nTY)
-	{
-		if (bMoving == 1 && nDX == nTX && nDY == nTY)
-			return MoveIntoSkillRange(*pOver, resolvedSkill, reach, dwServerTime);
+		if (cast.moving && clearPath)
+			return MoveIntoSkillRange(*pOver, skill, reach, dwServerTime);
 		return pickupOrStop();
 	}
-
-	if (!TMFieldScene::m_bPK && !m_pMyHuman->m_cMantua)
-	{
-		if (pOver->m_dwID > 0 && pOver->m_dwID < 1000
-			&& pOver->IsInPKZone() == 1
-			&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
-			&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			return 1;
-		}
-	}
-
-	if (!TMFieldScene::m_bPK
-		&& g_bCastleWar > 0
-		&& m_pMyHuman->m_cMantua > 0
-		&& pOver->m_cMantua > 0
-		&& m_pMyHuman->m_cMantua == pOver->m_cMantua
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-	{
-		return 1;
-	}
-
-	if (!TMFieldScene::m_bPK && g_pObjectManager->m_usWarGuild != pOver->m_usGuild &&
-		pOver->m_dwID > 0 && pOver->m_dwID < 1000 && g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		if (!g_bCastleWar)
-			return 1;
-		if (m_pMyHuman->m_cMantua == pOver->m_cMantua)
-			return 1;
-	}
-
-	if (!TMFieldScene::m_bPK && g_bCastleWar > 0)
-	{
-		int isInPos = ((int)m_pMyHuman->m_vecPosition.x >> 7 == 8 || (int)m_pMyHuman->m_vecPosition.x >> 7 == 9) &&
-			((int)m_pMyHuman->m_vecPosition.y >> 7 == 15 || (int)m_pMyHuman->m_vecPosition.y >> 7 == 16);
-		if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_cSummons == 1) && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && !isInPos)
-		{
-			return 1;
-		}
-	}
-
-	auto stAttack = skill_attack::Direct<MSG_Attack>(m_pMyHuman->m_dwID,
-		(unsigned char)cSkillIndex, (int)m_pMyHuman->m_vecPosition.x,
-		(int)m_pMyHuman->m_vecPosition.y, m_stMoveStop.NextX, m_stMoveStop.NextY,
-		pOver->m_dwID);
-
-	pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-	if (!HasSelectableSkillIdentity(pTarget))
+	if (spell.Aggressive && target.player && !caster.MayAttackPlayer(target))
 		return 1;
 
-	int nTargetIndex = 0;
-	if (g_pSpell[(unsigned char)cSkillIndex].Range == -1)
-	{
-		stAttack.Dam[nTargetIndex].TargetID = pTarget->m_dwID;
-		stAttack.Dam[nTargetIndex].Damage = -2;
-		stAttack.Progress = TMFieldScene::m_usProgress;
-		++nTargetIndex;
-	}
-	stAttack.Dam[nTargetIndex].TargetID = pTarget->m_dwID;
-	stAttack.Dam[nTargetIndex++].Damage = -1;
-	if (cSkillIndex == 16 || cSkillIndex == 12 || cSkillIndex == 28)
-	{
-		AddPartySkillTargets(nTargetIndex, pOver, pTarget, stAttack);
-	}
-
-	stAttack.TargetX = (int)pOver->m_vecPosition.x;
-	stAttack.TargetY = (int)pOver->m_vecPosition.y;
-	if (cSkillIndex)
-	{
-		stAttack.PosX = m_stMoveStop.NextX;
-		stAttack.PosY = m_stMoveStop.NextY;
-		stAttack.TargetX = m_stMoveStop.NextX;
-		stAttack.TargetY = m_stMoveStop.NextY;
-	}
-
-	const int Size = skill_attack::SelectEnvelope(stAttack,
-		g_pSpell[(unsigned char)cSkillIndex].MaxTarget);
-	const bool needsDecision = manual && spell.Aggressive && pOver->m_dwID < 1000;
+	auto stAttack = DirectSkillAttack(skill, *pOver);
+	const int Size = skill_attack::SelectEnvelope(stAttack, spell.MaxTarget);
+	const bool needsDecision = manual && spell.Aggressive && target.player;
 	if (needsDecision) skill_cast::Tag(stAttack);
 	if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), Size))
 		return afterApproach ? kRetryApproachCast : 1;
 	IncSkillSel();
-	CommitManualSkillCast(stAttack, dwServerTime, nSpecForce, needsDecision || afterApproach || targetedMonsterCast);
+	CommitManualSkillCast(stAttack, dwServerTime, cast.spectral, needsDecision || afterApproach || targetedMonsterCast);
 	m_pMyHuman->ClearSkillApproach();
 
 	return 1;
+}
+
+MSG_Attack TMFieldScene::DirectSkillAttack(int skill, const TMHuman& target)
+{
+	const auto cell = CasterCell(false);
+	auto attack = skill_attack::Direct<MSG_Attack>(m_pMyHuman->m_dwID, static_cast<unsigned char>(skill),
+		cell.x, cell.y, m_stMoveStop.NextX, m_stMoveStop.NextY, target.m_dwID);
+	attack.Dam[0].Damage = -1;
+	if (skill == 16 || skill == 12 || skill == 28)
+		AddPartySkillTargets(1, target, attack);
+	attack.TargetX = attack.PosX;
+	attack.TargetY = attack.PosY;
+	return attack;
 }
 
 void TMFieldScene::CommitManualSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce, bool awaitResult)
@@ -608,775 +412,308 @@ void TMFieldScene::CommitManualSkillCast(const MSG_Attack& attack, unsigned int 
 	{
 		const unsigned serial = attack.Rsv == skill_cast::RequestV1 ? attack.CurrentExp : 0;
 		m_pendingCast = {static_cast<unsigned>(attack.Dam[0].TargetID), attack.SkillIndex, serial, now, CastConnection()};
-		if (serial) return;
+		if (!serial)
+			m_dwOldAttackTime = now;
+		return;
 	}
-	else
-	{
-		m_pendingCast = {};
-		auto preview = attack;
-		preview.FlagLocal = 1;
-		if (spectralForce)
-			preview.DoubleCritical |= 8u;
-		OnPacketEvent(attack.Header.Type, reinterpret_cast<char*>(&preview));
-		if (static_cast<unsigned>(attack.SkillIndex) < 248)
-			m_dwSkillLastTime[attack.SkillIndex] = now;
-	}
+	m_pendingCast = {};
+	PreviewSkillCast(attack, now, spectralForce);
+}
+
+// Shows the queued cast at once and starts its timers.
+void TMFieldScene::PreviewSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce)
+{
+	auto preview = attack;
+	preview.FlagLocal = 1;
+	if (spectralForce)
+		preview.DoubleCritical |= 8u;
+	OnPacketEvent(attack.Header.Type, reinterpret_cast<char*>(&preview));
+	if (static_cast<unsigned>(attack.SkillIndex) < 248)
+		m_dwSkillLastTime[attack.SkillIndex] = now;
 	m_dwOldAttackTime = now;
 }
 
-// Extracted from TMFieldScene::SkillUse; behavior is unchanged.
-ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach, bool manual)
+// Ethereal Explosion: a quarter circle toward the picked position.
+void TMFieldScene::AddConeSkillTargets(const SkillCast& cast, MSG_Attack& attack)
 {
-	bool updateMovePacketTime = false;
-	if (SkillManaCost(static_cast<unsigned char>(cSkillIndex)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
+	const auto caster = SkillCaster();
+	const auto& position = m_pMyHuman->m_vecPosition;
+	const float facing = atan2f(cast.pick.x - position.x, cast.pick.z - position.y);
+	const int radius = 3 + (std::min)(static_cast<int>(m_pMyHuman->m_stScore.Mastery[3]) / 75, 3);
+	const auto start = CasterCell(true);
+	const int limit = (std::min)(g_pSpell[cast.skill].MaxTarget, static_cast<int>(_countof(attack.Dam)));
+
+	int count = 0;
+	for (auto* node = static_cast<TMHuman*>(m_pHumanContainer->m_pDown); node && count < limit;
+		node = static_cast<TMHuman*>(node->m_pNextLink))
 	{
-		ReportInsufficientMana(dwServerTime);
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		if (node == m_pMyHuman || !IsAreaCandidate(caster, *node))
+			continue;
+		const IVector2 cell{static_cast<int>(node->m_vecPosition.x), static_cast<int>(node->m_vecPosition.y)};
+		const bool large = IsLargeKefra(*node);
+		const int distance = BASE_GetDistance(start.x, start.y, cell.x, cell.y) - (large ? 12 : 0);
+		if (distance > radius || !skill_attack::InForwardCone(facing,
+				atan2f(node->m_vecPosition.x - position.x, node->m_vecPosition.y - position.y)) ||
+			!large && !HasClearPath(start, cell))
+			continue;
+
+		attack.Dam[count].TargetID = node->m_dwID;
+		attack.Dam[count++].Damage = -1;
+		attack.TargetX = cell.x;
+		attack.TargetY = cell.y;
 	}
-	if ((unsigned char)cSkillIndex == skill_request::CoinArmorSkill &&
+}
+
+// Collects the targets around the aim or the caster. A result ends the cast.
+std::optional<int> TMFieldScene::AddAreaSkillTargets(const SkillCast& cast, MSG_Attack& attack)
+{
+	const int refused = cast.hunting ? 0 : 1;
+	const auto& spell = g_pSpell[cast.skill];
+	const auto caster = SkillCaster();
+	const bool aimsAtTarget = skill_request::AimsAtPrimaryTarget(cast.skill);
+	const bool rapidHit = cast.skill == 95;
+	if (!cast.over && (aimsAtTarget || rapidHit))
+		return rapidHit ? 0 : refused;
+	if (rapidHit && caster.OwnGuild(SkillActor(*cast.over)))
+		return refused;
+
+	auto center = CasterCell(true);
+	if (skill_request::ChecksPrimaryTargetRange(cast.skill, cast.hunting
+		? skill_request::Invocation::Automatic : skill_request::Invocation::Manual))
+	{
+		center = {static_cast<int>(cast.pick.x), static_cast<int>(cast.pick.z)};
+		if (cast.over && (aimsAtTarget || rapidHit || !center.x && !center.y))
+			center = {static_cast<int>(cast.over->m_vecPosition.x), static_cast<int>(cast.over->m_vecPosition.y)};
+
+		const auto start = CasterCell(!cast.approach);
+		const bool clearPath = HasClearPath(CasterCell(false), center);
+		const int distance = skill_cast::Distance(start.x, start.y, center.x, center.y);
+		const int reach = skill_cast::Range(spell.Range, true, cast.over ? cast.over->m_dwID : 0, cast.spectral);
+		if (distance > reach)
+		{
+			const bool approaches = cast.moving && clearPath && cast.over &&
+				cast.skill != 35 && cast.skill != 39 && cast.skill != 97;
+			return approaches ? MoveIntoSkillRange(*cast.over, cast.skill, reach, cast.now) : 0;
+		}
+		if (cast.skill == 97)
+		{
+			const auto* cannon = static_cast<TMItem*>(g_pObjectManager->GetItemByID(cast.cannon));
+			const auto cell = CasterCell(false);
+			if (distance < 4 || !cannon || !cannon_targeting::InFiringArc(cannon->m_fAngle,
+				atan2f(static_cast<float>(center.x - cell.x), static_cast<float>(center.y - cell.y))))
+				return refused;
+		}
+		if (cast.skill == 35 && !cast.hunting)
+		{
+			const auto target = SkillActor(*cast.over);
+			if ((target.player || target.party) && !target.inPkZone)
+				return refused;
+		}
+		if (!clearPath && !(cast.over && IsLargeKefra(*cast.over)))
+			return refused;
+	}
+
+	// A click keeps slot 0 for the selected target until the scan finds it.
+	const auto* reserved = aimsAtTarget && !cast.hunting ? cast.over : nullptr;
+	const int radius = skill_request::AreaRadius(spell.TargetType);
+	int count = reserved ? 1 : 0;
+	const auto full = [&] { return skill_request::AreaTargetLimitReached(spell.TargetType, count, spell.MaxTarget); };
+	for (auto* node = static_cast<TMHuman*>(m_pHumanContainer->m_pDown); node && (!full() || reserved && !attack.Dam[0].TargetID);
+		node = static_cast<TMHuman*>(node->m_pNextLink))
+	{
+		if (node == m_pMyHuman || rapidHit && node != cast.over || node->m_cSummons == 1 || !IsAreaCandidate(caster, *node))
+			continue;
+		const int x = static_cast<int>(node->m_vecPosition.x), y = static_cast<int>(node->m_vecPosition.y);
+		const int distance = BASE_GetDistance(center.x, center.y, x, y);
+		if (distance > radius)
+			continue;
+		int hitX = x, hitY = y;
+		BASE_GetHitPosition2(center.x, center.y, &hitX, &hitY, (char*)m_HeightMapData, 8);
+		if (!skill_request::ReachesAreaTarget(distance, radius, hitX, hitY, x, y))
+			continue;
+
+		if (node == reserved)
+		{
+			attack.Dam[0].TargetID = node->m_dwID;
+			attack.Dam[0].Damage = -1;
+		}
+		else if (!full())
+		{
+			attack.Dam[count].TargetID = node->m_dwID;
+			attack.Dam[count].Damage = -1;
+			if (cast.over == node)
+				std::swap(attack.Dam[0], attack.Dam[count]);
+			++count;
+		}
+	}
+	attack.TargetX = center.x;
+	attack.TargetY = center.y;
+	return std::nullopt;
+}
+
+// Heal All and Shield of Life name the nearest party members, or the caster.
+void TMFieldScene::AddPartyBuffTargets(const SkillCast& cast, MSG_Attack& attack)
+{
+	if (m_pMyHuman->m_bParty != 1)
+	{
+		attack.Dam[0].TargetID = m_pMyHuman->m_dwID;
+		attack.Dam[0].Damage = -1;
+		return;
+	}
+	party_skill_targets::Collector targets;
+	const auto start = CasterCell(true);
+	for (int k = 0; m_pPartyList && k < m_pPartyList->m_nNumItem; ++k)
+	{
+		const auto* member = static_cast<SListBoxPartyItem*>(m_pPartyList->m_pItemList[k]);
+		if (!member || (member->m_nState != 0 && member->m_nState != 2))
+			continue;
+		auto* human = static_cast<TMHuman*>(g_pObjectManager->GetHumanByID(member->m_dwCharID));
+		if (!HasSelectableSkillIdentity(human) || !m_pMyHuman->IsInPKZone() && human->IsInPKZone() == 1)
+			continue;
+		const int distance = BASE_GetDistance(start.x, start.y,
+			static_cast<int>(human->m_vecPosition.x), static_cast<int>(human->m_vecPosition.y));
+		if (distance < g_pSpell[cast.skill].Range + cast.spectral)
+			targets.Add(member->m_dwCharID, distance);
+	}
+	targets.Emit(g_pSpell[cast.skill].MaxTarget, _countof(attack.Dam),
+		[&](std::size_t slot, unsigned int id) {
+			attack.Dam[slot].TargetID = id;
+			attack.Dam[slot].Damage = -1;
+		});
+}
+
+int TMFieldScene::SendIllusionMove(int skill, const WydVECTOR3& pick, unsigned int now)
+{
+	if (!field_time::After(now, m_pMyHuman->m_dwOldMovePacketTime, 1000))
+		return 1;
+	const auto start = CasterCell(false);
+	int targetX = static_cast<int>(pick.x), targetY = static_cast<int>(pick.z);
+	char route[48]{};
+	BASE_GetRoute(start.x, start.y, &targetX, &targetY, route, 8, (char*)m_HeightMapData, 8);
+	if (!route[0])
+		return 1;
+
+	MSG_Action stAction{};
+	stAction.Header.ID = m_pMyHuman->m_dwID;
+	stAction.PosX = start.x;
+	stAction.PosY = start.y;
+	stAction.Effect = 6;
+	stAction.Header.Type = MSG_Action2_Opcode;
+	stAction.Speed = g_nMyHumanSpeed;
+	stAction.TargetX = targetX;
+	stAction.TargetY = targetY;
+	if (!QueueClientPacket(reinterpret_cast<char*>(&stAction), sizeof(stAction)))
+		return 1;
+	m_stMoveStop.LastX = start.x;
+	m_stMoveStop.LastY = stAction.PosY;
+	m_stMoveStop.NextX = stAction.TargetX;
+	m_stMoveStop.NextY = stAction.TargetY;
+	IncSkillSel();
+	m_dwSkillLastTime[skill] = now;
+	m_pMyHuman->m_dwOldMovePacketTime = now;
+	return 1;
+}
+
+// Thorn Wall needs a free cell in reach and outside a protected town.
+bool TMFieldScene::PlaceThornWall(const SkillCast& cast, MSG_Attack& attack) const
+{
+	const IVector2 cell{static_cast<int>(cast.pick.x), static_cast<int>(cast.pick.z)};
+	const auto start = CasterCell(true);
+	if (BASE_GetDistance(start.x, start.y, cell.x, cell.y) > g_pSpell[cast.skill].Range + cast.spectral ||
+		!HasClearPath(start, cell))
+		return false;
+	const int attributes = g_pAttribute[cell.y >> 2][cell.x >> 2];
+	if (attributes & 1 && !(attributes & 0x40))
+		return false;
+	attack.Dam[0].TargetID = m_pMyHuman->m_dwID;
+	attack.Dam[0].Damage = -1;
+	attack.TargetX = cell.x;
+	attack.TargetY = cell.y;
+	return true;
+}
+
+// Skills with an area, a party or the caster as target. AutoSkillUse (hunting)
+// sends only attacks and Heal All, and reports a refusal as 0.
+int TMFieldScene::SendAreaSkillRequest(const SkillCast& cast)
+{
+	const int skill = cast.skill;
+	const auto& spell = g_pSpell[skill];
+	const int refused = cast.hunting ? 0 : 1;
+	if (SkillManaCost(static_cast<unsigned char>(skill)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
+	{
+		ReportInsufficientMana(cast.now);
+		return 0;
+	}
+	if (spell.TargetType == 0 && cast.hunting && skill != 29)
+		return 0;
+	if (skill == skill_request::CoinArmorSkill &&
 		(100LL * m_pMyHuman->m_stScore.Mastery[2]) > g_pObjectManager->m_stMobData.Coin)
 	{
 		// A05-07: shares the cast-failure throttle of the mana warning.
-		ReportCastFailure(155, dwServerTime);
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		ReportCastFailure(155, cast.now);
+		return 0;
 	}
-	if (m_pMyHuman->IsInTown() == 1	&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+	if (m_pMyHuman->IsInTown() == 1 && spell.Aggressive == 1)
+		return 0;
 
-	auto stAttack = skill_attack::Area<MSG_Attack>(m_pMyHuman->m_dwID,
-		(unsigned char)cSkillIndex, (int)m_pMyHuman->m_vecPosition.x,
-		(int)m_pMyHuman->m_vecPosition.y, m_stMoveStop.NextX, m_stMoveStop.NextY);
+	const auto cell = CasterCell(false);
+	auto stAttack = skill_attack::Area<MSG_Attack>(m_pMyHuman->m_dwID, static_cast<unsigned char>(skill),
+		cell.x, cell.y, m_stMoveStop.NextX, m_stMoveStop.NextY);
 
-	if (g_pSpell[(unsigned char)cSkillIndex].TargetType == 5)
+	if (skill == 98 && !cast.hunting)
 	{
-		stAttack.FlagLocal = 0;
-		int nTargetIndex = 0;
-
-		auto pNode = (TMHuman*)m_pHumanContainer->m_pDown;
-		if (!pNode)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-
-		float fMyAngle = atan2f(vec.x - m_pMyHuman->m_vecPosition.x, vec.z - m_pMyHuman->m_vecPosition.y);
-
-		int nMastery = m_pMyHuman->m_stScore.Mastery[3] / 75;
-		if (nMastery > 3)
-			nMastery = 3;
-
-		int nMobCount = 0;
-
-		while (pNode != nullptr && nMobCount <= 1000)
-		{
-			++nMobCount;
-			if (pNode == m_pMyHuman || !HasSelectableSkillIdentity(pNode))
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-
-			int nDX = (int)pNode->m_vecPosition.x;
-			int nDY = (int)pNode->m_vecPosition.y;
-			int x1 = (int)m_pMyHuman->m_vecPosition.x;
-			int y1 = (int)m_pMyHuman->m_vecPosition.y;
-
-			if (m_stMoveStop.NextX)
-			{
-				x1 = m_stMoveStop.NextX;
-				y1 = m_stMoveStop.NextY;
-			}
-
-			int nDistanceFromMe = BASE_GetDistance(x1, y1, nDX, nDY);
-			if (pNode->m_nClass == 56 && !pNode->m_stLookInfo.FaceMesh)
-			{
-				nDistanceFromMe -= 12;
-				if (nDistanceFromMe < 0)
-					nDistanceFromMe = 0;
-			}
-
-			if (nDistanceFromMe <= nMastery + 3)
-			{
-				float fNodeAngle = atan2f(pNode->m_vecPosition.x - m_pMyHuman->m_vecPosition.x,	pNode->m_vecPosition.y - m_pMyHuman->m_vecPosition.y);
-				if (skill_attack::InForwardCone(fMyAngle, fNodeAngle))
-				{
-					int nDTX = nDX;
-					int nDTY = nDY;
-					BASE_GetHitPosition(x1, y1, &nDTX, &nDTY, (char*)m_HeightMapData, 8);
-					if (pNode->m_nClass == 56 && !pNode->m_stLookInfo.FaceMesh)
-					{
-						nDTX = nDX;
-						nDTY = nDY;
-					}
-
-					// A05-03: the hit position must reach the target cell on both
-					// axes, as in the automatic cone path.
-					if (nDTX != nDX || nDTY != nDY)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					if (!pNode->IsInPKZone() && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 &&
-						(pNode->m_dwID > 0 && pNode->m_dwID < 1000))
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					if (pNode->IsInPKZone() == 1 && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-					{
-						if (pNode->m_bParty == 1)
-						{
-							pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-							continue;
-						}
-
-						if (!TMFieldScene::m_bPK)
-						{
-							if (pNode->m_dwID > 0 && pNode->m_dwID < 1000 && g_pObjectManager->m_usWarGuild != pNode->m_usGuild)
-							{
-								if (!g_bCastleWar)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-
-								if (m_pMyHuman->m_cMantua && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-							}
-
-							if (pNode->m_cSummons == 1 && g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild)
-							{
-								if (!g_bCastleWar)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-
-								if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-							}
-
-							if (pNode->m_cSummons == 1 && !pNode->m_usGuild)
-							{
-								if (!g_bCastleWar)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-
-								if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-								{
-									pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-									continue;
-								}
-							}
-						}
-
-						if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua > 0 && m_pMyHuman->m_cMantua == pNode->m_cMantua &&
-							!TMFieldScene::m_bPK)
-						{
-							if (!g_bCastleWar)
-							{
-								pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-								continue;
-							}
-
-							if (pNode->m_dwID <= 0 || pNode->m_dwID >= 1000)
-							{
-								pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-								continue;
-							}
-						}
-
-						if (!TMFieldScene::m_bPK && g_bCastleWar > 0)
-						{
-							if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-							{
-								pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-								continue;
-							}
-						}
-
-						if (pNode->m_dwID <= 0 || pNode->m_dwID >= 1000 &&
-							!pNode->m_bParty && !pNode->m_cSummons && pNode->IsMerchant())
-						{
-							pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-							continue;
-						}
-					}
-
-					if (pNode->m_cDie == 1)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					stAttack.Dam[nTargetIndex].TargetID = pNode->m_dwID;
-					stAttack.Dam[nTargetIndex++].Damage = -1;
-					stAttack.TargetX = nDX;
-					stAttack.TargetY = nDY;
-				}
-			}
-
-			pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-			if (g_pSpell[(unsigned char)cSkillIndex].MaxTarget <= nTargetIndex || nTargetIndex >= 13)
-				break;
-		};
+		if (!PlaceThornWall(cast, stAttack))
+			return 1;
 	}
-	else if (g_pSpell[(unsigned char)cSkillIndex].TargetType == 3 || g_pSpell[(unsigned char)cSkillIndex].TargetType == 4 || g_pSpell[(unsigned char)cSkillIndex].TargetType == 6)
+	else if (spell.TargetType == 5)
+		AddConeSkillTargets(cast, stAttack);
+	else if (spell.TargetType != 0)
 	{
-		stAttack.FlagLocal = 0;
-		const auto* primary = skill_request::AimsAtPrimaryTarget(cSkillIndex) ? pOver : nullptr;
-		int nTargetIndex = primary ? 1 : 0;
-		const int targetType = g_pSpell[(unsigned char)cSkillIndex].TargetType;
-		const int maximumTargets = g_pSpell[(unsigned char)cSkillIndex].MaxTarget;
-
-		auto pNode = (TMHuman*)m_pHumanContainer->m_pDown;
-		if (!pNode)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-
-		int nSX = (int)vec.x;
-		int nSY = (int)vec.z;
-		if (!(int)vec.x && !nSY && pOver)
-		{
-			nSX = (signed int)pOver->m_vecPosition.x;
-			nSY = (signed int)pOver->m_vecPosition.y;
-		}
-
-		int nMobCount = 0;
-
-		while (pNode != nullptr && nMobCount < 1000)
-		{
-			++nMobCount;
-			if (!HasSelectableSkillIdentity(pNode))
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-			int x2 = (int)pNode->m_vecPosition.x;
-			int y2 = (int)pNode->m_vecPosition.y;
-
-			if (skill_request::AimsAtPrimaryTarget(cSkillIndex))
-			{
-				if (!pOver)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-
-				nSX = (int)pOver->m_vecPosition.x;
-				nSY = (int)pOver->m_vecPosition.y;
-
-				if (pOver->m_nClass == 56 && !pOver->m_stLookInfo.FaceMesh)
-				{
-					int nMX = (int)m_pMyHuman->m_vecPosition.x;
-					int nMY = (int)m_pMyHuman->m_vecPosition.y;
-					if (m_stMoveStop.NextX)
-					{
-						nMX = m_stMoveStop.NextX;
-						nMY = m_stMoveStop.NextY;
-					}
-
-					int nDistanceFromMe = BASE_GetDistance(nMX, nMY, (int)pOver->m_vecPosition.x, (int)pOver->m_vecPosition.y) - 12;
-					if (nDistanceFromMe < 1)
-					{
-						nSX = (signed int)pOver->m_vecPosition.x;
-						nSY = (signed int)pOver->m_vecPosition.y;
-					}
-				}
-			}
-			if (cSkillIndex == 95 && pNode != pOver)
-			{
-				if (!pOver)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				nSX = (int)pOver->m_vecPosition.x;
-				nSY = (int)pOver->m_vecPosition.y;
-				continue;
-			}
-
-			if (pNode && pNode->m_usGuild && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 &&
-				(m_pMyHuman->m_usGuild == pNode->m_usGuild || g_pObjectManager->m_usAllyGuild == pNode->m_usGuild))
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-
-			int nMX = (int)m_pMyHuman->m_vecPosition.x;
-			int nMY = (int)m_pMyHuman->m_vecPosition.y;
-			if (!afterApproach && m_stMoveStop.NextX)
-			{
-				nMX = m_stMoveStop.NextX;
-				nMY = m_stMoveStop.NextY;
-			}
-
-			const int nDistanceFromMe = skill_cast::Distance(nMX, nMY, nSX, nSY);
-			const int primaryRange = skill_cast::Range(g_pSpell[(unsigned char)cSkillIndex].Range,
-				true, pOver ? pOver->m_dwID : 0, nSpecForce != 0);
-			if (skill_request::ChecksPrimaryTargetRange(cSkillIndex, skill_request::Invocation::Manual))
-			{
-				if (nDistanceFromMe > primaryRange)
-				{
-					if (cSkillIndex == 35 || cSkillIndex == 39 || cSkillIndex == 97)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					int tx = nSX;
-					int ty = nSY;
-					bool bHit = true;
-
-					BASE_GetHitPosition((int)m_pMyHuman->m_vecPosition.x, (int)m_pMyHuman->m_vecPosition.y, &tx, &ty, (char*)m_HeightMapData, 8);
-
-					if (tx != nSX || ty != nSY)
-						bHit = false;
-
-					if (!bMoving)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					extractedResult = bHit && pOver
-						? MoveIntoSkillRange(*pOver, static_cast<unsigned char>(cSkillIndex),
-							primaryRange, dwServerTime)
-						: 0;
-					return ExtractedFlow::Return;
-				}
-				if (cSkillIndex == 97)
-				{
-					if (nDistanceFromMe < 4)
-						{ extractedResult = 1; return ExtractedFlow::Return; }
-
-					auto pCannon = (TMItem*)g_pObjectManager->GetItemByID(nCannonIndex);
-					float fAngle = atan2f((float)(nSX - (int)m_pMyHuman->m_vecPosition.x), (float)(nSY - (int)m_pMyHuman->m_vecPosition.y));
-
-					if (!pCannon || !cannon_targeting::InFiringArc(pCannon->m_fAngle, fAngle))
-						{ extractedResult = 1; return ExtractedFlow::Return; }
-				}
-				if (cSkillIndex == 35)
-				{
-					if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_bParty == 1) &&
-						g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && !pOver->IsInPKZone())
-					{
-						{ extractedResult = 1; return ExtractedFlow::Return; }
-					}
-				}
-				int sx = (int)m_pMyHuman->m_vecPosition.x;
-				int sy = (int)m_pMyHuman->m_vecPosition.y;
-				int nDTX = nSX;
-				int nDTY = nSY;
-				BASE_GetHitPosition(sx, sy, &nDTX, &nDTY, (char*)m_HeightMapData, 8);
-				if (pOver && pOver->m_nClass == 56 && !pOver->m_stLookInfo.FaceMesh)
-				{
-					nDTX = nSX;
-					nDTY = nSY;
-				}
-
-				if (nDTX != nSX || nDTY != nSY)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-			}
-			else
-			{
-				nSX = (int)m_pMyHuman->m_vecPosition.x;
-				nSY = (int)m_pMyHuman->m_vecPosition.y;
-				if (m_stMoveStop.NextX)
-				{
-					nSX = m_stMoveStop.NextX;
-					nSY = m_stMoveStop.NextY;
-				}
-			}
-
-			int nDistance = BASE_GetDistance(nSX, nSY, x2, y2);
-			int nTX = x2;
-			int nTY = y2;
-			BASE_GetHitPosition2(nSX, nSY, &nTX, &nTY, (char*)m_HeightMapData, 8);
-			const int nGridDistance = skill_request::AreaRadius(
-				g_pSpell[(unsigned char)cSkillIndex].TargetType);
-
-			if (pNode->IsInPKZone() == 1
-				&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-				&& m_pMyHuman)
-			{
-				if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-				{
-					if (!TMFieldScene::m_bPK && g_pObjectManager->m_usWarGuild != pNode->m_usGuild)
-					{
-						if (!g_bCastleWar)
-						{
-							pNode = (TMHuman*)pNode->m_pNextLink;
-							continue;
-						}
-						if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-						{
-							pNode = (TMHuman*)pNode->m_pNextLink;
-							continue;
-						}
-					}
-				}
-
-				if (TMFieldScene::m_bPK == 1
-					&& g_bCastleWar > 0
-					&& m_pMyHuman->m_cMantua > 0
-					&& pOver
-					&& pOver->m_cMantua > 0
-					&& m_pMyHuman->m_cMantua == pOver->m_cMantua
-					&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-				{
-					int isInPos = (int)m_pMyHuman->m_vecPosition.x >> 7 != 8 && (int)m_pMyHuman->m_vecPosition.x >> 7 != 9 ||
-								  (int)m_pMyHuman->m_vecPosition.y >> 7 != 15 && (int)m_pMyHuman->m_vecPosition.y >> 7 != 16 ? 0 : 1;
-
-					if (isInPos)
-						{ extractedResult = 1; return ExtractedFlow::Return; }
-				}
-
-				if (!TMFieldScene::m_bPK
-					&& pNode->m_cSummons == 1
-					&& g_pObjectManager->m_usWarGuild != pNode->m_usGuild
-					&& pNode->m_usGuild)
-				{
-					if (!g_bCastleWar)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-
-					if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-				}
-
-				if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 && !pNode->m_usGuild)
-				{
-					if (!g_bCastleWar)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-
-					if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-				}
-				if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua > 0 && m_pMyHuman->m_cMantua == pNode->m_cMantua && !TMFieldScene::m_bPK)
-				{
-					if (!g_bCastleWar)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-
-					if (pNode->m_dwID <= 0 || pNode->m_dwID >= 1000)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-				}
-
-				if (!TMFieldScene::m_bPK && g_bCastleWar > 0)
-				{
-					if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-				}
-
-				if (!TMFieldScene::m_bPK
-					&& g_bCastleWar > 0
-					&& m_pMyHuman->m_cMantua == 3)
-				{
-					if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					if (pNode->m_cMantua > 0 && pNode->m_cMantua != 4)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-				}
-
-				if (pNode->m_bParty == 1)
-				{
-					pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-					continue;
-				}
-
-				if (!TMFieldScene::m_bPK)
-				{
-					if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						if (!pNode->m_cMantua && g_pObjectManager->m_usWarGuild != pNode->m_usGuild && !g_bCastleWar)
-						{
-							pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-							continue;
-						}
-					}
-				}
-			}
-
-			if ((pNode->m_dwID <= 0 || pNode->m_dwID >= 1000) && !pNode->m_bParty && !pNode->m_cSummons && pNode->IsMerchant())
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-
-			if (pNode->m_cDie == 1)
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-			if (pNode->IsInPKZone() == 1 && !m_pMyHuman->IsInPKZone() && !g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-
-			if (skill_request::ReachesAreaTarget(nDistance, nGridDistance, nTX, nTY, x2, y2)
-				&& pNode != m_pMyHuman
-				&& (!pNode->IsInTown() || !g_pSpell[(unsigned char)cSkillIndex].Aggressive))
-			{
-				if ((pNode->m_dwID <= 0 || pNode->m_dwID >= 1000 && !pNode->m_bParty && !pNode->m_cSummons) ||
-					(pNode->m_dwID > 0 && pNode->m_dwID < 1000 && (!g_pSpell[(unsigned char)cSkillIndex].Aggressive || pNode->IsInPKZone())))
-				{
-					if (g_pSpell[(unsigned char)cSkillIndex].Range == -1 && !nTargetIndex)
-					{
-						stAttack.Dam[0].TargetID = pNode->m_dwID;
-						stAttack.Dam[0].Damage = -2;
-						stAttack.Progress = TMFieldScene::m_usProgress;
-						nTargetIndex = 1;
-					}
-
-					if (primary == pNode)
-					{
-						stAttack.Dam[0].TargetID = pNode->m_dwID;
-						stAttack.Dam[0].Damage = -1;
-					}
-					else if (!skill_request::AreaTargetLimitReached(targetType, nTargetIndex, maximumTargets))
-					{
-						stAttack.Dam[nTargetIndex].TargetID = pNode->m_dwID;
-						stAttack.Dam[nTargetIndex].Damage = -1;
-						if (!primary && pOver == pNode && nTargetIndex)
-							std::swap(stAttack.Dam[0], stAttack.Dam[nTargetIndex]);
-						++nTargetIndex;
-					}
-				}
-			}
-
-			pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-			if ((!primary || stAttack.Dam[0].TargetID) &&
-				skill_request::AreaTargetLimitReached(targetType, nTargetIndex, maximumTargets))
-			{
-				break;
-			}
-		}
-
-		stAttack.TargetX = nSX;
-		stAttack.TargetY = nSY;
+		if (const auto result = AddAreaSkillTargets(cast, stAttack))
+			return *result;
 	}
-	else if (cSkillIndex == 29 || cSkillIndex == 44)
+	else if (skill == 29 || skill == 44)
+		AddPartyBuffTargets(cast, stAttack);
+	else if (skill == 42 || skill == 102 && !IsValidSkill(31) && !IsValidSkill(39) && !IsValidSkill(47))
 	{
-		if (m_pMyHuman->m_bParty == 1)
+		if (m_pMessagePanel)
 		{
-			party_skill_targets::Collector targets;
-
-			auto pPartyList = m_pPartyList;
-			for (int k = 0; pPartyList && k < pPartyList->m_nNumItem; ++k)
-			{
-				auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[k];
-				if (!pPartyItem || (pPartyItem->m_nState != 0 && pPartyItem->m_nState != 2))
-					continue;
-				auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-
-				if (HasSelectableSkillIdentity(pHuman) && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
-				{
-					int nMX = (signed int)m_pMyHuman->m_vecPosition.x;
-					int nMY = (signed int)m_pMyHuman->m_vecPosition.y;
-					if (m_stMoveStop.NextX)
-					{
-						nMX = m_stMoveStop.NextX;
-						nMY = m_stMoveStop.NextY;
-					}
-
-					int nDistanceFromMe = BASE_GetDistance(nMX, nMY, (int)pHuman->m_vecPosition.x, (int)pHuman->m_vecPosition.y);
-					if (nDistanceFromMe < nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-						targets.Add(pPartyItem->m_dwCharID, nDistanceFromMe);
-				}
-			}
-			targets.Emit(g_pSpell[(unsigned char)cSkillIndex].MaxTarget, _countof(stAttack.Dam),
-				[&](std::size_t nTarget, unsigned int dwTargetID) {
-					stAttack.Dam[nTarget].TargetID = dwTargetID;
-					stAttack.Dam[nTarget].Damage = -1;
-				});
+			const int message = skill == 102 ? 357 : m_pMyHuman->m_bParty == 1 ? 31 : 32;
+			m_pMessagePanel->SetMessage(g_pMessageStringTable[message], 1000);
+			m_pMessagePanel->SetVisible(1, 1);
 		}
-		else
-		{
-			stAttack.Dam[0].TargetID = m_pMyHuman->m_dwID;
-			stAttack.Dam[0].Damage = -1;
-		}
+		return 1;
 	}
+	else if (skill == 73)
+		return SendIllusionMove(skill, cast.pick, cast.now);
 	else
 	{
-		if (cSkillIndex == 42)
-		{
-			if (m_pMessagePanel)
-			{
-				if (m_pMyHuman->m_bParty == 1)
-					m_pMessagePanel->SetMessage(g_pMessageStringTable[31], 1000);
-				else
-					m_pMessagePanel->SetMessage(g_pMessageStringTable[32], 1000);
-
-				m_pMessagePanel->SetVisible(1, 1);
-			}
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-		}
-		if (cSkillIndex == 73)
-		{
-			if (field_time::After(dwServerTime, m_pMyHuman->m_dwOldMovePacketTime, 1000))
-			{
-				int targetx = (signed int)vec.x;
-				int targety = (int)vec.z;
-				int x = (int)m_pMyHuman->m_vecPosition.x;
-				int y = (int)m_pMyHuman->m_vecPosition.y;
-
-				char cRouteBuffer[48]{};
-				BASE_GetRoute(x, y, &targetx, &targety, cRouteBuffer, 8, (char*)m_HeightMapData, 8);
-				if (!strlen(cRouteBuffer))
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-
-				MSG_Action stAction{};
-				stAction.Header.ID = m_pMyHuman->m_dwID;
-				stAction.PosX = x;
-				stAction.PosY = y;
-				stAction.Effect = 6;
-				stAction.Header.Type = MSG_Action2_Opcode;
-				stAction.Speed = g_nMyHumanSpeed;
-				stAction.TargetX = targetx;
-				stAction.TargetY = targety;
-				if (!QueueClientPacket(reinterpret_cast<char*>(&stAction), sizeof(stAction)))
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-				m_stMoveStop.LastX = x;
-				m_stMoveStop.LastY = stAction.PosY;
-				m_stMoveStop.NextX = stAction.TargetX;
-				m_stMoveStop.NextY = stAction.TargetY;
-				IncSkillSel();
-				m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-				m_pMyHuman->m_dwOldMovePacketTime = dwServerTime;
-			}
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-		}
-
 		stAttack.Dam[0].TargetID = m_pMyHuman->m_dwID;
 		stAttack.Dam[0].Damage = -1;
-		stAttack.TargetX = (int)m_pMyHuman->m_vecPosition.x;
-		stAttack.TargetY = (int)m_pMyHuman->m_vecPosition.y;
-
-		if (m_stMoveStop.NextX)
-		{
-			stAttack.TargetX = m_stMoveStop.NextX;
-			stAttack.TargetY = m_stMoveStop.NextY;
-		}
-		if (cSkillIndex == 56
-			|| cSkillIndex == 57
-			|| cSkillIndex == 58
-			|| cSkillIndex == 59
-			|| cSkillIndex == 60
-			|| cSkillIndex == 61
-			|| cSkillIndex == 62
-			|| cSkillIndex == 63
-			|| (unsigned char)cSkillIndex == 200
-			|| (unsigned char)cSkillIndex == 216)
-		{
-			updateMovePacketTime = true;
-		}
 	}
 
-	if (cSkillIndex == 98)
-	{
-		int nTX = (int)vec.x;
-		int nTY = (int)vec.z;
-		int nMX = (int)m_pMyHuman->m_vecPosition.x;
-		int nMY = (int)m_pMyHuman->m_vecPosition.y;
-		if (m_stMoveStop.NextX)
-		{
-			nMX = m_stMoveStop.NextX;
-			nMY = m_stMoveStop.NextY;
-		}
+	if (!stAttack.Dam[0].TargetID && skill != 97 && skill != 35 && skill != 51)
+		return refused;
 
-		int nDistance = BASE_GetDistance(nMX, nMY, nTX, nTY);
-		int nMobAttackRange = nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range;
-		int nDX = nTX;
-		int nDY = nTY;
-		BASE_GetHitPosition(nMX, nMY, &nDX, &nDY, (char*)m_HeightMapData, 8);
-		if (nMobAttackRange == -1)
-			nMobAttackRange = 1;
+	const int nSize = skill_attack::SelectEnvelope(stAttack, spell.MaxTarget);
+	const bool needsDecision = cast.manual && spell.Aggressive &&
+		stAttack.Dam[0].TargetID > 0 && stAttack.Dam[0].TargetID < 1000;
+	if (needsDecision) skill_cast::Tag(stAttack);
+	if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), nSize))
+		return cast.approach ? kRetryApproachCast : refused;
+	if (spell.TargetType == 5)
+		m_pMyHuman->SetWantAngle(skill_attack::Facing(m_pMyHuman->m_fWantAngle,
+			cast.pick.x - m_pMyHuman->m_vecPosition.x, cast.pick.z - m_pMyHuman->m_vecPosition.y));
 
-		if (BASE_GetItemAbility(&pMobData->Equip[6], 21) < 100)
-		{
-			if (nSpecForce + BASE_GetMobAbility(pMobData, 27) > nMobAttackRange)
-				nMobAttackRange = nSpecForce + BASE_GetMobAbility(pMobData, 27);
-		}
-
-		if (nDistance > nMobAttackRange || nDX != nTX || nDY != nTY)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-
-		if (BASE_GetDistance(nMX, nMY, (int)vec.x, (int)vec.z) > nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-		stAttack.Dam[0].TargetID = m_pMyHuman->m_dwID;
-		stAttack.Dam[0].Damage = -1;
-		stAttack.TargetX = (int)vec.x;
-		stAttack.TargetY = (int)vec.z;
-		int bValue = g_pAttribute[(int)stAttack.TargetY >> 2][(int)stAttack.TargetX >> 2];
-		if (bValue & 1 && !(bValue & 0x40))
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
-	if (cSkillIndex == 102)
-	{
-		if (!IsValidSkill(31) && !IsValidSkill(39) && !IsValidSkill(47))
-		{
-			if (m_pMessagePanel)
-			{
-				m_pMessagePanel->SetMessage(g_pMessageStringTable[357], 1000);
-				m_pMessagePanel->SetVisible(1, 1);
-			}
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-		}
-	}
-	if ((int)stAttack.Dam[0].TargetID > 0 || cSkillIndex == 97 || cSkillIndex == 35 || cSkillIndex == 51)
-	{
-		for (int l = g_pSpell[(unsigned char)cSkillIndex].MaxTarget; l < 13; ++l)
-		{
-			stAttack.Dam[l].TargetID = 0;
-			stAttack.Dam[l].Damage = 0;
-		}
-
-		const int nSize = skill_attack::SelectEnvelope(stAttack,
-			g_pSpell[(unsigned char)cSkillIndex].MaxTarget);
-		const bool needsDecision = manual && g_pSpell[(unsigned char)cSkillIndex].Aggressive &&
-			stAttack.Dam[0].TargetID > 0 && stAttack.Dam[0].TargetID < 1000;
-		if (needsDecision) skill_cast::Tag(stAttack);
-		if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), nSize))
-		{
-			extractedResult = afterApproach ? kRetryApproachCast : 1;
-			return ExtractedFlow::Return;
-		}
-		if (cSkillIndex == 94 && g_pSpell[94].TargetType == 5)
-			m_pMyHuman->SetWantAngle(skill_attack::Facing(m_pMyHuman->m_fWantAngle,
-				vec.x - m_pMyHuman->m_vecPosition.x, vec.z - m_pMyHuman->m_vecPosition.y));
-
-		CommitManualSkillCast(stAttack, dwServerTime, nSpecForce, afterApproach || needsDecision);
-		IncSkillSel();
-		if (updateMovePacketTime)
-			m_pMyHuman->m_dwOldMovePacketTime = dwServerTime;
-	}
-	if (cSkillIndex != 85)
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	return ExtractedFlow::Next;
+	if (cast.hunting)
+		PreviewSkillCast(stAttack, cast.now, cast.spectral);
+	else
+		CommitManualSkillCast(stAttack, cast.now, cast.spectral, cast.approach || needsDecision);
+	IncSkillSel();
+	// Summoning holds the next movement packet, too.
+	if (skill >= 56 && skill <= 63 || skill == 200 || skill == 216)
+		m_pMyHuman->m_dwOldMovePacketTime = cast.now;
+	return 1;
 }
 
 int TMFieldScene::MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now)
@@ -1461,156 +798,63 @@ void TMFieldScene::ResumeSkillApproach(unsigned int now)
 	}
 }
 
-void TMFieldScene::AddPartySkillTargets(int targetIndex, const TMHuman* pOver, const TMHuman* pTarget, MSG_Attack& stAttack)
+// The second target of Holy Touch, Triumphal Blow and Divine Smite stands one
+// cell behind the first.
+void TMFieldScene::AddPartySkillTargets(int targetIndex, const TMHuman& target, MSG_Attack& stAttack)
 {
-	const int offsetX = std::clamp((int)pTarget->m_vecPosition.x - (int)m_pMyHuman->m_vecPosition.x, -1, 1);
-	const int offsetY = std::clamp((int)pTarget->m_vecPosition.y - (int)m_pMyHuman->m_vecPosition.y, -1, 1);
-
-	const int TX = offsetX + (int)pTarget->m_vecPosition.x;
-	const int TY = offsetY + (int)pTarget->m_vecPosition.y;
+	const int x = static_cast<int>(target.m_vecPosition.x), y = static_cast<int>(target.m_vecPosition.y);
+	const int TX = x + std::clamp(x - static_cast<int>(m_pMyHuman->m_vecPosition.x), -1, 1);
+	const int TY = y + std::clamp(y - static_cast<int>(m_pMyHuman->m_vecPosition.y), -1, 1);
 	// Examine every node; the local human is excluded by identity below.
-	TMHuman* pNode = m_pHumanContainer ? (TMHuman*)m_pHumanContainer->m_pDown : nullptr;
-
-	while (pNode)
+	for (auto* pNode = static_cast<TMHuman*>(m_pHumanContainer ? m_pHumanContainer->m_pDown : nullptr); pNode;
+		pNode = static_cast<TMHuman*>(pNode->m_pNextLink))
 	{
-		if (pNode == m_pMyHuman || pNode == pTarget || !HasSelectableSkillIdentity(pNode)
+		if (pNode == m_pMyHuman || pNode == &target || !HasSelectableSkillIdentity(pNode)
 			|| (int)pNode->m_vecPosition.x != TX
 			|| (int)pNode->m_vecPosition.y != TY)
-		{
-			pNode = (TMHuman*)pNode->m_pNextLink;
 			continue;
-		}
 
-		if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-		{
-			if (!skill_request::CanOfferSecondaryPlayer(pNode->IsInPKZone(), pNode->m_bParty == 1,
-				TMFieldScene::m_bPK != 0, g_pObjectManager->m_usWarGuild, pNode->m_usGuild))
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-		}
-		else if (!TMFieldScene::m_bPK
-			&& pNode->m_cSummons == 1
-			&& (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild || !pNode->m_usGuild))
-		{
-			if (g_bCastleWar >= 0)
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-		}
-		else if (pOver && !TMFieldScene::m_bPK && pNode->m_cSummons == 1 && pNode->m_usGuild)
-		{
-			if (g_bCastleWar >= 0)
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-		}
+		if (pNode->m_dwID < 1000
+			? !skill_request::CanOfferSecondaryPlayer(pNode->IsInPKZone(), pNode->m_bParty == 1,
+				TMFieldScene::m_bPK != 0, g_pObjectManager->m_usWarGuild, pNode->m_usGuild)
+			: !TMFieldScene::m_bPK && pNode->m_cSummons == 1)
+			continue;
 
 		stAttack.Dam[targetIndex].TargetID = pNode->m_dwID;
 		stAttack.Dam[targetIndex].Damage = -1;
-		break;
+		return;
 	}
-
 }
-
 
 int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget)
 {
-	if (!HasSelectableSkillIdentity(pTarget))
-		return 0;
-	if (m_pMyHuman->m_cHide == 1)
-		return 0;
-	if (m_pPotalPanel && m_pPotalPanel->m_bVisible == 1)
-		return 0;
-	if (g_pEventTranslator->m_bAlt == 1)
-		return 0;
-	if (pTarget->IsMerchant())
-		return 0;
-	if (pTarget->m_cSummons == 1)
-		return 0;
-	if (pTarget->m_cDie == 1)
-		return 0;
-	if (m_pMyHuman->IsInTown() == 1)
-		return 0;
-	if (!skill_request::CanCastAtMotion(m_pMyHuman->m_eMotion))
-		return 0;
-	if (m_pMyHuman->m_cCantAttk)
-		return 0;
-	if (pTarget->m_nClass == 44 && pTarget->m_sHeadIndex == 219)
-		return 0;
-	if (m_pMyHuman->m_bSkillBlack == 1)
+	if (CastBlocked() || !HasSelectableSkillIdentity(pTarget) || pTarget->IsMerchant() || pTarget->m_cSummons == 1 ||
+		pTarget->m_cDie == 1 || m_pMyHuman->IsInTown() == 1 ||
+		!skill_request::CanCastAtMotion(m_pMyHuman->m_eMotion) ||
+		pTarget->m_nClass == 44 && pTarget->m_sHeadIndex == 219 || m_pMyHuman->m_bSkillBlack == 1)
 		return 0;
 
 	dwServerTime = g_pApp->m_pTimerManager->GetServerTime();
 	m_pTargetItem = 0;
-
-	int nSpecForce = 0;
-	auto pMobData = &g_pObjectManager->m_stMobData;
-	if (pMobData && pMobData->LearnedSkill[0] & 0x20000000)
-		nSpecForce = 1;
-
-	auto pOver = pTarget;
-	if (!pTarget)
-		return 0;
-	if (pOver->m_cShadow == 1 && pOver->m_nClass == 66 && !m_pMyHuman->m_JewelGlasses)
+	if (IsUnseenShadow(*pTarget, *m_pMyHuman))
 		return 0;
 
-	// A05-02: same belt resolution as SkillUse; an empty slot casts nothing.
-	const int selectedSlot = g_pObjectManager->m_cSelectShortSkill;
-	if (!field_action::ValidShortSkillSlot(selectedSlot))
+	const int skill = SelectedCastSkill();
+	if (skill < 0 || pTarget->m_dwID < 1000 && skill != 27 && skill != 29 && skill != 44)
 		return 0;
-	const int resolvedSkill = field_action::ResolveShortSkill(
-		static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[selectedSlot]));
-	if (resolvedSkill < 0)
-		return 0;
-	char cSkillIndex = static_cast<char>(resolvedSkill);
-	if (cSkillIndex == 86)
-	{
-		if (pTarget->m_dwID > 0 && pTarget->m_dwID < 1000)
-			return 0;
-	}
-
-	if (pTarget->m_dwID > 0 && pTarget->m_dwID < 1000 == 1 && cSkillIndex != 27 && cSkillIndex != 29 && cSkillIndex != 44)
-		return 0;
-
-	if (!IsValidClassSkill((unsigned char)cSkillIndex))
-		return 0;
-
 	// A03-04: wrap-safe "now < last attack + 1000".
-	if (field_time::Before(dwServerTime, m_dwOldAttackTime, 1000))
-		return 0;
-	if (IsSkillCoolingDown((unsigned char)cSkillIndex, dwServerTime))
-		return 0;
-
-	int TarType = g_pSpell[(unsigned __int8)cSkillIndex].TargetType;
-	if ((int)m_pMyHuman->m_vecPosition.x >= 2362 && (int)m_pMyHuman->m_vecPosition.x <= 2370 &&
-		(int)m_pMyHuman->m_vecPosition.y >= 3927 && (int)m_pMyHuman->m_vecPosition.y <= 3935)
+	if (field_time::Before(dwServerTime, m_dwOldAttackTime, 1000) || IsSkillCoolingDown(skill, dwServerTime) ||
+		IsInSkillFreeRoom(*m_pMyHuman) || !CarriesSkillWeapon(skill))
 		return 0;
 
-	if (!skill_request::SkillWeaponAllowed((unsigned char)cSkillIndex,
-		BASE_GetItemAbility(&pMobData->Equip[6], 21)))
-		return 0;
+	const auto& spell = g_pSpell[skill];
+	const SkillCast cast{skill, dwServerTime, pTarget, vec, HasSpectralForce(), false, false, false, true, -1};
+	if (skill_request::UsesAreaRequest(spell.TargetType))
+		return SendAreaSkillRequest(cast);
 
-	if (skill_request::UsesAreaRequest(TarType))
-	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = SendAreaAutoSkillRequest(cSkillIndex, dwServerTime, nSpecForce, pOver, vec, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
-	}
-
-	if (!pOver)
-		return 0;
-
-	if (m_pMyHuman->m_cHide == 1)
-		return 0;
 	if (m_stAutoTrade.TargetID == m_pMyHuman->m_dwID)
 		return 0;
-
-	if (SkillManaCost(static_cast<unsigned char>(cSkillIndex)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
+	if (SkillManaCost(static_cast<unsigned char>(skill)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
 	{
 		// Nothing was cast: report (throttled under CC) and let the caller
 		// retry later instead of treating the attempt as a successful attack.
@@ -1618,772 +862,28 @@ int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwSe
 		return 0;
 	}
 
-	if (g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-	{
-		if ((m_pMyHuman->IsInTown() == 1 || pOver->IsInTown() == 1))
-			return 0;
-
-		if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_bParty == 1))
-		{
-			if (!pOver->IsInPKZone())
-				return 0;
-
-			if (!m_pMyHuman->IsInPKZone())
-				return 0;
-		}
-	}
-
-	if (pOver->IsInPKZone() == 1
-		&& !m_pMyHuman->IsInPKZone()
-		&& !g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		return 0;
-	}
-	if (!pOver->IsInPKZone()
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& (pOver->m_cSummons == 1 || pOver->m_bParty == 1))
-	{
-		return 0;
-	}
-
-	if (!TMFieldScene::m_bPK)
-	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = ApplyAutoSkillPkRules(cSkillIndex, pOver, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
-	}
-
-	if (!g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		if (field_action::IsNonPlayerTarget(pOver->m_dwID, pOver->m_bParty != 0, pOver->m_cSummons != 0))
-			return 0;
-	}
-
-	if (pOver
-		&& pOver->m_usGuild
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1
-		&& (m_pMyHuman->m_usGuild == pOver->m_usGuild
-			|| g_pObjectManager->m_usAllyGuild == pOver->m_usGuild))
-	{
-		return 0;
-	}
-
-	if (field_action::IsNonPlayerTarget(pOver->m_dwID, pOver->m_bParty != 0, pOver->m_cSummons != 0) && pOver->IsMerchant())
-		return 0;
-	if (pOver->m_TradeDesc[0])
-		return 0;
-	if ((pOver->m_stScore.Merchant & 0xF) == 15 && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-	{
-		if (!m_pMyHuman->m_cMantua)
-			return 0;
-		if (pOver->m_cMantua > 0
-			&& m_pMyHuman->m_cMantua > 0
-			&& pOver->m_cMantua == m_pMyHuman->m_cMantua)
-		{
-			return 0;
-		}
-	}
-
-	const auto& spell = g_pSpell[resolvedSkill];
-	const auto position = SkillTargetCell(*pOver, UsesReportedMonsterPosition(*pOver, spell));
-	const int nTX = position.x;
-	const int nTY = position.y;
-	int nSX = (int)m_pMyHuman->m_vecPosition.x;
-	int nSY = (int)m_pMyHuman->m_vecPosition.y;
-	if (m_stMoveStop.NextX)
-	{
-		nSX = m_stMoveStop.NextX;
-		nSY = m_stMoveStop.NextY;
-	}
-	const int reach = skill_cast::Range(spell.Range, spell.Aggressive != 0, pOver->m_dwID, nSpecForce != 0);
-	int nDX = nTX, nDY = nTY;
-	BASE_GetHitPosition(nSX, nSY, &nDX, &nDY, (char*)m_HeightMapData, 8);
-	if (skill_cast::Distance(nSX, nSY, nTX, nTY) > reach || nDX != nTX || nDY != nTY)
+	const auto caster = SkillCaster();
+	const auto target = SkillActor(*pTarget);
+	if (!caster.MaySelect(target, spell.Aggressive == 1) || pTarget->m_TradeDesc[0] ||
+		spell.Aggressive == 1 && IsGuardOfOwnCape(*pTarget, *m_pMyHuman))
 		return 0;
 
-	if (!TMFieldScene::m_bPK && !m_pMyHuman->m_cMantua)
-	{
-		if (pOver->m_dwID > 0 && pOver->m_dwID < 1000
-			&& pOver->IsInPKZone() == 1
-			&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
-			&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			return 0;
-		}
-	}
-
-	if (!TMFieldScene::m_bPK
-		&& g_bCastleWar > 0
-		&& m_pMyHuman->m_cMantua > 0
-		&& pOver->m_cMantua > 0
-		&& m_pMyHuman->m_cMantua == pOver->m_cMantua
-		&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-	{
-		return 0;
-	}
-
-	if (!TMFieldScene::m_bPK && g_pObjectManager->m_usWarGuild != pOver->m_usGuild &&
-		pOver->m_dwID > 0 && pOver->m_dwID < 1000 && g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-	{
-		if (!g_bCastleWar)
-			return 0;
-		if (m_pMyHuman->m_cMantua == pOver->m_cMantua)
-			return 0;
-	}
-
-	if (!TMFieldScene::m_bPK && g_bCastleWar > 0)
-	{
-		int isInPos = ((int)m_pMyHuman->m_vecPosition.x >> 7 == 8 || (int)m_pMyHuman->m_vecPosition.x >> 7 == 9) &&
-			((int)m_pMyHuman->m_vecPosition.y >> 7 == 15 || (int)m_pMyHuman->m_vecPosition.y >> 7 == 16);
-		if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_cSummons == 1) && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && !isInPos)
-		{
-			return 0;
-		}
-	}
-
-	auto stAttack = skill_attack::Direct<MSG_Attack>(m_pMyHuman->m_dwID,
-		(unsigned char)cSkillIndex, (int)m_pMyHuman->m_vecPosition.x,
-		(int)m_pMyHuman->m_vecPosition.y, m_stMoveStop.NextX, m_stMoveStop.NextY,
-		pOver->m_dwID);
-
-	pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-	if (!HasSelectableSkillIdentity(pTarget))
+	const auto position = SkillTargetCell(*pTarget, UsesReportedMonsterPosition(*pTarget, spell));
+	const auto start = CasterCell(true);
+	const int reach = skill_cast::Range(spell.Range, spell.Aggressive != 0, pTarget->m_dwID, cast.spectral);
+	if (skill_cast::Distance(start.x, start.y, position.x, position.y) > reach || !HasClearPath(start, position))
 		return 0;
 
-	int nTargetIndex = 0;
-	if (g_pSpell[(unsigned char)cSkillIndex].Range == -1)
-	{
-		stAttack.Dam[nTargetIndex].TargetID = pTarget->m_dwID;
-		stAttack.Dam[nTargetIndex].Damage = -2;
-		stAttack.Progress = TMFieldScene::m_usProgress;
-		++nTargetIndex;
-	}
-	stAttack.Dam[nTargetIndex].TargetID = pTarget->m_dwID;
-	stAttack.Dam[nTargetIndex++].Damage = -1;
-	if (cSkillIndex == 16 || cSkillIndex == 12 || cSkillIndex == 28)
-	{
-		AddPartySkillTargets(nTargetIndex, pOver, pTarget, stAttack);
-	}
-
-	stAttack.TargetX = (int)pOver->m_vecPosition.x;
-	stAttack.TargetY = (int)pOver->m_vecPosition.y;
-	if (cSkillIndex)
-	{
-		stAttack.PosX = m_stMoveStop.NextX;
-		stAttack.PosY = m_stMoveStop.NextY;
-		stAttack.TargetX = m_stMoveStop.NextX;
-		stAttack.TargetY = m_stMoveStop.NextY;
-	}
-
-	const int Size = skill_attack::SelectEnvelope(stAttack,
-		g_pSpell[(unsigned char)cSkillIndex].MaxTarget);
+	auto stAttack = DirectSkillAttack(skill, *pTarget);
+	const int Size = skill_attack::SelectEnvelope(stAttack, spell.MaxTarget);
 	if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), Size))
 		return 0;
 	IncSkillSel();
-
-	MSG_Attack stLocalAttack{};
-	memcpy(&stLocalAttack, &stAttack, sizeof(stLocalAttack));
-
-	stLocalAttack.Header.ID = m_dwID;
-	stLocalAttack.FlagLocal = 1;
-
-	if (nSpecForce)
-		stLocalAttack.DoubleCritical |= 8u;
-
-	OnPacketEvent(stAttack.Header.Type, (char*)&stLocalAttack);
-	m_dwOldAttackTime = dwServerTime;
-	m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
+	PreviewSkillCast(stAttack, dwServerTime, cast.spectral);
 	m_pMyHuman->ClearSkillApproach();
-
 	return 1;
 }
 
-// Extracted from TMFieldScene::AutoSkillUse; behavior is unchanged.
-ExtractedFlow TMFieldScene::SendAreaAutoSkillRequest(char& cSkillIndex, unsigned int& dwServerTime, int& nSpecForce, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult)
-{
-	if (SkillManaCost(static_cast<unsigned char>(cSkillIndex)) > static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
-	{
-		ReportInsufficientMana(dwServerTime);
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
-	auto stAttack = skill_attack::Area<MSG_Attack>(m_pMyHuman->m_dwID,
-		(unsigned char)cSkillIndex, (int)m_pMyHuman->m_vecPosition.x,
-		(int)m_pMyHuman->m_vecPosition.y, m_stMoveStop.NextX, m_stMoveStop.NextY);
-
-	if (g_pSpell[(unsigned char)cSkillIndex].TargetType == 5)
-	{
-		stAttack.FlagLocal = 0;
-		int nTargetIndex = 0;
-
-		auto pNode = (TMHuman*)m_pHumanContainer->m_pDown;
-		if (!pNode)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		float fMyAngle = atan2f(vec.x - m_pMyHuman->m_vecPosition.x,
-			vec.z - m_pMyHuman->m_vecPosition.y);
-
-		int nMastery = m_pMyHuman->m_stScore.Mastery[3] / 75;
-		if (nMastery > 3)
-			nMastery = 3;
-
-		int nMobCount = 0;
-
-		while (pNode && nMobCount <= 1000)
-		{
-			++nMobCount;
-
-			if (pNode == m_pMyHuman || !HasSelectableSkillIdentity(pNode))
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-
-			int nDX = (int)pNode->m_vecPosition.x;
-			int nDY = (int)pNode->m_vecPosition.y;
-			int x1 = (int)m_pMyHuman->m_vecPosition.x;
-			int y1 = (int)m_pMyHuman->m_vecPosition.y;
-			if (m_stMoveStop.NextX)
-			{
-				x1 = m_stMoveStop.NextX;
-				y1 = m_stMoveStop.NextY;
-			}
-
-			int nDistanceFromMe = BASE_GetDistance(x1, y1, nDX, nDY);
-			if (pNode->m_nClass == 56 && !pNode->m_stLookInfo.FaceMesh)
-			{
-				nDistanceFromMe -= 12;
-				if (nDistanceFromMe < 0)
-					nDistanceFromMe = 0;
-			}
-
-			if (nDistanceFromMe <= nMastery + 3)
-			{
-				float fNodeAngle = atan2f(pNode->m_vecPosition.x - m_pMyHuman->m_vecPosition.x,
-					pNode->m_vecPosition.y - m_pMyHuman->m_vecPosition.y);
-
-				if (skill_attack::InForwardCone(fMyAngle, fNodeAngle))
-				{
-					int nDTX = nDX;
-					int nDTY = nDY;
-					BASE_GetHitPosition(x1, y1, &nDTX, &nDTY, (char*)m_HeightMapData, 8);
-					if (pNode->m_nClass == 56 && !pNode->m_stLookInfo.FaceMesh)
-					{
-						nDTX = nDX;
-						nDTY = nDY;
-					}
-
-					if (nDTX != nDX || nDTY != nDY)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-					if (pNode->m_cDie == 1)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					if (!TMFieldScene::m_bPK && pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-						continue;
-					}
-
-					stAttack.Dam[nTargetIndex].TargetID = pNode->m_dwID;
-					stAttack.Dam[nTargetIndex++].Damage = -1;
-					stAttack.TargetX = nDX;
-					stAttack.TargetY = nDY;
-				}
-			}
-
-			pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-			if (g_pSpell[(unsigned char)cSkillIndex].MaxTarget <= nTargetIndex || nTargetIndex >= 13)
-				break;
-		}
-	}
-
-	else if (g_pSpell[(unsigned char)cSkillIndex].TargetType == 3 || g_pSpell[(unsigned char)cSkillIndex].TargetType == 4 || g_pSpell[(unsigned char)cSkillIndex].TargetType == 6)
-	{
-		stAttack.FlagLocal = 0;
-		int nTargetIndex = 0;
-
-		auto pNode = (TMHuman*)m_pHumanContainer->m_pDown;
-		if (!pNode)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		int nSX = (int)vec.x;
-		int nSY = (int)vec.z;
-		if (!(int)vec.x && !nSY && pOver)
-		{
-			nSX = (int)pOver->m_vecPosition.x;
-			nSY = (int)pOver->m_vecPosition.y;
-		}
-
-		int nMobCount = 0;
-		while (pNode && nMobCount <= 1000)
-		{
-			++nMobCount;
-
-			if (!HasSelectableSkillIdentity(pNode))
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-			int x2 = (int)pNode->m_vecPosition.x;
-			int y2 = (int)pNode->m_vecPosition.y;
-
-			if (skill_request::AimsAtPrimaryTarget(cSkillIndex))
-			{
-				if (!pOver)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-
-				nSX = (int)pOver->m_vecPosition.x;
-				nSY = (int)pOver->m_vecPosition.y;
-				if (pOver->m_nClass == 56 && !pOver->m_stLookInfo.FaceMesh)
-				{
-					int nDTX = (int)m_pMyHuman->m_vecPosition.x;
-					int nDTY = (int)m_pMyHuman->m_vecPosition.y;
-					if (m_stMoveStop.NextX)
-					{
-						nDTX = m_stMoveStop.NextX;
-						nDTY = m_stMoveStop.NextY;
-					}
-					int nDistanceFromMe = BASE_GetDistance(
-						nDTX,
-						nDTY,
-						(int)pOver->m_vecPosition.x,
-						(int)pOver->m_vecPosition.y)
-						- 12;
-					if (nDistanceFromMe < 1)
-					{
-						nSX = (int)pOver->m_vecPosition.x;
-						nSY = (int)pOver->m_vecPosition.y;
-					}
-				}
-			}
-
-			if (cSkillIndex == 95 && pNode != pOver)
-			{
-				if (!pOver)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				nSX = (int)pOver->m_vecPosition.x;
-				nSY = (int)pOver->m_vecPosition.y;
-				continue;
-			}
-
-			if (pNode && pNode->m_usGuild && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 &&
-				(m_pMyHuman->m_usGuild == pNode->m_usGuild || g_pObjectManager->m_usAllyGuild == pNode->m_usGuild))
-			{
-				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-				continue;
-			}
-
-			int x1 = (int)m_pMyHuman->m_vecPosition.x;
-			int y1 = (int)m_pMyHuman->m_vecPosition.y;
-			if (m_stMoveStop.NextX)
-			{
-				x1 = m_stMoveStop.NextX;
-				y1 = m_stMoveStop.NextY;
-			}
-
-			if (skill_request::ChecksPrimaryTargetRange(cSkillIndex, skill_request::Invocation::Automatic))
-			{
-				const int reach = skill_cast::Range(g_pSpell[(unsigned char)cSkillIndex].Range,
-					true, pOver ? pOver->m_dwID : 0, nSpecForce != 0);
-				if (skill_cast::Distance(x1, y1, nSX, nSY) > reach)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-
-				int sx = (int)m_pMyHuman->m_vecPosition.x;
-				int sy = (int)m_pMyHuman->m_vecPosition.y;
-				int tx = nSX;
-				int ty = nSY;
-				BASE_GetHitPosition(sx, sy, &tx, &ty, (char*)m_HeightMapData, 8);
-				if (pOver && pOver->m_nClass == 56 && !pOver->m_stLookInfo.FaceMesh)
-				{
-					tx = nSX;
-					ty = nSY;
-				}
-				if (tx != nSX || ty != nSY)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-			}
-			else
-			{
-				nSX = (int)m_pMyHuman->m_vecPosition.x;
-				nSY = (int)m_pMyHuman->m_vecPosition.y;
-				if (m_stMoveStop.NextX)
-				{
-					nSX = m_stMoveStop.NextX;
-					nSY = m_stMoveStop.NextY;
-				}
-			}
-
-			int nDistance = BASE_GetDistance(nSX, nSY, x2, y2);
-			int nTX = x2;
-			int nTY = y2;
-			BASE_GetHitPosition2(nSX, nSY, &nTX, &nTY, (char*)m_HeightMapData, 8);
-			const int nGridDistance = skill_request::AreaRadius(
-				g_pSpell[(unsigned char)cSkillIndex].TargetType);
-
-			if (pNode->IsInPKZone() && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-			{
-				if (pNode->m_bParty == 1)
-				{
-					pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-					continue;
-				}
-
-				if (!TMFieldScene::m_bPK)
-				{
-					if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						if (g_pObjectManager->m_usWarGuild != pNode->m_usGuild)
-						{
-							if (!g_bCastleWar)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-						}
-					}
-
-					if (pNode->m_cSummons == 1)
-					{
-						if (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild)
-						{
-							if (!g_bCastleWar)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-						}
-						if (!pNode->m_usGuild)
-						{
-							if (!g_bCastleWar)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-
-							if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua == m_pMyHuman->m_cMantua)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-						}
-					}
-					if (g_bCastleWar > 0 && pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-
-					if (g_bCastleWar > 0 && m_pMyHuman->m_cMantua == 3)
-					{
-						if ((pNode->m_dwID > 0 && pNode->m_dwID < 1000) ||
-							(pNode->m_cMantua > 0 && pNode->m_cMantua != 4))
-						{
-							pNode = (TMHuman*)pNode->m_pNextLink;
-							continue;
-						}
-					}
-				}
-
-				if (m_pMyHuman->m_cMantua > 0 && pNode->m_cMantua > 0 && m_pMyHuman->m_cMantua == pNode->m_cMantua && !TMFieldScene::m_bPK)
-				{
-					if (!g_bCastleWar)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-
-					if (pNode->m_dwID <= 0 || pNode->m_dwID >= 1000)
-					{
-						pNode = (TMHuman*)pNode->m_pNextLink;
-						continue;
-					}
-				}
-			}
-			if (pNode->m_dwID <= 0 || pNode->m_dwID >= 1000 && !pNode->m_bParty && !pNode->m_cSummons && pNode->IsMerchant())
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-			if (pNode->m_cDie == 1)
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-			if (pNode->IsInPKZone() == 1 && !m_pMyHuman->IsInPKZone() && !g_pSpell[(unsigned char)cSkillIndex].Aggressive)
-			{
-				pNode = (TMHuman*)pNode->m_pNextLink;
-				continue;
-			}
-
-			if (skill_request::ReachesAreaTarget(nDistance, nGridDistance, nTX, nTY, x2, y2)
-				&& pNode != m_pMyHuman
-				&& (!pNode->IsInTown() || !g_pSpell[(unsigned char)cSkillIndex].Aggressive))
-			{
-				if ((pNode->m_dwID <= 0 || pNode->m_dwID >= 1000 && !pNode->m_bParty && !pNode->m_cSummons) ||
-					(pNode->m_dwID > 0 && pNode->m_dwID < 1000 && (!g_pSpell[(unsigned char)cSkillIndex].Aggressive || pNode->IsInPKZone())))
-				{
-					if (g_pSpell[(unsigned char)cSkillIndex].Range == -1 && !nTargetIndex)
-					{
-						stAttack.Dam[0].TargetID = pNode->m_dwID;
-						stAttack.Dam[0].Damage = -2;
-						stAttack.Progress = TMFieldScene::m_usProgress;
-						nTargetIndex = 1;
-					}
-
-					stAttack.Dam[nTargetIndex].TargetID = pNode->m_dwID;
-					stAttack.Dam[nTargetIndex].Damage = -1;
-					if (pOver
-						&& pOver == pNode
-						&& nTargetIndex
-						&& (g_pSpell[(unsigned char)cSkillIndex].TargetType == 3
-							|| g_pSpell[(unsigned char)cSkillIndex].TargetType == 4
-							|| g_pSpell[(unsigned char)cSkillIndex].TargetType == 6))
-					{
-						unsigned int dwID = stAttack.Dam[0].TargetID;
-						int nDamage = stAttack.Dam[0].Damage;
-						stAttack.Dam[0].TargetID = stAttack.Dam[nTargetIndex].TargetID;
-						stAttack.Dam[0].Damage = stAttack.Dam[nTargetIndex].Damage;
-						stAttack.Dam[nTargetIndex].TargetID = dwID;
-						stAttack.Dam[nTargetIndex].Damage = nDamage;
-					}
-
-					++nTargetIndex;
-				}
-			}
-
-			pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
-			if (skill_request::AreaTargetLimitReached(
-				g_pSpell[(unsigned char)cSkillIndex].TargetType, nTargetIndex,
-				g_pSpell[(unsigned char)cSkillIndex].MaxTarget))
-			{
-				break;
-			}
-		}
-
-		stAttack.TargetX = nSX;
-		stAttack.TargetY = nSY;
-	}
-
-	if ((int)stAttack.Dam[0].TargetID > 0 || cSkillIndex == 97 || cSkillIndex == 35 || cSkillIndex == 51)
-	{
-		for (int i = g_pSpell[(unsigned char)cSkillIndex].MaxTarget; i < 13; ++i)
-		{
-			stAttack.Dam[i].TargetID = 0;
-			stAttack.Dam[i].Damage = 0;
-		}
-
-		const int nSize = skill_attack::SelectEnvelope(stAttack,
-			g_pSpell[(unsigned char)cSkillIndex].MaxTarget);
-
-		if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), nSize))
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-		if (cSkillIndex == 94 && g_pSpell[94].TargetType == 5)
-			m_pMyHuman->SetWantAngle(skill_attack::Facing(m_pMyHuman->m_fWantAngle,
-				vec.x - m_pMyHuman->m_vecPosition.x, vec.z - m_pMyHuman->m_vecPosition.y));
-		IncSkillSel();
-
-		MSG_Attack stAttackLocal{};
-		memcpy(&stAttackLocal, &stAttack, nSize);
-		stAttackLocal.Header.ID = m_dwID;
-		stAttackLocal.FlagLocal = 1;
-		if (nSpecForce)
-			stAttackLocal.DoubleCritical |= 8;
-
-		OnPacketEvent(stAttack.Header.Type, (char*)&stAttackLocal);
-		m_dwOldAttackTime = dwServerTime;
-		m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
-	if (cSkillIndex == 29)
-	{
-		if (m_pMyHuman->m_bParty == 1)
-		{
-			party_skill_targets::Collector targets;
-
-			auto pPartyList = m_pPartyList;
-			for (int k = 0; pPartyList && k < pPartyList->m_nNumItem; ++k)
-			{
-				auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[k];
-				if (!pPartyItem || (pPartyItem->m_nState != 0 && pPartyItem->m_nState != 2))
-					continue;
-				auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-
-				if (HasSelectableSkillIdentity(pHuman) && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
-				{
-					int nMX = (signed int)m_pMyHuman->m_vecPosition.x;
-					int nMY = (signed int)m_pMyHuman->m_vecPosition.y;
-					if (m_stMoveStop.NextX)
-					{
-						nMX = m_stMoveStop.NextX;
-						nMY = m_stMoveStop.NextY;
-					}
-
-					int nDistanceFromMe = BASE_GetDistance(nMX, nMY, (int)pHuman->m_vecPosition.x, (int)pHuman->m_vecPosition.y);
-					if (nDistanceFromMe < nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-						targets.Add(pPartyItem->m_dwCharID, nDistanceFromMe);
-				}
-			}
-			targets.Emit(g_pSpell[(unsigned char)cSkillIndex].MaxTarget, _countof(stAttack.Dam),
-				[&](std::size_t nTarget, unsigned int dwTargetID) {
-					stAttack.Dam[nTarget].TargetID = dwTargetID;
-					stAttack.Dam[nTarget].Damage = -1;
-				});
-		}
-		else
-		{
-			stAttack.Dam[0].TargetID = m_pMyHuman->m_dwID;
-			stAttack.Dam[0].Damage = -1;
-		}
-
-		if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), sizeof(stAttack)))
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		MSG_Attack stAttackLocal{};
-		memcpy(&stAttackLocal, &stAttack, sizeof(MSG_Attack));
-		stAttackLocal.Header.ID = m_dwID;
-		stAttackLocal.FlagLocal = 1;
-		if (nSpecForce)
-			stAttackLocal.DoubleCritical |= 8;
-
-		OnPacketEvent(stAttack.Header.Type, (char*)&stAttackLocal);
-		m_dwOldAttackTime = dwServerTime;
-		m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
-	if (cSkillIndex == 27)
-	{
-		int nMX = (int)m_pMyHuman->m_vecPosition.x;
-		int nMY = (int)m_pMyHuman->m_vecPosition.y;
-		if (m_stMoveStop.NextX)
-		{
-			nMX = m_stMoveStop.NextX;
-			nMY = m_stMoveStop.NextY;
-		}
-
-		int nTX = (int)pOver->m_vecPosition.x;
-		int nTY = (int)pOver->m_vecPosition.y;
-		int nDistance = BASE_GetDistance(nMX, nMY, nTX, nTY);
-		int nMobRange = nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range;
-		int nDX = nTX;
-		int nDY = nTY;
-
-		BASE_GetHitPosition(nMX, nMY, &nDX, &nDY, (char*)m_HeightMapData, 8);
-		if (nDistance > nMobRange || nDX != nTX || nDY != nTY)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		int bMyValue = g_pAttribute[nMY / 4][nMX / 4];
-		int bNodeValue = g_pAttribute[nTY / 4][nTX / 4];
-		if (!(bMyValue & 0x40) && bNodeValue & 0x40)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		MSG_Attack Msg{};
-		Msg.Header.Type = MSG_Attack_Multi_Opcode;
-		Msg.Header.ID = m_pMyHuman->m_dwID;
-		Msg.AttackerID = m_pMyHuman->m_dwID;
-		Msg.PosX = (int)m_pMyHuman->m_vecPosition.x;
-		Msg.PosY = (int)m_pMyHuman->m_vecPosition.y;
-		Msg.CurrentMp = -1;
-		Msg.SkillIndex = (unsigned char)cSkillIndex;
-		Msg.SkillParm = 0;
-		Msg.Motion = -1;
-		Msg.Dam[0].TargetID = pOver->m_dwID;
-		Msg.Dam[0].Damage = -1;
-		Msg.TargetX = (int)m_pMyHuman->m_vecPosition.x;
-		Msg.TargetY = (int)m_pMyHuman->m_vecPosition.y;
-		if (m_stMoveStop.NextX)
-		{
-			Msg.PosX = m_stMoveStop.NextX;
-			Msg.TargetX = Msg.PosX;
-			Msg.PosY = m_stMoveStop.NextY;
-			Msg.TargetY = Msg.PosY;
-		}
-
-		if (!QueueClientPacket(reinterpret_cast<char*>(&Msg), sizeof(Msg)))
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		MSG_Attack stAttackLocal{};
-		memcpy(&stAttackLocal, &Msg, sizeof(Msg));
-		stAttackLocal.Header.ID = m_dwID;
-		stAttackLocal.FlagLocal = 1;
-		if (nSpecForce)
-			stAttackLocal.DoubleCritical |= 8;
-
-		OnPacketEvent(Msg.Header.Type, (char*)&stAttackLocal);
-		m_dwOldAttackTime = dwServerTime;
-		m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
-	if (cSkillIndex != 85)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	return ExtractedFlow::Next;
-}
-
-// Extracted from TMFieldScene::AutoSkillUse; behavior is unchanged.
-ExtractedFlow TMFieldScene::ApplyAutoSkillPkRules(char& cSkillIndex, TMHuman*& pOver, int& extractedResult)
-{
-	if (pOver->m_usGuild)
-	{
-		if (g_pObjectManager->m_usWarGuild != pOver->m_usGuild && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			if (pOver->m_dwID > 0 && pOver->m_dwID < 1000 && pOver->IsInPKZone() == 1)
-			{
-				if (!g_bCastleWar)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-				if (m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
-					{ extractedResult = 0; return ExtractedFlow::Return; }
-			}
-		}
-	}
-	if (pOver->m_cSummons == 1)
-	{
-		if (g_pObjectManager->m_usWarGuild != pOver->m_usGuild && pOver->m_usGuild)
-		{
-			if (!g_bCastleWar)
-				{ extractedResult = 0; return ExtractedFlow::Return; }
-			if (m_pMyHuman->m_cMantua > 0
-				&& m_pMyHuman->m_cMantua == pOver->m_cMantua)
-			{
-				{ extractedResult = 0; return ExtractedFlow::Return; }
-			}
-		}
-		if (!pOver->m_usGuild)
-		{
-			if (!g_bCastleWar)
-				{ extractedResult = 0; return ExtractedFlow::Return; }
-			if (m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
-				{ extractedResult = 0; return ExtractedFlow::Return; }
-		}
-	}
-	if (g_bCastleWar > 0 && m_pMyHuman->m_cMantua == 3)
-	{
-		if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000 || pOver->m_cMantua > 0 && pOver->m_cMantua != 4)
-			&& g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
-		{
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-		}
-	}
-	return ExtractedFlow::Next;
-}
-
-// Extracted from TMFieldScene::AutoSkillUse; behavior is unchanged.
 void TMFieldScene::CloseSkillMaster()
 {
 	if (m_lessonGeneration || (m_shopPending && m_pGridSkillMaster &&
@@ -2509,86 +1009,26 @@ void TMFieldScene::UpdateSkillBelt()
 		return;
 	}
 
-	auto pSkillBelt2 = m_pGridSkillBelt2;
-	auto releaseReturnedSkill = [](SGridControlItem*& item)
+	for (int slot = 0; slot < field_action::kShortSkillSlots; ++slot)
 	{
-		if (g_pCursor && g_pCursor->m_pAttachedItem == item)
+		auto* belt = slot < 10 ? m_pGridSkillBelt2 : m_pGridSkillBelt3;
+		auto* previous = belt->PickupItem(slot % 10, 0);
+		const auto skill = static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[slot]);
+		if (skill < 248)
+		{
+			auto* item = new STRUCT_ITEM{};
+			item->sIndex = skill + (skill < 105 ? 5000 : 5295);
+			auto* icon = new SGridControlItem(0, item, 0.0f, 0.0f);
+			if (belt->AddSkillItem(icon, slot % 10, 0) != 1)
+			{
+				SAFE_DELETE(icon);
+			}
+			else if (g_pObjectManager->m_cSelectShortSkill == slot)
+				icon->m_GCObj.nTextureSetIndex = 200;
+		}
+		if (g_pCursor && g_pCursor->m_pAttachedItem == previous)
 			g_pCursor->m_pAttachedItem = nullptr;
-		SAFE_DELETE(item);
-	};
-	for (int i = 0; i < 10; ++i)
-	{
-		auto pReturnItem2 = pSkillBelt2->PickupItem(i, 0);
-		if ((unsigned char)g_pObjectManager->m_cShortSkill[i] < 248)
-		{
-			auto pStructItem2 = new STRUCT_ITEM;
-			if (!pStructItem2)
-			{
-				releaseReturnedSkill(pReturnItem2);
-				continue;
-			}
-			memset(pStructItem2, 0, sizeof(STRUCT_ITEM));
-
-			pStructItem2->sIndex = (unsigned char)g_pObjectManager->m_cShortSkill[i] < 105 ? (unsigned char)g_pObjectManager->m_cShortSkill[i] + 5000 :
-				(unsigned char)g_pObjectManager->m_cShortSkill[i] + 5295;
-
-			auto pSkillItem = new SGridControlItem(0, pStructItem2, 0.0f, 0.0f);
-
-			if (!pSkillItem)
-			{
-				delete pStructItem2;
-				releaseReturnedSkill(pReturnItem2);
-				continue;
-			}
-			if (pSkillBelt2->AddSkillItem(pSkillItem, i, 0) != 1)
-			{
-				SAFE_DELETE(pSkillItem);
-				releaseReturnedSkill(pReturnItem2);
-				continue;
-			}
-
-			if (g_pObjectManager->m_cSelectShortSkill == i)
-				pSkillItem->m_GCObj.nTextureSetIndex = 200;
-		}
-		releaseReturnedSkill(pReturnItem2);
-	}
-
-	auto pSkillBelt3 = m_pGridSkillBelt3;
-	for (int i = 0; i < 10; ++i)
-	{
-		auto pReturnItem3 = pSkillBelt3->PickupItem(i, 0);
-		if ((unsigned char)g_pObjectManager->m_cShortSkill[i + 10] < 248)
-		{
-			auto pStructItem3 = new STRUCT_ITEM;
-			if (!pStructItem3)
-			{
-				releaseReturnedSkill(pReturnItem3);
-				continue;
-			}
-			memset(pStructItem3, 0, sizeof(STRUCT_ITEM));
-
-			pStructItem3->sIndex = (unsigned char)g_pObjectManager->m_cShortSkill[i + 10] < 105 ? (unsigned char)g_pObjectManager->m_cShortSkill[i + 10] + 5000 :
-				(unsigned char)g_pObjectManager->m_cShortSkill[i + 10] + 5295;
-
-			auto pSkillItem = new SGridControlItem(0, pStructItem3, 0.0f, 0.0f);
-
-			if (!pSkillItem)
-			{
-				delete pStructItem3;
-				releaseReturnedSkill(pReturnItem3);
-				continue;
-			}
-			if (pSkillBelt3->AddSkillItem(pSkillItem, i, 0) != 1)
-			{
-				SAFE_DELETE(pSkillItem);
-				releaseReturnedSkill(pReturnItem3);
-				continue;
-			}
-
-			if (g_pObjectManager->m_cSelectShortSkill == i + 10)
-				pSkillItem->m_GCObj.nTextureSetIndex = 200;
-		}
-		releaseReturnedSkill(pReturnItem3);
+		SAFE_DELETE(previous);
 	}
 }
 
@@ -2612,23 +1052,9 @@ void TMFieldScene::IncSkillSel()
 
 		g_pObjectManager->m_cSelectShortSkill = slot;
 		RefreshSelectedSkillDamage();
-		for (int j = 0; j < 10; ++j)
-		{
-			auto ipCtrlItem = m_pGridSkillBelt2->GetItem(j, 0);
-			if (j == g_pObjectManager->m_cSelectShortSkill && ipCtrlItem)
-				ipCtrlItem->m_GCObj.nTextureSetIndex = 200;
-			else if (ipCtrlItem)
-				ipCtrlItem->m_GCObj.nTextureSetIndex = 199;
-		}
-
-		for (int j = 0; j < 10; ++j)
-		{
-			auto ipCtrlItem = m_pGridSkillBelt3->GetItem(j, 0);
-			if (j + 10 == g_pObjectManager->m_cSelectShortSkill && ipCtrlItem)
-				ipCtrlItem->m_GCObj.nTextureSetIndex = 200;
-			else if (ipCtrlItem)
-				ipCtrlItem->m_GCObj.nTextureSetIndex = 199;
-		}
+		for (int j = 0; j < field_action::kShortSkillSlots; ++j)
+			if (auto* icon = (j < 10 ? m_pGridSkillBelt2 : m_pGridSkillBelt3)->GetItem(j % 10, 0))
+				icon->m_GCObj.nTextureSetIndex = j == slot ? 200 : 199;
 		return;
 	}
 }
@@ -2642,86 +1068,24 @@ void TMFieldScene::SetShortSkill(int nIndex, SGridControlItem* pGridItem)
 		IsPassiveSkill(pGridItem->m_pItem->sIndex))
 		return;
 
-	// Allocation or insertion failure must not erase the previous shortcut.
-	// Since rejection does not transfer ownership, rollback restores the old
-	// visual before returning control to the caller.
-	auto restoreOld = [](SGridControl* belt, SGridControlItem*& oldItem, int cell)
+	auto* belt = nIndex < 10 ? m_pGridSkillBelt2 : m_pGridSkillBelt3;
+	if (!belt)
+		return;
+	const int cell = nIndex % 10;
+	auto* previous = belt->PickupItem(cell, 0);
+	auto* icon = new SGridControlItem(nullptr, new STRUCT_ITEM(*pGridItem->m_pItem), 0.0f, 0.0f);
+	if (belt->AddItem(icon, cell, 0) != 1)
 	{
-		if (oldItem && (!belt || belt->AddItem(oldItem, cell, 0) != 1))
-			SAFE_DELETE(oldItem);
-	};
-
-	if (nIndex < 10)
-	{
-		auto pBelt2 = m_pGridSkillBelt2;
-		if (!pBelt2)
-			return;
-		auto pReturnItem2 = pBelt2->PickupItem(nIndex, 0);
-
-		auto pNewItem2 = new STRUCT_ITEM;
-		if (!pNewItem2)
-		{
-			restoreOld(pBelt2, pReturnItem2, nIndex);
-			return;
-		}
-		memcpy(pNewItem2, pGridItem->m_pItem, sizeof(STRUCT_ITEM));
-
-		auto pNewGridItem = new SGridControlItem(nullptr, pNewItem2, 0.0f, 0.0f);
-		if (!pNewGridItem)
-		{
-			delete pNewItem2;
-			restoreOld(pBelt2, pReturnItem2, nIndex);
-			return;
-		}
-		if (pBelt2->AddItem(pNewGridItem, nIndex, 0) != 1)
-		{
-			SAFE_DELETE(pNewGridItem);
-			restoreOld(pBelt2, pReturnItem2, nIndex);
-			return;
-		}
-
-		if (g_pObjectManager->m_cSelectShortSkill == nIndex)
-			pNewGridItem->m_GCObj.nTextureSetIndex = 200;
-
-		g_pCursor->DetachItem();
-
-		SAFE_DELETE(pReturnItem2);
+		// A refused icon must not erase the previous shortcut.
+		SAFE_DELETE(icon);
+		if (previous && belt->AddItem(previous, cell, 0) != 1)
+			SAFE_DELETE(previous);
+		return;
 	}
-	else
-	{
-		auto pBelt3 = m_pGridSkillBelt3;
-		if (!pBelt3)
-			return;
-		auto pReturnItem3 = pBelt3->PickupItem(nIndex - 10, 0);
-		auto pNewItem3 = new STRUCT_ITEM;
-		if (!pNewItem3)
-		{
-			restoreOld(pBelt3, pReturnItem3, nIndex - 10);
-			return;
-		}
-		memcpy(pNewItem3, pGridItem->m_pItem, sizeof(STRUCT_ITEM));
-
-		auto pNewGridItem = new SGridControlItem(nullptr, pNewItem3, 0.0f, 0.0f);
-		if (!pNewGridItem)
-		{
-			delete pNewItem3;
-			restoreOld(pBelt3, pReturnItem3, nIndex - 10);
-			return;
-		}
-		if (pBelt3->AddItem(pNewGridItem, nIndex - 10, 0) != 1)
-		{
-			SAFE_DELETE(pNewGridItem);
-			restoreOld(pBelt3, pReturnItem3, nIndex - 10);
-			return;
-		}
-
-		if (g_pObjectManager->m_cSelectShortSkill == nIndex)
-			pNewGridItem->m_GCObj.nTextureSetIndex = 200;
-
-		g_pCursor->DetachItem();
-
-		SAFE_DELETE(pReturnItem3);
-	}
+	if (g_pObjectManager->m_cSelectShortSkill == nIndex)
+		icon->m_GCObj.nTextureSetIndex = 200;
+	g_pCursor->DetachItem();
+	SAFE_DELETE(previous);
 
 	g_pObjectManager->m_cShortSkill[nIndex] = static_cast<char>(g_pItemList[pGridItem->m_pItem->sIndex].nIndexTexture);
 	if (g_pObjectManager->m_cSelectShortSkill == nIndex)

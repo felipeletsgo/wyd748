@@ -26,7 +26,7 @@ func affectStatsFixture(affectType byte, value, level int) *model.Char {
 }
 
 func TestApplyExtendedAffectStatsRemainingCasesAndClamps(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if w.applyAffectStats(nil) != 0 || w.applyExtendedAffectStats(&model.Char{}) != 0 {
 		t.Fatal("missing character score produced affect stats")
 	}

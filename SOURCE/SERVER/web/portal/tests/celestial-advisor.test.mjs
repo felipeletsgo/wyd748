@@ -14,7 +14,7 @@ class Element {
   replaceChildren(...children) { this.textContent = ''; this.children = []; this.append(...children); }
 }
 const advice = { applicable: true, requirementsMet: false, requiredLevel: 356, requiredMortalLevel: 400,
-  checks: ['arch', 'level', 'mortalLevel', 'idealStone'].map(id => ({ id, met: id !== 'idealStone' })) };
+  checks: ['arch', 'level', 'mortalLevel', 'idealStone', 'helmetSlot'].map(id => ({ id, met: id !== 'idealStone' })) };
 function fixture() {
   const context = { exports: {}, document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') } };
   runLocalizedModule(compiled, context);
@@ -25,7 +25,7 @@ test('Celestial advice starts collapsed and shows only saved gates, not a Fame o
   const f = fixture(); f.controller.render(advice);
   assert.equal(f.disclosure.hidden, false); assert.equal(f.disclosure.open, false);
   assert.deepEqual(f.checks.children.map(child => child.textContent), [
-    'Arch level 356', 'Met', 'Source Mortal level 400', 'Met', 'Ideal Stone · Inventory', 'Missing',
+    'Arch level 356', 'Met', 'Source Mortal level 400', 'Met', 'Ideal Stone · Inventory', 'Missing', 'Helmet removed', 'Met',
   ]);
   assert.equal(f.status.textContent, 'Missing requirements.');
   f.controller.render({ ...advice, requirementsMet: true, checks: advice.checks.map(check => ({ ...check, met: true })) });

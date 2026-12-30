@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"wydgo/internal/model"
-	gameNet "wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -52,10 +51,9 @@ func playerAffectsPacketAt(p *Player, now time.Time) []byte {
 	return wire.UpdateAffectsWithGuardsAt(p.ID, p.Char.Affects[:], p.guardTimers, now)
 }
 
-// observedPlayerScorePacket serializes one subject for a specific observer;
-// every observer receives the same canonical score ABI.
-func observedPlayerScorePacket(observer, subject *Player) []byte {
-	if observer == nil || observer.Session == nil || subject == nil || subject.Char == nil {
+// observedPlayerScorePacket serializes one subject for another player.
+func observedPlayerScorePacket(subject *Player) []byte {
+	if subject == nil || subject.Char == nil {
 		return nil
 	}
 	return wire.UpdateScore(subject.ID, clientGuildProjection(subject, *subject.Char))
@@ -63,8 +61,8 @@ func observedPlayerScorePacket(observer, subject *Player) []byte {
 
 // selectionUpdatePacket rebuilds the four-character selection aggregate after
 // manual creation or deletion.
-func selectionUpdatePacket(s *gameNet.Session, opcode, id uint16, p *Player) []byte {
-	if s == nil || p == nil || p.Account == nil {
+func selectionUpdatePacket(opcode, id uint16, p *Player) []byte {
+	if p == nil || p.Account == nil {
 		return nil
 	}
 	return wire.CharacterSelectionUpdate(opcode, id, p.Account.Chars)

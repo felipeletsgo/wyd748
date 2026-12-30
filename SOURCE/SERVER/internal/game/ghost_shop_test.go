@@ -267,11 +267,11 @@ func TestGhostShopTradeListKeepsVirtualCloneIdentity(t *testing.T) {
 // face and no other equipment. Inheriting the owner's body caused the monster
 // face mesh to conflict with human parts and exposed the owner's equipment.
 func TestCloneDoesNotInheritOwnerBody(t *testing.T) {
-	w := &World{npcs: []model.NPCDef{{
+	w := inlineWorld(&World{npcs: []model.NPCDef{{
 		Name:  "Carbunkle",
 		Equip: model.Equip{Rosto: model.Item{Index: 230}, Armadura: model.Item{Index: 999}},
 		Score: &model.Score{Con: 6},
-	}}}
+	}}})
 	shop := &GhostShop{Score: model.Score{Con: 100000, MaxHP: 12345}}
 	// Populate every slot as if it came from the owner.
 	for i := range shop.Mesh {
@@ -297,7 +297,7 @@ func TestCloneDoesNotInheritOwnerBody(t *testing.T) {
 // TestCloneWithoutCatalogDoesNotInheritOwner checks that a missing NPC leaves
 // the clone without a face instead of silently copying the owner.
 func TestCloneWithoutCatalogDoesNotInheritOwner(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	shop := &GhostShop{Score: model.Score{Con: 100000}}
 	for i := range shop.Mesh {
 		shop.Mesh[i] = uint16(500 + i)
@@ -331,6 +331,7 @@ func TestObserverVitalsAreNotSentToOwner(t *testing.T) {
 		p := &Player{ID: id, Session: s, Account: acc, Char: &acc.Chars[0],
 			InWorld: true, X: x, Y: 2100, Visible: map[uint16]struct{}{}}
 		w.players[s] = p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
 		return p, s
 	}

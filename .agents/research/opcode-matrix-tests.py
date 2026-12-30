@@ -115,7 +115,7 @@ class OpcodeMatrixTests(unittest.TestCase):
         self.assertEqual(sites[0x3b8]['stored'], {'FUN_00400400'})       # cleared header, unknown opcode
         self.assertEqual(sites[0x3b8]['send_sizes'], {0x20})
     def test_delete_control_acceptance_status(self):
-        # UI acceptance needs a non-Carry target. Never infer it from the wire handler.
+        # No client grid had the delete type. The client sends no delete packet, and the wire handler stays.
         ui = runpy.run_path(str(Path(__file__).with_name('ui-matrix.py')))
         controls, parsed, _ = ui['resource_controls']()
         self.assertIn('FieldScene2.bin', parsed)
@@ -124,10 +124,11 @@ class OpcodeMatrixTests(unittest.TestCase):
         mix = (source / 'app/scenes/TMFieldSceneMix.cpp').read_text(encoding='utf-8')
         self.assertIn('SetInventoryGridType(static_cast<TMEGRIDTYPE>(mixIndex * 2 + 11))', mix)
         grid = (source / 'ui/SGridCommerce.cpp').read_text(encoding='utf-8')
-        self.assertIn('this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_DELETE', grid)
+        self.assertNotIn('GRID_DELETE', grid)
+        self.assertIsNone(matrix.re.search(r'MSG_DeleteItem_Opcode', grid + mix))
         report = (matrix.ROOT / 'DOCS/protocol/opcode-compatibility-matrix.md').read_text(encoding='utf-8')
         decision = report.split(matrix.DECISIONS_MARKER, 1)[1]
-        self.assertRegex(decision, r'(?m)^\| 0x2E4 \| .*UNVERIFIED.*740')
+        self.assertRegex(decision, r'(?m)^\| 0x2E4 \| .*NOT SENT.*client')
 
     def test_missing_corpus_fails(self):
         with self.assertRaises(FileNotFoundError):

@@ -3,10 +3,7 @@ package control
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 // OXEventCapability lets staff start/stop automatic OX and override a round.
@@ -27,12 +24,8 @@ type OXEventCommand struct {
 }
 
 func (c OXEventCommand) Validate() error {
-	if c.Version != 1 || len(c.OperationID) < 16 || len(c.OperationID) > 64 || !oxEventActions[c.Action] ||
-		!utf8.ValidString(c.Reason) || utf8.RuneCountInString(strings.TrimSpace(c.Reason)) < 3 ||
-		utf8.RuneCountInString(c.Reason) > 200 || strings.IndexFunc(c.Reason, unicode.IsControl) >= 0 ||
-		strings.IndexFunc(c.OperationID, func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-')
-		}) >= 0 {
+	if c.Version != 1 || !validOperationID(c.OperationID) || !oxEventActions[c.Action] ||
+		!validReason(c.Reason) {
 		return errors.New("invalid_command")
 	}
 	return nil

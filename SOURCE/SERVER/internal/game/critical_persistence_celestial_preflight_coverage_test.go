@@ -52,7 +52,8 @@ func TestArcanaPaymentAndOwnerSlotAfterRoll(t *testing.T) {
 			}
 			p.SpecialCoins = map[string]uint32{fameCounter: celestialFuryFame}
 			drainPlayerPackets(p)
-			w.useFuryStone(p.Session, p, &c.Inv[0], 0)
+			w.admitCelestialConsumable(p, 0, "celestial_fury")
+			settleWrites(w)
 			if settle != nil {
 				settle()
 			}

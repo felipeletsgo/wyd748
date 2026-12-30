@@ -191,14 +191,14 @@ func TestPartyLeaderReturnsFirstMemberOrNil(t *testing.T) {
 }
 
 func TestInstanceRowChannelDefaultsAndUsesClusterChannel(t *testing.T) {
-	if got := (&World{}).instanceRowChannel(); got != 1 {
+	if got := (inlineWorld(&World{})).instanceRowChannel(); got != 1 {
 		t.Fatalf("standalone world row channel = %d, want 1", got)
 	}
 	cluster := &ChannelCluster{}
-	if got := (&World{cluster: cluster}).instanceRowChannel(); got != 1 {
+	if got := (inlineWorld(&World{cluster: cluster})).instanceRowChannel(); got != 1 {
 		t.Fatalf("cluster world without channel row = %d, want 1", got)
 	}
-	if got := (&World{cluster: cluster, channel: 2}).instanceRowChannel(); got != 2 {
+	if got := (inlineWorld(&World{cluster: cluster, channel: 2})).instanceRowChannel(); got != 2 {
 		t.Fatalf("cluster channel row = %d, want 2", got)
 	}
 }
@@ -228,7 +228,7 @@ func TestHellGateDionysAliveRequiresOneLiveOwnedNPC(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := &World{mobsByID: tt.mobs}
+			w := inlineWorld(&World{mobsByID: tt.mobs})
 			if got := w.hellGateDionysAlive(tt.inst); got != tt.want {
 				t.Fatalf("hellGateDionysAlive = %t, want %t", got, tt.want)
 			}

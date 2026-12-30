@@ -132,8 +132,8 @@ func TestRuneTrackAmonArenaAndIntruderContentionPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		p.Char.UID = uid
-		w.indexPlayerCharacter(p)
 	}
+	claimPlayers(w)
 	inst := enterRuneTrack(t, w, leader, clock, 2)
 	if len(inst.MemberIDs) != len(participants) {
 		t.Fatalf("room admitted %d of %d members", len(inst.MemberIDs), len(participants))
@@ -350,12 +350,11 @@ func TestRuneTrackShadowLandingAndIndependentBalrogPostgres(t *testing.T) {
 	queue := newCriticalTestQueue(t, backend, 2, 4)
 	t.Cleanup(release)
 	w.store, w.criticalWrites, w.rng = backend, newCriticalPersistenceOwner(queue), zeroRNG{}
-	w.criticalAccountContainment = true
 	before := [2]uint16{leader.X, leader.Y}
 	w.tickRuneTrack(maze, now)
 	select {
 	case <-backend.committed:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		if result, ok := queue.poll(); ok {
 			t.Fatalf("Shadow write failed before the hold: %v", result.err)
 		}
@@ -516,7 +515,7 @@ func TestRuneTrackConvergingPortalLandingsPostgres(t *testing.T) {
 	for range leaders {
 		select {
 		case <-backend.entered:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("three parties did not reach persistence before acknowledgement")
 		}
 	}

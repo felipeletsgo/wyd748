@@ -9,13 +9,13 @@ import (
 	"wydgo/internal/model"
 )
 
-func TestLoadQuestsAllowsMissingFileAndLoadsStrictValidJSON(t *testing.T) {
-	missing, err := LoadQuests(filepath.Join(t.TempDir(), "missing.json"))
-	if err != nil {
-		t.Fatalf("LoadQuests(missing) error = %v", err)
+func TestLoadQuestsRequiresTheFileAndStrictValidJSON(t *testing.T) {
+	if _, err := LoadQuests(filepath.Join(t.TempDir(), "missing.json")); err == nil {
+		t.Fatal("a missing file did not stop the start")
 	}
-	if missing.Version != model.QuestFileVersion || len(missing.Quests) != 0 {
-		t.Fatalf("LoadQuests(missing) = %+v, want empty current-version file", missing)
+	disabled, err := LoadQuests("")
+	if err != nil || disabled.Version != model.QuestFileVersion || len(disabled.Quests) != 0 {
+		t.Fatalf("LoadQuests of an empty path = %+v, %v", disabled, err)
 	}
 
 	path := filepath.Join(t.TempDir(), "quests.json")
@@ -42,7 +42,7 @@ func TestLoadQuestsRejectsInvalidDocuments(t *testing.T) {
 	}{
 		{name: "malformed JSON", json: `{"version":`, want: "parse"},
 		{name: "unknown field", json: `{"version":1,"quests":[],"unexpected":true}`, want: "unknown field"},
-		{name: "trailing JSON value", json: `{"version":1,"quests":[]} {}`, want: "conteudo JSON adicional"},
+		{name: "trailing JSON value", json: `{"version":1,"quests":[]} {}`, want: "additional JSON content"},
 		{name: "unsupported version", json: `{"version":2,"quests":[]}`, want: "versao 2"},
 		{name: "invalid quest", json: `{"version":1,"quests":[{"id":1,"npc":"Guide","messages":{"success":"Done."}}]}`, want: "mensagem de oferta"},
 	}

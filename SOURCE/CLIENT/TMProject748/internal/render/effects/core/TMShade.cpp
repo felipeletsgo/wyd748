@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include <algorithm>
 #include "TMShade.h"
 #include "TMGlobal.h"
@@ -232,10 +233,7 @@ void TMShade::SetColor(unsigned int dwColor)
         for (int i = 0; i < m_nVertexNum; ++i)
             m_pVertex[i].diffuse = dwColor;
 
-        m_dwA = (dwColor & 0xFF000000) >> 24;
-        m_dwR = ((unsigned int)0xFF0000 & dwColor) >> 16;
-        m_dwG = (dwColor & 0xFF00) >> 8;
-        m_dwB = (unsigned char)dwColor;
+        effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
     }
 }
 
@@ -264,17 +262,11 @@ int TMShade::FrameMove(unsigned int dwServerTime)
         else
             fAlpha = fabsf(cosf((fProgress * WydToRadian(180)) / 2.0f));
 
-        unsigned int dwA = (unsigned int)((float)m_dwA * fAlpha);
-        unsigned int dwR = (unsigned int)((float)m_dwR * fAlpha);
-        unsigned int dwG = (unsigned int)((float)m_dwG * fAlpha);
-        unsigned int dwB = (unsigned int)((float)m_dwB * fAlpha);
+        const unsigned int faded = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, fAlpha);
 
         for (int i = 0; i < m_nVertexNum; ++i)
         {
-            if (m_nFade)
-                m_pVertex[i].diffuse = m_dwB | (m_dwG << 8) | (m_dwR << 16) | (dwA << 24);
-            else
-                m_pVertex[i].diffuse = (unsigned int)(dwB | (dwG << 8) | (dwR << 16) | (dwA << 24));
+            m_pVertex[i].diffuse = m_nFade ? (faded & 0xFF000000) | (m_dwR << 16) | (m_dwG << 8) | m_dwB : faded;
         }
         if (m_nGridNum >= 3)
         {

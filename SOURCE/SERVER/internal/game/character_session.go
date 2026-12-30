@@ -36,7 +36,10 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 	w.unregisterPlayerSpatial(p)
 	w.unindexPlayerCharacter(p)
 	delete(w.playersByID, p.ID)
-	w.closeGhostShop(p, reason)
+	if p.GhostShop != nil {
+		// The character already left the indexes, so no save can settle honor.
+		w.finalizeCloseGhostShop(p, p.GhostShop, reason)
+	}
 	w.cancelTrade(p, reason)
 	w.removePartyPlayer(p)
 	// Summons belong to their owner: despawn them when the owner leaves the world
@@ -118,11 +121,10 @@ func resetCharacterRuntime(p *Player) {
 
 	// Open NPC/window context.
 	p.ShopNPC = 0
+	clearCityWarContext(p)
 	p.shopGeneration, p.shopQuote, p.sealSelection = 0, nil, sealSelection{}
-	p.ShopTax = 0
 	p.CraftNPC = 0
 	p.CargoNPC = 0
-	clearCityWarContext(p)
 	p.BrowsingGhostShopID, p.browseSerial = 0, 0
 	p.GhostShop = nil
 	p.Trade = nil
@@ -132,7 +134,7 @@ func resetCharacterRuntime(p *Player) {
 	p.InviteFrom = 0
 	p.InviteUntil = time.Time{}
 	p.clearPlayerChallenge()
-	p.clearGuildInvitation()
+	p.guildInvitation = nil
 	p.NextGuildInvite = time.Time{}
 
 	// Combat.
@@ -140,7 +142,6 @@ func resetCharacterRuntime(p *Player) {
 	p.LastAttackerID = 0
 	p.LastAttackAt = time.Time{}
 	p.LastAttackTick = 0
-	p.LastSkillAt = time.Time{}
 	p.LastSkillTicks = nil
 	p.AttackProgress = 0
 	p.DeadAt = time.Time{}
@@ -184,6 +185,7 @@ func resetCharacterRuntime(p *Player) {
 	// Special coins live in character-owned charstate.
 	p.SpecialCoins = nil
 	p.clientIntegrityPending = nil
+	p.pendingPoison = nil
 }
 
 // onCharacterLogout handles 0x215. The current client installs 0x10A before
@@ -191,6 +193,12 @@ func resetCharacterRuntime(p *Player) {
 func (w *World) onCharacterLogout(s *net.Session, pkt []byte) {
 	p := w.players[s]
 	if p == nil || !p.InWorld || p.Char == nil || p.Account == nil || p.ID == 0 || len(pkt) != 12 || w.remoteTransfers[s] != nil {
+		return
+	}
+	if p.GhostShop != nil {
+		// Closing the shop saves its due honor, which needs the character in
+		// the world. The logout continues after that save.
+		w.closeGhostShopWithCallback(p, "return to character selection", func() { w.onCharacterLogout(s, pkt) })
 		return
 	}
 	name := p.Char.Name
@@ -206,26 +214,14 @@ func (w *World) onCharacterLogout(s *net.Session, pkt []byte) {
 		w.returnToCharacterSelectionAfterCommittedChange(p, "return to character selection")
 		log.Printf("[#%d] CHARACTER-LOGOUT %q -> selection", s.ID, name)
 	}
-	if w.criticalWrites != nil {
-		// The account and character state commit before the session leaves
-		// the world; packets arriving meanwhile wait behind the reservation.
-		err := w.queueCriticalLiveMutation("character logout", criticalPreimages(p), finishLogout,
-			criticalLiveMutationOptions{sidecar: true, leavesWorld: true, reject: notifySaveFailure})
-		if err != nil {
-			log.Printf("[#%d] character logout admission rejected for %q: %v", s.ID, name, err)
-			notifySaveFailure()
-		}
-		return
-	}
-	// Publish selection only after account and charstate commit
-	// together. Continuing after a failed save would lose buffs/counters on
-	// relog and falsely tell the client that the transition completed.
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		log.Printf("[#%d] failed to save %q during character logout: %v", s.ID, name, err)
+	// The account and character state commit before the session leaves
+	// the world; packets arriving meanwhile wait behind the reservation.
+	err := w.queueCriticalLiveMutation("character logout", criticalPreimages(p), finishLogout,
+		criticalLiveMutationOptions{sidecar: true, leavesWorld: true, reject: notifySaveFailure})
+	if err != nil {
+		log.Printf("[#%d] character logout admission rejected for %q: %v", s.ID, name, err)
 		notifySaveFailure()
-		return
 	}
-	finishLogout()
 }
 
 // onCharacterTransferUnavailable ends the 7.48 client's wait without changing
@@ -346,77 +342,40 @@ func (w *World) onCharacterDeleteVerified(s *net.Session, p *Player, request *ch
 		return
 	}
 	releasesName := !accountUsesNameExcludingSlot(p.Account, slot, previous.Name)
-	if w.criticalWrites != nil {
-		var nameClaim *criticalNameClaim
-		if releasesName {
-			claim, claimed := w.claimCharacterName(previous.Name)
-			if !claimed {
-				s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-				return
-			}
-			nameClaim = &criticalNameClaim{claim: claim, release: true}
-		}
-		images := criticalPreimages(p)
-		p.Account.Chars[slot] = model.Char{}
-		options := criticalLiveMutationOptions{
-			instances: retirement,
-			nameClaim: nameClaim,
-			reject: func() {
-				if !s.IsClosed() {
-					s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-				}
-			},
-		}
-		if previous.UID != "" {
-			// Delete the sidecar in the same transaction as the cleared slot.
-			options.character = &criticalCharacterState{uid: previous.UID}
-		}
-		err := w.queueCriticalLiveMutation("character deletion", images, func() {
-			if !s.IsClosed() {
-				s.Send(selectionUpdatePacket(s, wire.OpCNFDeleteCharacter, uint16(s.ID), p))
-			}
-			log.Printf("[#%d] character deleted: %q slot=%d", s.ID, name, slot)
-		}, options)
-		if err != nil {
-			log.Printf("[#%d] character deletion %q admission rejected: %v", s.ID, name, err)
+	var nameClaim *characterNameClaim
+	if releasesName {
+		claim, claimed := w.claimCharacterName(previous.Name)
+		if !claimed {
 			s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+			return
 		}
-		return
+		nameClaim = claim
 	}
+	images := criticalPreimages(p)
 	p.Account.Chars[slot] = model.Char{}
-	if retirement != nil {
-		if err := w.commitSyncCharacterDeletionWithInstances(p.Account, previous.UID, retirement); err != nil {
-			p.Account.Chars[slot] = previous
-			log.Printf("[#%d] failed to delete character %q and Hell Gate claims: %v", s.ID, name, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-			return
-		}
-	} else {
-		if err := w.saveAccount(p.Account); err != nil {
-			p.Account.Chars[slot] = previous
-			log.Printf("[#%d] failed to delete character %q: %v", s.ID, name, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-			return
-		}
-		// PostgreSQL removes this through ON DELETE CASCADE; the JSON adapter needs
-		// explicit cleanup. Failure here cannot undo the committed deletion: the
-		// sidecar is derived and another character will never reuse the UID.
-		if stateStore, ok := w.store.(charStateStore); ok && previous.UID != "" {
-			if err := stateStore.SaveCharState(previous.UID, nil); err != nil {
-				log.Printf("[#%d] failed to clear deleted character %q charstate: %v",
-					s.ID, name, err)
+	options := criticalLiveMutationOptions{
+		instances: retirement,
+		nameClaim: nameClaim,
+		reject: func() {
+			if !s.IsClosed() {
+				s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
 			}
+		},
+	}
+	if previous.UID != "" {
+		// Delete the sidecar in the same transaction as the cleared slot.
+		options.character = &criticalCharacterState{uid: previous.UID}
+	}
+	err = w.queueCriticalLiveMutation("character deletion", images, func() {
+		if !s.IsClosed() {
+			s.Send(selectionUpdatePacket(wire.OpCNFDeleteCharacter, uint16(s.ID), p))
 		}
+		log.Printf("[#%d] character deleted: %q slot=%d", s.ID, name, slot)
+	}, options)
+	if err != nil {
+		log.Printf("[#%d] character deletion %q admission rejected: %v", s.ID, name, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
 	}
-	// Release the name only when no character still uses it. The slot was
-	// cleared above, so accountUsesName sees only the remaining characters.
-	if !w.transactionalCharacterNames() && w.charNames != nil && !accountUsesName(p.Account, previous.Name) {
-		delete(w.charNames, normalizeCharacterNameKey(previous.Name))
-	}
-	// Deletion replaces all four selection slots because source and stock
-	// clients keep different STRUCT_SELCHAR sizes.
-	s.Send(selectionUpdatePacket(s, wire.OpCNFDeleteCharacter, uint16(s.ID), p))
-	log.Printf("[#%d] character deleted: %q slot=%d", s.ID, name, slot)
 }
 
 // accountUsesName reports whether this account still has a character named so.

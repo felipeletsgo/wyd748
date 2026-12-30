@@ -11,6 +11,7 @@
 #include "../../application/ports/PacketDispatch.h"
 #include "../../application/MusicListLine.h"
 #include "NewApp.h"
+#include "TreeAttachment.h"
 #include "TMGlobal.h"
 #include "TMLog.h"
 #include "TMCamera.h"
@@ -323,7 +324,6 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 		LOG_FINALIZELOG();
 		return 0;
 	}
-	BASE_ReadItemPrice();
 
 	memset(g_pItemHelp, 0, sizeof(g_pItemHelp));
 	char szItemHelpFile[128];
@@ -437,7 +437,7 @@ void NewApp::InitMusicList()
 
 	// A line without a path keeps the default entry from DirShow.cpp.
 	char szLine[256];
-	for (int i = 0; i < 15 && fgets(szLine, sizeof(szLine), fp); ++i)
+	for (int i = 0; i < 13 && fgets(szLine, sizeof(szLine), fp); ++i)
 	{
 		char szPath[256];
 		if (music_list::ParseLine(szLine, szPath, sizeof(szPath)))
@@ -445,9 +445,6 @@ void NewApp::InitMusicList()
 	}
 
 	fclose(fp);
-
-	sprintf(DS_SOUND_MANAGER::m_szMusicPathOrigin[14], DSSound_1_Path);
-	sprintf(DS_SOUND_MANAGER::m_szMusicPathOrigin[13], DSSound_2_Path);
 }
 
 HRESULT NewApp::Finalize()
@@ -606,24 +603,10 @@ DWORD NewApp::Run()
 namespace {
 void CountPerfTree(TreeNode* root, std::uint32_t& live, std::uint32_t& deleted)
 {
-	TreeNode* node = root;
-	while (node)
-	{
-		if (node->m_cDeleted)
-			++deleted;
-		else
-			++live;
-		if (node->m_pDown)
-		{
-			node = node->m_pDown;
-			continue;
-		}
-		while (node && node != root && !node->m_pNextLink)
-			node = node->m_pTop;
-		if (!node || node == root)
-			break;
-		node = node->m_pNextLink;
-	}
+	tree_attachment::WalkTree(root, [&](TreeNode* node) {
+		++(node->m_cDeleted ? deleted : live);
+		return tree_attachment::Walk::Descend;
+	});
 }
 
 std::uint32_t CountPerfLive(TreeNode* root)

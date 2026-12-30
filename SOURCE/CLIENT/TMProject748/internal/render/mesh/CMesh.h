@@ -44,10 +44,4 @@ public:
 	int m_nSkinMeshIndex;
 	bool m_bHead;
 	bool m_bMount;
-	bool m_god2cos;
-	int m_god2Alpha;
-	int m_god2Red;
-	int m_god2Green;
-	int m_god2Brue;
-	int m_bSheild;
 };

@@ -127,65 +127,6 @@ func kefraResetAt(defeatedAt time.Time, location *time.Location) time.Time {
 	return reset
 }
 
-// stageKefraDefeat writes Kefra's defeat, and the killer guild's fame, into the
-// in-memory guild state only. The caller persists it in the same transaction as
-// the kill and calls undo if that fails, so memory never holds a defeat (or a
-// fame grant) that a restart would not load. A guild already at the fame limit
-// still gets the defeat, without fame.
-func (w *World) stageKefraDefeat(killer *Player) (guild *model.Guild, undo func()) {
-	guilds, wars := w.snapshotGuilds(), w.guilds.Wars.Clone()
-	undo = func() {
-		w.restoreGuilds(guilds)
-		w.guilds.Wars = wars
-	}
-	state := model.KefraState{Defeated: true, DefeatedAt: w.now()}
-	if killer != nil && killer.Char != nil {
-		guild, _ = w.guildOf(killer.Char)
-	}
-	if guild != nil {
-		state.Guild = guild.ID
-		if err := guild.AddFame(kefraGuildFame); err != nil {
-			log.Printf("kefra: guild %d fame not credited: %v", guild.ID, err)
-		}
-	}
-	w.guilds.Wars.Kefra = state
-	return guild, undo
-}
-
-// stageKefraKill stages the defeat for the first not-yet-defeated Kefra among
-// the kill plans. It returns nil when no plan kills Kefra.
-func (w *World) stageKefraKill(plans []*killRewardPlan) (*killRewardPlan, *model.Guild, func()) {
-	if w.guilds == nil || w.kefraDefeated() {
-		return nil, nil, nil
-	}
-	for _, plan := range plans {
-		if plan != nil && isKefraBoss(plan.mob) {
-			guild, undo := w.stageKefraDefeat(plan.killer)
-			return plan, guild, undo
-		}
-	}
-	return nil, nil, nil
-}
-
-// onKefraKilled handles a Kefra death without a reward commit (no killer). The
-// defeat only exists once warCommit has persisted it; otherwise Kefra counts as
-// alive, in memory as after a restart, and his generator brings him back.
-func (w *World) onKefraKilled(killer *Player, m *Mob) {
-	if !isKefraBoss(m) || w.guilds == nil || w.kefraDefeated() {
-		return
-	}
-	var guild *model.Guild
-	err := w.warCommit(func() error {
-		guild, _ = w.stageKefraDefeat(killer)
-		return nil
-	})
-	if err != nil {
-		log.Printf("CRITICAL: Kefra defeat not persisted (%v); Kefra stays undefeated", err)
-		return
-	}
-	w.announceKefraDefeat(killer, guild)
-}
-
 // announceKefraDefeat runs only after the defeat is durable.
 func (w *World) announceKefraDefeat(killer *Player, guild *model.Guild) {
 	message := "Kefra has been defeated. The way to Uxmal is open."
@@ -208,29 +149,15 @@ func (w *World) tickKefra(now time.Time) {
 	if now.Before(kefraResetAt(w.guilds.Wars.Kefra.DefeatedAt, w.kefraLocation())) {
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueScheduledGuildChange(func(guilds *model.GuildRegistry) error {
-			guilds.Wars.Kefra = model.KefraState{}
-			return nil
-		}, func() {
-			w.broadcastKefraPortalState()
-			log.Printf("kefra: weekly reset, the boss returns")
-		}); err != nil {
-			log.Printf("kefra weekly reset admission: %v", err)
-		}
-		return
-	}
-	previous := w.guilds.Wars.Kefra
-	if err := w.warCommit(func() error {
-		w.guilds.Wars.Kefra = model.KefraState{}
+	if err := w.queueScheduledGuildChange(func(guilds *model.GuildRegistry) error {
+		guilds.Wars.Kefra = model.KefraState{}
 		return nil
+	}, func() {
+		w.broadcastKefraPortalState()
+		log.Printf("kefra: weekly reset, the boss returns")
 	}); err != nil {
-		log.Printf("kefra weekly reset not persisted (%v); retrying", err)
-		w.guilds.Wars.Kefra = previous
-		return
+		log.Printf("kefra weekly reset admission: %v", err)
 	}
-	w.broadcastKefraPortalState()
-	log.Printf("kefra: weekly reset, the boss returns")
 }
 
 func playerName(p *Player) string {

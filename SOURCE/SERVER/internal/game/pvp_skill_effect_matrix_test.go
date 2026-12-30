@@ -43,11 +43,15 @@ func addPvPMatrixTarget(t *testing.T, w *World, caster *Player, id uint16, class
 	player.Char.Score.MaxMP, player.Char.Score.CurMP = 50_000, 50_000
 	player.PKMode = true
 	w.recalcPlayer(player.Char)
+	settleWrites(w)
 	setPlayerCurHP(player.Char, playerMaxHP(player.Char))
 	setPlayerCurMP(player.Char, playerMaxMP(player.Char))
 	w.players[player.Session], w.playersByID[player.ID] = player, player
+	claimPlayers(w)
 	w.indexPlayerCharacter(player)
+	settleWrites(w)
 	w.updatePlayerSpatial(player)
+	settleWrites(w)
 	caster.show(player.ID)
 	player.show(caster.ID)
 	return player
@@ -108,7 +112,7 @@ func TestPvPHostileCatalogEffectsAndImmunity(t *testing.T) {
 					if id == 40 { // Poison Mist has four eight-second PvP ticks.
 						units = 4
 					}
-					wantExpiry := w.now().Add(time.Duration(maxInt(1, units)*8) * time.Second)
+					wantExpiry := w.now().Add(time.Duration(max(1, units)*8) * time.Second)
 					if affect.Value != affectValue || affect.OwnerID != caster.ID ||
 						affect.OwnerCharacterUID != caster.Char.UID || !affect.ExpiresAt.Equal(wantExpiry) {
 						t.Fatalf("affect=%+v, want type=%d value=%d owner=%d expiry=%s",
@@ -123,6 +127,7 @@ func TestPvPHostileCatalogEffectsAndImmunity(t *testing.T) {
 						}
 						clock.Advance(step)
 						w.tickPlayerAffects(clock.Now())
+						settleWrites(w)
 					}
 					if hasActiveAffectAt(target.Char, affectType, w.now()) {
 						t.Fatalf("affect %d remained active at its deadline", affectType)
@@ -211,6 +216,7 @@ func TestPvPSupportCatalogEffectsApplyAndExpire(t *testing.T) {
 			}
 			clock.Advance(wantExpiry.Sub(clock.Now()))
 			w.tickPlayerAffects(clock.Now())
+			settleWrites(w)
 			if hasActiveAffectAt(caster.Char, affectType, w.now()) {
 				t.Fatalf("support affect %d remained active at expiry", affectType)
 			}
@@ -619,6 +625,7 @@ func TestPvPWasteReducesEnemyPhysicalDamageAndExpiresAcrossClasses(t *testing.T)
 					affect := activePlayerAffectAt(target.Char, 10, w.now())
 					clock.Advance(affect.ExpiresAt.Sub(w.now()))
 					w.tickPlayerAffects(w.now())
+					settleWrites(w)
 					if hasActiveAffectAt(target.Char, 10, w.now()) || playerAttack(target.Char) != baseAttack {
 						t.Fatal("target's physical attack did not recover after Waste expired")
 					}
@@ -663,6 +670,7 @@ func TestPvPMagicShieldReducesIncomingSkillsFromEveryClass(t *testing.T) {
 					}
 					clock.Advance(affect.ExpiresAt.Sub(w.now()))
 					w.tickPlayerAffects(w.now())
+					settleWrites(w)
 					if hasActiveAffectAt(foema.Char, 11, w.now()) || playerDefense(foema.Char) != baseDefense {
 						t.Fatal("Foema defense did not recover after Magic Shield expired")
 					}
@@ -1144,18 +1152,18 @@ func TestPvPExecuteSkillDoesNothingForInvalidOrReservedCaster(t *testing.T) {
 			var invocation func()
 			switch scenario {
 			case "nil-caster":
-				invocation = func() { w.executePlayerSkill(nil, []*Player{target}, skill, 0, 254) }
+				invocation = func() { w.executePlayerSkill(nil, []*Player{target}, skill, 0, 254); settleWrites(w) }
 			case "missing-character":
 				invalid := *caster
 				invalid.Char = nil
-				invocation = func() { w.executePlayerSkill(&invalid, []*Player{target}, skill, 0, 254) }
+				invocation = func() { w.executePlayerSkill(&invalid, []*Player{target}, skill, 0, 254); settleWrites(w) }
 			case "no-targets":
-				invocation = func() { w.executePlayerSkill(caster, nil, skill, 0, 254) }
+				invocation = func() { w.executePlayerSkill(caster, nil, skill, 0, 254); settleWrites(w) }
 			case "reserved-caster":
 				if _, queue := holdCriticalCombatParticipant(t, w, caster); queue == nil {
 					t.Fatal("caster did not retain its critical persistence reservation")
 				}
-				invocation = func() { w.executePlayerSkill(caster, []*Player{target}, skill, 0, 254) }
+				invocation = func() { w.executePlayerSkill(caster, []*Player{target}, skill, 0, 254); settleWrites(w) }
 			}
 			drainPackets(caster)
 			drainPackets(target)
@@ -1236,6 +1244,7 @@ func TestPvPExplicitSecondTargetSkillsHitBothNamedEnemies(t *testing.T) {
 				secondary.X, secondary.Y = caster.X, caster.Y+1
 				secondary.Char.X, secondary.Char.Y = secondary.X, secondary.Y
 				w.players[secondary.Session] = secondary
+				claimPlayers(w)
 				w.playersByID[secondary.ID] = secondary
 				w.indexPlayerCharacter(secondary)
 				w.updatePlayerSpatial(secondary)
@@ -1315,6 +1324,7 @@ func TestPvPExplicitSecondTargetCannotBypassEnemyValidation(t *testing.T) {
 			secondary, _ := networkedTestPlayer(3, "Secondary", caster.X, caster.Y+1)
 			secondary.PKMode = true
 			w.players[secondary.Session] = secondary
+			claimPlayers(w)
 			w.playersByID[secondary.ID] = secondary
 			w.indexPlayerCharacter(secondary)
 			w.updatePlayerSpatial(secondary)
@@ -1402,9 +1412,9 @@ func TestPvPAreaCatalogSkillsHitEnemyPlayersAndSkipPartyMembers(t *testing.T) {
 					}
 				}
 				if id == 97 {
-					w.groundItems = map[uint16]*GroundItem{
-						15001: {ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y},
-					}
+					w.setGroundItemsForTest(
+						&GroundItem{ID: 15001, Item: model.Item{Index: 746}, X: caster.X, Y: caster.Y},
+					)
 				}
 
 				primaryHP, secondaryHP, allyHP := playerCurHP(primary.Char), playerCurHP(secondary.Char), playerCurHP(ally.Char)

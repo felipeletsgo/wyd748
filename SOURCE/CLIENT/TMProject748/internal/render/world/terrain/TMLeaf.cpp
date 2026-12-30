@@ -4,6 +4,7 @@
 #include "TMSkinMesh.h"
 #include "TMCamera.h"
 #include "TMObject.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "../../d3d11/FrameRenderer11.h"
 #include "../../d3d11/TexturedDraw11.h"
@@ -61,22 +62,15 @@ int TMLeaf::Render()
         auto& material = m_pSkinMesh->m_materials;
         material.Specular = {1.0f, 1.0f, 1.0f, 1.0f};
 
-        if ((int)m_vecPosition.x >> 7 > 26 &&
-            (int)m_vecPosition.x >> 7 < 31 &&
-            (int)m_vecPosition.y >> 7 > 20 && 
-            (int)m_vecPosition.y >> 7 < 25)
+        if (map_region::IsSnowField(map_region::CellOf(m_vecPosition)))
         {
             const auto groundColor = g_pCurrentScene->GroundGetColor(m_vecPosition);
 
-            material.Emissive.r = (groundColor.r * 0.5f) + (g_pDevice->m_colorLight.r * 0.5f);
-            material.Emissive.g = (groundColor.g * 0.5f) + (g_pDevice->m_colorLight.g * 0.5f);
-            material.Emissive.b = (groundColor.b * 0.5f) + (g_pDevice->m_colorLight.b * 0.5f);
+            MixRgb(material.Emissive, groundColor, 0.5f, g_pDevice->m_colorLight, 0.5f);
         }
         else
         {
-            material.Emissive.r = g_pDevice->m_colorLight.r * 0.8f;
-            material.Emissive.g = g_pDevice->m_colorLight.g * 0.8f;
-            material.Emissive.b = g_pDevice->m_colorLight.b * 0.8f;
+            MixRgb(material.Emissive, g_pDevice->m_colorLight, 0.8f, {}, 0.0f);
         }
 
         const auto fade = leaf_fade::Evaluate(distanceSquared);
@@ -117,9 +111,7 @@ int TMLeaf::FrameMove(unsigned int)
 
 bool TMLeaf::MatchesCameraKey() const
 {
-    return m_dwKey == -1 || m_dwKey == TreeNode::m_VisualKey1 ||
-        m_dwKey == TreeNode::m_VisualKey2 || m_dwKey == TreeNode::m_VisualKey3 ||
-        m_dwKey == TreeNode::m_VisualKey4;
+    return InCameraSector();
 }
 
 void TMLeaf::UpdateSkin()
@@ -142,10 +134,4 @@ void TMLeaf::RestoreDeviceObjects()
     m_pSkinMesh->RestoreDeviceObjects();
     if (createSkin)
         m_pSkinMesh->m_dwFPS = 80;
-}
-
-void TMLeaf::InvalidateDeviceObjects()
-{
-    if (m_pSkinMesh)
-        m_pSkinMesh->InvalidateDeviceObjects();
 }

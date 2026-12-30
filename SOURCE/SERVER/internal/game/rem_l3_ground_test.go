@@ -14,7 +14,7 @@ func TestRemL3GroundProtectionStartsOnceOnPublishAndSyncsWater(t *testing.T) {
 	fixedExpire := t0.Add(groundItemLifetime)
 
 	scroll := model.Item{Index: 412, UID: "water-scroll-1"}
-	w := &World{
+	w := inlineWorld(&World{
 		waterGroundRewards: map[string]waterGroundReward{
 			"rt-water-1": {
 				WaterGroundReward: model.WaterGroundReward{
@@ -27,7 +27,7 @@ func TestRemL3GroundProtectionStartsOnceOnPublishAndSyncsWater(t *testing.T) {
 				},
 			},
 		},
-	}
+	})
 
 	g := &GroundItem{
 		ID:                   10020,
@@ -61,7 +61,7 @@ func TestRemL3GroundProtectionStartsOnceOnPublishAndSyncsWater(t *testing.T) {
 
 func TestRemL3GroundCloseInstanceNoDoubleOccupancy(t *testing.T) {
 	now := time.Now()
-	w := &World{
+	w := inlineWorld(&World{
 		groundItems: make(map[uint16]*GroundItem),
 		itemInstances: map[string]*ItemInstance{
 			"rt-free":     {},
@@ -70,7 +70,7 @@ func TestRemL3GroundCloseInstanceNoDoubleOccupancy(t *testing.T) {
 			"rt-water":    {},
 		},
 		waterGroundRewards: make(map[string]waterGroundReward),
-	}
+	})
 
 	freeItem := &GroundItem{
 		ID:             10101,

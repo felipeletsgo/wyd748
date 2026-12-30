@@ -16,9 +16,9 @@ func TestCapsuleNameRetryBounds(t *testing.T) {
 			p, _ := networkedTestPlayer(1, "Carrier", 2100, 2100)
 			w := worldWithNetworkedPlayers(p)
 			w.store = &craftStore{}
-			w.charNames = map[string]struct{}{}
 			w.charSpawn = model.CharacterSpawn{X: 2100, Y: 2100}
 			p.Char.UID = "11111111111141118111111111111111"
+			claimPlayers(w)
 			p.Account.CelestialCapsules = []model.CelestialCapsule{{ID: 9, ItemUID: "seal-9", Character: model.Char{Name: "OldName", Score: testScore(model.Score{Level: 90})}}}
 			p.Char.Inv[3] = model.NewCelestialSeal("seal-9", 9)
 			b := inboundPacket(wire.OpSealSelectionV1, 28)
@@ -36,6 +36,7 @@ func TestCapsuleNameRetryBounds(t *testing.T) {
 					t.Fatal("confirm", n)
 				}
 				w.extractSelectedSeal(p.Session, pkt[:52], q)
+				settleWrites(w)
 				if n != name && (p.sealSelection.token == q.token || p.Char == nil || p.Char.Inv[3].UID != "seal-9") {
 					t.Fatal("retry lost seal", n)
 				}
@@ -77,6 +78,7 @@ func TestPickupHintFullCarryFeedback(t *testing.T) {
 			}
 			before := p.Char.Inv
 			w.onGetItem(p.Session, criticalPickupRequest(g.ID, 0))
+			settleWrites(w)
 			if mode == "merged" {
 				if w.groundItems[g.ID] != nil || itemStackAmount(p.Char.Inv[7]) != 250 || before[0] != p.Char.Inv[0] {
 					t.Fatal("merge hint")

@@ -35,11 +35,7 @@ int TMShip::Render()
     if (g_bHideBackground == 1)
         return 0;
 
-    if (m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 &&
-        m_dwKey != TreeNode::m_VisualKey3 &&
-        m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
     {
         return 0;
     }
@@ -60,11 +56,7 @@ int TMShip::Render()
 
 int TMShip::FrameMove(unsigned int dwServerTime)
 {
-    if (m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 && 
-        m_dwKey != TreeNode::m_VisualKey3 &&
-        m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
     {
         return 0;
     }
@@ -112,10 +104,4 @@ void TMShip::RestoreDeviceObjects()
 
     if (m_pSkinMesh)
         m_pSkinMesh->RestoreDeviceObjects();
-}
-
-void TMShip::InvalidateDeviceObjects()
-{
-    if (m_pSkinMesh)
-        m_pSkinMesh->InvalidateDeviceObjects();
 }

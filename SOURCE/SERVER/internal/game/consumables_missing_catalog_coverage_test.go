@@ -39,6 +39,7 @@ func TestOnUseItemRegisteredActionsRejectMissingCatalogDefinitions(t *testing.T)
 			before := p.Char.Inv[0]
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0] != before {
 				t.Fatalf("missing catalog definition changed source item: before=%+v after=%+v", before, p.Char.Inv[0])
@@ -69,6 +70,7 @@ func TestOnUseItemCataloguedGateAndSummonUseCriticalHandlers(t *testing.T) {
 			before := p.Char.Inv[0]
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0] != before {
 				t.Fatalf("rejected action changed source item: before=%+v after=%+v", before, p.Char.Inv[0])
@@ -111,6 +113,7 @@ func TestOnUseItemLegacyRejectedActionsPreserveItem(t *testing.T) {
 			}
 
 			w.onUseItem(p.Session, packet)
+			settleWrites(w)
 
 			if p.Char.Inv[0] != before {
 				t.Fatalf("rejected action changed source item: before=%+v after=%+v", before, p.Char.Inv[0])
@@ -154,6 +157,7 @@ func TestOnUseItemLegacyPersistenceFailuresRestoreConsumableState(t *testing.T) 
 			beforeAffects := p.Char.Affects
 
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0] != beforeItem || !reflect.DeepEqual(p.Char.Affects, beforeAffects) ||
 				!reflect.DeepEqual(accountStateSnapshot(p.Account), beforeAccount) {
@@ -174,6 +178,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		beforeItem, beforeX, beforeY := p.Char.Inv[0], p.X, p.Y
 
 		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeItem || p.X != beforeX || p.Y != beforeY || st.saves != 1 {
 			t.Fatalf("failed saved-position teleport changed state: item=%+v pos=(%d,%d) saves=%d", p.Char.Inv[0], p.X, p.Y, st.saves)
@@ -185,6 +190,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		beforeItem, beforeAffects := p.Char.Inv[0], p.Char.Affects
 
 		w.onUseItem(p.Session, useItemPacket(0, 0))
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeItem || p.Char.Affects != beforeAffects || st.saves != 0 {
 			t.Fatalf("invalid buff changed state: item=%+v saves=%d", p.Char.Inv[0], st.saves)
@@ -198,6 +204,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		beforeSource := p.Char.Inv[0]
 
 		w.onUseItem(p.Session, useItemPacket(0, 1))
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeSource || p.Char.Inv[1] != beforeTarget || st.saves != 0 {
 			t.Fatalf("invalid tint changed state: source=%+v target=%+v saves=%d", p.Char.Inv[0], p.Char.Inv[1], st.saves)
@@ -211,6 +218,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		beforeSource := p.Char.Inv[0]
 
 		w.onUseItem(p.Session, useItemPacket(0, 1))
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeSource || p.Char.Inv[1] != beforeTarget || st.saves != 0 {
 			t.Fatalf("invalid untint changed state: source=%+v target=%+v saves=%d", p.Char.Inv[0], p.Char.Inv[1], st.saves)
@@ -227,6 +235,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 
 		w.onUseItem(p.Session, packet)
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeSource || p.Char.Equip[4] != beforeTarget || st.saves != 0 {
 			t.Fatalf("unknown target changed state: source=%+v target=%+v saves=%d", p.Char.Inv[0], p.Char.Equip[4], st.saves)
@@ -242,6 +251,7 @@ func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 		binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 
 		w.onUseItem(p.Session, packet)
+		settleWrites(w)
 
 		if p.Char.Inv[0] != beforeSource || p.Char.Equip[4] != beforeTarget || st.saves != 0 {
 			t.Fatalf("unconfigured repliction changed state: source=%+v target=%+v saves=%d", p.Char.Inv[0], p.Char.Equip[4], st.saves)
@@ -271,6 +281,7 @@ func TestOnUseItemLegacyEquippedDyeFlowsRestoreAndPublish(t *testing.T) {
 				binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 
 				w.onUseItem(p.Session, packet)
+				settleWrites(w)
 
 				if failSave {
 					if p.Char.Inv[0].Index != 100 || p.Char.Equip[4] != beforeTarget {
@@ -299,6 +310,7 @@ func TestOnUseItemLegacyContractSummonCommitsAfterSave(t *testing.T) {
 	w, p, st := useItemWorld(rule)
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Inv[0].Index != 0 || st.saves != 1 || len(w.summons) != 1 {
 		t.Fatalf("contract summon was not committed: item=%d saves=%d summons=%d", p.Char.Inv[0].Index, st.saves, len(w.summons))
@@ -315,6 +327,7 @@ func TestOnUseItemLegacyExperienceRewardCommitsAfterSave(t *testing.T) {
 	beforeExp := p.Char.Exp
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.Exp <= beforeExp || p.Char.Inv[0].Index != 0 || st.saves != 1 {
 		t.Fatalf("experience reward did not commit: exp=%d before=%d item=%d saves=%d", p.Char.Exp, beforeExp, p.Char.Inv[0].Index, st.saves)

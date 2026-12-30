@@ -33,14 +33,6 @@ func scaledQuestExperience(base uint32, config model.GameplayConfig) uint32 {
 	return uint32(scaled)
 }
 
-// expWithDoubleBuff doubles the reward while the supplied character has an
-// active experience box (affect 39). Individual rewards use the receiver;
-// mob kills use the killer so every eligible party member shares the bonus.
-// Saturation prevents uint32 overflow.
-func expWithDoubleBuff(ch *model.Char, reward uint32) uint32 {
-	return expWithDoubleBuffAt(ch, reward, time.Now())
-}
-
 func expWithDoubleBuffAt(ch *model.Char, reward uint32, now time.Time) uint32 {
 	if activePlayerAffectAt(ch, affectDoubleExp, now) == nil {
 		return reward

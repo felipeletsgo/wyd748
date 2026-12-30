@@ -83,7 +83,7 @@ matemática, consultar estado, preencher configuração e motivo, e confirmar
 Iniciar. Consultar evento atualiza contadores e horários; Encerrar interrompe.
 Em timeout HTTP, repetir com o botão próprio conserva o ID da operação e não
 inicia outro evento. Não recarregar a página enquanto o resultado for incerto.
-`felipetr` recebeu as capabilities `game.event.global-drop`, `game.event.quiz` e
+Sua conta de equipe recebeu as capabilities `game.event.global-drop`, `game.event.quiz` e
 `game.boss.summon` em `data/config/staff.json`; alterações de permissões invalidam
 sessões antigas e exigem novo login.
 
@@ -144,7 +144,7 @@ Não altera o wire do client e não aplica banimento: o jogador pode reconectar.
   não permite trocar o alvo pendente. Não recarregar a página com resultado
   incerto. Atualizar a lista após a confirmação. Resultados tardios após logout
   não alteram a UI de uma nova sessão administrativa.
-- `felipetr` recebeu a nova capability em `data/config/staff.json`; fazer novo login
+- Sua conta de equipe recebeu a nova capability em `data/config/staff.json`; fazer novo login
   administrativo após a mudança. Web API separada retorna
   `moderation_unavailable`; a Control API HTTP continua somente leitura.
 
@@ -163,7 +163,7 @@ encerrado; `tm.exe` e `project.exe` não foram substituídos neste lote.
 
 **MODERNIZACAO_COMPATIVEL v1.** O painel integrado implementa `POST
 /api/v1/staff/players/{uid}/teleport`, com capability
-`moderation.player.teleport` (incluída para `felipetr`; exige novo login).
+`moderation.player.teleport` (incluída para sua conta de equipe; exige novo login).
 Selecionar **Teleportar** na lista online, escolher a cidade, preencher motivo
 e confirmar. O servidor resolve os destinos a partir dos pontos públicos já
 usados pelas saídas de guerras: Armia (2086, 2093), Azran (2494, 1707),
@@ -208,10 +208,10 @@ Coordenadas livres e disparo de guerras seguem pendentes, com contratos próprio
 | --- | --- | --- |
 | Autoridade de gameplay | [`World`](../SOURCE/SERVER/internal/game/world.go) processa comandos e ticks em uma goroutine; snapshots administrativos e os comandos de drop global, quiz e summon de boss entram pela fila autoritativa | Preservar o `World` como autoridade; cada nova mutação administrativa ainda exige comando tipado, rejeições, lifecycle e auditoria próprios |
 | Cadastro e credenciais | [`account`](../SOURCE/SERVER/internal/account/service.go), [`validação`](../SOURCE/SERVER/internal/account/validation.go) e [`hash`](../SOURCE/SERVER/internal/account/password.go) | Reutilizar criação, autenticação e PBKDF2; sessão web, recuperação e alteração de senha são trabalho novo |
-| HTTP de contas | [`accountapi`](../SOURCE/SERVER/internal/accountapi/handler.go) oferece cadastro e health/readiness | Preservar `POST /v1/accounts` durante a migração; não assumir login HTTP existente |
+| HTTP de contas | `accountapi` oferece cadastro e health/readiness | Preservar `POST /v1/accounts` durante a migração; não assumir login HTTP existente |
 | Persistência | [`PostgresStore`](../SOURCE/SERVER/internal/store/postgres.go) e [`schema`](../SOURCE/SERVER/internal/store/postgres_schema.sql) mantêm conta em JSONB, identidades de personagens e instâncias de item; o diretório administrativo usa projeção SQL estreita | Separar acesso web de snapshots de gameplay; novas leituras devem preservar projeções mínimas e não expor payload ou credenciais |
 | Guerras | [`guild_wars.go`](../SOURCE/SERVER/internal/game/guild_wars.go) e [estado documentado](guild-wars.md) | Torre e cidades têm implementação e testes registrados, com gate no client pendente; RvR/reinos e castelo têm escopo separado |
-| Portal | [`cmd/web-api`](../SOURCE/SERVER/cmd/web-api/main.go), [`internal/webadmin`](../SOURCE/SERVER/internal/webadmin), [`api/openapi.yaml`](../SOURCE/SERVER/api/openapi.yaml) e [`web/portal`](../SOURCE/SERVER/web/portal) implementam a fundação administrativa, eventos e summon de bosses | O painel administrativo básico e as primeiras mutações autoritativas existem localmente; site público, painel do jogador, exportador e demais comandos administrativos seguem por fases |
+| Portal | `cmd/web-api`, [`internal/webadmin`](../SOURCE/SERVER/internal/webadmin), [`api/openapi.yaml`](../SOURCE/SERVER/api/openapi.yaml) e [`web/portal`](../SOURCE/SERVER/web/portal) implementam a fundação administrativa, eventos e summon de bosses | O painel administrativo básico e as primeiras mutações autoritativas existem localmente; site público, painel do jogador, exportador e demais comandos administrativos seguem por fases |
 
 O lote administrativo possui testes automatizados de contrato, auth,
 Control API e servidor estático, além de build do frontend. A extensão de quiz
@@ -4575,7 +4575,7 @@ o navegador (omita `-NoBrowser`). `-SkipBuild` apenas pula o build do frontend.
 Uso diário: abra `SOURCE/SERVER/tm.exe` e acesse
 `http://127.0.0.1:8082/admin/`. Não é necessário rodar PowerShell, npm ou uma
 segunda API a cada início. O navegador não abre automaticamente pelo servidor;
-o endereço aparece no console. Entre com `felipetr`, a senha normal da conta e
+o endereço aparece no console. Entre com sua conta de equipe, a senha normal da conta e
 o `admin_access_pin` já configurado. O PIN estático não é TOTP/2FA.
 
 O painel integrado aceita apenas IP literal de loopback, mantém as capabilities,

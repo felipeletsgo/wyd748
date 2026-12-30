@@ -5,6 +5,7 @@
 #include "../internal/game/entities/EntitySafetyPolicy.h"
 #include "../internal/render/effects/core/EffectTiming.h"
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -21,21 +22,7 @@ namespace
 {
 std::string ReadRepositoryFile(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        std::ifstream input(current / relative, std::ios::binary);
-        if (input) {
-            std::string text{std::istreambuf_iterator<char>(input), {}};
-            text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
-            return text;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadText(relative);
 }
 
 std::string ReadClientSource(const char* relative)
@@ -83,6 +70,20 @@ void GroundItemTests(const std::function<void(bool, const char*)>& check)
     check(CoinAmount(117, 48) == 30000, "A16-06 coin bundle 117/48 shows 30000");
     check(CoinAmount(0, 48) == 48 && CoinAmount(1, 0) == 256 && CoinAmount(255, 255) == 65535,
         "A16-06 coin amount keeps the high word");
+    using ground_item_view::ItemGlow;
+    using ground_item_view::RestingPose;
+    using ground_item_view::TypeGlow;
+    check(!ItemGlow(4143) && !ItemGlow(5136) && ItemGlow(3914)->color == 0 && ItemGlow(1744)->color == 0 &&
+        ItemGlow(747)->nameColor == 0xFFFFAA00 && ItemGlow(4142)->color == 0xFF444488 && ItemGlow(4050)->color == 0xFF666644 &&
+        ItemGlow(438)->color == 0xFF000066 && ItemGlow(439)->color == 0xFF660000 && ItemGlow(439)->scale == 1.4f,
+        "dropped items keep their light, name color and size");
+    check(TypeGlow(1, 1, false)->color == 0xFF000066 && TypeGlow(1, 1739, true)->color == 0xFFAA8888 &&
+        TypeGlow(5, 1, false)->nameColor == 0xFFFFFFAA && !TypeGlow(6, 1, false) && !TypeGlow(0, 1, false),
+        "the item type selects the light before the item number");
+    check(RestingPose(1, 0, 0, 1, 1).quarterTurns == 1 && RestingPose(1, 4, 0, 1, 1).quarterTurns == 0 &&
+        RestingPose(3198, 0, 0, 1, 1).quarterTurns == -1 && RestingPose(3443, 0, 0, 1, 1).height == -0.13f &&
+        RestingPose(1701, 0, 0, 1, 405).quarterTurns == 0 && RestingPose(1744, 0, 0, 45, 1).height == 0.0f,
+        "dropped items keep their turn and height");
     const auto initObject = source_contract::MaskCpp(source_contract::Method(item, "int TMItem::InitObject()"));
     check(Contains(initObject, "ground_item_view::CoinAmount(") &&
         initObject.find("unsigned char coin") == std::string::npos,
@@ -246,27 +247,6 @@ struct FakeGuildSlot
 };
 
 // Collects `m_pName` identifiers of statements `...->m_bShow = 0` in `body`.
-std::set<std::string> HiddenMembers(const std::string& body)
-{
-    std::set<std::string> names;
-    const std::string marker = "m_bShow = 0";
-    for (std::size_t at = 0; (at = body.find(marker, at)) != std::string::npos; at += marker.size()) {
-        const auto lineStart = body.rfind('\n', at);
-        const auto line = body.substr(lineStart == std::string::npos ? 0 : lineStart + 1,
-            at - (lineStart == std::string::npos ? 0 : lineStart + 1));
-        const auto name = line.find("m_p");
-        if (name == std::string::npos)
-            continue;
-        auto end = name + 3;
-        while (end < line.size() && (std::isalnum(static_cast<unsigned char>(line[end])) || line[end] == '_'))
-            ++end;
-        names.insert(line.substr(name, end - name));
-        if (line.find("->m_pBillBoard->") != std::string::npos)
-            names.insert("m_pBillBoard");
-    }
-    return names;
-}
-
 void VisualTests(const std::function<void(bool, const char*)>& check)
 {
     using namespace effect_visibility;
@@ -284,10 +264,14 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(effect.m_bShow == 1, "A15-04 Show restores m_bShow and ignores null members");
 
     const auto effects = ReadClientSource("internal/game/entities/TMHumanEffects.cpp");
-    const auto restore = source_contract::MaskCpp(
-        source_contract::Method(effects, "void RestoreShownEffects(TMHuman& human, bool buffsHidden)"));
+    const auto stateEffects = source_contract::MaskCpp(
+        source_contract::Method(effects, "void ForEachStateEffect(TMHuman& human, Action action)"));
+    const auto buffEffects = source_contract::MaskCpp(
+        source_contract::Method(effects, "void ForEachBuffEffect(TMHuman& human, Action action)"));
+    const auto swings = source_contract::MaskCpp(
+        source_contract::Method(effects, "void ClearSwings(TMHuman& human, bool hideWeapon)"));
     const auto hidden = source_contract::MaskCpp(
-        source_contract::Method(effects, "ExtractedFlow TMHuman::UpdateHiddenEffects()"));
+        source_contract::Method(effects, "void TMHuman::UpdateHiddenEffects()"));
     const auto frame = source_contract::MaskCpp(
         source_contract::Method(effects, "void TMHuman::FrameMoveEffect(unsigned int dwServerTime)"));
     const auto avatarBM = source_contract::MaskCpp(
@@ -316,9 +300,10 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(!human_timer::Elapsed(0xFFFFFFFFu, 0xFFFFFFF0u, 1250) &&
         !human_timer::Elapsed(1234u, 0xFFFFFFF0u, 1250) && human_timer::Elapsed(1235u, 0xFFFFFFF0u, 1250),
         "B09#07 avatar completion waits the full 1250 milliseconds across a wrap");
-    check(Contains(hidden, "if (m_pSoul[i]->m_pBillBoard)") &&
-        Contains(hidden, "if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[0])") &&
-        Contains(hidden, "if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[1])"),
+    check(source_contract::Before(buffEffects, "if (human.m_pSoul[i])", "action(human.m_pSoul[i]->m_pBillBoard);") &&
+        source_contract::Before(swings, "if (!human.m_pSkinMesh)", "human.m_pSkinMesh->m_pSwingEffect") &&
+        source_contract::Before(swings, "if (!swing)", "swing->m_nHandEffect = 0;") &&
+        effects.find("if (effect)\n        effect->m_bShow = 0;") != std::string::npos,
         "B09#08 actor hide tolerates missing soul billboards and body skins");
     const auto skinFrame = source_contract::Method(ReadClientSource("internal/render/effects/core/TMEffectSkinMesh.cpp"),
         "int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)");
@@ -328,35 +313,29 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
         "B09#08 a meshless skin effect skips animation and keeps its follow-up path");
     const auto buffBlockStart = frame.find("if (buffsHidden)");
     const auto buffBlockEnd = frame.find("if (effect_timing::DeadlinePassed(", buffBlockStart);
-    check(!restore.empty() && !hidden.empty() && buffBlockStart != std::string::npos &&
-        buffBlockEnd != std::string::npos, "A15-04 hide and restore paths located");
-    const auto restoreBuffGate = restore.find("if (buffsHidden)");
-    bool everyHiddenRestored = !restore.empty() && restoreBuffGate != std::string::npos;
-    for (const auto& name : HiddenMembers(hidden)) {
-        const auto use = name == "m_pBillBoard" ? std::string("->m_pBillBoard") : "human." + name;
-        if (restore.find(use) == std::string::npos) {
-            everyHiddenRestored = false;
-            std::fprintf(stderr, "  not restored after actor hide: %s\n", name.c_str());
-        }
-    }
-    check(HiddenMembers(hidden).size() >= 21, "A15-04 the actor-hide census finds the hidden members");
-    check(everyHiddenRestored, "A15-04 every member UpdateHiddenEffects hides is restored");
-    bool everyBuffRestored = everyHiddenRestored;
-    if (buffBlockStart != std::string::npos && buffBlockEnd != std::string::npos) {
-        for (const auto& name : HiddenMembers(frame.substr(buffBlockStart, buffBlockEnd - buffBlockStart))) {
-            const auto use = restore.find("human." + name, restoreBuffGate);
-            if (use == std::string::npos) {
-                everyBuffRestored = false;
-                std::fprintf(stderr, "  not restored after buff toggle: %s\n", name.c_str());
-            }
-        }
-    }
-    check(buffBlockStart != std::string::npos && buffBlockEnd != std::string::npos &&
-        HiddenMembers(frame.substr(buffBlockStart, buffBlockEnd - buffBlockStart)).size() >= 8,
-        "A15-04 the Effects-toggle census finds the hidden members");
-    check(everyBuffRestored, "A15-04 every member the Effects toggle hides is restored only while buffs show");
+    // One list drives both directions, so a hidden member is always restored.
+    bool listed = !stateEffects.empty() && !buffEffects.empty();
+    for (const char* name : { "m_pRescue", "m_pCancelation", "m_pShadow", "m_pHuntersVision", "m_pOverExp",
+        "m_pBraveOverExp", "m_pbomb", "m_pLifeDrain", "m_pEyeFire[i]", "m_pEyeFire2[i]", "m_pRotateBone[i]", "m_pImmunity[i]" })
+        listed &= Contains(stateEffects, (std::string("action(human.") + name + ");").c_str());
+    for (const char* name : { "m_pMagicShield", "m_pEleStream", "m_pEleStream2", "m_pAurora", "m_pSkillAmp",
+        "m_pCriticalArmor", "m_pLightenStorm[i]", "m_pSoul[i]" })
+        listed &= Contains(buffEffects, (std::string("action(human.") + name + ");").c_str());
+    check(listed, "A15-04 the shared lists name every persistent effect of an actor");
+    check(Contains(hidden, "ForEachStateEffect(*this, kHide);") && Contains(hidden, "ForEachBuffEffect(*this, kHide);") &&
+        Contains(hidden, "ClearSwings(*this, true);"), "A15-04 a hidden actor hides both lists");
+    check(source_contract::InOrder(buffBlockStart, frame.find("ForEachBuffEffect(*this, kHide);")) &&
+        source_contract::InOrder(frame.find("ForEachBuffEffect(*this, kHide);"), frame.find("ForEachBuffEffect(*this, kShow);")) &&
+        source_contract::InOrder(frame.find("ForEachBuffEffect(*this, kShow);"), buffBlockEnd),
+        "A15-04 buff effects return only while the Effects toggles show them");
+    using familiar_visual::Find;
+    check(!Find(0) && !Find(754) && !Find(3909) && !Find(3910) && !Find(3917) && !Find(4061) &&
+        Find(753)->skinMesh == 20 && Find(753)->motion == 7 && !Find(753)->bright && Find(769)->scale == 1.2f &&
+        Find(1726)->mesh == 2 && Find(3900)->skin == 0 && Find(3904)->skin == 1 && Find(3908)->skin == 2 &&
+        Find(3913)->skin == 0 && Find(3914)->skin == 3 && Find(3916)->skin == 4 && Find(4060)->skin == 1 &&
+        Find(4060)->level == 6, "each familiar item keeps its native model, skin and motion");
     const auto actorGate = frame.find("effect_visibility::HidesActorEffects(m_cHide, m_cShadow, g_pCurrentScene->m_pMyHuman == this)");
-    const auto restoreCall = frame.find("RestoreShownEffects(*this, buffsHidden);");
+    const auto restoreCall = frame.find("ForEachStateEffect(*this, kShow);");
     const auto shadowPlane = frame.find("if (m_cShadow == 1 && g_pCurrentScene->m_pMyHuman == this)");
     check(source_contract::InOrder(actorGate, restoreCall) && source_contract::InOrder(restoreCall, buffBlockStart) &&
         source_contract::InOrder(buffBlockStart, shadowPlane),
@@ -396,7 +375,7 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(afterimage_clip::Mount(table, 20, 3) == static_cast<int>(table[20].dwAniTable[3]) &&
         afterimage_clip::Mount(table, 60, 3) == 0, "A16-13 mount after-images use the mount table value");
     const auto event = source_contract::Method(effects,
-        "void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)");
+        "void TMHuman::PlayEffectEvent(unsigned int dwServerTime, TMFieldScene* pScene)");
     const auto skill88 = event.find("sEffectIndex == 88 && m_pSkinMesh");
     const auto skill89 = event.find("sEffectIndex == 89 && m_pSkinMesh", skill88);
     const auto snick = skill88 != std::string::npos && skill89 != std::string::npos
@@ -473,16 +452,15 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     slots[5].nGuild = 99 + (2 << 16);
     check(!guild_mark_label::Shows(slots, 5, 12, 2), "A16-05 a reused slot hides another guild's mark");
     const auto ui = ReadClientSource("internal/game/entities/TMHumanUI.cpp");
-    const auto label = source_contract::Method(ui, "void TMHuman::LabelPosition()");
-    const auto label2 = source_contract::Method(ui, "void TMHuman::LabelPosition2()");
+    const auto label = source_contract::Method(ui, "void TMHuman::LabelPosition(bool commonMesh)");
+    const auto bars = source_contract::Method(ui, "void TMHuman::PlaceBars(bool commonMesh, float centerX, float y)");
     const auto labelVisibility = source_contract::Method(ui,
         "void TMHuman::FinishLabelVisibility(TMFieldScene& scene, bool targetMob)");
     const auto social = ReadClientSource("internal/app/scenes/TMFieldSceneSocial.cpp");
     const auto refreshMark = source_contract::Method(social,
         "void TMFieldScene::RefreshGuildMarkLabel(stGuildMarkInfo& mark, bool visible)");
     const auto bindMark = source_contract::Method(social, "int TMFieldScene::Guildmark_Create(stGuildMarkInfo* pMark)");
-    check(Contains(label, "FinishLabelVisibility(*pFScene, bTargetMob)") &&
-        Contains(label2, "FinishLabelVisibility(*pFScene, bTargetMob)") &&
+    check(source_contract::Before(label, "ShowLabel(scene, commonMesh, x, y);", "FinishLabelVisibility(scene, target);") &&
         Contains(labelVisibility, "RefreshGuildMarkLabel(") &&
         Contains(refreshMark, "Guildmark_Create(&mark)") && Contains(bindMark, "guild_mark_label::Shows("),
         "A16-05 both label paths refresh through the bounded owner test");
@@ -490,8 +468,8 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
         ReadClientSource("internal/game/entities/TMHuman.cpp"), "int TMHuman::FrameMove(unsigned int dwServerTime)"));
     check(source_contract::Before(humanFrame, "if (IsHiddenFromObserver())", "else if (m_dwStartChatMsgTime &&"),
         "B09#16 hidden actors cannot reopen overhead chat during the frame update");
-    check(Contains(label2, "m_pProgressBar->SetRealPos(barX, hpY)") &&
-        Contains(label2, "m_pProgressBar1->SetRealPos(barX, hpY - mpHeight)"),
+    check(Contains(bars, "m_pProgressBar->SetRealPos(barX, hpY)") &&
+        Contains(bars, "m_pProgressBar1->SetRealPos(barX, hpY - mpHeight)"),
         "B09#16 common mesh HP and MP have separate anchors");
     const auto chat = source_contract::MaskCpp(source_contract::Method(ui,
         "void TMHuman::SetChatMessage(const char* szString)"));
@@ -520,12 +498,6 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(guardsGuildMark(score) && guardsGuildMark(guildName) &&
         source_contract::Before(guildName, "ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>"),
         "B09#12 guild refreshes retain guild state with absent mark or shop controls");
-    const auto setClan = source_contract::MaskCpp(source_contract::Method(packets,
-        "int TMHuman::OnPacketSetClan(MSG_STANDARDPARM* pStd)"));
-    check(source_contract::Before(setClan, "if (m_pNameLabel)", "m_pNameLabel->m_GCBorder.dwColor") &&
-        Contains(setClan, "m_cSummons = 1;") && Contains(setClan, "m_cSummons = 0;"),
-        "B09#12 summon state updates independently of the optional name label");
-
     // A16-12: localized challenge-mode captions.
     char mode[64]{};
     challenge_label::Format("Todos:Todos", 3, mode);
@@ -559,14 +531,15 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
 
     // A15-12: remote visuals use the actor's own state.
     const auto play = source_contract::MaskCpp(
-        source_contract::Method(effects, "void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)"));
+        source_contract::Method(effects, "void TMHuman::PlayEffectEvent(unsigned int dwServerTime, TMFieldScene* pScene)"));
     check(Contains(play, "if (m_sLeftIndex == 1010)") && play.find("m_stMobData.Equip[6]") == std::string::npos &&
         play.find("m_stEffectEvent.sEffectLevel = 99") == std::string::npos,
         "A15-12 arrow level 99 comes from the archer's own left hand");
-    std::size_t targetMounted = 0;
-    for (std::size_t at = 0; (at = play.find("if (bTargetMounted)", at)) != std::string::npos; ++at)
-        ++targetMounted;
-    check(targetMounted == 2, "A15-12 effects 20 and 31 animate the target after-image by the target's mount");
+    const auto targetGhost = source_contract::Method(effects, "void AddTargetGhost(const TMHuman& target, unsigned int life, int motion)");
+    check(Contains(play, "AddTargetGhost(*m_stEffectEvent.pTarget, 3000, 1);") &&
+        Contains(play, "AddTargetGhost(*m_stEffectEvent.pTarget, 1500, 9);") &&
+        Contains(targetGhost, "target.m_cMount > 0 && target.m_pMount;"),
+        "A15-12 effects 20 and 31 animate the target after-image by the target's mount");
     check(Contains(frame, "new TMSkillSlowSlash(vec, vec, 1, this)") &&
         frame.find("TMSkillSlowSlash(vec, vec, 1, m_stEffectEvent.pTarget)") == std::string::npos,
         "A15-12 Waste follows its owner");

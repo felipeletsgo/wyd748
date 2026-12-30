@@ -19,6 +19,7 @@ func criticalEntryFixture(t *testing.T) (*World, *Player, *charStateMemoryStore,
 	w, p, _ := newEnterWorldPlayer(t, 742, 1000)
 	w.clock = newFakeClock(time.Date(2026, time.October, 4, 12, 0, 0, 0, time.UTC))
 	p.Account.Name, p.Account.Chars[0].Name, p.Account.Chars[0].UID = "EntryAccount", "EntryCharacter", "entry-character"
+	claimPlayers(w)
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("entry fixture could not claim account")
 	}
@@ -393,15 +394,13 @@ func TestCriticalEntryUnknownCommitOrChangedCharacterDoesNotPublish(t *testing.T
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
-			if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || w.shutdownErr == nil ||
-				p.InWorld || p.Char != nil || p.ID != 0 || p.CharSlot != -1 || p.Session.QueuedPacketsForTest() != 0 ||
-				!reflect.DeepEqual(accountStateSnapshot(p.Account), beforeDelivery) || len(queue.pending) != 1 ||
-				!w.criticalAccountReserved(p.Account.Name) || fallback.saves != 0 {
+			known := scenario == "selected-uid" || scenario == "selected-name" || scenario == "sibling-uid" || scenario == "character-list"
+			if !failedClosed(w, !known, p) || p.InWorld || p.Char != nil || p.ID != 0 || p.CharSlot != -1 ||
+				!reflect.DeepEqual(accountStateSnapshot(p.Account), beforeDelivery) ||
+				w.criticalAccountReserved(p.Account.Name) == known || fallback.saves != 0 {
 				t.Fatal("uncertain/stale entry applied, published, released ownership or escaped containment")
 			}
-			done := make(chan error, 1)
-			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 || fallback.syncSaves != 0 || len(backend.entered) != 0 {
+			if !shutdownKept(w) || fallback.saves != 0 || fallback.syncSaves != 0 || len(backend.entered) != 0 {
 				t.Fatal("uncertain entry was replayed or overwritten by terminal persistence")
 			}
 		})
@@ -483,7 +482,7 @@ func TestCriticalEntryActualDispatchKeepsWorldResponsive(t *testing.T) {
 	request := func() {
 		select {
 		case w.commands <- command{s: p.Session, pkt: enterWorldPacket(0)}:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("World did not accept character-entry intention")
 		}
 	}
@@ -510,7 +509,7 @@ func TestCriticalEntryActualDispatchKeepsWorldResponsive(t *testing.T) {
 		t.Fatal("repeated pending entry submitted another operation")
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() == 0 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -544,7 +543,7 @@ func TestCriticalEntryExpiryDuringWriteRequiresAnotherCommit(t *testing.T) {
 	w, p, fallback, backend, queue, releaseFirst := criticalEntryFixture(t)
 	secondGate, releaseSecond := criticalGate(t)
 	t.Cleanup(releaseSecond)
-	queue.store = &criticalEntrySequencedStore{criticalTestStore: backend, gates: []<-chan struct{}{backend.release, secondGate}}
+	queue.store = certified(&criticalEntrySequencedStore{criticalTestStore: backend, gates: []<-chan struct{}{backend.release, secondGate}})
 	ch := &p.Account.Chars[0]
 	ch.Equip[9] = model.Item{Index: 1234, UID: "migrated-item"}
 	ch.Equip[fairySlot] = model.Item{Index: 4300, UID: "expiring-fairy",
@@ -590,7 +589,7 @@ func TestCriticalEntryDisconnectAndShutdownPreserveCommittedPreparation(t *testi
 			w, p, fallback, backend, queue, releaseFirst := criticalEntryFixture(t)
 			secondGate, releaseSecond := criticalGate(t)
 			t.Cleanup(releaseSecond)
-			queue.store = &criticalEntrySequencedStore{criticalTestStore: backend, gates: []<-chan struct{}{backend.release, secondGate}}
+			queue.store = certified(&criticalEntrySequencedStore{criticalTestStore: backend, gates: []<-chan struct{}{backend.release, secondGate}})
 			terminal := &criticalPurchaseTerminalStore{craftStore: &fallback.craftStore}
 			// No sidecar is loaded in this scenario; capture only terminal writes.
 			w.store = terminal

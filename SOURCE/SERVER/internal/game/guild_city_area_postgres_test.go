@@ -51,7 +51,6 @@ func TestGuildCityAreaPostgresRecallCommitsBeforePublication(t *testing.T) {
 	q := newCriticalTestQueue(t, backend, 1, 2)
 	t.Cleanup(release)
 	w.criticalWrites = newCriticalPersistenceOwner(q)
-	w.criticalAccountContainment = true
 	before := accountStateSnapshot(p.Account)
 	w.tickGuildCityAreas(w.now())
 	awaitCriticalWrite(t, backend.entered)

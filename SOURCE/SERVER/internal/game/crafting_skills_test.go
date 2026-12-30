@@ -29,6 +29,7 @@ func TestSkillCraftRejectsUnauthorizedState(t *testing.T) {
 				tc.mutate(p)
 				before := p.Char.Inv
 				w.onCombineAlquimia(p.Session, pkt)
+				settleWrites(w)
 				if st.saves != 0 || p.Char.Inv != before {
 					t.Fatalf("estado recusado alterou inventario: saves=%d", st.saves)
 				}
@@ -46,6 +47,7 @@ func TestSkillCraftUsesRuntimeMasteryAndRejectsReplay(t *testing.T) {
 		p.Char.Score.Mastery[2] = 20 // base sozinho tem chance zero
 		call := func() {
 			w.onCombineAlquimia(p.Session, pkt)
+			settleWrites(w)
 		}
 		call()
 		if st.saves != 1 || p.Char.Inv[0].Index == 0 {
@@ -84,22 +86,23 @@ func alquimiaScenario(t *testing.T) (*World, *Player, *craftStore, [combineSlots
 func TestCombineAlquimiaAllowsSagacidadeAndPreservesFirstUID(t *testing.T) {
 	w, p, st, items, pos := alquimiaScenario(t)
 	// O W2PP casa a receita mesmo com material extra e depois consome todos
-	// os slots nÃ£o vazios. Preservamos esse comportamento.
+	// os slots não vazios. Preservamos esse comportamento.
 	items[3] = model.Item{Index: 999, UID: "44444444444444448444444444444444"}
 	placeItems(p.Char, items, pos)
 
 	w.onCombineAlquimia(p.Session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	got := p.Char.Inv[0]
 	if st.saves != 1 || got.Index != 3200 || got.UID != items[0].UID {
-		t.Fatalf("Sagacidade nÃ£o foi criada corretamente: saves=%d item=%+v", st.saves, got)
+		t.Fatalf("Sagacidade não foi criada corretamente: saves=%d item=%+v", st.saves, got)
 	}
 	if got.Eff != [6]byte{effectAmount, 5} {
 		t.Fatalf("Ponto Mestre da Alquimia divergente: %+v", got.Eff)
 	}
 	for _, slot := range []int{1, 2, 3} {
 		if p.Char.Inv[slot].Index != 0 {
-			t.Fatalf("Alquimia nÃ£o consumiu ingrediente extra no slot %d: %+v", slot, p.Char.Inv[slot])
+			t.Fatalf("Alquimia não consumiu ingrediente extra no slot %d: %+v", slot, p.Char.Inv[slot])
 		}
 	}
 }
@@ -132,6 +135,7 @@ func TestCombineAlquimiaAllW2PPRecipes(t *testing.T) {
 			p.Char.Inv = [model.MaxCarry]model.Item{}
 			placeItems(p.Char, items, pos)
 			w.onCombineAlquimia(p.Session, buildCombinePacket(items, pos))
+			settleWrites(w)
 			if st.saves != 1 || p.Char.Inv[0].Index != uint16(3200+recipe) ||
 				p.Char.Inv[0].Eff != [6]byte{} {
 				t.Fatalf("receita %d: saves=%d resultado=%+v", recipe, st.saves, p.Char.Inv[0])
@@ -158,6 +162,7 @@ func TestCombineAlquimiaRejectsAmbiguousAmount(t *testing.T) {
 			before := p.Char.Inv
 
 			w.onCombineAlquimia(p.Session, buildCombinePacket(items, pos))
+			settleWrites(w)
 
 			if st.saves != 0 || p.Char.Inv != before {
 				t.Fatalf("Alquimia aceitou item em pack: saves=%d invMudou=%t", st.saves, p.Char.Inv != before)
@@ -169,12 +174,13 @@ func TestCombineAlquimiaRejectsAmbiguousAmount(t *testing.T) {
 func TestCombineAlquimiaConsumesIngredientsOnFailedRoll(t *testing.T) {
 	w, p, st, items, pos := alquimiaScenario(t)
 	p.Char.Score.Mastery[2] = 220 // chance 40
-	w.rng = fixedRNG{value: 40}   // dado visÃ­vel 41
+	w.rng = fixedRNG{value: 40}   // dado visível 41
 
 	w.onCombineAlquimia(p.Session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 {
-		t.Fatalf("falha da Alquimia nÃ£o persistiu: saves=%d", st.saves)
+		t.Fatalf("falha da Alquimia não persistiu: saves=%d", st.saves)
 	}
 	for slot := 0; slot < 3; slot++ {
 		if p.Char.Inv[slot].Index != 0 {
@@ -189,6 +195,7 @@ func TestCombineAlquimiaRollsBackOnSaveFailure(t *testing.T) {
 	st.err = errors.New("postgres indisponivel")
 
 	w.onCombineAlquimia(p.Session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Inv != before {
 		t.Fatalf("rollback Alquimia incompleto: saves=%d invMudou=%t", st.saves, p.Char.Inv != before)

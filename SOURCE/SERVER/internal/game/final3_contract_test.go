@@ -50,6 +50,7 @@ func TestFinal3TradeSessionAndStaleChecks(t *testing.T) {
 		t.Fatal("accept did not bind pair")
 	}
 	w.onTradeDecision(sb, final3Decision(1, tradeEnd, id))
+	settleWrites(w)
 	if w.activeTradeOpponent(b) != a {
 		t.Fatal("stale decline closed successor")
 	}
@@ -63,6 +64,7 @@ func TestFinal3TradeSessionAndStaleChecks(t *testing.T) {
 	stale := final3Decision(1, tradeUpdate, next)
 	stale[152] = 1
 	w.onTradeDecision(sb, stale)
+	settleWrites(w)
 	if a.Trade != nil || b.Trade != nil || a.Char.Gold != 55 {
 		t.Fatal("stale confirmation applied")
 	}
@@ -127,13 +129,16 @@ func TestFinal3KibitaPriceAndSnapshot(t *testing.T) {
 	if w.approveKibita(p, m, q, prev) {
 		t.Fatal("inventory change accepted")
 	}
+	if got := panelText(t, p); got != "The request expired or your items changed. Talk to the NPC again." {
+		t.Fatalf("refused confirmation notice = %q", got)
+	}
 	p.Char.Inv[1] = model.Item{}
 	p.Char.Equip[model.CapeSlot] = model.Item{Index: 518}
 	if w.approveKibita(p, m, q, prev) {
 		t.Fatal("cape change accepted")
 	}
 	p.Char.Equip[model.CapeSlot] = prev.cape
-	q.Action = wire.KibitaActionTempSoul
+	q.Action = wire.KibitaActionPermSoul
 	if w.approveKibita(p, m, q, prev) {
 		t.Fatal("different benefit accepted")
 	}
@@ -162,8 +167,8 @@ func TestFinal3MerchantPolicyBands(t *testing.T) {
 		}
 	}
 	for _, price := range []uint64{5000, 5001, 10000, 10001} {
-		_, net, _ := merchantSaleQuote(&model.Char{}, 419, price*4, 1, true, 7, true)
-		if net != price-price*7/100 {
+		net := merchantSaleQuote(&model.Char{}, 419, price*4, 1, true)
+		if net != price {
 			t.Fatalf("price mismatch %d", net)
 		}
 	}
@@ -180,7 +185,7 @@ func TestBoundary3MixedFrames(t *testing.T) {
 	a.Account.CelestialCapsules = []model.CelestialCapsule{{ID: 33, ItemUID: seal.UID, Character: *a.Char}}
 	w.sendTradeState(a, b, tradeUpdate)
 	m := &Mob{ID: 1700}
-	w.approveKibita(b, m, wire.KibitaQuoteData{Action: wire.KibitaActionTempSoul, ItemIndex: 321, ItemCount: 1, BenefitParam: 3}, nil)
+	w.approveKibita(b, m, wire.KibitaQuoteData{Action: wire.KibitaActionPermSoul, ItemIndex: 321, ItemCount: 1, BenefitParam: 3}, nil)
 	frame, ok := s.DequeuePacketForTest()
 	if !ok || !wire.Decrypt(frame) || len(frame) != 772 || !bytes.Equal(frame[172:732], make([]byte, 560)) || !bytes.Equal(frame[732:], wire.CNFCapsuleInfo(b.ID, 33, capsuleInfoFor(&a.Account.CelestialCapsules[0]))[12:]) {
 		t.Fatal("last slot mismatch")
@@ -244,6 +249,7 @@ func TestLedger3GroundPartyReplacement(t *testing.T) {
 		t.Fatal("missing owner allowed")
 	}
 	a.InWorld = true
+	claimPlayers(w)
 	w.indexPlayerCharacter(a)
 	if w.groundPickupAllowed(b, item, now) {
 		t.Fatal("party pointer alone granted pickup")
@@ -278,14 +284,17 @@ func TestReceipt3SupersededKibitaConsent(t *testing.T) {
 	old := quote()
 	current := quote()
 	w.onKibitaConfirm(p.Session, old)
+	settleWrites(w)
 	if p.kibitaQuote == nil || specialSkillLearned(p.Char, 102) || itemStackAmount(p.Char.Inv[1]) != 2 {
 		t.Fatal("old consent charged")
 	}
 	w.onKibitaConfirm(p.Session, current)
+	settleWrites(w)
 	if !specialSkillLearned(p.Char, 102) || itemStackAmount(p.Char.Inv[1]) != 1 || p.kibitaQuote != nil {
 		t.Fatal("current quote did not settle")
 	}
 	w.onKibitaConfirm(p.Session, current)
+	settleWrites(w)
 	if itemStackAmount(p.Char.Inv[1]) != 1 {
 		t.Fatal("duplicate charge")
 	}
@@ -310,6 +319,7 @@ func TestReceipt3PartyOwnerSlotReuse(t *testing.T) {
 	delete(w.players, owner.Session)
 	w.playersByID[1] = other
 	w.players[other.Session] = other
+	claimPlayers(w)
 	other.Party = claimant.Party
 	if w.groundPickupAllowed(claimant, item, now) {
 		t.Fatal("numeric slot inherited rights")
@@ -318,6 +328,7 @@ func TestReceipt3PartyOwnerSlotReuse(t *testing.T) {
 	owner.InWorld = true
 	w.playersByID[3] = owner
 	w.players[owner.Session] = owner
+	claimPlayers(w)
 	w.indexPlayerCharacter(owner)
 	owner.Party = &Party{Members: []*Player{owner}}
 	if w.groundPickupAllowed(claimant, item, now) {

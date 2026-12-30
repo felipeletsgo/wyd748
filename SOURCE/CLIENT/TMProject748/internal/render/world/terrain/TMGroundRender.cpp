@@ -3,6 +3,7 @@
 #include "../../../platform/diagnostics/PerfTrace.h"
 // TMGround split by responsibility; terrain lifecycle and loading stay in TMGround.cpp.
 #include "TMSea.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMGround.h"
 #include "TMCamera.h"
@@ -38,8 +39,8 @@ int TMGround::Render()
 
     WydVECTOR3 vTemp;
     WydVECTOR3 vPosTransformed;
-    const float viewportWidth = static_cast<float>(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift);
-    const float viewportHeight = static_cast<float>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift);
+    const float viewportWidth = static_cast<float>(g_pDevice->m_dwScreenWidth);
+    const float viewportHeight = static_cast<float>(g_pDevice->m_dwScreenHeight);
     const float horizontalMargin = 50.0f * RenderDevice::m_fWidthRatio;
     const float verticalMargin = 50.0f * RenderDevice::m_fHeightRatio;
     WydMATRIX matScale;
@@ -76,10 +77,7 @@ int TMGround::Render()
 
     nLen += 2;
 
-    if ((int)vecCam.x >> 7 > 26
-        && (int)vecCam.x >> 7 < 31
-        && (int)vecCam.z >> 7 > 20
-        && (int)vecCam.z >> 7 < 25)
+    if (map_region::IsSnowField(map_region::CellOf(TMVector2{ vecCam.x, vecCam.z })))
     {
         if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.60000002f)
         {
@@ -339,8 +337,7 @@ void TMGround::EmitLavaEffects(int nX, int nY)
     }
 }
 
-// Extracted from TMGround::Render.
-void TMGround::BuildTileVertices(int& nTickX, int& nTickY, int& nX, int& nY)
+void TMGround::BuildTileVertices(int nTickX, int nTickY, int nX, int nY)
 {
                 // One rule for interior, edge and corner tiles: a corner past the
                 // last row or column repeats that row or column. The legacy

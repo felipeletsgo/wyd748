@@ -392,10 +392,10 @@ int TMArrow::IsInView()
         WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
         if (vPosTransformed.z >= -0.0099999998f && vPosTransformed.z < 1.0f)
         {
-            int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)) / 2.0f);
-            int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)) / 2.0f);
-            if (vPosInX > -30 && vPosInX < (int)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift + 30) && 
-                vPosInY > -30 && vPosInY < (int)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift + 30))
+            int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth)) / 2.0f);
+            int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight)) / 2.0f);
+            if (vPosInX > -30 && vPosInX < (int)(g_pDevice->m_dwScreenWidth + 30) &&
+                vPosInY > -30 && vPosInY < (int)(g_pDevice->m_dwScreenHeight + 30))
             {
                 return 1;
             }

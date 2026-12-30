@@ -31,7 +31,7 @@ func (w *World) skillPlayerTargets(caster *Player, req skillCastRequest, skill m
 	if !w.canInitiatePvP(caster, primary) {
 		return nil
 	}
-	castRange := maxInt(attackRange, skill.Range)
+	castRange := max(attackRange, skill.Range)
 	if primary == nil || primary == caster || !primary.InWorld || primary.Char == nil ||
 		playerCurHP(primary.Char) == 0 || sameSupportGroup(caster, primary) ||
 		!w.playersShareGameplaySpace(caster, primary) ||
@@ -51,7 +51,7 @@ func (w *World) skillPlayerTargets(caster *Player, req skillCastRequest, skill m
 			w.canInitiatePvP(caster, secondary) &&
 			secondary.Char != nil && playerCurHP(secondary.Char) > 0 &&
 			!sameSupportGroup(caster, secondary) && w.playersShareGameplaySpace(caster, secondary) &&
-			chebyshev(caster.X, caster.Y, secondary.X, secondary.Y) <= maxInt(1, skill.Range) &&
+			chebyshev(caster.X, caster.Y, secondary.X, secondary.Y) <= max(1, skill.Range) &&
 			w.combatLineOfSight(caster.X, caster.Y, secondary.X, secondary.Y) {
 			targets = append(targets, secondary)
 		}
@@ -106,10 +106,6 @@ func playerElementalResists(ch *model.Char) model.ElementalResists {
 		Sacred:  effectiveScore(ch).ResistHoly,
 		Thunder: effectiveScore(ch).ResistThunder,
 	}
-}
-
-func setOwnedAffect(ch *model.Char, ownerID uint16, affectType byte, value, level, durationUnits int) bool {
-	return setOwnedAffectAt(ch, ownerID, affectType, value, level, durationUnits, time.Now())
 }
 
 func setOwnedAffectAt(ch *model.Char, ownerID uint16, affectType byte, value, level, durationUnits int, now time.Time) bool {

@@ -265,8 +265,8 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
 | Profile | Covered | Runs with new seeds |
 | --- | --- | --- |
 | `TestEconomySimulation` | Moves, trades, shops, ground, NPC purchase and sale, common consumables, Compositor | 730 |
-| `TestEconomyServicesSimulation` | Odin, Ehre, Agatha, Aylin, Tiny, Alchemy, Jackpot and Toto | 490 |
-| `TestEconomyRewardsSimulation` | Kills, party shares, boss and overflow loot, real quests, NPC exchanges, boxes, refinement powders, Donate purchase, credit and coins, city tax, Hell store, firework, paid portal, guild recruitment, staff quiz | 370 |
+| `TestEconomyServicesSimulation` | Odin, Ehre, Agatha, Aylin, Tiny, Alchemy and Jackpot | 490 |
+| `TestEconomyRewardsSimulation` | Kills, party shares, boss and overflow loot, real quests, NPC exchanges, boxes, refinement powders, Donate purchase, credit and coins, Hell store, firework, paid portal, guild recruitment, staff quiz | 370 |
 | `TestEconomyEvolutionSimulation` | Lindy, Kibita, celestial decision and forms, character seals, Sefirot exchange, `clear` command | 410 |
 | `TestEconomyInstancesSimulation` | Water room entry, monster kill, scroll reward, member exit, Uxmal room payment, Rune Track claims, Hell Gate and Big Cube experience | 226 |
 
@@ -320,7 +320,7 @@ The normal profiles use a memory store. `TestEconomyMirrorPostgres` sends the sa
   One kill gives at most 2000 gold. The cycle time was not measured. The owner decides whether this source needs a limit.
   `TestNewCharacterResaleDoesNotGrow` fails if the content raises this value.
 - A coverage run confirmed that the test of each of the 99 focused lines reaches its product function. The first list named 28 wrong tests.
-- No client packet withdraws the city treasury, so the simulation tests only its credit.
+- The owner removed the city tax, its treasury and the Toto ticket on 2026-12-29 ([BUG-129](bug-register.md#bug-129--full-audit-corrections)). The simulation no longer covers them.
 - The PostgreSQL store now logs each item that arrives without a UID. The simulation store refuses one.
 - `TestProductionContentHasNoGoldLoop` reads the shops and drops of all production generators.
   It rejects Eye Wax and any offer whose use gives more gold than its lowest price. It passed for 384 offers.
@@ -338,8 +338,8 @@ Add one family at a time. Review each operation in both persistence outcomes.
 | Quests and exchanges | `onUseNPC`, `quest_rewards.go` and king exchanges | A reward is claimed within its limit. |
 | Kills and drops | `kill_rewards.go` and party distribution | One death settles once. |
 | Instances | Water, Hell Gate, Rune Track, Uxmal, Cube and Nightmare | Retry, disconnect and restart do not repeat a reward. |
-| Gamble and lottery | Jackpot and Toto | Bet and prize settle together. |
-| Guild and wars | Treasury, fame, medals, city tax and Colosseum credit | A shared balance and its account settle together. |
+| Gamble | Jackpot | Bet and prize settle together. |
+| Guild and wars | Fame, medals and Colosseum credit | A shared balance and its account settle together. |
 | Donate | Purchase, credit and Wyden coins | Balance equals the ledger total. |
 
 Also complete these checks:
@@ -765,6 +765,9 @@ The [upgrade procedure](server/operations.md#upgrade-an-installed-database) is t
 - The server refuses the upgrade while a channel still has a recent heartbeat.
 - `TestUpgradePostgresSchemaKeepsPlayers` starts from the released version 22 with an account, an item and ledger rows.
   It compares every row, column, constraint and index. It also covers refusal, interruption and two concurrent starts.
+
+**Change, 2026-12-29.** By owner decision, the upgrades from versions 22 to 27 are gone and the opening starts with an empty database.
+The mechanism stays for the versions after 28. A trial upgrade in the tests covers it.
 
 Codex reviewed the package on 2026-12-23 and found no defect that changes player data.
 A size test on the same day found and corrected [BUG-090](bug-register.md#bug-090--schema-upgrade-time-limit): large upgrades exceeded the startup limit.

@@ -3,11 +3,9 @@ package game
 import (
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"time"
 
-	"wydgo/internal/net"
 	"wydgo/internal/store"
 )
 
@@ -65,16 +63,6 @@ func newCriticalPersistenceOwner(queue *criticalPersistence) *criticalPersistenc
 	return &criticalPersistenceOwner{queue: queue, continuations: make(map[uint64]*criticalContinuation)}
 }
 
-// submit registers the continuation before the actor can consume its result.
-// Workers never receive this callback. Rejection does not invoke it.
-func (owner *criticalPersistenceOwner) submit(write criticalWrite, apply func(criticalPersistenceResult) error) (uint64, error) {
-	return owner.submitPhased(write, apply, nil)
-}
-
-func (owner *criticalPersistenceOwner) submitPhased(write criticalWrite, apply, afterAck func(criticalPersistenceResult) error) (uint64, error) {
-	return owner.submitWithRejection(write, apply, afterAck, nil)
-}
-
 // Rejection recovery is opt-in. Its callback must verify retained live state
 // and settle only failure effects; it cannot assume an ordinary error rejected
 // the durable write. Workers never receive any of these actor callbacks.
@@ -99,9 +87,7 @@ func (owner *criticalPersistenceOwner) submitWrite(write criticalWrite, backgrou
 		}
 	}
 	if v := owner.versioned; v != nil && write.guilds != nil {
-		if _, ok := owner.queue.store.(criticalGameStateRowsStore); ok {
-			write.guildVersionKeys = v.versionedGuildKeys(write)
-		}
+		write.guildVersionKeys = v.versionedGuildKeys(write)
 	}
 	var id uint64
 	var err error
@@ -288,38 +274,10 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 	if firstDelivery && len(continuation.globalDrops) != 0 {
 		w.completeGlobalDropWrite(continuation, result.err)
 	}
-	if err != nil &&
-		!(firstDelivery && w.recoverCommittedAccountFailure(result, err)) && !w.containCriticalFailureLocally(result.id, err) {
-		// Without account containment, or for shared aggregates and
-		// post-acknowledgement failures, fail the entire World closed. Unknown
-		// durable outcomes must not feed autosaves or accept further gameplay
-		// mutations. Accepted workers still drain.
-		log.Printf("CRITICAL: persistence completion %d failed; entering maintenance: %v", result.id, err)
-		w.criticalWrites.queue.closeAdmission()
-		w.shutdownErr = errors.Join(w.shutdownErr, fmt.Errorf("critical completion %d: %w", result.id, err))
-		w.stopGameplay()
-		if w.cluster != nil {
-			for _, other := range w.cluster.worlds {
-				other.stopGameplay()
-				other.shutdownErr = errors.Join(other.shutdownErr, w.shutdownErr)
-				for _, p := range other.players {
-					if p != nil {
-						p.PersistencePoisoned = true
-						if p.Session != nil {
-							p.Session.CloseWithCause(net.CloseCausePersistence, nil)
-						}
-					}
-				}
-			}
-		}
-		for _, player := range w.players {
-			if player != nil {
-				player.PersistencePoisoned = true
-				if player.Session != nil {
-					player.Session.CloseWithCause(net.CloseCausePersistence, nil)
-				}
-			}
-		}
+	// A known commit whose continuation failed only ends the sessions. Other
+	// failures fence their participants; the World continues.
+	if err != nil && !(firstDelivery && w.recoverCommittedAccountFailure(result, err)) {
+		w.containCriticalFailureLocally(result.id, err)
 	}
 	w.drainPendingRuneTrackLeaders()
 	w.drainPendingRoomDeaths()

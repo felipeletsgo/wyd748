@@ -43,17 +43,11 @@ func (d economyDelta) gains() bool {
 // ownedBy reports whether one account explains the complete item change.
 func (d economyDelta) ownedBy(before, now map[uint16]int64) bool {
 	for index, change := range d.items {
-		if index != economyTreasury && index != economyDonate && now[index]-before[index] != change {
+		if index != economyDonate && now[index]-before[index] != change {
 			return false
 		}
 	}
 	return true
-}
-
-func (d economyDelta) addTreasury(tax int64) {
-	if tax != 0 {
-		d.items[economyTreasury] = tax
-	}
 }
 
 type economyIntent struct {
@@ -108,9 +102,6 @@ func (e *economySimulation) liveCount() economyCount {
 			count.forms[i] = p.Account.Chars[0].Evolution
 		}
 		count.players[i] = count.gold - before + netDonate(p.Account)
-	}
-	if treasury := treasuryOf(e.w.guilds); treasury != 0 {
-		count.items[economyTreasury] = int64(treasury)
 	}
 	for _, ground := range e.w.groundItems {
 		if !ground.Permanent && ground.criticalDrop == 0 {
@@ -336,7 +327,7 @@ func (e *economySimulation) declare(i int, action string, pkt []byte) {
 		for index := range e.live.items {
 			result := economySink(index, 1)
 			switch index {
-			case economyMoneyItem, cityWarChequeItem: // the gamble machine also pays with 4011
+			case economyMoneyItem, 4011: // the gamble machine also pays with 4011
 				result.gold = price(index)
 			case economyEyeWax:
 				result.gold = economyEyeWaxGold
@@ -352,14 +343,8 @@ func (e *economySimulation) declare(i int, action string, pkt []byte) {
 		}
 		intent.action = "npc buy"
 		intent.results = []economyDelta{{gold: -paid, items: map[uint16]int64{item.Index: int64(e.units(item))}}}
-		if e.cfg.rewards {
-			// The city adds its rate to the price and keeps a quarter of it.
-			base := price(item.Index)
-			tax := base * int64(cityWarTaxRate) / 100
-			if paid != base+tax {
-				return
-			}
-			intent.results[0].addTreasury(tax / 4)
+		if e.cfg.rewards && paid != price(item.Index) {
+			return
 		}
 	case wire.OpQuotedSellItem:
 		item, paid := wireItem(24), int64(binary.LittleEndian.Uint32(pkt[20:]))
@@ -379,14 +364,8 @@ func (e *economySimulation) declare(i int, action string, pkt []byte) {
 		}
 		intent.action = "npc sell"
 		intent.results = []economyDelta{{gold: paid, items: map[uint16]int64{item.Index: -units}}}
-		if e.cfg.rewards && paid != 0 {
-			// The city keeps its rate of the sale, and a quarter of that is treasury.
-			base := price(item.Index) / 4 / pack
-			tax := base * int64(cityWarTaxRate) / 100
-			if paid != (base-tax)*payable {
-				return
-			}
-			intent.results[0].addTreasury(tax / 4 * payable)
+		if e.cfg.rewards && paid != 0 && paid != price(item.Index)/4/pack*payable {
+			return
 		}
 	case wire.OpCombineCompositor:
 		if len(pkt) != combinePacketSize {
@@ -409,6 +388,9 @@ func (e *economySimulation) declare(i int, action string, pkt []byte) {
 		intent.action, intent.results, intent.match = e.declareService(pkt)
 		if e.cfg.rewards {
 			intent.action, intent.match = e.declareReward(i, pkt)
+			if intent.action == "guild invite" {
+				intent.player = 0 // the recruiter pays when the invited player accepts
+			}
 		}
 		if e.cfg.evolution {
 			intent.action, intent.match = e.declareEvolution(i, pkt)
@@ -491,8 +473,6 @@ func (e *economySimulation) fenced() economyDelta {
 			add(&stored, e.st.load(e.names[i]))
 		}
 	}
-	live.items[economyTreasury] = int64(treasuryOf(e.w.guilds))
-	stored.items[economyTreasury] = int64(treasuryOf(e.st.storedGuilds()))
 	return stored.since(live)
 }
 
@@ -572,8 +552,7 @@ func (e *economySimulation) sellNPC(i int) {
 	p := e.players[i]
 	slot := e.slot(p, false)
 	item := p.Char.Inv[slot]
-	_, rate, taxed := e.w.cityShopTax(e.shop)
-	_, net, _, _ := e.w.inventorySaleQuote(p.Char, item, rate, taxed)
+	net, _ := e.w.inventorySaleQuote(p.Char, item)
 	b := e.packet(wire.OpQuotedSellItem, p, 32)
 	binary.LittleEndian.PutUint16(b[12:], 1)
 	binary.LittleEndian.PutUint16(b[14:], e.shop.ID)

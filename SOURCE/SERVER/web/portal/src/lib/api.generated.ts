@@ -4,6 +4,332 @@
  */
 
 export interface paths {
+    "/api/v1/channel-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the channel counts for the 7.48 client
+         * @description Text for the channel selection screen of the game client, not JSON.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No-store channel list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Channel state is not available */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read or start this browser's website session
+         * @description A browser without a session receives an anonymous session cookie and its CSRF token.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No-store session state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerSession"];
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in to a game account */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        username: string;
+                        /** Format: password */
+                        password: string;
+                        turnstileToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed in with a new session cookie and CSRF token */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerSession"];
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close this website session */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Session closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            /** @constant */
+                            status: "signed-out";
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a game account */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
+                    "X-CSRF-Token": components["parameters"]["CSRF"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        username: string;
+                        /** Format: password */
+                        password: string;
+                        /** Format: password */
+                        passwordConfirmation?: string;
+                        /** Format: email */
+                        email?: string;
+                        turnstileToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Account created. It does not sign in. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            version: 1;
+                            /** @constant */
+                            status: "created";
+                            username: string;
+                        };
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/player/v1/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the public character ranking */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ranking from the last persisted snapshot */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerRanking"];
+                    };
+                };
+                default: components["responses"]["PlayerError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payment/v1/stripe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a signed payment event
+         * @description Only the payment provider calls this route. The signature of the unchanged body is the only credential.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Stripe-Signature": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Event recorded or already known */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Webhook not configured (404), invalid event (400) or unavailable service (503) */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/player/v1/characters/{slot}/inventory": {
         parameters: {
             query?: never;
@@ -1057,7 +1383,10 @@ export interface paths {
         /** Inspect configured boss lifecycle (game.boss.summon capability) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1080,7 +1409,10 @@ export interface paths {
         /** Summon a configured dead boss through the embedded World queue; staff session rechecked at execution */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header: {
                     /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
                     "X-CSRF-Token": components["parameters"]["CSRF"];
@@ -1252,7 +1584,10 @@ export interface paths {
         /** Inspect the OX quiz arena (game.event.ox capability) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1275,7 +1610,10 @@ export interface paths {
         /** Run the OX quiz arena (7.59 quizmode, quizdoor, quizresultx, quizresulto); staff session rechecked at execution */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header: {
                     /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
                     "X-CSRF-Token": components["parameters"]["CSRF"];
@@ -1317,7 +1655,10 @@ export interface paths {
         /** Inspect today's Colosseum schedule (game.event.colosseum capability) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1340,7 +1681,10 @@ export interface paths {
         /** Start today's selected tier early; staff session rechecked at execution */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Channel that owns the event. The default is the channel that hosts the panel. */
+                    channel?: number;
+                };
                 header: {
                     /** @description Token from session endpoint. POST also requires exact Origin and session cookie. */
                     "X-CSRF-Token": components["parameters"]["CSRF"];
@@ -3137,6 +3481,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PlayerSession: {
+            /** @constant */
+            version: 1;
+            authenticated: boolean;
+            username: string;
+            csrf: string;
+        };
+        PlayerRanking: {
+            /** @constant */
+            version: 1;
+            /** Format: date-time */
+            asOf: string;
+            source: string;
+            characters: {
+                name: string;
+                class: number;
+                level: number;
+                evolution: string;
+            }[];
+        };
         PlayerGuildMark: {
             /** @description Public address of the stored guild mark */
             url: string;
@@ -3313,7 +3677,7 @@ export interface components {
             requiredMortalLevel: number;
             checks: {
                 /** @enum {string} */
-                id: "arch" | "level" | "mortalLevel" | "idealStone";
+                id: "arch" | "level" | "mortalLevel" | "idealStone" | "helmetSlot";
                 met: boolean;
             }[];
         };
@@ -3481,11 +3845,17 @@ export interface components {
             /** @enum {string} */
             endedBy: "" | "time" | "quantity" | "manual";
             actor: string;
+            /** @description Operation that started the event */
+            operationId?: string;
+            /** @description Channels where the event is active */
+            channels?: number[];
+            /** @description Channels that did not reply */
+            missingChannels?: number[];
         };
         GlobalDropResult: {
             operationId: string;
             /** @enum {string} */
-            code: "ok" | "invalid_command" | "capability_required" | "server_maintenance" | "stale_event" | "operation_conflict" | "operation_capacity" | "event_active" | "event_inactive" | "unknown_item" | "event_id_unavailable";
+            code: "ok" | "invalid_command" | "capability_required" | "server_maintenance" | "stale_event" | "operation_conflict" | "operation_capacity" | "event_active" | "event_inactive" | "unknown_item" | "event_id_unavailable" | "channel_unavailable";
             replayed: boolean;
             status: components["schemas"]["GlobalDropStatus"];
         };
@@ -3711,11 +4081,17 @@ export interface components {
             /** @enum {string} */
             endedBy: "" | "time" | "manual";
             actor: string;
+            /** @description Operation that started the event */
+            operationId?: string;
+            /** @description Channels where the event is active */
+            channels?: number[];
+            /** @description Channels that did not reply */
+            missingChannels?: number[];
         };
         QuizResult: {
             operationId: string;
             /** @enum {string} */
-            code: "ok" | "invalid_command" | "capability_required" | "server_maintenance" | "stale_event" | "operation_conflict" | "operation_capacity" | "event_active" | "event_inactive" | "unknown_item" | "event_id_unavailable";
+            code: "ok" | "invalid_command" | "capability_required" | "server_maintenance" | "stale_event" | "operation_conflict" | "operation_capacity" | "event_active" | "event_inactive" | "event_busy" | "unknown_item" | "event_id_unavailable" | "channel_unavailable";
             replayed: boolean;
             status: components["schemas"]["QuizStatus"];
         };

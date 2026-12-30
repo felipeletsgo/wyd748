@@ -123,6 +123,7 @@ func pvpSwapCatalogGear(t *testing.T, w *World, p *Player, inventorySlot, equipS
 	equipped := playerSlotOf(p, placeEquip, equipSlot)
 	wantEquipped, wantInventory := *inventory, *equipped
 	pvpTestFrame(t, w, p, wire.SwapItem(p.ID, placeInv, inventorySlot, placeEquip, equipSlot, 0))
+	settleWrites(w)
 	if *equipped != wantEquipped || *inventory != wantInventory {
 		t.Fatalf("item %d did not swap into equipment slot %d", wantEquipped.Index, equipSlot)
 	}
@@ -130,12 +131,12 @@ func pvpSwapCatalogGear(t *testing.T, w *World, p *Player, inventorySlot, equipS
 }
 
 func TestEquipmentGemBonusesFromSpecialRefinement(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, Pos: 2},
 		101: {Index: 101, Pos: 4},
 		102: {Index: 102, Pos: 8},
 		103: {Index: 103, Pos: 16},
-	}}
+	}})
 	ch := &model.Char{}
 	ch.Equip[1] = model.Item{Index: 100, Eff: [6]byte{43, 230}} // Diamond +10
 	ch.Equip[2] = model.Item{Index: 101, Eff: [6]byte{43, 235}} // Emerald +11
@@ -150,12 +151,12 @@ func TestEquipmentGemBonusesFromSpecialRefinement(t *testing.T) {
 }
 
 func TestAncientGemBonusesBelowPlusTen(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		200: {Index: 200, Pos: 64, Grade: 5},
 		201: {Index: 201, Pos: 64, Grade: 6},
 		202: {Index: 202, Pos: 64, Grade: 7},
 		203: {Index: 203, Pos: 64, Grade: 8},
-	}}
+	}})
 	ch := &model.Char{}
 	ch.Equip[1] = model.Item{Index: 200, Eff: [6]byte{43, 7}}
 	ch.Equip[2] = model.Item{Index: 201, Eff: [6]byte{43, 7}}
@@ -170,9 +171,9 @@ func TestAncientGemBonusesBelowPlusTen(t *testing.T) {
 }
 
 func TestEquipmentGemBonusesIncludeNativeNecklaceSlot(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		640: {Index: 640, Grade: 6},
-	}}
+	}})
 	ch := &model.Char{}
 	ch.Equip[9] = model.Item{Index: 640, Eff: [6]byte{43, 234}}
 	if got := w.equipmentGemBonuses(ch); got != (equipmentGemBonus{dropPercent: 8, forceDamage: 40}) {
@@ -181,7 +182,7 @@ func TestEquipmentGemBonusesIncludeNativeNecklaceSlot(t *testing.T) {
 }
 
 func TestKRAncientWeaponsStackCatalogAndGemBonuses(t *testing.T) {
-	w := &World{items: reportTestCatalog(t).Items}
+	w := inlineWorld(&World{items: reportTestCatalog(t).Items})
 	p := &Player{Char: &model.Char{}}
 	p.Char.Equip[6] = model.Item{Index: 3702, Eff: [6]byte{43, 231}} // Emerald Karicass +10
 	if got := w.equipmentGemBonuses(p.Char).forceDamage; got != 140 {
@@ -212,7 +213,7 @@ func TestKRAncientWeaponsStackCatalogAndGemBonuses(t *testing.T) {
 // The official server clears the BM bit-17 absorption before gems, so the
 // W2PP BM passive absorption is not applied.
 func TestBeastMasterPassivesAddNoFlatDamageAbsorb(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{100: {Index: 100, Pos: 128}}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{100: {Index: 100, Pos: 128}}})
 	ch := &model.Char{Class: 2, Score: testScore(model.Score{Mastery: [4]uint32{0, 0, 59, 59}})}
 	ch.RuntimeScore = testScore(*ch.Score)
 	ch.Equip[7] = model.Item{Index: 100}

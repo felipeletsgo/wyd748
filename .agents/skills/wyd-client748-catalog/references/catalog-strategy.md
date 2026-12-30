@@ -11,7 +11,7 @@ Existence and location do not prove understanding.
 | --- | --- | --- |
 | `inventory/functions.tsv` | Decompilation index, source references, preliminary relations | No |
 | `inventory/ghidra-functions.tsv` | Exported Ghidra structural catalog | Not alone |
-| `inventory/research-queue.tsv` | Historical candidates and reasons | Only after evidence review |
+| `scripts/triage_catalog.py` output | Candidates in order, made on demand | No |
 | `flows/<subsystem>/<transition>.md` | Transition evidence | Within its proven boundary and state |
 | `handoffs/client748-research-program.md` | Operational continuity and next entry | No |
 

@@ -248,8 +248,6 @@ func putU64(b []byte, off int, v uint64) { binary.LittleEndian.PutUint64(b[off:o
 // The CreateMob byte holds the raw native PK, CP+75. The model domain stays
 // signed (-75..+75), so a neutral character (CP 0) sends 75. 150 is reserved
 // for the positive extreme (+75), not for the normal state.
-const NormalNameChaos = 75
-
 func CPNameByte(cp int16) byte {
 	return byte(model.ClampCP(int(cp)) + 75)
 }
@@ -426,13 +424,6 @@ func UpdateEtc(id uint16, ch model.Char) []byte {
 	putU16(b, 28, packetU16(score.SkillPts))
 	putU16(b, 30, packetU16(score.MagicAmp))
 	putU32(b, 32, ch.Gold)
-	return b
-}
-
-// SetShortSkill confirms the four primary + 16 secondary shortcuts.
-func SetShortSkill(id uint16, skills [20]byte) []byte {
-	b := Build(OpSetShortSkill, id, 32)
-	copy(b[12:32], skills[:])
 	return b
 }
 

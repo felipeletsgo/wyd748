@@ -10,14 +10,14 @@ import (
 func TestIndexInstanceMembersAndLookupRepairEdges(t *testing.T) {
 	var nilWorld *World
 	inst := &ItemInstance{RuntimeID: "room", MemberIDs: []uint16{0, 7}}
-	nilWorld.indexInstanceMembers(inst)
+	indexMembers(nilWorld, inst)
 
-	w := &World{
+	w := inlineWorld(&World{
 		clock:          newFakeClock(time.Unix(2_000_000_000, 0)),
 		itemInstances:  map[string]*ItemInstance{"room": inst},
 		playerInstance: map[uint16]string{7: "stale-room"},
-	}
-	w.indexInstanceMembers(nil)
+	})
+	indexMembers(w, nil)
 	if got := w.itemInstanceForPlayer(0); got != nil {
 		t.Fatalf("zero player ID resolved to instance %+v", got)
 	}
@@ -83,7 +83,7 @@ func TestCloseItemInstanceClearsMembershipAndReleasesGroundItems(t *testing.T) {
 	w, leader, member, _, _ := instanceTestWorld()
 	inst := &ItemInstance{RuntimeID: "closing-room", MemberIDs: []uint16{leader.ID, member.ID}}
 	w.itemInstances[inst.RuntimeID] = inst
-	w.indexInstanceMembers(inst)
+	indexMembers(w, inst)
 	w.pendingInstanceMembers = map[string]map[string]struct{}{"closing-room": {leader.Char.UID: {}}}
 	w.pendingInstanceLeaders = map[string]string{"closing-room": leader.Char.UID}
 	w.magicChamberRunes = map[string]magicChamberRun{"closing-room": {BonusSpawned: true}}

@@ -232,34 +232,10 @@ func (w *World) onCombineTiny(s *net.Session, pkt []byte) {
 		return
 	}
 
-	if w.criticalWrites != nil {
-		roll := w.rollPercent(chance)
-		if err := w.queueTinyCraft(p, req, resultItem, roll); err != nil {
-			log.Printf("[#%d] Tiny composition admission rejected: %v", s.ID, err)
-			w.sendCombineRejection(p, "_WG_Composition_Unavailable_Please_Try_Again_Later")
-		}
-		return // Rejected admission must never fall through to an inline save.
-	}
-
-	w.cancelTrade(p, "Tiny composition")
-	oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 	roll := w.rollPercent(chance)
-	success := roll.Success
-	changed := make(map[int]struct{}, combineSlots)
-	consumeCombineItems(p.Char, req, 2, combineSlots-1, changed)
-	if success {
-		mainPos, donorPos := int(req.Pos[0]), int(req.Pos[1])
-		p.Char.Inv[mainPos] = resultItem
-		p.Char.Inv[donorPos] = model.Item{}
-		changed[mainPos], changed[donorPos] = struct{}{}, struct{}{}
-	}
-	p.Char.Gold = goldAfterCost(p.Char.Gold, tinyGoldCost)
-	code := uint32(2)
-	if success {
-		code = 1
-	}
-	if w.commitCombineRoll(p, oldInv, oldEquip, oldGold, changed, nil, code, roll) {
-		logCraftResult(s, roll, p.Char.Gold)
+	if err := w.queueTinyCraft(p, req, resultItem, roll); err != nil {
+		log.Printf("[#%d] Tiny composition admission rejected: %v", s.ID, err)
+		w.sendCombineRejection(p, "_WG_Composition_Unavailable_Please_Try_Again_Later")
 	}
 }
 

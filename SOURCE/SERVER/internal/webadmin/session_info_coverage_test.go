@@ -131,21 +131,3 @@ func TestSessionInfoEnforcesRateLimitAndPreservesAuthenticatedCapacity(t *testin
 		t.Fatalf("session admission evicted an authenticated session: count=%d", count)
 	}
 }
-
-func TestRemoteIPParsesAddressAndAddressPortForms(t *testing.T) {
-	for _, tc := range []struct {
-		remote string
-		want   string
-		ok     bool
-	}{
-		{remote: "127.0.0.1:1234", want: "127.0.0.1", ok: true},
-		{remote: "::1", want: "::1", ok: true},
-		{remote: "[::ffff:192.0.2.7]:80", want: "192.0.2.7", ok: true},
-		{remote: "invalid", ok: false},
-	} {
-		got, ok := remoteIP(&http.Request{RemoteAddr: tc.remote})
-		if ok != tc.ok || (ok && got != netip.MustParseAddr(tc.want)) {
-			t.Errorf("remoteIP(%q)=(%v,%v), want (%q,%v)", tc.remote, got, ok, tc.want, tc.ok)
-		}
-	}
-}

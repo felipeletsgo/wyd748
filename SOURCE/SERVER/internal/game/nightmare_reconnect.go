@@ -54,7 +54,7 @@ func (w *World) restoreNightmareSession(p *Player) {
 		return
 	}
 	p.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID,
-		uint32(remainingInstanceSeconds(instanceCombatDeadline(inst), w.now()))))
+		uint32(remainingInstanceSeconds(inst.CombatDeadline, w.now()))))
 	p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, instanceDisplayedMobCount(inst)))
 	w.restoreNightmareParty(p)
 }

@@ -1,10 +1,7 @@
 package game
 
 import (
-	"log"
-
 	"wydgo/internal/model"
-	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -131,120 +128,6 @@ func prepareCounterCape(ch *model.Char, itemIndex uint16) (model.Item, error) {
 		return model.Item{}, nil
 	}
 	return change.materialize(ch.Equip[model.CapeSlot])
-}
-
-// useCounterGrant implements the volatile "grant_counter" action. The item and
-// balance are saved atomically before confirmation; a failed save restores both.
-// Survivor's Locked Seal exchange is a quest recharge, not this item-use action.
-func (w *World) useCounterGrant(s *net.Session, p *Player, item *model.Item, slot byte, rule model.VolatileRule, code int) {
-	if len(rule.Counters) == 0 {
-		log.Printf("[#%d] grant_counter has no counters for item %d", s.ID, item.Index)
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if !canGrantItemCounters(p, item.Index, rule) {
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	cape, err := prepareCounterCape(p.Char, item.Index)
-	if err != nil {
-		resyncUsedItem(s, p, slot)
-		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
-		return
-	}
-	before := *item
-	countersBefore := copyCounters(p)
-	capeBefore := p.Char.Equip[model.CapeSlot]
-
-	grantCounters(p, rule.Counters)
-	eliteCape := cape.Index != 0
-	var scoreBefore model.Score
-	runtimeBefore, attackSpeedBefore := p.Char.RuntimeScore, p.Char.RuntimeAttackSpeedPercent
-	if eliteCape {
-		p.Char.Equip[model.CapeSlot] = cape
-		scoreBefore = *p.Char.Score
-		w.recalcPlayer(p.Char)
-	}
-	if rule.Consume {
-		consumeOne(item)
-	}
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*item = before
-		p.SpecialCoins = countersBefore
-		p.Char.Equip[model.CapeSlot] = capeBefore
-		if eliteCape {
-			*p.Char.Score = scoreBefore
-			p.Char.RuntimeScore, p.Char.RuntimeAttackSpeedPercent = runtimeBefore, attackSpeedBefore
-		}
-		log.Printf("[#%d] save counter for item %d failed: %v", s.ID, before.Index, err)
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	w.cancelTrade(p, "item consumed")
-	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-	if eliteCape {
-		w.publishWarriorSealCape(p)
-		if delta := counterBalance(p, fameCounter) - countersBefore[fameCounter]; delta < rule.Counters[fameCounter] {
-			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Seal_Fame_Credited_D", delta)))
-		}
-	}
-	for name := range rule.Counters {
-		after := counterBalance(p, name)
-		log.Printf("[#%d] counter %q +%d = %d (item %d volatile %d)",
-			s.ID, name, after-countersBefore[name], after, before.Index, code)
-	}
-}
-
-// useCounterGrantOnce records a permanent unlock. Repeated requests do not
-// consume another item because authoritative state takes precedence over replay.
-func (w *World) useCounterGrantOnce(s *net.Session, p *Player, item *model.Item, slot byte, rule model.VolatileRule, code int) {
-	if len(rule.Counters) == 0 {
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	for name, required := range rule.Counters {
-		if counterBalance(p, name) >= required {
-			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-			s.Send(wire.MessagePanel(w.msg("_WG_Unlock_Already_Active")))
-			return
-		}
-	}
-
-	charBefore := cloneCharacterState(p.Char)
-	countersBefore := copyCounters(p)
-	if rule.Consume {
-		consumeOne(item)
-	}
-	rewardSlots := make([]int, 0, len(rule.RewardItems))
-	for _, rewardID := range rule.RewardItems {
-		reward, err := materializeItem(model.Item{Index: rewardID})
-		if err != nil {
-			*p.Char, p.SpecialCoins = charBefore, countersBefore
-			s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-			return
-		}
-		rewardSlot := firstFreeVisibleInventorySlot(p.Char)
-		if rewardSlot < 0 {
-			*p.Char, p.SpecialCoins = charBefore, countersBefore
-			s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-			s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_2")))
-			return
-		}
-		p.Char.Inv[rewardSlot] = reward
-		rewardSlots = append(rewardSlots, rewardSlot)
-	}
-	grantCounters(p, rule.Counters)
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*p.Char, p.SpecialCoins = charBefore, countersBefore
-		s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-		return
-	}
-	s.Send(wire.SendItem(p.ID, placeInv, slot, p.Char.Inv[slot]))
-	for _, rewardSlot := range rewardSlots {
-		s.Send(wire.SendItem(
-			p.ID, placeInv, byte(rewardSlot), p.Char.Inv[rewardSlot]))
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Event_Access_Enabled")))
 }
 
 // rechargeCovers lets an NPC offer the exchange when its recharge can cover a

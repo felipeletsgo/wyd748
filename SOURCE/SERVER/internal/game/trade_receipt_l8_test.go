@@ -22,6 +22,7 @@ func l8TradeUpdate(w *World, from, to *Player, checked, remove bool) {
 	copy(pkt[12:156], criticalTradeRequest(from, to, from.Trade.Gold, checked, slots...)[12:])
 	binary.LittleEndian.PutUint32(pkt[168:], to.Trade.revision)
 	w.handle(command{s: from.Session, pkt: pkt})
+	settleWrites(w)
 }
 
 func l8TradeCloses(t *testing.T, p *Player) int {
@@ -120,7 +121,6 @@ func TestL8PartnerWritePostgres(t *testing.T) {
 			a, _ := networkedTestPlayer(1, fmt.Sprintf("Owner%d", i), 2100, 2100)
 			b, _ := networkedTestPlayer(2, fmt.Sprintf("Peer%d", i), 2101, 2100)
 			w, _ := economyWorld(a, b)
-			w.criticalAccountContainment = true
 			w.items[412], w.items[413] = model.ItemDef{Index: 412}, model.ItemDef{Index: 413}
 			load := func(p *Player) *model.Account {
 				acc, err := st.LoadAccount(p.Account.Name)

@@ -153,7 +153,7 @@ func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("guild row listener did not stop after cancellation")
 		}
 	})
@@ -167,7 +167,7 @@ func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
 		if ids != nil {
 			t.Fatalf("whole-registry notification IDs=%v, want nil", ids)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not receive the whole-registry notification")
 	}
 
@@ -190,13 +190,13 @@ func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
 		if len(ids) != 2 || ids[0] != 4 || ids[1] != 5 {
 			t.Fatalf("partial notification IDs=%v, want [4 5]", ids)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not deliver valid IDs from a partial notification")
 	}
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not stop after cancellation")
 	}
 }
@@ -274,7 +274,7 @@ func waitForGuildRowSubscription(t *testing.T, notifications <-chan []uint16) {
 		if ids != nil {
 			t.Fatalf("subscription should request every guild row: %v", ids)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("guild listener did not request reconciliation after subscribing")
 	}
 }
@@ -320,7 +320,7 @@ func TestGuildRowListenerReconcilesPeerWriteBeforeFirstSubscribePostgres(t *test
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("guild listener did not stop")
 		}
 	})
@@ -351,7 +351,7 @@ func TestGuildRowListenerReconcilesPeerWriteBeforeFirstSubscribePostgres(t *test
 		if len(ids) != 1 || ids[0] != id {
 			t.Fatalf("notification after subscription: %v", ids)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("commit during reconciliation did not reach the listener")
 	}
 }

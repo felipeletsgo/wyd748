@@ -199,7 +199,7 @@ TMFont3::~TMFont3()
 
 int TMFont3::Render()
 {
-	if (m_bVisible == 1 && !g_pObjectManager->m_bTvControl)
+	if (m_bVisible == 1)
 	{
 		if (!m_nType)
 		{

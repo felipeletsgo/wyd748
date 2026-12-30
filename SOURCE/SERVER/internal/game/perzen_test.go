@@ -69,14 +69,17 @@ func perzenFixture(t *testing.T, name string) (*World, *Player, *craftStore, []b
 		origin := g.Segments[0]
 		p.X, p.Y = origin.X-1, origin.Y
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 		m := &Mob{ID: 1100, X: origin.X, Y: origin.Y, Def: def}
 		w.registerMobSpatial(m)
+		settleWrites(w)
 		p.show(m.ID)
 	}
 	if count != 1 {
 		t.Fatalf("expected one %s generator, got %d", name, count)
 	}
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	return w, p, store, useNPCPacket(1100)
 }
 
@@ -97,6 +100,7 @@ func TestPerzenExchangesSphereAndPreservesInventory(t *testing.T) {
 			p.Char.Inv[59] = circleTestItem(exchange.sphere, 1)
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			reward := p.Char.Inv[59]
 			if reward.Index != exchange.reward || reward.UID == "" || reward.UID == before.Chars[0].Inv[59].UID ||
 				reward.Eff != [6]byte{} || store.saves != 1 || p.Char.Gold != before.Chars[0].Gold {
@@ -137,6 +141,7 @@ func TestPerzenConsumesOneStackUnit(t *testing.T) {
 	p.Char.Inv[7] = circleTestItem(4128, 3)
 	before := p.Char.Inv[7]
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 3986 || itemStackAmount(p.Char.Inv[7]) != 2 ||
 		p.Char.Inv[7].UID != before.UID || store.saves != 1 {
 		t.Fatal("exchange consumed more than one sphere or replaced the remaining stack identity")
@@ -175,6 +180,7 @@ func TestPerzenRejectsWithoutConsumption(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || reason != "save" && store.saves != 0 {
 				t.Fatal("rejected or failed exchange changed the account")
 			}

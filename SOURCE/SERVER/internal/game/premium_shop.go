@@ -40,7 +40,6 @@ type premiumStore interface {
 	AddDonateCredit(context.Context, store.DonateCredit) (store.DonateCredit, bool, error)
 	PollDonateCredits(context.Context, []string, int, store.DonateCreditCursor) ([]store.DonateCredit, store.DonateCreditCursor, error)
 	DonateSummaryPage(context.Context, string, int, int64) (store.DonateSummary, error)
-	criticalDonateStore
 }
 
 // premiumEvent carries a poll result or staff notification to the World.
@@ -56,7 +55,7 @@ type premiumEvent struct {
 // critical coordinator, which commits balance and items together.
 func (w *World) premiumBackend() (premiumStore, bool) {
 	backend, ok := w.store.(premiumStore)
-	return backend, ok && w.criticalWrites != nil
+	return backend, ok
 }
 
 func isPremiumMerchant(def *model.NPCDef) bool {
@@ -98,7 +97,7 @@ func (w *World) openPremiumShop(s *net.Session, p *Player, m *Mob) {
 		categories[entry.Slot] = entry.Category
 	}
 	p.PremiumNPC, p.PremiumVersion = m.ID, w.premiumCatalog.Version
-	w.offerShop(p, m, items[:], 0, wire.ShopPremium)
+	w.offerShop(p, m, items[:], wire.ShopPremium)
 	s.Send(wire.PremiumCategorizedShopState(p.ID, w.premiumCatalog.Version, p.Account.Donate, prices, categories))
 	log.Printf("[#%d] premium shop opened: %q catalog v%d balance=%d", s.ID, m.Def.Name, w.premiumCatalog.Version, p.Account.Donate)
 }
@@ -527,7 +526,7 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		if err != nil {
 			release()
 			log.Printf("donate credits for %q not submitted: %v", key, err)
-		} else if w.criticalWrites != nil {
+		} else {
 			if continuation := w.criticalWrites.continuations[writeID]; continuation != nil {
 				continuation.releaseQuarantine = func(string) { release() }
 			}

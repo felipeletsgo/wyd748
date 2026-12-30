@@ -2,7 +2,6 @@ package game
 
 import (
 	"log"
-	"sync"
 	"time"
 
 	"wydgo/internal/model"
@@ -26,26 +25,6 @@ type ghostShopHonorMeta struct {
 	closeCallback func()
 	closeInFlight bool
 	invalidLogged bool
-}
-
-var (
-	ghostShopHonorMetaMu sync.Mutex
-	ghostShopHonorMetas  = make(map[*GhostShop]*ghostShopHonorMeta)
-)
-
-func legacyGhostShopClosingCutoff(shop *GhostShop) (time.Time, bool) {
-	if shop == nil {
-		return time.Time{}, false
-	}
-	ghostShopHonorMetaMu.Lock()
-	meta := ghostShopHonorMetas[shop]
-	var cutoff time.Time
-	ok := meta != nil && meta.closing
-	if ok {
-		cutoff = meta.closingCutoff
-	}
-	ghostShopHonorMetaMu.Unlock()
-	return cutoff, ok
 }
 
 func (w *World) ghostShopHonorMetaFor(shop *GhostShop, create bool) *ghostShopHonorMeta {
@@ -73,17 +52,14 @@ func (w *World) clearGhostShopHonorState(shop *GhostShop) {
 	if w != nil {
 		delete(w.ghostShopHonorState, shop)
 	}
-	clearGhostShopHonorMeta(shop)
 }
 
 func (w *World) ghostShopClosing(shop *GhostShop) bool {
 	if shop == nil {
 		return false
 	}
-	if meta := w.ghostShopHonorMetaFor(shop, false); meta != nil && meta.closing {
-		return true
-	}
-	return isGhostShopClosing(shop)
+	meta := w.ghostShopHonorMetaFor(shop, false)
+	return meta != nil && meta.closing
 }
 
 func (w *World) freezeGhostShopClose(shop *GhostShop, now time.Time, reason string, onClosed func()) *ghostShopHonorMeta {
@@ -93,16 +69,13 @@ func (w *World) freezeGhostShopClose(shop *GhostShop, now time.Time, reason stri
 	}
 	if !meta.closing {
 		meta.closing = true
-		if cutoff, ok := legacyGhostShopClosingCutoff(shop); ok {
-			meta.closingCutoff = cutoff
-		} else {
-			meta.closingCutoff = now
-		}
+		meta.closingCutoff = now
 	}
 	if meta.closeReason == "" && reason != "" {
 		meta.closeReason = reason
 	}
-	if meta.closeCallback == nil && onClosed != nil {
+	if onClosed != nil {
+		// The last request wins: a logout replaces the notice of an earlier close.
 		meta.closeCallback = onClosed
 	}
 	return meta
@@ -126,70 +99,6 @@ func (w *World) clearWorldInvalidGhostShopHonorFlag(shop *GhostShop) {
 	if !meta.closing {
 		delete(w.ghostShopHonorState, shop)
 	}
-}
-
-func clearGhostShopHonorMeta(shop *GhostShop) {
-	if shop == nil {
-		return
-	}
-	ghostShopHonorMetaMu.Lock()
-	delete(ghostShopHonorMetas, shop)
-	ghostShopHonorMetaMu.Unlock()
-}
-
-func freezeGhostShopClosingCutoff(shop *GhostShop, now time.Time) time.Time {
-	ghostShopHonorMetaMu.Lock()
-	defer ghostShopHonorMetaMu.Unlock()
-	meta := ghostShopHonorMetas[shop]
-	if meta == nil {
-		meta = &ghostShopHonorMeta{}
-		ghostShopHonorMetas[shop] = meta
-	}
-	if !meta.closing {
-		meta.closing = true
-		meta.closingCutoff = now
-	}
-	return meta.closingCutoff
-}
-
-func isGhostShopClosing(shop *GhostShop) bool {
-	if shop == nil {
-		return false
-	}
-	ghostShopHonorMetaMu.Lock()
-	meta := ghostShopHonorMetas[shop]
-	closing := meta != nil && meta.closing
-	ghostShopHonorMetaMu.Unlock()
-	return closing
-}
-
-func markInvalidGhostShopHonorLogged(shop *GhostShop) bool {
-	ghostShopHonorMetaMu.Lock()
-	defer ghostShopHonorMetaMu.Unlock()
-	meta := ghostShopHonorMetas[shop]
-	if meta == nil {
-		meta = &ghostShopHonorMeta{}
-		ghostShopHonorMetas[shop] = meta
-	}
-	if meta.invalidLogged {
-		return false
-	}
-	meta.invalidLogged = true
-	return true
-}
-
-func clearInvalidGhostShopHonorFlag(shop *GhostShop) {
-	if shop == nil {
-		return
-	}
-	ghostShopHonorMetaMu.Lock()
-	if meta := ghostShopHonorMetas[shop]; meta != nil {
-		meta.invalidLogged = false
-		if !meta.closing {
-			delete(ghostShopHonorMetas, shop)
-		}
-	}
-	ghostShopHonorMetaMu.Unlock()
 }
 
 // ghostShopHonorCapacity returns remaining capacity up to model.MaxQuestCounter
@@ -298,11 +207,6 @@ func (w *World) tickGhostShopHonor(now time.Time) {
 			w.ghostShopHonorAt[shop] = advanceGhostShopHonorSchedule(next, now)
 			continue
 		}
-		// Honor lives in the character sidecar, not the account. Never admit a
-		// credit on a backend that cannot save that sidecar atomically.
-		if w.criticalWrites != nil && !w.criticalStoreHasSidecars() {
-			continue
-		}
 		beforeBalance := balance
 		images := criticalPreimages(owner)
 		grantCounters(owner, map[string]uint32{honorCounter: 1})
@@ -316,20 +220,10 @@ func (w *World) tickGhostShopHonor(now time.Time) {
 			}
 			w.publishGhostShopHonorGain(owner, afterBalance-beforeBalance, afterBalance)
 		}
-		if w.criticalWrites != nil {
-			if err := w.queueCriticalLiveMutation("ghost_shop_honor", images, publish,
-				criticalLiveMutationOptions{sidecar: true}); err != nil {
-				log.Printf("[#%d] GHOST SHOP honor admission failed: %v", owner.Session.ID, err)
-			}
-			continue
+		if err := w.queueCriticalLiveMutation("ghost_shop_honor", images, publish,
+			criticalLiveMutationOptions{sidecar: true}); err != nil {
+			log.Printf("[#%d] GHOST SHOP honor admission failed: %v", owner.Session.ID, err)
 		}
-		if err := w.saveAccountAndCharStateResult(owner); err != nil {
-			w.restoreCriticalPreimages(images)
-			log.Printf("[#%d] GHOST SHOP honor persistence failed owner=%s: %v",
-				owner.Session.ID, owner.Char.Name, err)
-			continue
-		}
-		publish()
 	}
 }
 
@@ -338,7 +232,7 @@ func (w *World) settleGhostShopHonorForClose(owner *Player, shop *GhostShop, rea
 		if existing.closeReason == "" && reason != "" {
 			existing.closeReason = reason
 		}
-		if existing.closeCallback == nil && onClosed != nil {
+		if onClosed != nil {
 			existing.closeCallback = onClosed
 		}
 		return
@@ -348,10 +242,10 @@ func (w *World) settleGhostShopHonorForClose(owner *Player, shop *GhostShop, rea
 		cb := onClosed
 		closeReason := reason
 		if meta := w.ghostShopHonorMetaFor(shop, false); meta != nil {
-			if meta.closeCallback != nil {
+			if cb == nil {
 				cb = meta.closeCallback
-				meta.closeCallback = nil
 			}
+			meta.closeCallback = nil
 			if meta.closeReason != "" {
 				closeReason = meta.closeReason
 			}
@@ -396,12 +290,6 @@ func (w *World) settleGhostShopHonorForClose(owner *Player, shop *GhostShop, rea
 		finish()
 		return
 	}
-	// Honor lives in the character sidecar, not the account. Only settle
-	// closing honor when the backend can persist that sidecar atomically.
-	if w.criticalWrites != nil && !w.criticalStoreHasSidecars() {
-		finish()
-		return
-	}
 	if w.criticalPlayerReserved(owner) {
 		return
 	}
@@ -426,35 +314,21 @@ func (w *World) settleGhostShopHonorForClose(owner *Player, shop *GhostShop, rea
 		}
 		finish()
 	}
-	if w.criticalWrites != nil {
-		meta.closeInFlight = true
-		reject := func() {
-			if m := w.ghostShopHonorMetaFor(shop, false); m != nil {
-				m.closeInFlight = false
-			}
+	meta.closeInFlight = true
+	reject := func() {
+		if m := w.ghostShopHonorMetaFor(shop, false); m != nil {
+			m.closeInFlight = false
 		}
-		if err := w.queueCriticalLiveMutation("ghost_shop_honor", images, publish,
-			criticalLiveMutationOptions{sidecar: true, reject: reject}); err != nil {
-			meta.closeInFlight = false
-			var sessionID interface{} = 0
-			if owner.Session != nil {
-				sessionID = owner.Session.ID
-			}
-			log.Printf("[#%d] GHOST SHOP closing honor admission failed: %v", sessionID, err)
-		}
-		return
 	}
-	if err := w.saveAccountAndCharStateResult(owner); err != nil {
-		w.restoreCriticalPreimages(images)
+	if err := w.queueCriticalLiveMutation("ghost_shop_honor", images, publish,
+		criticalLiveMutationOptions{sidecar: true, reject: reject}); err != nil {
+		meta.closeInFlight = false
 		var sessionID interface{} = 0
 		if owner.Session != nil {
 			sessionID = owner.Session.ID
 		}
-		log.Printf("[#%d] GHOST SHOP closing honor persistence failed owner=%s: %v",
-			sessionID, owner.Char.Name, err)
-		return
+		log.Printf("[#%d] GHOST SHOP closing honor admission failed: %v", sessionID, err)
 	}
-	publish()
 }
 
 // prepareGhostShopDisconnectHonor freezes the listing cutoff and includes any

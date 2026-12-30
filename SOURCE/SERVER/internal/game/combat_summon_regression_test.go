@@ -68,6 +68,7 @@ func applySummonTestPoison(w *World, caster *Player, target *Mob) {
 	w.applySkillMobEffects(caster, target, model.SkillDef{
 		AffectType: 20, AffectValue: 100, AffectTime: 3,
 	}, 20)
+	settleWrites(w)
 }
 
 func requireSummonPacket(t *testing.T, p *Player, opcode, entity uint16) []byte {
@@ -163,6 +164,7 @@ func TestCombatSummonPoisonRejectsInvalidContext(t *testing.T) {
 			case "reused-identity":
 				w.unindexPlayerCharacter(attacker)
 				attacker.Char.UID += "-replacement"
+				claimPlayers(w)
 			case "other-shard":
 				shard, shardCount = 1, 2 // Target ID 1500 belongs to shard 0.
 			case "mount":

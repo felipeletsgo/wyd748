@@ -1107,17 +1107,17 @@ void CheckReducedFontStroke(WindowDevice11& candidate, Pipeline& pipeline)
 void CompareStaticObjectMaterials(const fs::path& root, const fs::path& folder,
     WindowDevice11& candidate, Pipeline& pipeline, const Pixels& empty)
 {
-    static_assert(StaticObjectMinAlpha('A', false, true, 0, 32) == 0xdd);
-    static_assert(StaticObjectMinAlpha('N', true, true, 1, 32) == 0xaa);
-    static_assert(StaticObjectMinAlpha('N', true, true, 1, 16) == 0xff);
-    static_assert(StaticObjectMinAlpha('N', false, true, 0, 16) == 0x0d);
+    static_assert(StaticObjectMinAlpha('A', false, true, false, 32) == 0xdd);
+    static_assert(StaticObjectMinAlpha('N', true, true, true, 32) == 0xaa);
+    static_assert(StaticObjectMinAlpha('N', true, true, true, 16) == 0xff);
+    static_assert(StaticObjectMinAlpha('N', false, true, false, 16) == 0x0d);
     const FieldTexture bark(root / "mesh/win011.wys", candidate.Device());
     const FieldTexture branches(root / "mesh/win012.wys", candidate.Device());
     const auto transform = Matrix(XMMatrixIdentity());
     PassState pass{Blend::Opaque, Depth::Write, Sampling::LinearWrap};
     BeginFrame(candidate);
     const auto draw = [&](const FieldTexture& texture, char materialAlpha, float left,
-        bool fade = false, int vgaId = 0) {
+        bool fade = false, bool nvidia = false) {
         std::array<Vertex, 4> vertices{};
         for (size_t i = 0; i < vertices.size(); ++i) {
             const float u = static_cast<float>(i / 2);
@@ -1131,7 +1131,7 @@ void CompareStaticObjectMaterials(const fs::path& root, const fs::path& folder,
         DrawMesh mesh(candidate.Device(), quad);
         WorldMeshStyle style;
         style.textureAlphaOnly = !fade;
-        style.minAlpha = StaticObjectMinAlpha(materialAlpha, false, fade, vgaId, 32);
+        style.minAlpha = StaticObjectMinAlpha(materialAlpha, false, fade, nvidia, 32);
         Require(pipeline.DrawWorldMesh(candidate.Context(), mesh.geometry, 0, 6, texture.view.Get(),
             transform, Width, Height, pass, style), "Draw native static object material");
     };
@@ -1147,7 +1147,7 @@ void CompareStaticObjectMaterials(const fs::path& root, const fs::path& folder,
     const FieldTexture window(root / "mesh/win001.wys", candidate.Device());
     pass.blend = Blend::Alpha;
     BeginFrame(candidate);
-    draw(window, 'N', -0.85f, true, 1);
+    draw(window, 'N', -0.85f, true, true);
     draw(window, 'N', 0.1f, true, 0);
     const auto faded = ReadFrame(candidate);
     PresentFrame(candidate);

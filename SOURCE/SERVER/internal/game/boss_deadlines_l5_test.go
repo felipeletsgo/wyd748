@@ -22,7 +22,7 @@ func TestL5ClockFractionalPhase(t *testing.T) {
 func TestL5ClockDeniedInstant(t *testing.T) {
 	w, m, b, clock := newBossTestWorld(t, testBossProfile(t), 1000)
 	id := bossActionOfKind(t, b.Profile, ActionCastSkill)
-	if w.submitBossIntent(b, m, BossRule{ActionID: id}, BossEvent{At: clock.Now(), SourceID: 311}, 0) || !b.Cooldowns[id].IsZero() {
+	if w.submitBossIntent(b, m, BossRule{ActionID: id}, BossEvent{At: clock.Now(), SourceID: 311}) || !b.Cooldowns[id].IsZero() {
 		t.Fatal("absent target consumed action")
 	}
 }
@@ -37,5 +37,5 @@ func TestL5ClockPulsePhase(t *testing.T) {
 	}
 }
 func TestL5ClockIdleGenerator(t *testing.T) {
-	(&World{}).tickGeneratorRespawns(&generState{}, time.Now())
+	(inlineWorld(&World{})).tickGeneratorRespawns(&generState{}, time.Now())
 }

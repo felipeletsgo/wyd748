@@ -54,7 +54,6 @@ func (e *economySimulation) addServices() error {
 		e.w.mobsByID[npc.ID] = npc
 		e.w.registerMobSpatial(npc)
 	}
-	e.shop.Def.Vende = append(e.shop.Def.Vende, model.Item{Index: 4147})
 	e.recipes = []economyRecipe{
 		recipeOf("odin clue", wire.OpCombineOdin, slices.Repeat([]model.Item{amountOf(413, 1)}, 7)...),
 		recipeOf("odin crystal", wire.OpCombineOdin, plainItems(421, 422, 423, 424, 425, 426, 427)...),
@@ -237,26 +236,6 @@ func (e *economySimulation) bet(i, j int) {
 	}
 }
 
-func (e *economySimulation) ticket(i int) {
-	quote := e.openNPC(i)
-	if quote == nil {
-		return
-	}
-	for k, encoded := range quote.items {
-		if binary.LittleEndian.Uint16(encoded[:]) != 4147 {
-			continue
-		}
-		p := e.players[i]
-		b := e.packet(wire.OpBuyToto, p, 36)
-		binary.LittleEndian.PutUint16(b[12:], e.shop.ID)
-		binary.LittleEndian.PutUint16(b[14:], uint16(k%9+27*(k/9)))
-		binary.LittleEndian.PutUint16(b[16:], uint16(e.rng.Intn(model.PlayerCarrySlots)))
-		binary.LittleEndian.PutUint32(b[24:], uint32(1+e.rng.Intn(80)))
-		binary.LittleEndian.PutUint32(b[28:], uint32(e.rng.Intn(9)))
-		e.send(i, "ticket", b)
-	}
-}
-
 // jeffi converts scraps, powder and stones, or changes the worn circle.
 func (e *economySimulation) jeffi(i int) {
 	if p := e.players[i]; p.Char.Equip[circleSlot].Index != 447 && p.Char.Equip[circleSlot].Index != 692 &&
@@ -297,19 +276,16 @@ func fairJeffi(delta economyDelta) bool {
 }
 
 func (e *economySimulation) service(i, j int) string {
-	switch roll := e.rng.Intn(11); {
-	case roll == 10:
+	switch roll := e.rng.Intn(10); {
+	case roll == 9:
 		e.jeffi(i)
 		return "jeffi"
 	case roll < 6:
 		e.compose(i)
 		return "compose"
-	case roll < 9:
+	default:
 		e.bet(i, j)
 		return "bet"
-	default:
-		e.ticket(i)
-		return "ticket"
 	}
 }
 
@@ -323,8 +299,6 @@ func (e *economySimulation) declareService(pkt []byte) (action string, results [
 			return "jeffi", nil, fairJeffi
 		}
 		return "", nil, nil
-	case wire.OpBuyToto:
-		return "ticket", []economyDelta{{gold: -int64(e.w.items[4147].Price), items: map[uint16]int64{4147: 1}}}, nil
 	case wire.OpDoJackpotBet:
 		stake := int64(binary.LittleEndian.Uint32(pkt[16:]))
 		return "bet", nil, func(delta economyDelta) bool { return e.fairBet(stake, delta) }
@@ -428,7 +402,7 @@ func (e *economySimulation) fairBet(stake int64, delta economyDelta) bool {
 
 // economyServiceActions gives the steps for each required change.
 var economyServiceActions = map[string]int{"bet": 40, "odin": 200, "ehre": 200, "agatha": 4000, "aylin": 4000,
-	"tiny": 4000, "alchemy": 1000, "ticket": 4000, "odin refine": 4000, "jeffi": 200}
+	"tiny": 4000, "alchemy": 1000, "odin refine": 4000, "jeffi": 200}
 
 func TestEconomyServicesSimulation(t *testing.T) {
 	runEconomySeeds(t, economyConfig{services: true}, 3)

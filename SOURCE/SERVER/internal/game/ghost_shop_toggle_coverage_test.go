@@ -75,6 +75,7 @@ func TestAutoTradeRejectsInvalidOpeningContexts(t *testing.T) {
 			}
 
 			world.onAutoTrade(seller.Session, packet)
+			settleWrites(world)
 
 			if seller.GhostShop != nil || !reflect.DeepEqual(accountStateSnapshot(seller.Account), beforeAccount) || store.batchSaves != 0 {
 				t.Fatal("rejected shop opening changed account state or persisted")

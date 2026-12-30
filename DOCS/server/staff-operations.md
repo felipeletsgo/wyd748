@@ -8,7 +8,7 @@ packet layout or client resource changes.
 All endpoints live in the panel embedded in `tm.exe`
 (`SOURCE/SERVER/internal/webadmin/staff_ops.go`), require a staff session, CSRF for
 mutations, and re-check the staff file and session immediately before
-execution. The standalone Web API cannot use them. The contract is in
+execution. The contract is in
 `SOURCE/SERVER/api/openapi.yaml`.
 
 HEAD uses the same authorization and read path as GET. The response has no
@@ -27,6 +27,12 @@ Session issuance releases its state lock before writing response headers or
 body. The sign-in response uses the capabilities from its verified staff
 record. Queued actions still verify the current staff record at execution.
 
+### Panel language
+
+The staff panel uses Brazilian Portuguese only. It does not read the browser language.
+Public and player pages keep English and Portuguese.
+Keep fixed labels in the component. Keep only changing text in the script.
+
 ### Dashboard requests
 
 Discard responses and completion handlers from previous staff sessions.
@@ -41,6 +47,18 @@ After an uncertain PvP door change or transaction check, refresh the stale view 
 A failed refresh keeps actions disabled. Only the current session can restore them.
 For notices, quiz, global drop and boss summons, retry an uncertain command with its original identifier.
 Validate the complete receipt and its snapshot before replacing rows or releasing the pending command.
+
+### Event channels
+
+Global drop and quiz run on all channels. The staff panel is on channel 1 and sends the command to the other processes.
+The quantity is divided between the channels, so the sum never exceeds the selected limit. A channel without a share does not start.
+If a channel does not answer, the start is refused. The status names each missing channel.
+If a channel restarts during a start, the repeated command answers that the event changed. Read the active channels in the status, stop the event, and start it again.
+The quiz rounds of each channel keep the minute of their start. A delayed round is skipped.
+Boss, OX and Colosseum commands apply to the channel selected in the form.
+
+### Pending commands
+
 A boss conflict supplies the current revision and process epoch. Review the returned state or refresh manually.
 
 Keep account creation separate from the staff sign-in form.
@@ -90,7 +108,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 `EXTENSAO_COORDENADA`. Use this only for a player who cannot use the [recovery by email](website-feature-status.md#password-recovery).
 
 1. Confirm that the person owns the account. The server cannot check this.
-2. Open "Password link" in the panel. Enter the account, the page language and the administrative PIN.
+2. Open "Link de senha" in the panel. Enter the account, the page language and the administrative PIN.
 3. Send the link only to the player. The panel shows it once.
 
 - The capability gives access to every player account. Grant it to as few people as possible.
@@ -128,6 +146,8 @@ maintainer accounts. Add it only to other authorized accounts. The installed
     storage, scoped to the normalized account. A superseded result is discarded,
     including when a revocation removed every active sanction. It cannot
     resurrect a revoked ban/mute or remove a newer sanction.
+- Each channel also compares its connected accounts with the stored sanctions one time each minute.
+  This applies a sanction whose message to that channel was lost.
 - `live` in the result: `applied` (online sessions updated), `offline`
   (applies at next login) or `pending` (the World did not confirm; the row
   still governs the next login; revoke/apply again to refresh).
@@ -142,9 +162,9 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 
 ## Notices and staff messages
 
-- Text is printable ASCII only, 1–94 bytes, without leading or trailing spaces:
-  the 0x101 and 0x334 text fields hold 95 bytes and the 7.48 client renders a
-  legacy code page.
+- Text is printable Windows-1252, 1–94 characters, without leading or trailing
+  spaces. Accents are valid and emoji are not: the 0x101 and 0x334 text fields
+  hold 95 bytes and the 7.48 client renders one byte for each character.
 - Each delivery sends the top notice plus a `[Staff]` chat line to every player
   in the world. A notice can start now or after up to 24 hours and repeat up to
   100 times every 1 minute to 24 hours. At most 32 notices are scheduled.
@@ -331,9 +351,6 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   a cursor. A cursor that no longer resolves returns `410 cursor_expired`.
   A journal read timeout or process failure returns `503 logs_unavailable`.
   When a panel request ends early, the panel closes its helper connection.
-- Release: every log reader step in `update-release.sh` (user, receipt
-  directory, units, socket start, restart) only prints a warning on failure;
-  it never rolls back the game release.
 - `GET /api/v1/staff/logs` and `GET /api/v1/staff/backups` need
   `operations.logs.read`; `server.status` does not grant logs. Each log read
   is persisted in the audit with source, window, line count and whether a
@@ -676,7 +693,6 @@ screen or contract:
 | Colosseum and other event panels | F13 instance actions | Instance status shows the existing Colosseum status; new instance actions follow the Colosseum command pattern. |
 | Maintenance panel and countdown | F24 receipt, F19 backups | Last start/stop receipt and backup status shown in the same panel. |
 | Staff message and kick/teleport receipts | WP9 envelope | Every new mutation uses the same epoch/session/operation envelope. |
-| `cmd/web-api` (read-only Control API) | — | Receives no new features; staff features live only in the embedded panel. |
 
 <a id="implementation-plan-panel-navigation"></a>
 #### Panel navigation
@@ -935,7 +951,7 @@ Such an account has no gameplay change after its last commit, so it normally rec
 | `trade`, `player_shop` | Exchange between players |
 | `craft`, `consumable`, `skill`, `mount`, `seal`, `stack` | Item use and composition |
 | `ground`, `discard`, `item_expiry` | Drop, pickup and ground end; deletion by the player; end of a timed item |
-| `guild`, `treasury`, `gamble`, `colosseum` | Costs, withdrawals, bets, prizes and credits |
+| `guild`, `gamble`, `colosseum` | Costs, bets, prizes and credits. `treasury` occurs only in old records |
 | `staff`, `maintenance`, `unknown` | Staff action, offline tool, missing reason |
 
 A `session` event that creates units or gold is an anomaly. The [economy audit](operations.md#economy-audit-and-alerts) reports it.
@@ -958,7 +974,7 @@ The function derives counterpart accounts from the write.
 - HP, food and hunting progress of a mount, and the pause time of a fairy.
 - An ordinary mob drop while it lies on the ground. Its history starts at the pickup.
 - Named character counters, such as fame and Kefra entries. An item that becomes a counter is only a `destroy` or `quantity`.
-- City treasury and jackpot balances. The account side has an event; the shared balance has none.
+- The jackpot balance. The account side has an event; the shared balance has none.
 
 **Ground objects.** They exist only in the channel process, except a retained Water reward.
 A pickup and a drop belong to the account transaction.

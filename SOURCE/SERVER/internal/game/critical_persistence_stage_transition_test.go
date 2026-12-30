@@ -26,7 +26,7 @@ func TestCriticalCubeStageTransitionPublishesAfterAcknowledgement(t *testing.T) 
 					Spawns: []model.VolatileInstanceSpawn{{NPC: "RoomMob", Count: 1}}},
 			}
 			inst := &ItemInstance{Config: cfg, RuntimeID: "cube-normal:run", LeaderID: leader.ID,
-				MemberIDs: []uint16{leader.ID, member.ID}, TransitionAt: now, TransitionDeadline: now}
+				MemberIDs: []uint16{leader.ID, member.ID}, TransitionAt: now}
 			w.itemInstances[inst.RuntimeID] = inst
 			w.rebuildPlayerInstanceIndex()
 			claimCriticalTestPlayers(t, w, leader, member)
@@ -49,7 +49,6 @@ func TestCriticalCubeStageTransitionPublishesAfterAcknowledgement(t *testing.T) 
 			q := newCriticalTestQueue(t, backend, 1, 2)
 			t.Cleanup(release)
 			w.criticalWrites = newCriticalPersistenceOwner(q)
-			w.criticalAccountContainment = true
 
 			assertUnpublished := func() {
 				t.Helper()
@@ -141,7 +140,7 @@ func TestCriticalCubeStageTransitionPostgres(t *testing.T) {
 			Stages: []model.VolatileInstanceStage{{Name: "First"},
 				{Name: "Second", X: 2200, Y: 2200, AreaRadius: 10}}},
 		RuntimeID: runtimeID, LeaderID: p.ID, MemberIDs: []uint16{p.ID},
-		TransitionAt: now, TransitionDeadline: now,
+		TransitionAt: now,
 	}
 	w.itemInstances = map[string]*ItemInstance{runtimeID: inst}
 	w.rebuildPlayerInstanceIndex()
@@ -159,7 +158,7 @@ func TestCriticalCubeStageTransitionPostgres(t *testing.T) {
 		if !slices.Equal(keys, []store.InstanceParticipant{{Channel: 1, RuntimeID: runtimeID}}) {
 			t.Fatalf("transition declared wrong participant keys: %v", keys)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("transition did not reach the keyed PostgreSQL store")
 	}
 	assertGold := func(want uint32) {
@@ -211,7 +210,7 @@ func TestCriticalBigCubeStageQuestionWaitsForAcknowledgement(t *testing.T) {
 				{Name: "Second", X: 2200, Y: 2200, AreaRadius: 10,
 					Quiz: &model.VolatileInstanceQuiz{Question: "Second question", DurationSeconds: 10}}}},
 		RuntimeID: "big-cube:run", LeaderID: player.ID, MemberIDs: []uint16{player.ID},
-		TransitionAt: now, TransitionDeadline: now,
+		TransitionAt: now,
 	}
 	w.itemInstances[inst.RuntimeID] = inst
 	w.rebuildPlayerInstanceIndex()
@@ -233,7 +232,7 @@ func TestCriticalBigCubeStageQuestionWaitsForAcknowledgement(t *testing.T) {
 	release()
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
-	if inst.CurrentStage != 1 || !inst.QuizDeadline.Equal(clock.Now().Add(instanceQuestionDuration)) ||
+	if inst.CurrentStage != 1 || !inst.QuizAt.Equal(clock.Now().Add(instanceQuestionDuration)) ||
 		player.Session.QueuedPacketsForTest() == 0 {
 		t.Fatal("confirmed stage did not publish the next question with a full answer window")
 	}

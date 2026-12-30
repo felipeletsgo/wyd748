@@ -33,6 +33,7 @@ func TestDionysRefusesItemSales(t *testing.T) {
 				binary.LittleEndian.PutUint16(request[14:16], placeInv)
 				binary.LittleEndian.PutUint16(request[16:18], 5)
 				w.onSellItem(p.Session, request)
+				settleWrites(w)
 			}
 			if p.Char.Gold != gold || p.Char.Inv != carry || st.saves != 0 {
 				t.Fatal("Dionys sale changed inventory, gold, or persisted state")
@@ -51,6 +52,7 @@ func TestHellStorePublicSaleRetainsQuarterPrice(t *testing.T) {
 	p.Char.Inv[5] = model.Item{Index: 419}
 	gold := p.Char.Gold
 	w.onQuotedSellItem(p.Session, hellStoreSalePacket(merchant.ID, placeInv, 5, 50000))
+	settleWrites(w)
 	if p.Char.Gold != gold+50000 || p.Char.Inv[5] != (model.Item{}) || st.saves != 1 {
 		t.Fatal("public merchant changed its quarter-price economics")
 	}

@@ -76,18 +76,16 @@ func TestChannelAdmissionLoginRateCannotResetByChangingWorlds(t *testing.T) {
 				}
 				now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 				ip, account := "192.0.2.40", "shared"
-				if !a.allowLoginAttempt(ip, account, now) {
+				if !a.allowLoginAttempt(ip, account, false, now) {
 					t.Fatal("initial attempt rejected")
 				}
-				if kind == "account" {
-					ip = "192.0.2.41"
-				} else {
+				if kind == "origin" {
 					account = "another"
 				}
-				if b.allowLoginAttempt(ip, account, now) {
+				if b.allowLoginAttempt(ip, account, false, now) {
 					t.Fatal("changing channels reset the shared login rate limit")
 				}
-				if !b.allowLoginAttempt(ip, account, now.Add(time.Minute)) {
+				if !b.allowLoginAttempt(ip, account, false, now.Add(time.Minute)) {
 					t.Fatal("expired shared login window did not renew")
 				}
 			})

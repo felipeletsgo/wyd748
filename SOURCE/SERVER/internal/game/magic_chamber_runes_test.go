@@ -131,8 +131,8 @@ func TestMagicChamberRuneSlatesFollowTheViewersRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000,
-		initItems: objects, rng: rand.New(rand.NewSource(7))}
+	w := inlineWorld(&World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000,
+		initItems: objects, rng: rand.New(rand.NewSource(7))})
 	if err := w.spawnInitItems(); err != nil {
 		t.Fatal(err)
 	}
@@ -196,12 +196,12 @@ func TestMagicChamberRuneSlatesFollowTheViewersRun(t *testing.T) {
 
 func TestMagicChamberRunStateIsReleasedWhenInstanceCloses(t *testing.T) {
 	const id = "magic-chamber-normal#1"
-	w := &World{
+	w := inlineWorld(&World{
 		itemInstances:          map[string]*ItemInstance{},
 		pendingInstanceMembers: map[string]map[string]struct{}{},
 		pendingInstanceLeaders: map[string]string{},
 		magicChamberRunes:      map[string]magicChamberRun{},
-	}
+	})
 	w.itemInstances[id] = &ItemInstance{RuntimeID: id,
 		Config: model.VolatileInstance{ID: "magic-chamber-normal"}}
 	w.magicChamberRunes[id] = magicChamberRun{Runes: [4]byte{1, 2, 3, 4}, BonusSpawned: true}
@@ -242,13 +242,16 @@ func runeBonusChamber(t *testing.T, runes [4]byte) (*World, *ItemInstance, func(
 	rule.Instance.Stages[3].RuneBonusSpawns = []model.VolatileInstanceSpawn{{NPC: "RuneGuardian", Count: 1}}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil {
 		t.Fatal("the test Magic Chamber did not open")
 	}
 	kill := func(m *Mob) {
 		w.onItemInstanceMobKilled(m, clock.Now())
+		settleWrites(w)
 		w.removeMobInstance(m)
+		settleWrites(w)
 	}
 	only := func() *Mob {
 		for id := range inst.MobIDs {
@@ -261,6 +264,7 @@ func runeBonusChamber(t *testing.T, runes [4]byte) (*World, *ItemInstance, func(
 		if stage < 3 {
 			clock.Advance(time.Second)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 		}
 	}
 	run := w.magicChamberRunes[itemInstanceKey(inst)]
@@ -301,7 +305,7 @@ func TestMagicChamberEarnedBonusWaitsForPlacementUntilDeadline(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			w, inst, kill, only := runeBonusChamber(t, [4]byte{3, 1, 4, 2})
 			clock := w.clock.(*fakeClock)
-			deadline := instanceCombatDeadline(inst)
+			deadline := inst.CombatDeadline
 			key := itemInstanceKey(inst)
 			stage := inst.Config.Stages[inst.CurrentStage]
 			w.terrain = loadedFlatTerrain()
@@ -311,7 +315,7 @@ func TestMagicChamberEarnedBonusWaitsForPlacementUntilDeadline(t *testing.T) {
 				}
 			}
 			kill(only())
-			if !inst.ExitAt.IsZero() || inst.RewardGranted || only() != nil || instanceCombatDeadline(inst) != deadline {
+			if !inst.ExitAt.IsZero() || inst.RewardGranted || only() != nil || inst.CombatDeadline != deadline {
 				t.Fatal("blocked bonus settled the room or changed its deadline")
 			}
 			if scenario == "deadline" {
@@ -319,6 +323,7 @@ func TestMagicChamberEarnedBonusWaitsForPlacementUntilDeadline(t *testing.T) {
 				// Even newly available placement cannot revive an expired room.
 				clear(w.terrain.Height)
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 				if w.itemInstances[key] != nil || inst.RewardGranted || only() != nil || w.magicChamberRunes[key].BonusSpawned {
 					t.Fatal("expired pending bonus spawned, rewarded, or retained the room")
 				}
@@ -355,7 +360,7 @@ func TestMagicChamberEarnedBonusWaitsForPlacementUntilDeadline(t *testing.T) {
 // 7.59 roll: Voucher_Courage limits colors to 1..3; without it the Arcane
 // chamber always rolls 4 and the others roll 1..4.
 func TestMagicChamberRuneRollRules(t *testing.T) {
-	w := &World{rng: rand.New(rand.NewSource(3)), playersByID: map[uint16]*Player{}}
+	w := inlineWorld(&World{rng: rand.New(rand.NewSource(3)), playersByID: map[uint16]*Player{}})
 	leader := &Player{ID: 9, Char: &model.Char{}}
 	w.playersByID[9] = leader
 	normal := &ItemInstance{Config: model.VolatileInstance{ID: "magic-chamber-normal"}, LeaderID: 9}

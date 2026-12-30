@@ -28,6 +28,12 @@ const (
 	// colosseumStartWindow is the last minute an hour may still start:
 	// wave 1 and the inner gates start at minute 6.
 	colosseumStartWindow = 6
+	// One late entrant must not cancel the run of the others. These are the
+	// times, after the start, to confirm the payment, release other writes and
+	// settle the credit. The roster decision needs the remaining seconds.
+	colosseumPaymentCutoff    = 40 * time.Second
+	colosseumBusyCutoff       = 45 * time.Second
+	colosseumSettlementCutoff = 52 * time.Second
 	// colosseumIndexBase keeps event generators apart from NPCGener indices.
 	colosseumIndexBase = 1 << 20
 )
@@ -116,6 +122,10 @@ type colosseumRuntime struct {
 	// unpaid holds Colosseum A players whose charge or recall could not run
 	// yet (pending critical write) or whose elixir write was rejected.
 	unpaid map[*Player]bool
+	// dropped holds entrants who were not ready in time, until their recall.
+	dropped map[*Player]bool
+	// settleApart is set after the database refuses the group settlement.
+	settleApart bool
 	// paid binds a durable entry credit to the character waiting in this run.
 	paid map[*Player]*model.Char
 	// runID distinguishes each Colosseum run independently of control revisions.
@@ -279,17 +289,21 @@ func (w *World) tickColosseum(now time.Time) {
 	if c.stage == 1 {
 		firstWave := c.startedAt.Add(time.Minute)
 		if now.Before(firstWave) {
+			if tier == model.ColosseumTierA {
+				w.dropLateColosseumEntrants(now)
+			}
 			if tier == model.ColosseumTierA && len(c.unpaid) == 0 {
-				if w.settleColosseumCredits() && w.criticalWrites != nil && c.decisionID == 0 && !w.colosseumRosterReady(c) {
+				if w.settleColosseumCredits() && c.decisionID == 0 && !w.colosseumRosterReady(c) {
 					w.decideColosseumCombat(c)
 				}
 			}
 			return
 		}
-		ready := now.Before(firstWave.Add(time.Second)) && len(c.openingClassChecks) == 0
+		// retryColosseumOpeningClasses still removes a player of another class.
+		ready := now.Before(firstWave.Add(time.Second))
 		if ready && tier == model.ColosseumTierA {
 			ready = len(c.unpaid) == 0 && w.colosseumCreditsReady(firstWave) &&
-				(w.criticalWrites == nil || c.decisionID == 0 && w.colosseumRosterReady(c))
+				c.decisionID == 0 && w.colosseumRosterReady(c)
 		}
 		if !ready {
 			w.colosseumNotice(w.msg("_WG_Colosseum_Entry_Cancelled"))
@@ -327,6 +341,7 @@ func (w *World) startColosseum(tier int, start time.Time) {
 	c.tier, c.startedAt, c.endsAt = tier, start, start.Add(12*time.Minute)
 	c.stage, c.filter, c.unpaid = 1, false, nil
 	c.paid, c.settlements = nil, nil
+	c.dropped, c.settleApart = nil, false
 	c.openingClassChecks = nil
 	c.claimed[tier] = start.Format("2006-01-02")
 	c.revision++
@@ -418,8 +433,8 @@ func (w *World) retryColosseumOpeningClasses(tier int) {
 			delete(checks, p)
 			continue
 		}
-		if !w.criticalPlayerReserved(p) && w.recallPlayer(p, "colosseum class") && w.criticalWrites == nil {
-			delete(checks, p)
+		if !w.criticalPlayerReserved(p) {
+			w.recallPlayer(p, "colosseum class")
 		}
 	}
 }
@@ -430,7 +445,7 @@ func (w *World) enforceColosseumClass(tier int, area warRect) {
 	for _, p := range w.colosseumPlayers(area) {
 		// A player with a pending write (such as the previous recall) is checked
 		// again on the next tick instead of queueing a duplicate recall.
-		if w.criticalWrites != nil && w.criticalPlayerReserved(p) {
+		if w.criticalPlayerReserved(p) {
 			continue
 		}
 		if w.colosseum.openingClassChecks[p] == nil && colosseumClassRestricted(tier, p.Char) {
@@ -444,7 +459,7 @@ func (w *World) enforceColosseumClass(tier int, area warRect) {
 func (w *World) chargeColosseumElixir(p *Player) {
 	c := w.colosseum
 	c.unpaid[p] = true
-	if w.criticalWrites != nil && w.criticalPlayerReserved(p) {
+	if w.criticalPlayerReserved(p) {
 		return
 	}
 	charKey := colosseumCharacterKey(p, p.Char)
@@ -481,13 +496,78 @@ func (w *World) chargeColosseumElixir(p *Player) {
 	if p.Session != nil {
 		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_NN_Need_Elixer")))
 	}
-	if w.recallPlayer(p, "colosseum elixir") && w.criticalWrites == nil {
-		delete(c.unpaid, p)
-	}
+	w.recallPlayer(p, "colosseum elixir")
 }
 
-// retryColosseumElixir charges unpaid players still inside Colosseum A.
+// dropLateColosseumEntrants removes the entrants who are not ready in time
+// when another entrant is ready. A late write keeps or returns the credit.
+func (w *World) dropLateColosseumEntrants(now time.Time) {
+	c := w.colosseum
+	elapsed := now.Sub(c.startedAt)
+	if elapsed < colosseumPaymentCutoff || c.decisionID != 0 || len(c.unpaid) == 0 && w.colosseumRosterReady(c) {
+		return
+	}
+	ready := false
+	var late []colosseumPaidEntry
+	for _, entry := range sortedColosseumPaid(c.paid) {
+		p := entry.player
+		if !w.colosseumPayerPresent(p) || p.Char != entry.char {
+			continue // The settlement removes this entry.
+		}
+		rec := c.settlements[colosseumCreditSettlementKey{run: c.runID, character: entry.charKey}]
+		free := !w.criticalPlayerReserved(p) && !w.criticalTradeReserved(p)
+		ok := true
+		switch {
+		case elapsed >= colosseumSettlementCutoff:
+			ok = free && rec != nil && rec.state == colosseumSettlementCommitted
+		case elapsed >= colosseumBusyCutoff:
+			ok = rec != nil || free && !c.creditBlocked(entry.charKey)
+		}
+		if ok {
+			ready = true
+		} else {
+			late = append(late, entry)
+		}
+	}
+	if !ready {
+		return
+	}
+	if c.dropped == nil {
+		c.dropped = make(map[*Player]bool)
+	}
+	drop := func(p *Player) {
+		c.dropped[p] = true
+		log.Printf("[#%d] colosseum: entry not confirmed in time", p.ID)
+		if p.Session != nil {
+			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Colosseum_Entry_Late")))
+		}
+	}
+	for p := range c.unpaid {
+		delete(c.unpaid, p)
+		drop(p)
+	}
+	for _, entry := range late {
+		delete(c.paid, entry.player)
+		drop(entry.player)
+		key := colosseumCreditSettlementKey{run: c.runID, character: entry.charKey}
+		if rec := c.settlements[key]; rec != nil && rec.state == colosseumSettlementCommitted {
+			delete(c.settlements, key)
+			w.queueColosseumCreditRefund(entry.player, entry.char, entry.charKey, rec.token)
+		}
+	}
+	w.retryColosseumRefunds()
+}
+
+// retryColosseumElixir charges unpaid players still inside Colosseum A and
+// recalls the entrants who were not ready in time.
 func (w *World) retryColosseumElixir() {
+	for p := range w.colosseum.dropped {
+		if !w.colosseumPayerPresent(p) {
+			delete(w.colosseum.dropped, p)
+		} else if !w.criticalPlayerReserved(p) {
+			w.recallPlayer(p, "colosseum entry")
+		}
+	}
 	for p := range w.colosseum.unpaid {
 		if !w.colosseumPayerPresent(p) {
 			delete(w.colosseum.unpaid, p)
@@ -519,71 +599,54 @@ func (w *World) notifyUnusedColosseumCredit(p *Player) {
 // Install the debit and credit together. A late acknowledgement can keep
 // the durable credit, but cannot change the admission state of another run.
 func (w *World) consumeColosseumElixir(p *Player, slot byte) {
-	if w.criticalWrites != nil {
-		if p == nil || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-			p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
-			return
-		}
-		c := w.colosseum
-		revision := c.revision
-		charKey := colosseumCharacterKey(p, p.Char)
-		proposed := accountStateSnapshot(p.Account)
-		ch := &proposed.Chars[p.CharSlot]
-		consumeOne(&ch.Inv[slot])
-		ch.ColosseumElixirCredit = true
-		var admitted bool
-		var writeID uint64
-		id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_elixir",
-			"The Colosseum entry could not be saved.", func() {
+	if p == nil || p.Account == nil || p.Char == nil || !p.holdsCharSlot() {
+		return
+	}
+	c := w.colosseum
+	revision := c.revision
+	charKey := colosseumCharacterKey(p, p.Char)
+	proposed := accountStateSnapshot(p.Account)
+	ch := &proposed.Chars[p.CharSlot]
+	consumeOne(&ch.Inv[slot])
+	ch.ColosseumElixirCredit = true
+	var admitted bool
+	var writeID uint64
+	id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_elixir",
+		"The Colosseum entry could not be saved.", func() {
+			if c.inFlightCredits[charKey] == writeID {
+				delete(c.inFlightCredits, charKey)
+			}
+			p.Char.Inv[slot] = ch.Inv[slot]
+			p.Char.ColosseumElixirCredit = true
+			if w.colosseum == c && c.revision == revision && c.unpaid[p] && w.colosseumPayerPresent(p) &&
+				(c.endsAt.IsZero() || w.now().Before(c.endsAt)) {
+				w.admitColosseumCredit(p)
+				admitted = true
+			}
+		},
+		func() {
+			resyncUsedItem(p.Session, p, slot)
+			if !admitted {
+				w.notifyUnusedColosseumCredit(p)
+			}
+		}, false, criticalAccountMutationHooks{
+			reject: func() {
 				if c.inFlightCredits[charKey] == writeID {
 					delete(c.inFlightCredits, charKey)
 				}
-				p.Char.Inv[slot] = ch.Inv[slot]
-				p.Char.ColosseumElixirCredit = true
-				if w.colosseum == c && c.revision == revision && c.unpaid[p] && w.colosseumPayerPresent(p) &&
-					(c.endsAt.IsZero() || w.now().Before(c.endsAt)) {
-					w.admitColosseumCredit(p)
-					admitted = true
+			},
+			releaseQuarantine: func(string) {
+				if c.inFlightCredits[charKey] == writeID {
+					delete(c.inFlightCredits, charKey)
 				}
 			},
-			func() {
-				resyncUsedItem(p.Session, p, slot)
-				if !admitted {
-					w.notifyUnusedColosseumCredit(p)
-				}
-			}, false, criticalAccountMutationHooks{
-				reject: func() {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-				},
-				releaseQuarantine: func(string) {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-				},
-			})
-		if err == nil {
-			writeID = id
-			if c.inFlightCredits == nil {
-				c.inFlightCredits = make(map[string]uint64)
-			}
-			c.inFlightCredits[charKey] = id
+		})
+	if err == nil {
+		writeID = id
+		if c.inFlightCredits == nil {
+			c.inFlightCredits = make(map[string]uint64)
 		}
-		return
-	}
-	before := p.Char.Inv[slot]
-	consumeOne(&p.Char.Inv[slot])
-	p.Char.ColosseumElixirCredit = true
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv[slot] = before
-		p.Char.ColosseumElixirCredit = false
-		log.Printf("colosseum elixir save: %v", err)
-		return
-	}
-	w.admitColosseumCredit(p)
-	if p.Session != nil {
-		resyncUsedItem(p.Session, p, slot)
+		c.inFlightCredits[charKey] = id
 	}
 }
 
@@ -718,98 +781,77 @@ func (w *World) reconcileColosseumPendingCreditsOnAdmission(s *net.Session, p *P
 			}
 		}
 	}
-	if w.criticalWrites != nil {
-		proposed := accountStateSnapshot(acc)
-		for _, item := range slots {
-			ch := &proposed.Chars[item.slot]
-			if item.restoreCredit {
-				ch.ColosseumElixirCredit = true
-			}
-			ch.ColosseumPendingCredit = ""
-		}
-		var writeID uint64
-		clearInFlight := func() {
-			if w.colosseum == nil || writeID == 0 {
-				return
-			}
-			for _, item := range slots {
-				if w.colosseum.inFlightCredits[item.charKey] == writeID {
-					delete(w.colosseum.inFlightCredits, item.charKey)
-				}
-			}
-		}
-		id, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonColosseum, "credit delivery")}, []*Player{p}, false,
-			func(criticalPersistenceResult) error {
-				if len(p.Account.Chars) != len(proposed.Chars) {
-					return errCriticalPersistenceIdentity
-				}
-				for i := range proposed.Chars {
-					if p.Account.Chars[i].UID != proposed.Chars[i].UID || p.Account.Chars[i].Name != proposed.Chars[i].Name {
-						return errCriticalPersistenceIdentity
-					}
-				}
-				for _, item := range slots {
-					p.Account.Chars[item.slot].ColosseumElixirCredit = proposed.Chars[item.slot].ColosseumElixirCredit
-					p.Account.Chars[item.slot].ColosseumPendingCredit = ""
-				}
-				clearInFlight()
-				clearInMemory()
-				return nil
-			},
-			func(criticalPersistenceResult) error {
-				if s.IsClosed() || s.AdmissionRejected() || w.shuttingDown || w.players[s] != p {
-					return nil
-				}
-				publishLogin()
-				return nil
-			},
-			func(res criticalPersistenceResult) error {
-				clearInFlight()
-				log.Printf("[#%d] colosseum pending credit admission reconciliation rejected for %q: %v",
-					s.ID, acc.Name, res.err)
-				w.rejectPendingColosseumAdmission(s, p, result)
-				return nil
-			})
-		if err != nil {
-			log.Printf("[#%d] colosseum pending credit admission failed for %q: %v", s.ID, acc.Name, err)
-			w.rejectPendingColosseumAdmission(s, p, result)
-			return true
-		}
-		writeID = id
-		if w.colosseum != nil {
-			if w.colosseum.inFlightCredits == nil {
-				w.colosseum.inFlightCredits = make(map[string]uint64, len(slots))
-			}
-			for _, item := range slots {
-				w.colosseum.inFlightCredits[item.charKey] = id
-			}
-		}
-		if cont := w.criticalWrites.continuations[id]; cont != nil {
-			cont.releaseQuarantine = func(string) {
-				clearInFlight()
-			}
-		}
-		return true
-	}
+	proposed := accountStateSnapshot(acc)
 	for _, item := range slots {
-		ch := &acc.Chars[item.slot]
+		ch := &proposed.Chars[item.slot]
 		if item.restoreCredit {
 			ch.ColosseumElixirCredit = true
 		}
 		ch.ColosseumPendingCredit = ""
 	}
-	if err := w.saveAccount(acc); err != nil {
-		for _, item := range slots {
-			ch := &acc.Chars[item.slot]
-			ch.ColosseumElixirCredit = item.prevCredit
-			ch.ColosseumPendingCredit = item.token
+	var writeID uint64
+	clearInFlight := func() {
+		if w.colosseum == nil || writeID == 0 {
+			return
 		}
-		log.Printf("[#%d] save colosseum pending credit reconciliation for %q: %v", s.ID, acc.Name, err)
+		for _, item := range slots {
+			if w.colosseum.inFlightCredits[item.charKey] == writeID {
+				delete(w.colosseum.inFlightCredits, item.charKey)
+			}
+		}
+	}
+	id, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}, economy: economy(model.EconomyReasonColosseum, "credit delivery")}, []*Player{p}, false,
+		func(criticalPersistenceResult) error {
+			if len(p.Account.Chars) != len(proposed.Chars) {
+				return errCriticalPersistenceIdentity
+			}
+			for i := range proposed.Chars {
+				if p.Account.Chars[i].UID != proposed.Chars[i].UID || p.Account.Chars[i].Name != proposed.Chars[i].Name {
+					return errCriticalPersistenceIdentity
+				}
+			}
+			for _, item := range slots {
+				p.Account.Chars[item.slot].ColosseumElixirCredit = proposed.Chars[item.slot].ColosseumElixirCredit
+				p.Account.Chars[item.slot].ColosseumPendingCredit = ""
+			}
+			clearInFlight()
+			clearInMemory()
+			return nil
+		},
+		func(criticalPersistenceResult) error {
+			if s.IsClosed() || s.AdmissionRejected() || w.shuttingDown || w.players[s] != p {
+				return nil
+			}
+			publishLogin()
+			return nil
+		},
+		func(res criticalPersistenceResult) error {
+			clearInFlight()
+			log.Printf("[#%d] colosseum pending credit admission reconciliation rejected for %q: %v",
+				s.ID, acc.Name, res.err)
+			w.rejectPendingColosseumAdmission(s, p, result)
+			return nil
+		})
+	if err != nil {
+		log.Printf("[#%d] colosseum pending credit admission failed for %q: %v", s.ID, acc.Name, err)
 		w.rejectPendingColosseumAdmission(s, p, result)
 		return true
 	}
-	clearInMemory()
-	return false
+	writeID = id
+	if w.colosseum != nil {
+		if w.colosseum.inFlightCredits == nil {
+			w.colosseum.inFlightCredits = make(map[string]uint64, len(slots))
+		}
+		for _, item := range slots {
+			w.colosseum.inFlightCredits[item.charKey] = id
+		}
+	}
+	if cont := w.criticalWrites.continuations[id]; cont != nil {
+		cont.releaseQuarantine = func(string) {
+			clearInFlight()
+		}
+	}
+	return true
 }
 
 func (w *World) rejectPendingColosseumAdmission(s *net.Session, p *Player, result *loginResult) {
@@ -883,76 +925,13 @@ func (w *World) openColosseumCombat(tier int) {
 	}
 }
 
-func (w *World) colosseumAtomicBatchSupported() bool {
-	var st any
-	if w.criticalWrites != nil && w.criticalWrites.queue != nil {
-		st = w.criticalWrites.queue.store
-	} else {
-		st = w.store
-	}
-	if st == nil {
-		return false
-	}
-	if _, ok := st.(criticalAccountStore); ok {
-		return true
-	}
-	_, ok := st.(tradeBatchStore)
-	return ok
-}
-
-// Keep a single transaction for groups within the store limit. Larger
-// groups use independent durable markers and the same publication barrier.
-func (w *World) settleColosseumGroup(c *colosseumRuntime, runID uint64, token string, started *bool) bool {
-	entries := sortedColosseumPaid(c.paid)
-	eligible := make([]colosseumPaidEntry, 0, len(entries))
-	seenAccounts := make(map[string]bool, len(entries))
-	blocked := false
-	for _, entry := range entries {
-		p, ch, charKey := entry.player, entry.char, entry.charKey
-		if !w.colosseumPayerPresent(p) || p.Char != ch {
-			delete(c.paid, p)
-			if p != nil && ch != nil && ch.ColosseumElixirCredit {
-				w.notifyUnusedColosseumCredit(p)
-			}
-			continue
-		}
-		if c.creditBlocked(charKey) {
-			blocked = true
-			continue
-		}
-		if !ch.ColosseumElixirCredit {
-			delete(c.paid, p)
-			w.chargeColosseumElixir(p)
-			blocked = true
-			continue
-		}
-		if p == nil || p.Account == nil || p.CharSlot < 0 ||
-			p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
-			blocked = true
-			continue
-		}
-		if w.criticalWrites != nil && (w.criticalPlayerReserved(p) || w.criticalTradeReserved(p)) {
-			blocked = true
-			continue
-		}
-		accountKey := accountSessionKey(p.Account.Name)
-		if accountKey == "" || seenAccounts[accountKey] {
-			blocked = true
-			continue
-		}
-		seenAccounts[accountKey] = true
-		eligible = append(eligible, entry)
-	}
-	if blocked || len(c.unpaid) != 0 {
-		return false
-	}
-	if len(eligible) == 0 {
-		return true
-	}
-
-	accounts := make([]*model.Account, len(eligible))
-	players := make([]*Player, len(eligible))
-	for i, e := range eligible {
+// submitColosseumSettlement debits a group of credits in one transaction. Each
+// debit leaves a refundable marker. It reports a full persistence queue.
+func (w *World) submitColosseumSettlement(entries []colosseumPaidEntry, runID uint64, token string, combatStarted *bool) bool {
+	c := w.colosseum
+	accounts := make([]*model.Account, len(entries))
+	players := make([]*Player, len(entries))
+	for i, e := range entries {
 		players[i] = e.player
 		accounts[i] = accountStateSnapshot(e.player.Account)
 		ch := &accounts[i].Chars[e.player.CharSlot]
@@ -961,7 +940,7 @@ func (w *World) settleColosseumGroup(c *colosseumRuntime, runID uint64, token st
 	}
 	var id uint64
 	resolve := func(committed bool) {
-		for _, e := range eligible {
+		for _, e := range entries {
 			if c.inFlightCredits[e.charKey] == id {
 				delete(c.inFlightCredits, e.charKey)
 			}
@@ -979,50 +958,79 @@ func (w *World) settleColosseumGroup(c *colosseumRuntime, runID uint64, token st
 	var err error
 	id, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts, economy: economy(model.EconomyReasonColosseum, "settlement")}, players, false,
 		func(criticalPersistenceResult) error {
-			for _, e := range eligible {
+			for _, e := range entries {
 				e.char.ColosseumElixirCredit = false
 				e.char.ColosseumPendingCredit = token
 			}
 			resolve(true)
 			return nil
 		}, func(criticalPersistenceResult) error {
-			if w.colosseum != c || *started {
+			if w.colosseum != c {
 				return nil
 			}
-			if c.runID != runID || c.stage != 1 {
-				for _, e := range eligible {
-					w.queueColosseumCreditRefund(e.player, e.char, e.charKey, token)
+			waiting := c.runID == runID && c.stage == 1 && !*combatStarted
+			for _, e := range entries {
+				if waiting && w.colosseumPayerPresent(e.player) && e.player.Char == e.char && c.paid[e.player] == e.char {
+					continue
 				}
-				w.retryColosseumRefunds()
+				if waiting {
+					delete(c.paid, e.player)
+				}
+				// A published credit is not refundable, so this keeps it.
+				w.queueColosseumCreditRefund(e.player, e.char, e.charKey, token)
+			}
+			w.retryColosseumRefunds()
+			if waiting && w.now().Before(c.startedAt.Add(time.Minute)) {
+				w.settleColosseumCredits() // A full queue can hold back other debits.
 			}
 			return nil
 		}, func(result criticalPersistenceResult) error {
 			resolve(false)
-			log.Printf("colosseum group rejection: %v", result.err)
+			log.Printf("colosseum settlement of %d credits rejected: %v", len(entries), result.err)
+			if w.colosseum != c {
+				return nil
+			}
+			if c.runID == runID {
+				// Find the account that the database refuses.
+				c.settleApart = c.settleApart || len(entries) > 1
+			} else if !*combatStarted {
+				for _, e := range entries {
+					if e.player.Char == e.char && e.char.ColosseumElixirCredit {
+						w.notifyUnusedColosseumCredit(e.player)
+					}
+				}
+			}
 			return nil
 		})
 	if err != nil {
+		if errors.Is(err, errCriticalPersistenceFull) {
+			return true
+		}
+		if !errors.Is(err, errCriticalPersistenceBusy) {
+			log.Printf("colosseum settlement of %d credits was not admitted: %v", len(entries), err)
+		}
 		return false
 	}
 	if cont := w.criticalWrites.continuations[id]; cont != nil {
 		cont.releaseQuarantine = func(status string) { resolve(status == "committed") }
 	}
 	if c.inFlightCredits == nil {
-		c.inFlightCredits = make(map[string]uint64)
+		c.inFlightCredits = make(map[string]uint64, len(entries))
 	}
-	c.settlements = make(map[colosseumCreditSettlementKey]*colosseumCreditSettlement, len(eligible))
-	for _, e := range eligible {
+	if c.settlements == nil {
+		c.settlements = make(map[colosseumCreditSettlementKey]*colosseumCreditSettlement, len(entries))
+	}
+	for _, e := range entries {
 		c.inFlightCredits[e.charKey] = id
-		c.settlements[colosseumCreditSettlementKey{run: runID, character: e.charKey}] = &colosseumCreditSettlement{state: colosseumSettlementPending, token: token, writeID: id, player: e.player, char: e.char}
+		c.settlements[colosseumCreditSettlementKey{run: runID, character: e.charKey}] = &colosseumCreditSettlement{
+			state: colosseumSettlementPending, token: token, writeID: id, player: e.player, char: e.char}
 	}
 	return false
 }
 
 func (w *World) colosseumCreditsReady(deadline time.Time) bool {
 	c := w.colosseum
-	if w.criticalWrites == nil {
-		return w.settleColosseumCredits()
-	}
+
 	for _, entry := range sortedColosseumPaid(c.paid) {
 		if !w.colosseumPayerPresent(entry.player) || entry.player.Char != entry.char {
 			continue
@@ -1149,12 +1157,12 @@ func (w *World) settleColosseumCredits() bool {
 	}
 	runID := c.runID
 	token := c.activeRunToken(runID)
-	combatStarted := c.runCombatStarted
-	if w.criticalWrites != nil && len(c.settlements) == 0 && len(c.paid) <= criticalPersistenceMaxAccounts && w.colosseumAtomicBatchSupported() {
-		return w.settleColosseumGroup(c, runID, token, combatStarted)
-	}
+	// A group within the store limit settles in one transaction. A larger group,
+	// or a group that the database refused, settles in parts.
+	together := !c.settleApart && len(c.settlements) == 0 && len(c.paid) <= criticalPersistenceMaxAccounts
 	allReady := true
-	queueFull := false
+	var ready []colosseumPaidEntry
+	accounts := make(map[string]bool, len(c.paid))
 	for _, entry := range sortedColosseumPaid(c.paid) {
 		p, ch, charKey := entry.player, entry.char, entry.charKey
 		key := colosseumCreditSettlementKey{run: runID, character: charKey}
@@ -1212,167 +1220,33 @@ func (w *World) settleColosseumCredits() bool {
 			allReady = false
 			continue
 		}
-		if queueFull {
+		account := ""
+		if p.Account != nil {
+			account = accountSessionKey(p.Account.Name)
+		}
+		if account == "" || accounts[account] || !p.holdsCharSlot() || w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) {
 			allReady = false
 			continue
 		}
-		committed, full := w.startColosseumCreditSettlement(p, ch, charKey, runID, token, combatStarted)
-		if !committed {
-			allReady = false
-		}
-		if full {
-			queueFull = true
+		accounts[account] = true
+		ready = append(ready, entry)
+	}
+	if len(ready) == 0 {
+		return allReady
+	}
+	if together && (!allReady || len(c.unpaid) != 0) {
+		return false
+	}
+	size := criticalPersistenceMaxAccounts
+	if c.settleApart {
+		size = 1
+	}
+	for group := range slices.Chunk(ready, size) {
+		if w.submitColosseumSettlement(group, runID, token, c.runCombatStarted) {
+			break
 		}
 	}
-	return allReady
-}
-
-func (w *World) advanceColosseumCreditSettlements(runID uint64, token string, combatStarted *bool) {
-	c := w.colosseum
-	if c == nil || c.runID != runID || c.stage != 1 || combatStarted == nil || *combatStarted || !w.now().Before(c.startedAt.Add(time.Minute)) {
-		return
-	}
-	for _, entry := range sortedColosseumPaid(c.paid) {
-		p, ch, charKey := entry.player, entry.char, entry.charKey
-		key := colosseumCreditSettlementKey{run: runID, character: charKey}
-		if c.settlements[key] != nil || !w.colosseumPayerPresent(p) || p.Char != ch ||
-			c.creditBlocked(charKey) || ch.ColosseumPendingCredit != "" || !ch.ColosseumElixirCredit {
-			continue
-		}
-		_, full := w.startColosseumCreditSettlement(p, ch, charKey, runID, token, combatStarted)
-		if full {
-			return
-		}
-	}
-}
-
-func (w *World) startColosseumCreditSettlement(p *Player, ch *model.Char, charKey string, runID uint64, token string, combatStarted *bool) (bool, bool) {
-	c := w.colosseum
-	key := colosseumCreditSettlementKey{run: runID, character: charKey}
-	if w.criticalWrites != nil {
-		if p == nil || p.Account == nil || p.Char != ch || p.CharSlot < 0 ||
-			p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
-			return false, false
-		}
-		if w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) {
-			return false, false
-		}
-		proposed := accountStateSnapshot(p.Account)
-		proposed.Chars[p.CharSlot].ColosseumElixirCredit = false
-		proposed.Chars[p.CharSlot].ColosseumPendingCredit = token
-		var writeID uint64
-		id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_credit_settlement", "",
-			func() {
-				p.Char.ColosseumElixirCredit = false
-				p.Char.ColosseumPendingCredit = token
-				if c.inFlightCredits[charKey] == writeID {
-					delete(c.inFlightCredits, charKey)
-				}
-				if w.colosseum == c {
-					if rec := c.settlements[key]; rec != nil && rec.writeID == writeID {
-						rec.state = colosseumSettlementCommitted
-						rec.acknowledgedAt = w.now()
-					}
-				}
-			}, nil, false, criticalAccountMutationHooks{
-				afterAck: func() {
-					if w.colosseum != c {
-						return
-					}
-					if c.runID == runID && c.stage == 1 && !*combatStarted {
-						if !w.colosseumPayerPresent(p) || p.Char != ch {
-							delete(c.paid, p)
-							w.queueColosseumCreditRefund(p, ch, charKey, token)
-							w.retryColosseumRefunds()
-							return
-						}
-						w.advanceColosseumCreditSettlements(runID, token, combatStarted)
-						return
-					}
-					if !c.isPublishedCredit(token, charKey) {
-						w.queueColosseumCreditRefund(p, ch, charKey, token)
-						w.retryColosseumRefunds()
-					}
-				},
-				rejectResult: func(result criticalPersistenceResult) error {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if w.colosseum == c {
-						if rec := c.settlements[key]; rec != nil && rec.writeID == writeID {
-							delete(c.settlements, key)
-						}
-						if c.runID != runID && !*combatStarted && p.Char == ch && ch.ColosseumElixirCredit {
-							w.notifyUnusedColosseumCredit(p)
-						}
-					}
-					log.Printf("[#%d] colosseum credit settlement rejected: %v", p.Session.ID, result.err)
-					return nil
-				},
-				releaseQuarantine: func(status string) {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if w.colosseum == c {
-						if rec := c.settlements[key]; rec != nil && rec.writeID == writeID {
-							if status == "committed" {
-								rec.state = colosseumSettlementCommitted
-								rec.acknowledgedAt = w.now()
-							} else {
-								delete(c.settlements, key)
-							}
-						}
-					}
-				},
-			})
-		if err != nil {
-			if errors.Is(err, errCriticalPersistenceFull) {
-				return false, true
-			}
-			if !errors.Is(err, errCriticalPersistenceBusy) {
-				var sessionID int64
-				if p.Session != nil {
-					sessionID = p.Session.ID
-				}
-				log.Printf("[#%d] colosseum credit settlement admission failed: %v", sessionID, err)
-			}
-			return false, false
-		}
-		writeID = id
-		if c.settlements == nil {
-			c.settlements = make(map[colosseumCreditSettlementKey]*colosseumCreditSettlement)
-		}
-		if c.inFlightCredits == nil {
-			c.inFlightCredits = make(map[string]uint64)
-		}
-		c.settlements[key] = &colosseumCreditSettlement{
-			state:   colosseumSettlementPending,
-			token:   token,
-			writeID: id,
-			player:  p,
-			char:    ch,
-		}
-		c.inFlightCredits[charKey] = id
-		return false, false
-	}
-	ch.ColosseumElixirCredit = false
-	ch.ColosseumPendingCredit = token
-	if err := w.saveAccount(p.Account); err != nil {
-		ch.ColosseumElixirCredit = true
-		ch.ColosseumPendingCredit = ""
-		log.Printf("colosseum credit settlement: %v", err)
-		return false, false
-	}
-	if c.settlements == nil {
-		c.settlements = make(map[colosseumCreditSettlementKey]*colosseumCreditSettlement)
-	}
-	c.settlements[key] = &colosseumCreditSettlement{
-		state:  colosseumSettlementCommitted,
-		token:  token,
-		player: p,
-		char:   ch,
-	}
-	return true, false
+	return false
 }
 
 func (w *World) completeColosseumCombatStart() {
@@ -1422,7 +1296,7 @@ func (w *World) completeColosseumCombatStart() {
 	c.settlements = nil
 	c.decisionRoster = nil
 	c.runToken = ""
-	if c.stage == 2 && len(published) > 1 && w.criticalWrites != nil && w.colosseumAtomicBatchSupported() {
+	if c.stage == 2 && len(published) > 1 {
 		w.finalizePublishedColosseumRoster(c, published, token)
 	}
 	w.retryColosseumFinalizations()
@@ -1546,85 +1420,73 @@ func (w *World) retryColosseumFinalization(charKey string) bool {
 		delete(c.finalizations, charKey)
 		return false
 	}
-	if w.criticalWrites != nil {
-		if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
-			return false
-		}
-		// Finalization owns the published credit fence. Check concurrent writes only.
-		if w.criticalTradeConflict(p) != noConflict {
-			return false
-		}
-		proposed := accountStateSnapshot(p.Account)
-		proposed.Chars[p.CharSlot].ColosseumPendingCredit = ""
-		var writeID uint64
-		id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_credit_finalization", "",
-			func() {
-				if p.Char.ColosseumPendingCredit == fin.token {
-					p.Char.ColosseumPendingCredit = ""
+	if !p.holdsCharSlot() {
+		return false
+	}
+	// Finalization owns the published credit fence. Check concurrent writes only.
+	if w.criticalTradeConflict(p) != noConflict {
+		return false
+	}
+	proposed := accountStateSnapshot(p.Account)
+	proposed.Chars[p.CharSlot].ColosseumPendingCredit = ""
+	var writeID uint64
+	id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_credit_finalization", "",
+		func() {
+			if p.Char.ColosseumPendingCredit == fin.token {
+				p.Char.ColosseumPendingCredit = ""
+			}
+			if c.inFlightCredits[charKey] == writeID {
+				delete(c.inFlightCredits, charKey)
+			}
+			if c.finalizations[charKey] == fin {
+				delete(c.publishedCredits, colosseumPublishedCreditKey{fin.token, charKey})
+				delete(c.finalizations, charKey)
+			}
+		}, nil, false, criticalAccountMutationHooks{
+			afterAck: func() {
+				if w.colosseum == c {
+					w.retryColosseumFinalizations()
 				}
+			},
+			rejectResult: func(result criticalPersistenceResult) error {
 				if c.inFlightCredits[charKey] == writeID {
 					delete(c.inFlightCredits, charKey)
 				}
-				if c.finalizations[charKey] == fin {
-					delete(c.publishedCredits, colosseumPublishedCreditKey{fin.token, charKey})
-					delete(c.finalizations, charKey)
+				if c.finalizations[charKey] == fin && fin.writeID == writeID {
+					fin.writeID = 0
 				}
-			}, nil, false, criticalAccountMutationHooks{
-				afterAck: func() {
-					if w.colosseum == c {
-						w.retryColosseumFinalizations()
-					}
-				},
-				rejectResult: func(result criticalPersistenceResult) error {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if c.finalizations[charKey] == fin && fin.writeID == writeID {
+				log.Printf("[#%d] colosseum credit finalization rejected: %v", p.Session.ID, result.err)
+				return nil
+			},
+			releaseQuarantine: func(status string) {
+				if c.inFlightCredits[charKey] == writeID {
+					delete(c.inFlightCredits, charKey)
+				}
+				if c.finalizations[charKey] == fin && fin.writeID == writeID {
+					if status == "committed" {
+						delete(c.publishedCredits, colosseumPublishedCreditKey{fin.token, charKey})
+						delete(c.finalizations, charKey)
+					} else {
 						fin.writeID = 0
 					}
-					log.Printf("[#%d] colosseum credit finalization rejected: %v", p.Session.ID, result.err)
-					return nil
-				},
-				releaseQuarantine: func(status string) {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if c.finalizations[charKey] == fin && fin.writeID == writeID {
-						if status == "committed" {
-							delete(c.publishedCredits, colosseumPublishedCreditKey{fin.token, charKey})
-							delete(c.finalizations, charKey)
-						} else {
-							fin.writeID = 0
-						}
-					}
-				},
-			})
-		if err != nil {
-			if errors.Is(err, errCriticalPersistenceFull) {
-				return true
-			}
-			if !errors.Is(err, errCriticalPersistenceBusy) {
-				log.Printf("[#%d] colosseum credit finalization admission failed: %v", p.Session.ID, err)
-			}
-			return false
+				}
+			},
+		})
+	if err != nil {
+		if errors.Is(err, errCriticalPersistenceFull) {
+			return true
 		}
-		writeID = id
-		fin.writeID = id
-		if c.inFlightCredits == nil {
-			c.inFlightCredits = make(map[string]uint64)
+		if !errors.Is(err, errCriticalPersistenceBusy) {
+			log.Printf("[#%d] colosseum credit finalization admission failed: %v", p.Session.ID, err)
 		}
-		c.inFlightCredits[charKey] = id
 		return false
 	}
-	prev := ch.ColosseumPendingCredit
-	ch.ColosseumPendingCredit = ""
-	if err := w.saveAccount(p.Account); err != nil {
-		ch.ColosseumPendingCredit = prev
-		log.Printf("colosseum credit finalization: %v", err)
-		return false
+	writeID = id
+	fin.writeID = id
+	if c.inFlightCredits == nil {
+		c.inFlightCredits = make(map[string]uint64)
 	}
-	delete(c.publishedCredits, colosseumPublishedCreditKey{fin.token, charKey})
-	delete(c.finalizations, charKey)
+	c.inFlightCredits[charKey] = id
 	return false
 }
 
@@ -1710,86 +1572,72 @@ func (w *World) retryColosseumRefund(charKey string) bool {
 		delete(c.refunds, charKey)
 		return false
 	}
-	if w.criticalWrites != nil {
-		if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
-			return false
-		}
-		if w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) {
-			return false
-		}
-		proposed := accountStateSnapshot(p.Account)
-		proposed.Chars[p.CharSlot].ColosseumElixirCredit = true
-		proposed.Chars[p.CharSlot].ColosseumPendingCredit = ""
-		var writeID uint64
-		id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_credit_refund", "",
-			func() {
-				p.Char.ColosseumElixirCredit = true
-				p.Char.ColosseumPendingCredit = ""
+	if !p.holdsCharSlot() {
+		return false
+	}
+	if w.criticalPlayerReserved(p) || w.criticalTradeReserved(p) {
+		return false
+	}
+	proposed := accountStateSnapshot(p.Account)
+	proposed.Chars[p.CharSlot].ColosseumElixirCredit = true
+	proposed.Chars[p.CharSlot].ColosseumPendingCredit = ""
+	var writeID uint64
+	id, err := w.queueCriticalAccountWriteID(p, proposed, criticalWrite{}, "colosseum_credit_refund", "",
+		func() {
+			p.Char.ColosseumElixirCredit = true
+			p.Char.ColosseumPendingCredit = ""
+			if c.inFlightCredits[charKey] == writeID {
+				delete(c.inFlightCredits, charKey)
+			}
+			if c.refunds[charKey] == ref {
+				delete(c.refunds, charKey)
+			}
+		}, func() {
+			w.notifyUnusedColosseumCredit(p)
+		}, false, criticalAccountMutationHooks{
+			afterAck: func() {
+				if w.colosseum == c {
+					w.retryColosseumRefunds()
+				}
+			},
+			rejectResult: func(result criticalPersistenceResult) error {
 				if c.inFlightCredits[charKey] == writeID {
 					delete(c.inFlightCredits, charKey)
 				}
-				if c.refunds[charKey] == ref {
-					delete(c.refunds, charKey)
+				if c.refunds[charKey] == ref && ref.writeID == writeID {
+					ref.writeID = 0
 				}
-			}, func() {
-				w.notifyUnusedColosseumCredit(p)
-			}, false, criticalAccountMutationHooks{
-				afterAck: func() {
-					if w.colosseum == c {
-						w.retryColosseumRefunds()
-					}
-				},
-				rejectResult: func(result criticalPersistenceResult) error {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if c.refunds[charKey] == ref && ref.writeID == writeID {
+				log.Printf("[#%d] colosseum credit refund rejected: %v", p.Session.ID, result.err)
+				return nil
+			},
+			releaseQuarantine: func(status string) {
+				if c.inFlightCredits[charKey] == writeID {
+					delete(c.inFlightCredits, charKey)
+				}
+				if c.refunds[charKey] == ref && ref.writeID == writeID {
+					if status == "committed" {
+						delete(c.refunds, charKey)
+					} else {
 						ref.writeID = 0
 					}
-					log.Printf("[#%d] colosseum credit refund rejected: %v", p.Session.ID, result.err)
-					return nil
-				},
-				releaseQuarantine: func(status string) {
-					if c.inFlightCredits[charKey] == writeID {
-						delete(c.inFlightCredits, charKey)
-					}
-					if c.refunds[charKey] == ref && ref.writeID == writeID {
-						if status == "committed" {
-							delete(c.refunds, charKey)
-						} else {
-							ref.writeID = 0
-						}
-					}
-				},
-			})
-		if err != nil {
-			if errors.Is(err, errCriticalPersistenceFull) {
-				return true
-			}
-			if !errors.Is(err, errCriticalPersistenceBusy) {
-				log.Printf("[#%d] colosseum credit refund admission failed: %v", p.Session.ID, err)
-			}
-			return false
+				}
+			},
+		})
+	if err != nil {
+		if errors.Is(err, errCriticalPersistenceFull) {
+			return true
 		}
-		writeID = id
-		ref.writeID = id
-		if c.inFlightCredits == nil {
-			c.inFlightCredits = make(map[string]uint64)
+		if !errors.Is(err, errCriticalPersistenceBusy) {
+			log.Printf("[#%d] colosseum credit refund admission failed: %v", p.Session.ID, err)
 		}
-		c.inFlightCredits[charKey] = id
 		return false
 	}
-	prevCredit, prevPending := ch.ColosseumElixirCredit, ch.ColosseumPendingCredit
-	ch.ColosseumElixirCredit = true
-	ch.ColosseumPendingCredit = ""
-	if err := w.saveAccount(p.Account); err != nil {
-		ch.ColosseumElixirCredit = prevCredit
-		ch.ColosseumPendingCredit = prevPending
-		log.Printf("colosseum credit refund: %v", err)
-		return false
+	writeID = id
+	ref.writeID = id
+	if c.inFlightCredits == nil {
+		c.inFlightCredits = make(map[string]uint64)
 	}
-	delete(c.refunds, charKey)
-	w.notifyUnusedColosseumCredit(p)
+	c.inFlightCredits[charKey] = id
 	return false
 }
 
@@ -1827,6 +1675,7 @@ func (w *World) finishColosseum() {
 	}
 	c.paid = nil
 	c.settlements = nil
+	c.dropped = nil
 	c.decisionRoster = nil
 	c.openingClassChecks = nil
 	w.clearColosseumCountdowns(w.now())
@@ -1851,21 +1700,11 @@ func (w *World) retryColosseumExits() {
 			delete(c.exits, p)
 			continue
 		}
-		if w.criticalWrites != nil && w.criticalPlayerReserved(p) {
+		if w.criticalPlayerReserved(p) {
 			continue
 		}
-		if w.moveOutOfArenaWithAck(p, colosseumExitX, colosseumExitY, func() { delete(c.exits, p) }) &&
-			w.criticalWrites == nil {
-			delete(c.exits, p)
-		}
+		w.moveOutOfArenaWithAck(p, colosseumExitX, colosseumExitY, func() { delete(c.exits, p) })
 	}
-}
-
-// moveOutOfArena ports sub_566230 for one player: the dead get 1 HP, their
-// corpse leaves every observer's view and they are teleported, through the
-// critical persistence coordinator when it is active.
-func (w *World) moveOutOfArena(p *Player, x, y uint16) bool {
-	return w.moveOutOfArenaWithAck(p, x, y, nil)
 }
 
 func (w *World) retireArenaCorpse(p *Player, observers []*Player) {
@@ -1889,50 +1728,11 @@ func (w *World) moveOutOfArenaWithAck(p *Player, x, y uint16, afterAck func()) b
 		return false
 	}
 	dead := playerCurHP(p.Char) == 0
-	if w.criticalWrites != nil {
-		proposed := accountStateSnapshot(p.Account)
-		if dead {
-			setPlayerCurHP(&proposed.Chars[p.CharSlot], 1)
-		}
-		return w.queuePlayerTeleportState(p, proposed, x, y, "arena exit", nil, afterAck, nil, dead) == nil
+	proposed := accountStateSnapshot(p.Account)
+	if dead {
+		setPlayerCurHP(&proposed.Chars[p.CharSlot], 1)
 	}
-	if !dead {
-		moved := w.teleportPlayer(p, x, y)
-		if moved && afterAck != nil {
-			afterAck()
-		}
-		return moved
-	}
-	if _, _, ok := w.resolvePlayerTeleportDestination(p, x, y); !ok {
-		return false
-	}
-	oldHP := playerCurHP(p.Char)
-	oldDeadAt := p.DeadAt
-	observers := w.nearbyWorldPlayers(p.X, p.Y, viewHalfX)
-	w.retireArenaCorpse(p, observers)
-	setPlayerCurHP(p.Char, 1)
-	p.DeadAt = time.Time{}
-	moved := w.teleportPlayer(p, x, y)
-	if !moved {
-		// teleportPlayer restores the coordinates when persistence fails, but it
-		// cannot know that this caller also staged a revival and corpse removal.
-		// Roll back those local changes and rematerialize the corpse for observers.
-		setPlayerCurHP(p.Char, oldHP)
-		p.DeadAt = oldDeadAt
-		for _, observer := range observers {
-			if observer != p && observer.InWorld && w.playersVisibleTogether(observer, p) &&
-				inView(observer.X, observer.Y, p.X, p.Y) {
-				w.showPlayerPair(observer, p)
-			}
-		}
-		w.syncPlayerVitals(p)
-		return false
-	}
-	sendArenaRevivalVitals(p)
-	if afterAck != nil {
-		afterAck()
-	}
-	return true
+	return w.queuePlayerTeleportState(p, proposed, x, y, "arena exit", nil, afterAck, nil, dead) == nil
 }
 
 func (w *World) colosseumGenerator(g *generState) bool {

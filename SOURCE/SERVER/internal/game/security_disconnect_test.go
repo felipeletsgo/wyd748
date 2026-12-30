@@ -9,10 +9,11 @@ import (
 // The alert of the operator needs one count for each disconnected account and
 // none for a port scanner (DOCS/server/operations.md, "Alert messages").
 func TestSecurityDisconnectCountsEachAccountOnce(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	player, _ := networkedTestPlayer(1, "Tamper", 2100, 2100)
 	scanner, _ := networkedTestPlayer(2, "Scanner", 2100, 2100)
 	w.players = map[*gameNet.Session]*Player{player.Session: player}
+	claimPlayers(w)
 	before := metricSecurityDisconnects.Value()
 	for range securityViolationLimit - 1 {
 		w.recordSecurityViolation(player.Session, 0x333, "test")

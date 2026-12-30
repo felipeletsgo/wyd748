@@ -34,6 +34,7 @@ func TestBalanceCommandsThroughBothChatPaths(t *testing.T) {
 					pkt := wire.Build(wire.OpMessageChat, p.ID, 108)
 					copy(pkt[12:], "/"+alias)
 					w.onMessageChat(s, pkt)
+					settleWrites(w)
 				}
 				want := "Donate:1234 Fame:20 Honor:30 Pass:4 Kefra:49"
 				if strings.HasPrefix(strings.ToLower(alias), "med") {

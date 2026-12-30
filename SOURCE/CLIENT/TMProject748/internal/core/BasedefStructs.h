@@ -240,13 +240,6 @@ struct STRUCT_AIRMOVELIST
 	int nY;
 };
 
-struct STRUCT_TOTOLIST
-{
-	char szTime[32];
-	char szTeamA[32];
-	char szTeamB[32];
-};
-
 struct STRUCT_REQ
 {
 	bool Class;

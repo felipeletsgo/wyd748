@@ -20,7 +20,7 @@ func shopPriceWorld(t *testing.T) *World {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{npcs: npcs, items: catalog.Items, volatiles: volatiles}
+	w := inlineWorld(&World{npcs: npcs, items: catalog.Items, volatiles: volatiles})
 	if err := w.initShopItemDefaults(); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestScrollsAndPotionsHaveNoResale(t *testing.T) {
 			if amount > 0 {
 				item.Eff = [6]byte{effectAmount, amount}
 			}
-			if base, net, treasury, ok := w.inventorySaleQuote(&model.Char{}, item, 0, false); !ok || base+net+treasury != 0 {
+			if net, ok := w.inventorySaleQuote(&model.Char{}, item); !ok || net != 0 {
 				t.Errorf("%d %s x%d sells for %d", id, def.Name, amount, net)
 			}
 		}
@@ -76,7 +76,7 @@ func TestStackPricesFollowTheAmount(t *testing.T) {
 		if got := w.shopCatalogPrice(item); got != tc.buy {
 			t.Errorf("buy %d x%d = %d, want %d", tc.id, tc.amount, got, tc.buy)
 		}
-		if _, got, _, ok := w.inventorySaleQuote(&model.Char{}, item, 0, false); !ok || got != tc.sell {
+		if got, ok := w.inventorySaleQuote(&model.Char{}, item); !ok || got != tc.sell {
 			t.Errorf("sell %d x%d = %d, want %d", tc.id, tc.amount, got, tc.sell)
 		}
 	}
@@ -123,7 +123,7 @@ func TestNoShopProductSellsAboveItsPurchasePrice(t *testing.T) {
 					item.Eff = [6]byte{effectAmount, amount}
 				}
 				buy := w.merchantPurchasePrice(ch, item)
-				_, sale, _, valid := w.inventorySaleQuote(ch, item, 0, false)
+				sale, valid := w.inventorySaleQuote(ch, item)
 				if !valid || sale > buy {
 					t.Errorf("%s: item %d x%d costs %d and sells for %d", npc.Name, item.Index, amount, buy, sale)
 				}
@@ -145,11 +145,11 @@ func TestStackPurchaseAndSaleUseTheDisplayedTotal(t *testing.T) {
 		id             uint16
 		amount         byte
 		price          uint32
-		cost, received uint32 // The city adds 10% to the cost and keeps 10% of the sale.
+		cost, received uint32
 	}{
-		{419, 10, 1000, 11000, 2250},
-		{419, 1, 1000, 1100, 225},
-		{400, 10, 1000, 1100, 0}, // A potion keeps the slot price.
+		{419, 10, 1000, 10000, 2500},
+		{419, 1, 1000, 1000, 250},
+		{400, 10, 1000, 1000, 0}, // A potion keeps the slot price.
 	} {
 		w, st, p, shop := cityEconomyFixture(t, model.ItemDef{Index: tc.id, Price: tc.price})
 		shop.Def.Vende[0].Eff = [6]byte{effectAmount, tc.amount}
@@ -160,20 +160,22 @@ func TestStackPurchaseAndSaleUseTheDisplayedTotal(t *testing.T) {
 			t.Fatalf("item %d x%d shows %d, want %d", tc.id, tc.amount, shown, tc.cost)
 		}
 		if tc.amount > 1 && tc.id == 419 {
-			w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], 1100))
-			if p.Char.Gold != 20000 || p.Char.Inv[0].Index != 0 || st.gameSaves != 0 {
+			w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], 1000))
+			if p.Char.Gold != 20000 || p.Char.Inv[0].Index != 0 || st.saves != 0 {
 				t.Fatal("the shop sold a stack for the price of one unit")
 			}
 		}
 		w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], tc.cost))
-		if p.Char.Gold != 20000-tc.cost || p.Char.Inv[0].Index != tc.id || p.Char.Inv[0].Eff[1] != tc.amount || st.gameSaves != 1 {
-			t.Fatalf("purchase %d x%d: gold %d item %+v saves %d", tc.id, tc.amount, p.Char.Gold, p.Char.Inv[0], st.gameSaves)
+		settleWrites(w)
+		if p.Char.Gold != 20000-tc.cost || p.Char.Inv[0].Index != tc.id || p.Char.Inv[0].Eff[1] != tc.amount || st.saves != 1 {
+			t.Fatalf("purchase %d x%d: gold %d item %+v saves %d", tc.id, tc.amount, p.Char.Gold, p.Char.Inv[0], st.saves)
 		}
 		sell := make([]byte, 20)
 		binary.LittleEndian.PutUint16(sell[12:], shop.ID)
 		sell[14] = placeInv
 		w.onSellItem(p.Session, sell)
-		if p.Char.Gold != 20000-tc.cost+tc.received || p.Char.Inv[0].Index != 0 || st.gameSaves+st.saves < 2 {
+		settleWrites(w)
+		if p.Char.Gold != 20000-tc.cost+tc.received || p.Char.Inv[0].Index != 0 || st.saves+st.saves < 2 {
 			t.Fatalf("sale %d x%d: gold %d item %+v", tc.id, tc.amount, p.Char.Gold, p.Char.Inv[0])
 		}
 	}
@@ -204,7 +206,7 @@ func TestRecruitQuestRewardsGiveNoLargeResale(t *testing.T) {
 	rewards, total := 0, uint64(0)
 	for _, quest := range content.Quests {
 		for _, reward := range quest.Rewards.Items {
-			_, net, _, ok := w.inventorySaleQuote(&model.Char{}, model.Item{Index: reward.Index}, 0, false)
+			net, ok := w.inventorySaleQuote(&model.Char{}, model.Item{Index: reward.Index})
 			if !ok {
 				t.Fatal(quest.ID, reward.Index)
 			}
@@ -228,7 +230,7 @@ func TestStackPriceAboveTheGoldLimitIsRefused(t *testing.T) {
 	w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], binary.LittleEndian.Uint32(list[244:])))
 	packet, ok := p.Session.DequeuePacketForTest()
 	want := wire.MessagePanel(w.msg("_NN_Not_Enough_Money"))
-	if !ok || !wire.Decrypt(packet) || !bytes.Equal(packet[12:], want[12:]) || p.Char.Gold != maxCharacterGold || p.Char.Inv[0].Index != 0 || st.gameSaves != 0 {
-		t.Fatalf("gold %d item %d saves %d", p.Char.Gold, p.Char.Inv[0].Index, st.gameSaves)
+	if !ok || !wire.Decrypt(packet) || !bytes.Equal(packet[12:], want[12:]) || p.Char.Gold != maxCharacterGold || p.Char.Inv[0].Index != 0 || st.saves != 0 {
+		t.Fatalf("gold %d item %d saves %d", p.Char.Gold, p.Char.Inv[0].Index, st.saves)
 	}
 }

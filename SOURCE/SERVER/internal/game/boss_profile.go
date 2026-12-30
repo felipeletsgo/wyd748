@@ -25,7 +25,7 @@ type (
 	BossActionID int
 )
 
-// Prioridades de acao (spec §12). Transicao de fase acima de mecanica, que fica
+// Prioridades de acao. Transicao de fase acima de mecanica, que fica
 // acima de reacao comum: um contra-ataque nunca cancela a virada de fase.
 const (
 	priorityPhaseChange = 95
@@ -65,18 +65,13 @@ type BossEvent struct {
 	Type     BossEventType
 	At       time.Time
 	SourceID uint16 // quem causou (jogador, normalmente)
-	Damage   uint32
-	// OldHPPercent/NewHPPercent descrevem a transicao que gerou o evento.
-	OldHPPercent int
-	NewHPPercent int
 	// Threshold e o limiar efetivamente atravessado (evento de threshold).
 	Threshold int
-	AddID     uint16
 }
 
 // BossConditionKind enumera as perguntas que uma regra pode fazer. Sao todas
 // baratas: nenhuma varre o mundo. Consultas espaciais so entram quando um
-// encontro exigir, e ai com carga sob demanda (§8 da spec).
+// encontro exigir, e ai com carga sob demanda.
 type BossConditionKind uint8
 
 const (

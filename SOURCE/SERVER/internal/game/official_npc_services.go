@@ -58,8 +58,7 @@ func (w *World) handleOfficialNPCService(s *net.Session, p *Player, m *Mob) bool
 	}
 	if s == nil || s.IsClosed() || p == nil || p.Session != s || !p.InWorld ||
 		p.Account == nil || p.Char == nil || p.Char.Score == nil ||
-		p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
-		p.Char != &p.Account.Chars[p.CharSlot] || p.PersistencePoisoned ||
+		!p.holdsCharSlot() || p.PersistencePoisoned ||
 		w.shuttingDown || w.criticalTradeReserved(p) {
 		return true
 	}
@@ -312,25 +311,9 @@ func (w *World) commitOfficialNPCService(p *Player, images []criticalPreimage, o
 			w.updatePartyMember(p)
 		}
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation(operation, images, publish,
-			criticalLiveMutationOptions{sidecar: weapon, reject: rejected}); err != nil {
-			log.Printf("[#%d] %s admission: %v", p.ID, operation, err)
-			rejected()
-		}
-		return
-	}
-	var err error
-	if weapon {
-		err = w.saveAccountAndCharStateResult(p)
-	} else {
-		err = w.saveAccount(p.Account)
-	}
-	if err != nil {
-		w.restoreCriticalPreimages(images)
-		log.Printf("[#%d] %s save: %v", p.ID, operation, err)
+	if err := w.queueCriticalLiveMutation(operation, images, publish,
+		criticalLiveMutationOptions{sidecar: weapon, reject: rejected}); err != nil {
+		log.Printf("[#%d] %s admission: %v", p.ID, operation, err)
 		rejected()
-		return
 	}
-	publish()
 }

@@ -78,6 +78,7 @@ func TestIronSpearPrimaryMissStillResolvesSecondary(t *testing.T) {
 				beforePrimary, beforeSecondary := primaryHP(), secondary.HP
 				drainPlayerPackets(attacker)
 				w.onAttack(attacker.Session, physicalAttackTwoPacket(1000, primary.ID, primary.X, primary.Y, secondary.ID))
+				settleWrites(w)
 				if primaryHP() != beforePrimary || secondary.HP >= beforeSecondary || secondary.Dead != lethal {
 					t.Fatalf("primary=%d/%d secondary=%d/%d dead=%v want lethal=%v",
 						primaryHP(), beforePrimary, secondary.HP, beforeSecondary, secondary.Dead, lethal)
@@ -121,6 +122,7 @@ func TestRestartRevivesAfterNativeDelayAndSysQuitPersists(t *testing.T) {
 	w.updatePlayerSpatial(p)
 
 	w.onRestart(p.Session)
+	settleWrites(w)
 	if playerCurHP(p.Char) == 0 || p.DeadAt.IsZero() == false {
 		t.Fatal("restart did not revive the player and clear the death deadline")
 	}
@@ -131,6 +133,7 @@ func TestRestartRevivesAfterNativeDelayAndSysQuitPersists(t *testing.T) {
 	p.X, p.Y = 2300, 2300
 	before := p.Session.QueuedPacketsForTest()
 	w.onSysQuit(p.Session)
+	settleWrites(w)
 	if st.saves != 2 || p.Session.QueuedPacketsForTest() <= before {
 		t.Fatalf("DelayStart was not persisted or acknowledged: saves=%d packets=%d", st.saves, p.Session.QueuedPacketsForTest())
 	}
@@ -143,6 +146,7 @@ func TestRestartAndSysQuitRejectInvalidOrTooEarlyRequests(t *testing.T) {
 	w, p, st := handlerTestWorld(t)
 	w.onRestart(nil)
 	w.onSysQuit(nil)
+	settleWrites(w)
 	if st.saves != 0 {
 		t.Fatal("unknown session changed persisted state")
 	}
@@ -150,6 +154,7 @@ func TestRestartAndSysQuitRejectInvalidOrTooEarlyRequests(t *testing.T) {
 	setPlayerCurHP(p.Char, 0)
 	p.DeadAt = time.Now()
 	w.onRestart(p.Session)
+	settleWrites(w)
 	if playerCurHP(p.Char) != 0 || st.saves != 0 {
 		t.Fatal("restart ignored the native four-second cooldown")
 	}
@@ -157,11 +162,13 @@ func TestRestartAndSysQuitRejectInvalidOrTooEarlyRequests(t *testing.T) {
 	st.err = errors.New("disk")
 	before := p.Session.QueuedPacketsForTest()
 	w.onSysQuit(p.Session)
+	settleWrites(w)
 	if st.saves != 1 || p.Session.QueuedPacketsForTest() != before {
 		t.Fatal("DelayStart save failure should prevent acknowledgement")
 	}
 	p.Char = nil
 	w.onSysQuit(p.Session)
+	settleWrites(w)
 	if st.saves != 1 || p.Session.QueuedPacketsForTest() != before {
 		t.Fatal("DelayStart without an active character changed state")
 	}

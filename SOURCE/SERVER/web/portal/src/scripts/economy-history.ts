@@ -1,9 +1,9 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 type Page = components['schemas']['EconomyPage'];
 type Entry = components['schemas']['EconomyEvent'];
 type TotalsPage = components['schemas']['EconomyTotalsPage'];
 type Total = components['schemas']['EconomyTotal'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -11,13 +11,13 @@ const day = 24 * 60 * 60 * 1000;
 export function economyQuery(item: string, account: string, from: string, to: string): URLSearchParams | string {
   const uid = item.trim().toLowerCase().replaceAll('-', '');
   const name = account.trim().toLowerCase();
-  if (uid && !/^[0-9a-f]{32}$/.test(uid)) return 'An item UID has 32 hexadecimal characters.';
-  if (!/^[a-z0-9]{0,12}$/.test(name)) return 'Invalid account name.';
+  if (uid && !/^[0-9a-f]{32}$/.test(uid)) return 'O UID de um item tem 32 caracteres hexadecimais.';
+  if (!/^[a-z0-9]{0,12}$/.test(name)) return 'Nome de conta inválido.';
   const start = from ? new Date(from) : undefined, end = to ? new Date(to) : undefined;
-  if (start && Number.isNaN(start.getTime()) || end && Number.isNaN(end.getTime())) return 'Invalid time.';
-  if (start && end && start >= end) return 'The end must be after the start.';
+  if (start && Number.isNaN(start.getTime()) || end && Number.isNaN(end.getTime())) return 'Horário inválido.';
+  if (start && end && start >= end) return 'O fim precisa vir depois do início.';
   if (!uid && !name && !(start && end && end.getTime() - start.getTime() <= day)) {
-    return 'Enter an item UID, an account, or a time range of at most 24 hours.';
+    return 'Informe um UID de item, uma conta ou um período de até 24 horas.';
   }
   const params = new URLSearchParams({ limit: '50' });
   if (uid) params.set('item', uid);
@@ -29,33 +29,20 @@ export function economyQuery(item: string, account: string, from: string, to: st
 
 export function economyChange(entry: Entry) {
   const sign = entry.delta > 0 ? '+' : '';
-  return `${sign}${entry.delta.toLocaleString('en-US')} → ${entry.balanceAfter.toLocaleString('en-US')}`;
+  return `${sign}${entry.delta.toLocaleString('pt-BR')} → ${entry.balanceAfter.toLocaleString('pt-BR')}`;
 }
 
 const totalsText = {
-  en: {
-    title: 'Sums of older events', day: 'DAY (UTC)', item: 'ITEM', kind: 'EVENT', reason: 'REASON', events: 'EVENTS', change: 'CHANGE',
-    newest: 'Newest sums', older: 'Older sums', gold: 'Gold', month: 'complete month', loading: 'Reading the sums…', none: 'This account has no sums.',
-    hint: 'Search an account to read its sums. The server replaces old events by sums, without the exact time or the item UID.',
-    paused: 'The history cut is stopped, because an audit found a difference.',
-    unavailable: 'The sums are not available.', page: (count: number) => `${count} sum${count === 1 ? '' : 's'}`,
-  },
-  pt: {
-    title: 'Somas dos eventos antigos', day: 'DIA (UTC)', item: 'ITEM', kind: 'EVENTO', reason: 'MOTIVO', events: 'EVENTOS', change: 'MUDANÇA',
-    newest: 'Somas mais novas', older: 'Somas mais antigas', gold: 'Gold', month: 'mês completo', loading: 'Lendo as somas…', none: 'Esta conta não tem somas.',
-    hint: 'Pesquise uma conta para ver as somas. O servidor troca eventos antigos por somas, sem o horário exato nem o UID do item.',
-    paused: 'A limpeza do histórico está parada, porque uma conferência achou uma diferença.',
-    unavailable: 'As somas não estão disponíveis.', page: (count: number) => `${count} soma${count === 1 ? '' : 's'}`,
-  },
+  gold: 'Gold', month: 'mês completo', loading: 'Lendo as somas…', none: 'Esta conta não tem somas.',
+  hint: 'Pesquise uma conta para ver as somas. O servidor troca eventos antigos por somas, sem o horário exato nem o UID do item.',
+  paused: 'A limpeza do histórico está parada, porque uma conferência achou uma diferença.',
+  unavailable: 'As somas não estão disponíveis.', page: (count: number) => `${count} soma${count === 1 ? '' : 's'}`,
 };
 
 // The sums have their own list, search and pages. They never mix with events.
-function setupEconomyTotals(api: API, explain: (error: unknown) => string) {
+function setupEconomyTotals(api: API, explain: Explain) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(`economy-totals-${id}`) as T;
-  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
-  const copy = totalsText[portuguese ? 'pt' : 'en'], locale = portuguese ? 'pt-BR' : 'en-US';
-  for (const id of ['title', 'day', 'item', 'kind', 'reason', 'events', 'change'] as const) el(id).textContent = copy[id];
-  for (const id of ['newest', 'older'] as const) el(id).ariaLabel = copy[id];
+  const copy = totalsText, locale = 'pt-BR';
   let generation = 0, busy = false, account = '', offset = 0, next = 0;
 
   function show(status: string, page = '') {
@@ -104,12 +91,10 @@ function setupEconomyTotals(api: API, explain: (error: unknown) => string) {
   return search;
 }
 
-export function setupEconomyHistory(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
-  const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
-  const hint = 'Enter an item UID, an account, or a time range of at most 24 hours.';
-  const footer = 'Newest first · 50 events per page';
+export function setupEconomyHistory(api: API, explain: Explain) {
+  const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+  const hint = 'Informe um UID de item, uma conta ou um período de até 24 horas.';
+  const footer = 'Mais recentes primeiro · 50 eventos por página';
   let generation = 0; // A newer search or a reset discards older answers.
   let busy = false;
   let query: URLSearchParams | undefined;
@@ -147,7 +132,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
       const row = document.createElement('tr');
       const account = document.createElement('td');
       if (entry.account) account.append(link(entry.account, 'economy-account', 'economy-item'));
-      if (entry.counterpart) { const other = document.createElement('small'); other.textContent = `with ${entry.counterpart}`; account.append(other); }
+      if (entry.counterpart) { const other = document.createElement('small'); other.textContent = `com ${entry.counterpart}`; account.append(other); }
       const item = cell(entry.itemId ? entry.itemName || `Item ${entry.itemId}` : 'Gold',
         entry.itemId ? `#${entry.itemId} · ${entry.effects.join(' ')}${entry.location ? ` · ${entry.location}` : ''}` : '');
       for (const uid of [entry.itemUid, entry.relatedUid]) if (uid) item.append(link(uid, 'economy-item', 'economy-account'));
@@ -155,9 +140,9 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
         cell(economyChange(entry)), cell(entry.reason.replaceAll('_', ' '), entry.detail));
       return row;
     });
-    if (rows.length) el('economy-rows').replaceChildren(...rows); else empty('No event matches this search.');
-    text('economy-status', `Read from PostgreSQL at ${date(value.asOf)}.`);
-    text('economy-page', `${rows.length} event${rows.length === 1 ? '' : 's'} · ${before ? 'older page' : 'newest first'}`);
+    if (rows.length) el('economy-rows').replaceChildren(...rows); else empty('Nenhum evento encontrado nesta busca.');
+    text('economy-status', `Lido do PostgreSQL em ${date(value.asOf)}.`);
+    text('economy-page', `${rows.length} evento${rows.length === 1 ? '' : 's'} · ${before ? 'página mais antiga' : 'mais recentes primeiro'}`);
   }
 
   async function load(from: number) {
@@ -166,7 +151,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
     const params = new URLSearchParams(query);
     if (from) params.set('before', String(from));
     busy = true; controls();
-    text('economy-status', 'Querying PostgreSQL…');
+    text('economy-status', 'Consultando o PostgreSQL…');
     try {
       const value = await api<Page>(`/staff/economy/events?${params}`);
       if (own !== generation) return;
@@ -176,7 +161,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
     } catch (error) {
       if (own !== generation) return;
       before = next = 0;
-      empty('Economy history unavailable.');
+      empty('Histórico de economia indisponível.');
       text('economy-status', explain(error)); text('economy-page', footer);
     } finally {
       if (own === generation) { busy = false; controls(); }
@@ -188,7 +173,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
     const built = economyQuery(value('economy-item'), value('economy-account'), value('economy-from'), value('economy-to'));
     if (typeof built === 'string') { text('economy-status', built); return; }
     query = built; before = next = 0;
-    empty('Loading events…');
+    empty('Carregando eventos…');
     void load(0);
     searchTotals(built.get('account') ?? '');
   }
@@ -201,7 +186,7 @@ export function setupEconomyHistory(api: API, explain: (error: unknown) => strin
       generation++; busy = false; query = undefined; before = next = 0;
       for (const id of ['economy-item', 'economy-account', 'economy-from', 'economy-to']) el<HTMLInputElement>(id).value = '';
       text('economy-status', hint); text('economy-page', footer);
-      empty('No query has been made.'); controls();
+      empty('Nenhuma consulta feita.'); controls();
       searchTotals('');
     },
   };

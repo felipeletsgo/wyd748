@@ -1,25 +1,27 @@
 <section id="colosseum" class="panel bosses-panel" aria-labelledby="colosseum-title">
   <div class="panel-heading">
-    <div><span class="eyebrow">EVENTS</span><h2 id="colosseum-title">Colosseum</h2></div>
-    <button id="colosseum-refresh" class="button subtle" type="button">Refresh schedule</button>
+    <div><span class="eyebrow">EVENTOS</span><h2 id="colosseum-title">Coliseu</h2></div>
+    <button id="colosseum-refresh" class="button subtle" type="button">Atualizar agenda</button>
   </div>
   <div class="event-body">
-    <p class="muted">Start today's N, M or A session before its scheduled time. The same 12-minute cycle, class restrictions and tier A Elixir Notice charge apply. Only one tier can run at a time. An early run replaces that tier's scheduled session until the server restarts; these overrides are not persisted.</p>
-    <p class="muted">A run spanning another tier's start window can cause that scheduled session to be skipped. Review all three start times before confirming.</p>
-    <p id="colosseum-schedule" class="muted">Schedule not queried.</p>
-    <p id="colosseum-state">State not queried.</p>
+    <p class="muted">Inicie a sessão N, M ou A de hoje antes do horário. Valem o mesmo ciclo de 12 minutos, as regras de classe e a cobrança do Elixir Notice no nível A. Só um nível roda por vez. A sessão adiantada substitui a do horário normal até o servidor reiniciar; essa troca não fica salva.</p>
+    <p class="muted">Se a sessão adiantada passar por cima do horário de outro nível, a sessão desse nível pode ser pulada. Confira os três horários antes de confirmar.</p>
+    <p id="colosseum-schedule" class="muted">Agenda não consultada.</p>
+    <p id="colosseum-state">Estado não consultado.</p>
     <div class="bosses-toolbar">
-      <label for="colosseum-tier">Tier</label>
+      <label for="colosseum-channel">Canal</label>
+      <input id="colosseum-channel" type="number" min="1" max="255" value="1" required />
+      <label for="colosseum-tier">Nível</label>
       <select id="colosseum-tier">
-        <option value="N">N — Mortals only</option>
-        <option value="M">M — No Celestials</option>
-        <option value="A">A — Requires Elixir Notice</option>
+        <option value="N">N — Só mortais</option>
+        <option value="M">M — Sem celestiais</option>
+        <option value="A">A — Exige Elixir Notice</option>
       </select>
-      <label for="colosseum-reason">Reason for operation</label>
-      <input id="colosseum-reason" minlength="3" maxlength="200" required placeholder="E.g. Start the evening session early" />
-      <button id="colosseum-start" class="button subtle" type="button" disabled>Start selected tier now</button>
+      <label for="colosseum-reason">Motivo da operação</label>
+      <input id="colosseum-reason" minlength="3" maxlength="200" required placeholder="Ex.: adiantar a sessão da noite" />
+      <button id="colosseum-start" class="button subtle" type="button" disabled>Iniciar o nível escolhido agora</button>
     </div>
     <p id="colosseum-message" class="form-message" role="status" aria-live="polite"></p>
-    <p id="colosseum-asof" class="muted">No automatic refresh.</p>
+    <p id="colosseum-asof" class="muted">Sem atualização automática.</p>
   </div>
 </section>

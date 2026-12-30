@@ -23,7 +23,9 @@ func crowdedArrivalWorld(t *testing.T, mobs, queue int) (*World, *Player, []*Mob
 	w := testSpatialWorld(list)
 	p, _ := networkedTestPlayer(1, "Arrival", 2100, 2100)
 	p.Session = gameNet.NewTestSession(1, queue)
+	claimPlayers(w)
 	w.players[p.Session], w.playersByID[p.ID] = p, p
+	claimPlayers(w)
 	return w, p, list
 }
 
@@ -69,11 +71,13 @@ func TestCrowdedTeleportPublishesHatchlingBeforeDestinationScene(t *testing.T) {
 	w.updatePlayerSpatial(p)
 	originPeer, _ := networkedTestPlayer(2, "OriginPeer", 2001, 2000)
 	w.players[originPeer.Session], w.playersByID[originPeer.ID] = originPeer, originPeer
+	claimPlayers(w)
 	w.updatePlayerSpatial(originPeer)
 	w.showPlayerPair(p, originPeer)
 	for i := range peers {
 		peer, _ := networkedTestPlayer(uint16(i+3), "DestinationPeer", uint16(2092+i), 2101)
 		w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+		claimPlayers(w)
 		w.updatePlayerSpatial(peer)
 	}
 	p.Char.Equip[mountSlot] = model.Item{Index: 2330}
@@ -85,7 +89,7 @@ func TestCrowdedTeleportPublishesHatchlingBeforeDestinationScene(t *testing.T) {
 	}
 	drainPackets(p)
 
-	if !w.teleportPlayer(p, 2100, 2100) || p.Session.IsClosed() || !p.sceneIncomplete {
+	if !teleportNow(w, p, 2100, 2100) || p.Session.IsClosed() || !p.sceneIncomplete {
 		t.Fatal("crowded teleport must succeed and defer excess scene creations")
 	}
 	if w.findCriaPet(p.ID) != hatchling || hatchling.HP != 81 || !p.hasVisible(hatchling.ID) ||
@@ -171,7 +175,7 @@ func TestTeleportSceneRetryPublishesOwnedFollowersFirst(t *testing.T) {
 		owner.Session.Send(wire.MessagePanel("pending"))
 	}
 
-	if !w.teleportPlayer(owner, 2100, 2110) || owner.Session.IsClosed() || !owner.sceneIncomplete {
+	if !teleportNow(w, owner, 2100, 2110) || owner.Session.IsClosed() || !owner.sceneIncomplete {
 		t.Fatal("the warp must commit while the scene queue is occupied")
 	}
 	for id, follower := range w.summons {
@@ -535,7 +539,7 @@ func TestDeferredReciprocalViewRetiresOldObserver(t *testing.T) {
 			drainPackets(p)
 			switch scenario {
 			case "teleport":
-				if !w.teleportPlayerResolved(p, 3000, 3000, true) {
+				if !teleportNow(w, p, 3000, 3000) {
 					t.Fatal("teleport did not finish")
 				}
 			case "runtime":
@@ -543,7 +547,7 @@ func TestDeferredReciprocalViewRetiresOldObserver(t *testing.T) {
 				w.rebuildPlayerInstanceIndex()
 				w.refreshPlayerVisibility(p)
 			case "overlap":
-				if !w.teleportPlayerResolved(p, p.X+1, p.Y, true) {
+				if !teleportNow(w, p, p.X+1, p.Y) {
 					t.Fatal("nearby teleport did not finish")
 				}
 			}
@@ -591,7 +595,7 @@ func TestCongestedObserverDefersWholePlayerCreation(t *testing.T) {
 				observer.Session.QueuedPacketsForTest() != 4 || !arrival.hasVisible(observer.ID) {
 				t.Fatal("congested observer did not defer the entire creation independently")
 			}
-			if leaves && !w.teleportPlayerResolved(arrival, 3000, 3000, true) {
+			if leaves && !teleportNow(w, arrival, 3000, 3000) {
 				t.Fatal("teleport did not finish")
 			}
 			drainPackets(observer)

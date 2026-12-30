@@ -149,7 +149,7 @@ zero, and the server records activity without replying.
 at `+12`. `ChangeCityPacket.h` retains its layout. Go accepts the notification
 and derives the city from the authoritative player position. The active client
 relies on server-confirmed movement and teleport updates for hometown binding.
-See the [field compatibility record](client/port-748.md#october-7-field-compatibility-follow-up).
+See the [field compatibility record](client/port-748-history.md#october-7-field-compatibility-follow-up).
 
 `0x290` uses `ReqTeleportPacket.h`: a 16-byte client-to-server intention with
 the reserved DWORD at `+12` set to zero. `case 16` of portal confirmation
@@ -243,10 +243,13 @@ Reception validates only `0x1C1`; the handler builds a `0x2C2` response,
 preserving the received category and offset and promoting the signed byte
 to int32.
 
-`0x3CE` (TOTO purchase, 36 bytes) uses `TotoPurchasePacket.h`. The client
-validates local fields and closes the panel after sending; price, shop,
-item 4147, gold, UID, effects, and rollback are exclusively WYD-Go's
-responsibility.
+`0x3CE` (TOTO purchase) is retired. The client does not send it and the server
+does not accept it ([BUG-129](bug-register.md#bug-129--full-audit-corrections)). Do not reuse the number.
+
+The server never sent 21 native packets, and the client no longer receives them:
+`0x102`, `0x104`, `0x11B`, `0x11D`, `0x193`, `0x194`, `0x196`, `0x19C`, `0x1C2`, `0x1D6`, `0x292`,
+`0x3A3`, `0x3AF`, `0x3B2`, `0x3B3`, `0x3B4`, `0x3BB`, `0x3CF`, `0x3D0`, `0x7A9` and `0x7B1`.
+The receive boundary refuses their frames without a state change. Restore the native contract before a new use of one of them.
 
 `0x277` (ApplyBonus, 20 bytes) uses `ApplyBonusPacket.h`. The world ignores historical BonusType 2.
 Use [lesson quotes](#lesson-quotes-v2) for skill purchases.
@@ -463,6 +466,15 @@ Set +20 to zero. The server echoes the selection and returns the uint32 fee at +
 The current common fee is 4,000,000 gold. Approval sends 0x3D5 with type zero.
 Check the target identity again before approval. The server checks membership and funds on settlement.
 Promotion through subcreate costs zero. It differs from direct recruitment into a subleader position.
+
+### Guild invitation window v1
+
+EXTENSAO_COORDENADA, client revision 17. Opcode 0xE7C asks the invited player for an answer.
+The prompt has 56 bytes: version 1 at +12, action 0 at +13, the recruiter ID at +14 and the invitation number (uint64) at +16.
+The guild name is at +24 and the recruiter name at +40, 16 bytes each, with a zero at the end.
+The answer has 24 bytes with the same identity. Action 1 accepts, 2 refuses and 3 reports a busy window.
+The server owns the invitation. It accepts one answer from the invited session for 30 seconds and checks all recruitment rules again.
+The gold and the membership change only after acceptance. The text commands `/invite` and `/accept` do not exist.
 
 ### Ghost shop control v1
 

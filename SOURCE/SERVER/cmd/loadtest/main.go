@@ -18,6 +18,7 @@ import (
 
 	"wydgo/internal/account"
 	"wydgo/internal/data"
+	"wydgo/internal/disposabledb"
 	"wydgo/internal/loadtest"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
@@ -180,6 +181,10 @@ func runLoadtest(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	// This command creates and deletes accounts in the target.
+	if err := disposabledb.Check(databaseURL); err != nil {
+		return fmt.Errorf("open load-test PostgreSQL database: %w", err)
+	}
 	st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: databaseURL, MaxConns: 32})
 	if err != nil {
 		return fmt.Errorf("open load-test PostgreSQL database: %w", err)

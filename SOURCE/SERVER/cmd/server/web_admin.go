@@ -142,6 +142,12 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 	events, _ := source.(control.GlobalDropSource)
 	quiz, _ := source.(control.QuizSource)
 	bosses, _ := source.(control.BossesSource)
+	// Every channel runs the drop and the quiz. The other events have a channel.
+	var eventChannel func(byte) control.EventSources
+	if world, ok := source.(*game.World); ok {
+		shared := game.NewSharedEvents(world)
+		events, quiz, eventChannel = shared, shared, world.EventChannel
+	}
 	pvpDoor, _ := source.(control.PvPDoorSource)
 	recovery, _ := source.(control.PersistenceRecoverySource)
 	oxEvent, _ := source.(control.OXEventSource)
@@ -187,6 +193,7 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 		GlobalDrop:          events,
 		Quiz:                quiz,
 		Bosses:              bosses,
+		EventChannel:        eventChannel,
 		PvPDoor:             pvpDoor,
 		PersistenceRecovery: recovery,
 		OXEvent:             oxEvent,

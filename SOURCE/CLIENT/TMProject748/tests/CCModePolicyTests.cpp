@@ -88,12 +88,10 @@ int RunCCModePolicyTests(int& checks)
         "mana gate matches the cast path comparison");
     check(cc_mode::Fixed == 2 && cc_mode::Cyclic == 1 && cc_mode::Free == 0,
         "movement selections retain their stored values");
-    check(skill_cooldown::DelaySeconds(4, true, 9, true) == 4,
-        "748 cooldown keeps catalog seconds despite sanc and jewel");
-    check(skill_cooldown::DelaySeconds(4, false, 9, true) == 2,
-        "source HUD reductions remain outside compatibility mode");
-    check(skill_cooldown::DelaySeconds(0, true, 0, false) == 1, "minimum cast interval");
-    check(skill_cooldown::DelaySeconds(-1, false, 9, true) == 1, "invalid catalog delay bounded");
+    check(skill_cooldown::DelaySeconds(4) == 4,
+        "cooldown keeps catalog seconds");
+    check(skill_cooldown::DelaySeconds(0) == 1, "minimum cast interval");
+    check(skill_cooldown::DelaySeconds(-1) == 1, "invalid catalog delay bounded");
     check(!skill_cooldown::Active(50, 0, 4), "unused skill has no cooldown");
     check(skill_cooldown::Active(10000, 10000, 4), "repeat in cast frame blocked");
     check(skill_cooldown::Active(12000, 10000, 4), "equipment cannot release skill early");

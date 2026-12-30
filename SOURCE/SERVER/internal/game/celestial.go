@@ -2,8 +2,6 @@ package game
 
 import (
 	"bytes"
-	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -19,7 +17,7 @@ const (
 	arcanaCytheraItem         = uint16(3507)
 	celestialSoulBit          = uint32(1 << 30)
 	celestialSpecialMask      = uint32(0xFF000000)
-	cytheraEquipSlot          = 1
+	cytheraEquipSlot          = model.CelestialHelmetSlot
 	celestialFuryUnlockChance = 60
 	celestialArcanaChance     = 30
 	celestialFaceType         = byte(3)
@@ -278,7 +276,7 @@ func (w *World) syncCelestialPlayer(p *Player) {
 	same := bytes.Equal(owner, view)
 	p.Session.Send(owner)
 	w.syncPlayerVitals(p)
-	w.sendToPlayerViewProtocol(p, func(observer *Player) []byte {
+	w.sendToEachObserver(p, func(observer *Player) []byte {
 		if observer == p && same {
 			return nil
 		}
@@ -312,390 +310,26 @@ func (w *World) craftIdealStoneAtKing(s *net.Session, p *Player) bool {
 			return false
 		}
 	}
-	if w.criticalWrites != nil {
-		w.admitIdealStoneCraft(p)
-		return true
-	}
-
-	snapshot := cloneCharacterState(p.Char)
-	for stone := uint16(5334); stone <= 5337; stone++ {
-		if !consumeInventoryItem(p.Char, stone, 1) {
-			*p.Char = snapshot
-			return true
-		}
-	}
-	consumeOne(&p.Char.Equip[10])
-	consumeOne(&p.Char.Equip[sefirotSlot])
-
-	ideal, err := materializeItem(model.Item{Index: idealStoneItem})
-	if err != nil {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Ideal_Stone_Could_Not_Created")))
-		return true
-	}
-	target := addToInv(p.Char, ideal)
-	if target < 0 {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_Nothing_Was_Consumed")))
-		return true
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		*p.Char = snapshot
-		log.Printf("[#%d] save Ideal Stone composition: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
-		return true
-	}
-	w.resendInventory(p)
-	s.Send(wire.SendItem(p.ID, placeEquip, 10, p.Char.Equip[10]))
-	s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, p.Char.Equip[sefirotSlot]))
-	s.Send(wire.MessagePanel(w.msg("_WG_Ideal_Stone_Was_Created_Successfully")))
-	log.Printf("[#%d] Ideal Stone created inv[%d]", s.ID, target)
+	w.admitIdealStoneCraft(p)
 	return true
 }
 
-func (w *World) useCelestialIdeal(s *net.Session, p *Player, item *model.Item, slot byte) {
-	if w.criticalTradeReserved(p) {
-		return
+// celestialRefusal names the first requirement that the Arch does not meet.
+func celestialRefusal(ch *model.Char) string {
+	var level uint32
+	if ch.Score != nil {
+		level = ch.Score.Level
 	}
-	if w.criticalWrites != nil {
-		w.admitCelestialConsumable(p, slot, "celestial_ideal")
-		return
+	switch r := model.EvaluateCelestialRequirements(ch.Evolution, level, ch.ArchMortalLevel, true,
+		ch.Equip[cytheraEquipSlot].Index == 0); {
+	case !r.Level:
+		return "The Arch must be level 356 or higher."
+	case !r.MortalLevel:
+		return "The respective Mortal must be level 400."
+	case !r.HelmetSlot:
+		return "Remove your helmet before becoming Celestial."
 	}
-	if p == nil || p.Char == nil || item == nil || item.Index != idealStoneItem {
-		return
-	}
-	if celestialTransformationActive(p.Char, w.now()) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Ideal_Stone_Cannot_Used_While_Transformed")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	ch := p.Char
-	switch strings.ToLower(strings.TrimSpace(ch.Evolution)) {
-	case archEvolution:
-		w.createCelestial(s, p, item, slot)
-	case "celestial":
-		w.createSubCelestial(s, p, item, slot)
-	default:
-		s.Send(wire.MessagePanel(w.msg("_WG_There_No_Celestial_Quest_Available_Character")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-	}
-}
-
-func (w *World) createCelestial(s *net.Session, p *Player, item *model.Item, slot byte) {
-	if w.criticalTradeReserved(p) {
-		return
-	}
-	if w.criticalWrites != nil {
-		w.admitCelestialConsumable(p, slot, "celestial_ideal")
-		return
-	}
-	ch := p.Char
-	if ch.Score == nil || ch.Score.Level < model.CelestialMinimumArchLevel {
-		s.Send(wire.MessagePanel(w.msg("_WG_Arch_Must_Level_Or_Higher")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if ch.ArchMortalLevel < model.CelestialMinimumMortalLevel {
-		s.Send(wire.MessagePanel(w.msg("_WG_Respective_Mortal_Must_Level")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if ch.Equip[cytheraEquipSlot].Index != 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Remove_Helmet_Before_Celestial")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	tier := celestialArchTier(ch.Score.Level)
-	cytheraIndex := celestialCytheraForTier(tier)
-	if tier == 0 || cytheraIndex == 0 {
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	cythera, err := materializeItem(model.Item{Index: cytheraIndex})
-	if err != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_Cythera_Could_Not_Created")))
-		return
-	}
-	snapshot := cloneCharacterState(ch)
-	ch.CelestialArchTier = tier
-	ch.CelestialLevel40Unlocked = false
-	ch.CelestialLevel90Unlocked = false
-	ch.CelestialCytheraTier = 0
-	ch.CelestialArcana = false
-	ch.AlternateCelestial = nil
-	ch.Evolution = "celestial"
-	markCelestialFace(&ch.Equip[0], ch.Evolution)
-	ch.Exp = 0
-	ch.Score = newCelestialScore(ch.Class, snapshot.Score)
-	ch.Score.Defense = celestialBaseDefense(snapshot.ArchCrystals)
-	ch.RuntimeScore = nil
-	ch.LearnedSkill = celestialSoulBit
-	ch.SecondaryLearnedSkill = 0
-	ch.ShortSkill = emptyShortSkills()
-	ch.Affects = itemBuffsOnly(ch.Affects) // potion buffs survive the conversion
-	ch.Equip[cytheraEquipSlot] = cythera
-	kingdom := model.KingdomFromCape(snapshot.Equip[model.CapeSlot].Index)
-	cape, _ := model.KingdomCapeAtTier(model.CapeTierMaster, kingdom)
-	if snapshot.Equip[model.CapeSlot].UID != "" {
-		// Native code clears the previous cape before granting Master. Preserve
-		// server economic identity, but do not carry Arch refinement or effects.
-		ch.Equip[model.CapeSlot] = model.Item{
-			Index: cape,
-			UID:   snapshot.Equip[model.CapeSlot].UID,
-		}
-	} else {
-		ch.Equip[model.CapeSlot], err = materializeItem(model.Item{Index: cape})
-		if err != nil {
-			*ch = snapshot
-			return
-		}
-	}
-	consumeOne(item)
-	syncProgression(ch)
-	w.recalcPlayer(ch)
-	setPlayerCurHP(ch, playerMaxHP(ch))
-	setPlayerCurMP(ch, playerMaxMP(ch))
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*ch = snapshot
-		log.Printf("[#%d] save Celestial creation: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Ideal_Stone_Was_Not")))
-		return
-	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Character_Now_Celestial_Re_Enter_From")))
-	announcement := fmt.Sprintf("The character %s has become Celestial!", ch.Name)
-	w.broadcastPanel(w.tr(announcement))
-	log.Printf("[#%d] Celestial created archTier=%d cythera=%d", s.ID, tier, cytheraIndex)
-	w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial creation")
-}
-
-func (w *World) createSubCelestial(s *net.Session, p *Player, item *model.Item, slot byte) {
-	if w.criticalTradeReserved(p) {
-		return
-	}
-	if w.criticalWrites != nil {
-		w.admitCelestialConsumable(p, slot, "celestial_ideal")
-		return
-	}
-	ch := p.Char
-	if ch.AlternateCelestial != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_SubCelestial_Has_Already_Been_Created")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if ch.Score == nil || ch.Score.Level < model.SubCelestialMinimumLevel {
-		s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Must_Level_Or_Higher")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if counterBalance(p, fameCounter) < subCelestialFameCost {
-		s.Send(wire.MessagePanel(w.msg("_WG_Fame_Required_Create_SubCelestial")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	subClass, ok := archClassFromSefirot(ch.Equip[sefirotSlot])
-	if !ok {
-		s.Send(wire.MessagePanel(w.msg("_WG_Equip_SubCelestial_Class_Sefirot")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	mystery := model.Item{Index: mysteriousStoneItem}
-	setItemAmount(&mystery, 10)
-	mystery, err := materializeItem(mystery)
-	if err != nil {
-		return
-	}
-	snapshot := cloneCharacterState(ch)
-	oldCounters := copyCounters(p)
-	subFace := ch.Equip[0]
-	bodyBase := int(subFace.Index) - int(ch.Class)
-	if bodyBase < 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Face_Invalid")))
-		return
-	}
-	subFace.UID = ""
-	subFace.Index = uint16(bodyBase + subClass)
-	markCelestialFace(&subFace, "subcelestial")
-	subFace, err = materializeItem(subFace)
-	if err != nil {
-		return
-	}
-	ch.AlternateCelestial = &model.CelestialForm{
-		Evolution: "subcelestial", Class: byte(subClass), Face: subFace,
-		Score:        newCelestialScore(byte(subClass), ch.Score),
-		LearnedSkill: ch.LearnedSkill & celestialSpecialMask,
-		ShortSkill:   emptyShortSkills(),
-	}
-	ch.AlternateCelestial.Score.Defense = celestialBaseDefense(ch.ArchCrystals)
-	consumeOne(item)
-	ch.Equip[sefirotSlot] = model.Item{}
-	target := addToInv(ch, mystery)
-	if target < 0 {
-		*ch = snapshot
-		p.SpecialCoins = oldCounters
-		s.Send(wire.MessagePanel(w.msg("_NN_CarryFull")))
-		return
-	}
-	if !spendCounters(p, map[string]uint32{fameCounter: subCelestialFameCost}) {
-		*ch = snapshot
-		p.SpecialCoins = oldCounters
-		s.Send(wire.MessagePanel(w.msg("_WG_Fame_Required_Create_SubCelestial")))
-		return
-	}
-	syncProgression(ch)
-	w.recalcPlayer(ch)
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*ch = snapshot
-		p.SpecialCoins = oldCounters
-		log.Printf("[#%d] save SubCelestial creation: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
-		return
-	}
-	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-	s.Send(wire.SendItem(p.ID, placeInv, byte(target), ch.Inv[target]))
-	s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, ch.Equip[sefirotSlot]))
-	w.syncCelestialPlayer(p)
-	s.Send(wire.MessagePanel(w.msg("_WG_SubCelestial_Has_Been_Created_Use_Mysterious")))
-	log.Printf("[#%d] SubCelestial created class=%d", s.ID, subClass)
-}
-
-func (w *World) useMysteriousStone(s *net.Session, p *Player, item *model.Item, slot byte) {
-	if w.criticalTradeReserved(p) {
-		return
-	}
-	if w.criticalWrites != nil {
-		w.admitCelestialConsumable(p, slot, "celestial_switch")
-		return
-	}
-	if p == nil || p.Char == nil || item == nil || item.Index != mysteriousStoneItem {
-		return
-	}
-	ch := p.Char
-	if ch.AlternateCelestial == nil || !isCelestialEvolution(ch) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Has_No_Alternate_Celestial_Form")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if !inNativeCity(p.X, p.Y) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Mysterious_Stone_Can_Only_Used_Inside")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	snapshot := cloneCharacterState(ch)
-	current := activeCelestialForm(ch)
-	next := *ch.AlternateCelestial
-	if !loadCelestialForm(ch, next, w.now()) {
-		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_No_Effect_Space")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	ch.AlternateCelestial = &current
-	consumeOne(item)
-	syncProgression(ch)
-	w.recalcPlayer(ch)
-	filterShortSkills(ch)
-	if playerCurHP(ch) == 0 {
-		setPlayerCurHP(ch, playerMaxHP(ch))
-	}
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*ch = snapshot
-		log.Printf("[#%d] save Celestial switch: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Form_Was_Not_Changed")))
-		return
-	}
-	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-	w.syncCelestialPlayer(p)
-	s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Form_Changed")))
-	log.Printf("[#%d] active form=%s class=%d level=%d", s.ID, ch.Evolution, ch.Class, ch.Score.Level)
-}
-
-func (w *World) useFuryStone(s *net.Session, p *Player, item *model.Item, slot byte) {
-	if w.criticalTradeReserved(p) {
-		return
-	}
-	if w.criticalWrites != nil {
-		w.admitCelestialConsumable(p, slot, "celestial_fury")
-		return
-	}
-	if p == nil || p.Char == nil || item == nil {
-		return
-	}
-	if item.Index != furyStoneItem || !isCelestialEvolution(p.Char) {
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	ch := p.Char
-	if counterBalance(p, fameCounter) < celestialFuryFame {
-		s.Send(wire.MessagePanel(w.msg("_WG_Fame_Required")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	if ch.Score.Level < maxCelestialLevel {
-		if ch.Score.Level < 89 || ch.CelestialLevel90Unlocked {
-			s.Send(wire.MessagePanel(w.msg("_WG_Unlock_Only_Available_Celestial_Level")))
-			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-			return
-		}
-		snapshot, oldCounters := cloneCharacterState(ch), copyCounters(p)
-		unlocked := w.intn(100) < celestialFuryUnlockChance
-		ch.CelestialLevel90Unlocked = unlocked
-		spendCounters(p, map[string]uint32{fameCounter: celestialFuryFame})
-		consumeOne(item)
-		if unlocked && !grantLevel90Cythera(ch) {
-			*ch, p.SpecialCoins = snapshot, oldCounters
-			s.Send(wire.MessagePanel(w.msg("_WG_Free_One_Inventory_Slot_Second_Cythera")))
-			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-			return
-		}
-		if err := w.saveAccountAndCharStateResult(p); err != nil {
-			*ch, p.SpecialCoins = snapshot, oldCounters
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
-			return
-		}
-		w.resendInventory(p)
-		if unlocked {
-			s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Level_Has_Been_Unlocked")))
-		} else {
-			s.Send(wire.MessagePanel(w.msg("_WG_Fury_Unlock_Failed")))
-		}
-		return
-	}
-	if ch.CelestialArcana || !arcanaBaseCythera(ch.Equip[cytheraEquipSlot].Index) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Equip_Arcana_Base_Cythera")))
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		return
-	}
-	for stone := uint16(5334); stone <= 5337; stone++ {
-		if !celestialInventoryHasItem(ch, stone) {
-			s.Send(wire.MessagePanel(w.msg("_WG_Four_Secret_Stones_Required")))
-			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-			return
-		}
-	}
-	snapshot, oldCounters := cloneCharacterState(ch), copyCounters(p)
-	for stone := uint16(5334); stone <= 5337; stone++ {
-		consumeInventoryItem(ch, stone, 1)
-	}
-	spendCounters(p, map[string]uint32{fameCounter: celestialFuryFame})
-	consumeOne(item)
-	success := w.intn(100) < celestialArcanaChance
-	if success {
-		ch.Equip[1].Index = arcanaCytheraItem
-		ch.CelestialArcana = true
-	}
-	w.recalcPlayer(ch)
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		*ch, p.SpecialCoins = snapshot, oldCounters
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
-		return
-	}
-	p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
-	if success {
-		sendOwnerEquipSlot(p, cytheraEquipSlot)
-		w.syncCelestialPlayer(p)
-		s.Send(wire.MessagePanel(w.msg("_WG_Arcana_Cythera_Was_Created")))
-	} else {
-		s.Send(wire.MessagePanel(w.msg("_NN_CombineFailed")))
-	}
+	return ""
 }
 
 func arcanaBaseCythera(index uint16) bool {

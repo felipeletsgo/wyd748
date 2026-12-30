@@ -24,10 +24,6 @@ func ultimateSkillGold(ch *model.Char) uint32 {
 	return 5_000_000
 }
 
-func (w *World) onLearnSkill(s *net.Session, p *Player, itemIndex int) {
-	w.onLearnSkillAtMaster(s, p, itemIndex, 0)
-}
-
 // onLearnSkillAtMaster validates legacy shop (0x379) and 7.48 ApplyBonus type 2
 // learning requests. TargetID confirms the server-selected master; it cannot
 // select a different master or bypass the current interaction boundary.
@@ -41,23 +37,19 @@ func (w *World) onLearnSkillAtMaster(s *net.Session, p *Player, itemIndex int, r
 		reject("The character could not be validated to learn this skill.")
 		return
 	}
-	ch := p.Char
-	var proposed *model.Account
-	if w.criticalWrites != nil {
-		if w.shuttingDown || p.PersistencePoisoned || s == nil || s != p.Session || s.IsClosed() ||
-			w.criticalPlayerReserved(p) {
-			return
-		}
-		if p.Account == nil || p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
-			p.Char != &p.Account.Chars[p.CharSlot] {
-			reject("The character could not be validated to learn this skill.")
-			return
-		}
-		// Recalculation also changes persisted point balances and base vitals.
-		// Validate and plan on a private character, never on a reserved/live one.
-		proposed = accountStateSnapshot(p.Account)
-		ch = &proposed.Chars[p.CharSlot]
+	if w.shuttingDown || p.PersistencePoisoned || s == nil || s != p.Session || s.IsClosed() ||
+		w.criticalPlayerReserved(p) {
+		return
 	}
+	if p.Account == nil || !p.holdsCharSlot() {
+		reject("The character could not be validated to learn this skill.")
+		return
+	}
+	// Recalculation also changes persisted point balances and base vitals.
+	// Validate and plan on a private character, never on a reserved/live one.
+	proposed := accountStateSnapshot(p.Account)
+	ch := &proposed.Chars[p.CharSlot]
+
 	if requestedMasterID != 0 && requestedMasterID != p.ShopNPC {
 		log.Printf("[#%d] invalid skill master requested=%d open=%d", s.ID, requestedMasterID, p.ShopNPC)
 		reject("Invalid skill master.")
@@ -123,7 +115,6 @@ func (w *World) onLearnSkillAtMaster(s *net.Session, p *Player, itemIndex int, r
 		reject("Insufficient mastery to learn this skill.")
 		return
 	}
-	oldGold, oldLearned := ch.Gold, ch.LearnedSkill
 	if localSkill == 7 || localSkill == 15 || localSkill == 23 {
 		if ch.LearnedSkill&((1<<7)|(1<<15)|(1<<23)) != 0 {
 			reject("You have already learned the ultimate skill from another branch.")
@@ -146,28 +137,10 @@ func (w *World) onLearnSkillAtMaster(s *net.Session, p *Player, itemIndex int, r
 	ch.LearnedSkill |= bit
 	w.recalcPlayer(ch)
 	filterShortSkills(ch)
-	if proposed != nil {
-		if err := w.queueSkillLearning(p, proposed, globalSkill, skill); err != nil {
-			log.Printf("[#%d] submit learned skill: %v", s.ID, err)
-			reject("The skill could not be saved. Please try again.")
-		}
-		return
-	}
-	// Persist before confirmation: learning changes the skill mask and may
-	// deduct gold. Restore both on failure, as with refinement, trade and quests.
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Gold, p.Char.LearnedSkill = oldGold, oldLearned
-		w.recalcPlayer(p.Char)
-		filterShortSkills(p.Char)
-		log.Printf("[#%d] save learned skill: %v", s.ID, err)
+	if err := w.queueSkillLearning(p, proposed, globalSkill, skill); err != nil {
+		log.Printf("[#%d] submit learned skill: %v", s.ID, err)
 		reject("The skill could not be saved. Please try again.")
-		return
 	}
-	s.Send(playerScorePacket(p))
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	s.Send(w.formBar(p))
-	log.Printf("[#%d] learned skill=%d %q cost=%d remaining points=%d", s.ID,
-		globalSkill, skill.Name, skill.SkillPoint, playerSkillPoints(p.Char))
 }
 
 type skillCastRequest struct {
@@ -291,11 +264,16 @@ func (w *World) findForcedPlayerPosition(p *Player, x, y, radius uint16, now tim
 	return x, y, true
 }
 
+// minimumSkillInterval is the shortest time between two casts of one skill.
+const minimumSkillInterval = 200 * time.Millisecond
+
 func skillCooldownDuration(skill model.SkillDef) time.Duration {
 	if skill.Index == cancellationSkill || skill.Index == 102 { // Cancellation/Soul Limit: W2PP forces skilldelay=1.
 		return time.Second
 	}
-	return time.Duration(skill.Delay) * time.Second
+	// A skill without a delay in the catalog still has a floor. Without it a
+	// modified client could repeat the cast in a busy loop.
+	return max(time.Duration(skill.Delay)*time.Second, minimumSkillInterval)
 }
 
 // TK has two magical families (Trust and Magic Sword) and one physical family
@@ -393,7 +371,7 @@ func (w *World) baseSkillDamage(ch *model.Char, skill model.SkillDef) int {
 		case 45:
 			damage = special/10 + skill.AffectValue
 		}
-		return maxInt(1, damage)
+		return max(1, damage)
 	}
 	if skill.InstanceType < 1 || skill.InstanceType > 5 {
 		switch skill.InstanceType {
@@ -407,7 +385,7 @@ func (w *World) baseSkillDamage(ch *model.Char, skill model.SkillDef) int {
 		default:
 			damage = 2 * int(effectiveScore(ch).MagicAmp)
 		}
-		return maxInt(1, damage)
+		return max(1, damage)
 	}
 
 	adc := ch.Equip[0].Index%10 > 5
@@ -440,7 +418,7 @@ func (w *World) baseSkillDamage(ch *model.Char, skill model.SkillDef) int {
 			}
 		case 3:
 			if skill.Index == 95 { // Rapid Hit uses the attack score in 7.48.
-				return maxInt(1, playerAttack(ch))
+				return max(1, playerAttack(ch))
 			}
 			damage = 3*weapon + 3*playerStr(ch) + level/2 + special + base
 		}
@@ -525,10 +503,6 @@ func skillFinalDamageWithRNG(damage, defense, mastery int, intn func(int) int) i
 	return int(max(1, min(result, int64(maxScoreValue))))
 }
 
-func skillFinalDamage(damage, defense, mastery int) int {
-	return skillFinalDamageWithRNG(damage, defense, mastery, realRNG{}.Intn)
-}
-
 func (w *World) skillFinalDamage(damage, defense, mastery int) int {
 	return skillFinalDamageWithRNG(damage, defense, mastery, w.intn)
 }
@@ -588,16 +562,12 @@ func skillAreaContains(casterX, casterY, primaryX, primaryY, candidateX, candida
 	// math so target selection is deterministic on every platform.
 	ax, ay := int(primaryX)-int(casterX), int(primaryY)-int(casterY)
 	bx, by := int(candidateX)-int(casterX), int(candidateY)-int(casterY)
-	if maxInt(absInt(bx), absInt(by)) > radius {
+	if max(absInt(bx), absInt(by)) > radius {
 		return false
 	}
 	dot := ax*bx + ay*by
 	cross := ax*by - ay*bx
 	return dot > 0 && absInt(cross) <= dot
-}
-
-func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model.SkillDef) []*Mob {
-	return w.skillMonsterTargetsAt(p, req, skill, w.now())
 }
 
 func skillCastRange(ch *model.Char, skill model.SkillDef) int {
@@ -614,7 +584,7 @@ func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill mod
 	if primary == nil || primary.Dead || primary.HP == 0 || !w.playerCanInteractWithMobAt(p, primary, now) {
 		return nil
 	}
-	primaryX, primaryY, ok := w.skillMobTile(p, primary, req, maxInt(attackRange, castRange), now)
+	primaryX, primaryY, ok := w.skillMobTile(p, primary, req, max(attackRange, castRange), now)
 	if !ok {
 		return nil
 	}
@@ -628,7 +598,7 @@ func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill mod
 		secondary := w.mobByID(req.SecondaryTargetID)
 		if secondary != nil && secondary != primary && !secondary.Dead && secondary.HP > 0 &&
 			w.playerCanInteractWithMobAt(p, secondary, now) {
-			if _, _, ok := w.skillMobTile(p, secondary, skillCastRequest{}, maxInt(1, castRange), now); ok {
+			if _, _, ok := w.skillMobTile(p, secondary, skillCastRequest{}, max(1, castRange), now); ok {
 				targets = append(targets, secondary)
 			}
 		}
@@ -717,33 +687,9 @@ func (w *World) castCoinArmor(caster, target *Player, skill model.SkillDef, mast
 		}
 		w.publishSupportCast(caster, skill, affected, mastery, mana, motion, delay)
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation("Coin Armor", images, publish,
-			criticalLiveMutationOptions{sidecar: true}); err != nil {
-			log.Printf("[#%d] Coin Armor admission rejected: %v", caster.Session.ID, err)
-		}
-		return
-	}
-	if err := w.saveCoinArmor(caster, target); err != nil {
-		w.restoreCriticalPreimages(images)
-		log.Printf("[#%d] save Coin Armor: %v", caster.Session.ID, err)
-		return
-	}
-	publish()
-}
-
-func (w *World) saveCoinArmor(caster, target *Player) error {
-	if caster == target {
-		return w.saveAccountAndCharStateResult(caster)
-	}
-	switch backend := w.store.(type) {
-	case playerStateBatchStore:
-		return backend.SavePlayerStateBatch(nil, target.Char.UID, buildCharState(target, w.now()),
-			w.durableAccounts(target.Account, caster.Account)...)
-	case charStateStore, playerStateStore:
-		return errCriticalPersistenceUnsupported
-	default:
-		return w.saveAccount(caster.Account)
+	if err := w.queueCriticalLiveMutation("Coin Armor", images, publish,
+		criticalLiveMutationOptions{sidecar: true}); err != nil {
+		log.Printf("[#%d] Coin Armor admission rejected: %v", caster.Session.ID, err)
 	}
 }
 
@@ -797,8 +743,8 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 		// but avoids displaying an almost empty bar for a healthy character.
 		if target == p && !result.revived {
 			delivered = make(map[*Player]struct{})
-			casterScore = observedPlayerScorePacket(p, p)
-			w.sendToPlayerViewProtocol(p, func(observer *Player) []byte {
+			casterScore = observedPlayerScorePacket(p)
+			w.sendToEachObserver(p, func(observer *Player) []byte {
 				delivered[observer] = struct{}{}
 				return slices.Clone(casterScore)
 			})
@@ -821,7 +767,7 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 		}
 	}
 	if !p.Session.IsClosed() {
-		if len(delivered) == 0 || !slices.Equal(casterScore, observedPlayerScorePacket(p, p)) {
+		if len(delivered) == 0 || !slices.Equal(casterScore, observedPlayerScorePacket(p)) {
 			w.syncPlayerScoreAndVitals(p)
 		} else {
 			space := w.gameplaySpaceForPlayer(p)
@@ -830,16 +776,13 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 					continue
 				}
 				if observer == p || observer.hasVisible(p.ID) && w.gameplaySpaceForPlayer(observer) == space {
-					observer.Session.Send(observedPlayerScorePacket(observer, p))
+					observer.Session.Send(observedPlayerScorePacket(p))
 				}
 			}
 		}
 	}
-	if len(affected) > 0 {
-		log.Printf("[#%d] support %q affected=%d mastery=%d", p.Session.ID, skill.Name, len(affected), mastery)
-	}
-	w.gameplayLogf("skill", "[#%d] used skill=%d %q mp=-%d cooldown=%s", p.Session.ID,
-		skill.Index, skill.Name, mana, delay)
+	w.gameplayLogf("skill", "[#%d] used skill=%d %q affected=%d mastery=%d mp=-%d cooldown=%s", p.Session.ID,
+		skill.Index, skill.Name, len(affected), mastery, mana, delay)
 }
 
 // admitted tracks synchronous cooldown commitment, including misses and failed placement.
@@ -922,13 +865,12 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 		if len(supportTargets) == 0 {
 			return
 		}
-
 	}
 	if skillIndex == 97 {
 		x, y := req.TargetX, req.TargetY
 		if len(targets) > 0 {
 			// The cast already reached this mob, so the tile exists.
-			x, y, _ = w.skillMobTile(p, targets[0], req, maxInt(attackRange, skillCastRange(p.Char, skill)), now)
+			x, y, _ = w.skillMobTile(p, targets[0], req, max(attackRange, skillCastRange(p.Char, skill)), now)
 		} else if len(playerTargets) > 0 {
 			x, y = playerTargets[0].X, playerTargets[0].Y
 		}
@@ -1028,7 +970,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 		setPlayerCurMP(p.Char, explosionBashRetainedMP(p.Char, curMP))
 		if len(targets) > 0 && targets[0].Def != nil && !immobileStructureFace(targets[0].Def.Equip.Elmo.Index, true) {
 			// Land at the tile that the cast reached, not at the end of the walk.
-			x, y, _ := w.skillMobTile(p, targets[0], req, maxInt(attackRange, skillCastRange(p.Char, skill)), now)
+			x, y, _ := w.skillMobTile(p, targets[0], req, max(attackRange, skillCastRange(p.Char, skill)), now)
 			if nx, ny, ok := w.findForcedPlayerPosition(p, x, y, 2, now); ok {
 				clearPublishedPlayerMove(p)
 				p.X, p.Y = nx, ny
@@ -1132,7 +1074,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 			}
 		} else {
 			mob := result.mob
-			w.sendToMobViewProtocol(mob, func(observer *Player) []byte {
+			w.sendToMobView(mob, func() []byte {
 				// Keep mixed client views valid after every non-fatal skill hit.
 				return wire.MobHpMp(mob.ID, mob.HP, mob.Def.Score.MaxHP,
 					mob.Def.Score.MaxMP, mob.Def.Score.MaxMP)

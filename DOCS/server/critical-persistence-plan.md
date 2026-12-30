@@ -7,9 +7,10 @@ notes must not be used as current activation status.
 
 The producer migration was enabled for PostgreSQL and published on 2026-10-07 in
 [`83a94da7`](https://github.com/felipeletsgo/wyd748/commit/83a94da7c531ebdebe2ccc2faedbc35b3bbffd0a).
-`cmd/server` passes `WithCriticalPersistence` and
-`WithCriticalAccountContainment`. Gameplay commands and ticks no longer write
-inline on the World goroutine; see [Activation](#activation-2026-10-06).
+`cmd/server` passes `WithCriticalPersistence`. Since [BUG-129](../bug-register.md#bug-129--full-audit-corrections)
+this queue is the only write path of the game: the older inline saves, their
+options and their refusal counter are gone. An unknown outcome always isolates
+its participants. See [Activation](#activation-2026-10-06) for the history.
 The October 7 corrections passed the full Go race suite with isolated
 PostgreSQL. Later W4 corrections added exact-XID account recovery and startup
 fencing; W8-W9 and R5 added participant ownership and channel processes.
@@ -148,7 +149,7 @@ changed session/account/lifecycle/character/disconnect ownership is never
 evicted) and `critical_persistence_recovery_postgres_test.go` (final save and
 fresh relogin against real PostgreSQL). The full Go race suite with the
 PostgreSQL fixture and `go vet ./...` passed. Deployed as release
-`20261012T013651Z` ([public launch](public-launch.md#account-recovery-release--october-12-2026)).
+`20261012T013651Z` ([public launch](public-launch-history.md#account-recovery-release--october-12-2026)).
 Not covered: durable reconciliation of truly unknown outcomes across restarts
 (rows above).
 
@@ -271,20 +272,6 @@ for evidence and open checks.
   Compare source UIDs without case differences and keep the canonical Mortal UID.
   Clear capsule links and preserve detached levels. Persist origin-only repairs during JSON startup.
   PostgreSQL reconciles payload and character rows on the next committed account write.
-  For dormant accounts, build the offline repair command from SOURCE/SERVER with
-  `go build -o ../../build/repair-origins.exe ./cmd/repair-origins`.
-  Select the database explicitly through `WYD_REPAIR_DATABASE_URL`. Never put credentials in command arguments.
-  Preview up to 64 named accounts with `../../build/repair-origins.exe -accounts alice,bob`.
-  Review the database, account list and change count. Keep the digest with the maintenance record.
-  The digest binds the connection endpoint, database, schema and reviewed account rows.
-  Generate a new preview after changing the connection target or upgrading the command.
-  Use an authorized offline maintenance window and a verified backup before applying changes.
-  Stop writers normally. Resolve registered processes and leases through the owning lifecycle.
-  Append `-apply DIGEST` to the preview command only for the reviewed batch.
-  The transaction rejects registered processes, leases, lock contention, inconsistent identities and changed input.
-  It checks the approval before updating character links or account payloads.
-  After a lost acknowledgement, preview the batch again before deciding whether to retry.
-  Confirm zero remaining changes. Keep capsule ownership recovery separate.
 - At progression synchronization, limit outstanding debt to ten percent
   of the current level interval. Locked combatants can pay debt and advance
   eligible hatchlings. Count only EXP recipients for the group bonus.
@@ -298,7 +285,7 @@ See the [batch 3 disposition](../bug-register.md#batch-3-local-review) for evide
 
 - A channel-scoped writer rejects character retirement when another channel retains a frozen or deferred Hell Gate claim.
   Compare compact and hyphenated UIDs consistently. Lock existing claim owners before scoped instance writes.
-- Store a pending marker with each Colosseum A debit. Keep atomic groups up to the critical writer limit on supported stores.
+- Store a pending marker with each Colosseum A debit. Settle in atomic groups with a maximum of 64 accounts.
   Above the limit, reserve each account separately. Wait for all required acknowledgements before combat.
   Keep unknown outcomes quarantined. Restore unused credits before login publication or after cancellation.
   Commit the roster with its run markers intact. Acknowledge the atomic decision by the first wave boundary.
@@ -788,7 +775,7 @@ all entry I/O. See `critical_persistence_entry.go` and its tests.
 
 ## Single-account merchant, skill and inventory migrations
 
-Ordinary shop purchases, sales and TOTO ticket purchases now use detached
+Ordinary shop purchases and sales now use detached
 account proposals under the injected owner. Gold and item slots are installed
 only after persistence and identity checks; publication retains the existing
 wire format and ordering. Zero-treasury paths are covered. A nonzero guild tax
@@ -1564,6 +1551,9 @@ Affected files in this adapter batch (no files removed):
 
 ### Detached city treasury collection
 
+**Superseded on 2026-12-29.** The owner removed the city tax, the treasury collection and the TOTO ticket ([BUG-129](../bug-register.md#bug-129--full-audit-corrections)).
+The text below is dated evidence.
+
 Recorded on 2026-10-05. Classification: `MODERNIZACAO_COMPATIVEL`. Under the
 injected coordinator, the existing collector handler prepares a detached
 account payout and guild treasury debit and submits them through
@@ -1733,7 +1723,8 @@ and enabled it; it supersedes the outstanding list below, kept for history.
   wrapper (`saveAccount`, character state, trade, guild, instance and
   multi-account saves) refuses through `syncPersistenceAllowed`, logs the
   operation once and counts `world_sync_persistence_rejected`. Only the
-  terminal shutdown snapshot may write inline.
+  terminal shutdown snapshot may write inline. BUG-129 later removed these
+  wrappers and the counter.
 - **Remaining producers migrated.** Kill rewards (single, multi-target, DoT,
   summons, Kefra with guild fame) persist one detached multi-account batch;
   the mob stays dead but unpublished until acknowledgement and is resurrected

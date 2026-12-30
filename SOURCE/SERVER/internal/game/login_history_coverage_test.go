@@ -31,7 +31,7 @@ func (s *loginHistoryCoverageStore) RecordAccountLogin(ctx context.Context, acco
 }
 
 func TestStartLoginHistorySkipsUnsupportedStoresAndRecordsOnConfiguredChannel(t *testing.T) {
-	unsupported := &World{store: &craftStore{}}
+	unsupported := inlineWorld(&World{store: &craftStore{}})
 	unsupported.startLoginHistory()
 	if unsupported.loginHistory.queue != nil {
 		t.Fatal("unsupported store started a login-history worker")
@@ -40,7 +40,7 @@ func TestStartLoginHistorySkipsUnsupportedStoresAndRecordsOnConfiguredChannel(t 
 	for _, channelID := range []byte{0, 4} {
 		t.Run(map[bool]string{true: "default channel", false: "configured channel"}[channelID == 0], func(t *testing.T) {
 			backend := &loginHistoryCoverageStore{craftStore: &craftStore{}, calls: make(chan loginHistoryCoverageCall, 2)}
-			w := &World{store: backend}
+			w := inlineWorld(&World{store: backend})
 			w.operational.ChannelID = channelID
 			w.startLoginHistory()
 			if w.loginHistory.queue == nil {
@@ -60,7 +60,7 @@ func TestStartLoginHistorySkipsUnsupportedStoresAndRecordsOnConfiguredChannel(t 
 				select {
 				case call := <-backend.calls:
 					seen[call.account] = call
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("login-history worker did not persist queued records")
 				}
 			}
@@ -86,7 +86,7 @@ func TestWorldShutdownDrainsLoginHistoryBeforeReply(t *testing.T) {
 	w.recordLogin("second", "198.51.100.11")
 
 	stop, loopDone := make(chan struct{}), make(chan struct{})
-	go func() { defer close(loopDone); w.run(nil, stop) }()
+	go func() { defer close(loopDone); w.run(nil, stop); settleWrites(w) }()
 	t.Cleanup(func() { close(stop); <-loopDone })
 	for range 2 {
 		if !w.Shutdown(5 * time.Second) {

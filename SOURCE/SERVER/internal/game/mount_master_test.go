@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func mountMasterTestWorld(t *testing.T, random int) (*World, *Player, *Mob, *craftStore) {
@@ -20,6 +21,7 @@ func mountMasterTestWorld(t *testing.T, random int) (*World, *Player, *Mob, *cra
 		},
 	}
 	w.registerMobSpatial(master)
+	settleWrites(w)
 	p.show(master.ID)
 	return w, p, master, st
 }
@@ -49,6 +51,7 @@ func TestMountMasterRevivesDeadEquippedMountThroughNPCClick(t *testing.T) {
 	p.Char.Equip[mountSlot] = deadMount(mountIndex, 10, 70)
 
 	w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, true))
+	settleWrites(w)
 
 	mount := p.Char.Equip[mountSlot]
 	if st.saves != 1 || p.Char.Gold != 5_000 || mount.Index != mountIndex ||
@@ -66,6 +69,7 @@ func TestMountMasterRequiresClientConfirmationBeforeCharging(t *testing.T) {
 	p.Char.Equip[mountSlot] = deadMount(mountIndex, 10, 70)
 
 	w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, false))
+	settleWrites(w)
 
 	if st.saves != 0 || p.Char.Gold != 10_000 || p.Char.Equip[mountSlot].MountHP() != 0 ||
 		p.Char.Equip[mountSlot].MountLongev() != 10 {
@@ -82,10 +86,51 @@ func TestMountMasterCanFailAndRemoveMountWhenLongevityEnds(t *testing.T) {
 	p.Char.Equip[mountSlot] = deadMount(mountIndex, 2, 20)
 
 	w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, true))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Gold != 7_000 || p.Char.Equip[mountSlot].Index != 0 {
 		t.Fatalf("falha nativa incorreta: saves=%d gold=%d mount=%+v",
 			st.saves, p.Char.Gold, p.Char.Equip[mountSlot])
+	}
+}
+
+func TestMountMasterWarnsAndRefusesHopelessRevival(t *testing.T) {
+	const risk = "Warning: this mount can be lost forever in the treatment."
+	const hopeless = "This mount has no life points left. I cannot revive it."
+	for _, tc := range []struct {
+		longevity int
+		confirmed bool
+		want      string
+	}{
+		{0, false, hopeless}, {0, true, hopeless}, {1, false, risk}, {2, false, risk}, {3, false, ""},
+	} {
+		w, p, master, st := mountMasterTestWorld(t, 2)
+		const mountIndex = model.MountAdultBase
+		w.items[mountIndex] = model.ItemDef{Index: mountIndex, Name: "Pig", Price: 5_000}
+		p.Char.Gold = 10_000
+		p.Char.Equip[mountSlot] = deadMount(mountIndex, tc.longevity, 20)
+		before := p.Char.Equip[mountSlot]
+		w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, tc.confirmed))
+		settleWrites(w)
+		if st.saves != 0 || p.Char.Gold != 10_000 || p.Char.Equip[mountSlot] != before {
+			t.Fatalf("longevity %d changed the character", tc.longevity)
+		}
+		said := ""
+		for {
+			pkt, ok := p.Session.DequeuePacketForTest()
+			if !ok {
+				break
+			}
+			if !wire.Decrypt(pkt) {
+				t.Fatal("invalid packet")
+			}
+			if text := cstr(pkt[12:]); wire.ParseHeader(pkt).Type == wire.OpMessageChat && (text == risk || text == hopeless) {
+				said = text
+			}
+		}
+		if said != tc.want {
+			t.Errorf("longevity %d confirmed=%v said %q, want %q", tc.longevity, tc.confirmed, said, tc.want)
+		}
 	}
 }
 
@@ -108,6 +153,7 @@ func TestMountMasterRejectsAliveMountAndInsufficientGold(t *testing.T) {
 			before := p.Char.Equip[mountSlot]
 
 			w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, true))
+			settleWrites(w)
 
 			if st.saves != 0 || p.Char.Gold != test.gold || p.Char.Equip[mountSlot] != before {
 				t.Fatalf("recusa mutou estado: saves=%d gold=%d mount=%+v",
@@ -127,6 +173,7 @@ func TestMountMasterRollsBackWholeCharacterWhenSaveFails(t *testing.T) {
 	st.err = errors.New("database unavailable")
 
 	w.onUseNPC(p.Session, confirmedMountMasterPacket(master.ID, true))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Gold != before.Gold || p.Char.Equip[mountSlot] != before.Equip[mountSlot] {
 		t.Fatalf("rollback incompleto: saves=%d gold=%d/%d mount=%+v/%+v",

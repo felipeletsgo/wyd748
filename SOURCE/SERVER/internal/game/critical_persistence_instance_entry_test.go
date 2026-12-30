@@ -115,7 +115,7 @@ func TestPrivateThornWallWaitsForWaterRoomExit(t *testing.T) {
 			exitQueue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{exit}}, 1, 4)
 			t.Cleanup(releaseExit)
 			w.criticalWrites = newCriticalPersistenceOwner(exitQueue)
-			setInstanceCombatDeadline(room, w.now())
+			room.CombatDeadline = w.now()
 			w.tickItemInstances(w.now())
 			awaitCriticalWrite(t, exit.entered)
 			assertRetained()
@@ -296,7 +296,7 @@ func TestExpiredCriticalInstanceEntryChecksEachDeadline(t *testing.T) {
 	}{
 		{name: "no deadlines", inst: &ItemInstance{}, want: false},
 		{name: "combat deadline future", inst: &ItemInstance{CombatDeadline: now.Add(time.Second)}, want: false},
-		{name: "legacy deadline elapsed", inst: &ItemInstance{Deadline: now}, want: true},
+		{name: "combat deadline elapsed", inst: &ItemInstance{CombatDeadline: now}, want: true},
 		{name: "hard deadline reached", inst: &ItemInstance{HardDeadline: now}, want: true},
 		{name: "schedule end reached", inst: &ItemInstance{ScheduleEnd: now}, want: true},
 		{name: "all deadlines future", inst: &ItemInstance{CombatDeadline: now.Add(time.Second), HardDeadline: now.Add(2 * time.Second), ScheduleEnd: now.Add(3 * time.Second)}, want: false},
@@ -317,9 +317,12 @@ func criticalInstanceEntryFixture(t *testing.T, kind, outcome string) (*World, *
 	peer, _ := networkedTestPlayer(3, "TradePeer", leader.X+2, leader.Y)
 	w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
 	w.indexPlayerCharacter(peer)
+	settleWrites(w)
 	w.updatePlayerSpatial(peer)
+	settleWrites(w)
 	for _, p := range []*Player{leader, member, peer} {
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 		if !w.claimAccountSession(p.Session, p.Account.Name) {
 			t.Fatal("instance fixture account admission failed")
 		}
@@ -342,13 +345,17 @@ func criticalInstanceEntryFixture(t *testing.T, kind, outcome string) (*World, *
 		inst := &ItemInstance{Config: cfgCopy(*rule.Instance), RuntimeID: rule.Instance.ID,
 			MobIDs: map[uint16]struct{}{3200: {}}, Remaining: 1,
 			ScheduleEnd: w.now().Add(time.Minute), HardDeadline: w.now().Add(time.Hour)}
+		settleWrites(w)
 		// A shared encounter can still admit participants after its combat clock.
-		setInstanceCombatDeadline(inst, w.now().Add(-time.Second))
+		inst.CombatDeadline = w.now().Add(-time.Second)
+		settleWrites(w)
 		w.itemInstances[inst.RuntimeID] = inst
 		mob := &Mob{ID: 3200, Def: &w.npcs[0], X: 2208, Y: 2208, HP: 100, InstanceID: inst.RuntimeID}
 		w.appendMobInstance(mob)
+		settleWrites(w)
 		w.mobsByID[mob.ID] = mob
 		w.registerMobSpatial(mob)
+		settleWrites(w)
 	}
 	w.volatiles.Items[100] = rule
 	gate, release := criticalGate(t)
@@ -423,7 +430,7 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 				}
 				w.processCriticalCompletions(1)
 				if outcome == "commit" || outcome == "closed" {
-					if w.shuttingDown || len(q.pending) != 0 || leader.Trade != nil || peer.Trade != nil ||
+					if contained(w) || len(q.pending) != 0 || leader.Trade != nil || peer.Trade != nil ||
 						len(w.criticalTeleportTiles) != 0 || len(w.criticalSummonIDs) != 0 {
 						t.Fatal("acknowledged entry did not settle resources")
 					}
@@ -457,7 +464,7 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 						t.Fatalf("installed runtime differs from the durable proposal after acknowledgement: got %+v want %+v", w.instanceStateSnapshot().Instances, want.Instances)
 					}
 					if kind == "big-cube" {
-						if inst.State != "big_cube_waiting" || !inst.QuizDeadline.IsZero() || len(inst.MobIDs) != 0 {
+						if inst.State != "big_cube_waiting" || !inst.QuizAt.IsZero() || len(inst.MobIDs) != 0 {
 							t.Fatal("prepared entry started the question before acknowledgement")
 						}
 					} else if len(inst.MobIDs) != 1 || inst.Remaining != 1 {
@@ -477,11 +484,11 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 						t.Fatal("unverified entry installed membership, mobs or cancellation")
 					}
 					if outcome == "rejection" {
-						if w.shuttingDown || len(q.pending) != 0 || len(w.criticalTeleportTiles) != 0 ||
+						if contained(w) || len(q.pending) != 0 || len(w.criticalTeleportTiles) != 0 ||
 							len(w.criticalSummonIDs) != 0 || w.criticalInstanceReserved() {
 							t.Fatal("certified entry rejection did not release reservations")
 						}
-					} else if !w.shuttingDown || len(q.pending) != 1 || !w.criticalInstanceReserved() {
+					} else if !contained(w) || len(q.pending) != 1 || !w.criticalInstanceReserved() {
 						t.Fatal("unknown or stale entry lost containment")
 					}
 				}
@@ -571,13 +578,13 @@ func TestCriticalBigCubeWindowStartsAfterDelayedEntryAcknowledgement(t *testing.
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
 	inst := w.itemInstances[rule.Instance.ID]
-	if inst == nil || !inst.QuizDeadline.IsZero() {
+	if inst == nil || !inst.QuizAt.IsZero() {
 		t.Fatal("acknowledgement did not install a waiting question")
 	}
 	drainPlayerPackets(leader)
 	drainPlayerPackets(member)
 	w.tickItemInstances(clock.Now())
-	if !inst.QuizDeadline.Equal(clock.Now().Add(10*time.Second)) || leader.Session.QueuedPacketsForTest() != 2 ||
+	if !inst.QuizAt.Equal(clock.Now().Add(10*time.Second)) || leader.Session.QueuedPacketsForTest() != 2 ||
 		member.Session.QueuedPacketsForTest() != 2 {
 		t.Fatal("persistence latency shortened the answer window or omitted a member")
 	}

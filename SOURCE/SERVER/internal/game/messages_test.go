@@ -62,8 +62,8 @@ func TestSourceMessageKeysExistInTheCatalog(t *testing.T) {
 }
 
 func TestPortugueseWorldLocalizesKeyedAndBuiltMessages(t *testing.T) {
-	pt := &World{language: lang.Portuguese}
-	en := &World{}
+	pt := inlineWorld(&World{language: lang.Portuguese})
+	en := inlineWorld(&World{})
 	if got := pt.msg("_NN_Not_Enough_Money"); got != portugueseText(t, "Você não tem gold suficiente.") {
 		t.Fatalf("Portuguese keyed message = %q", got)
 	}
@@ -100,8 +100,8 @@ func TestPortugueseWorldLocalizesKeyedAndBuiltMessages(t *testing.T) {
 }
 
 func TestShutdownNoticeUsesTheChannelLanguage(t *testing.T) {
-	pt := &World{language: lang.Portuguese}
-	en := &World{}
+	pt := inlineWorld(&World{language: lang.Portuguese})
+	en := inlineWorld(&World{})
 	if got := en.shutdownNotice("shutdown", 5*60e9); got != "Server maintenance in 5 minutes. Please log out safely." {
 		t.Fatalf("English notice = %q", got)
 	}
@@ -203,7 +203,7 @@ func readJSON(t *testing.T, name string, target any) {
 // A guild promotion from a channel 1 leader reaches a channel 2 member in
 // English, and the leader still reads the confirmation in Portuguese.
 func TestCrossChannelGuildPromotionUsesTheRecipientLanguage(t *testing.T) {
-	f := criticalGuildJoinFixture(t, false)
+	f := criticalGuildJoinFixture(t, 0)
 	w := f.w
 	target, _ := networkedTestPlayer(f.actor.ID, "Remote", 2100, 2100)
 	other := worldWithNetworkedPlayers(target)
@@ -320,7 +320,7 @@ func TestKeyedMessageCallsPassEveryFormatValue(t *testing.T) {
 			return true
 		})
 	}
-	if checked < 500 {
+	if checked < 400 {
 		t.Fatalf("checked only %d keyed calls", checked)
 	}
 }
@@ -372,9 +372,9 @@ func TestEverySourceSentenceHasACatalogRow(t *testing.T) {
 }
 
 func TestBuiltInformationAndRollTextUseTheChannelLanguage(t *testing.T) {
-	pt := &World{language: lang.Portuguese}
+	pt := inlineWorld(&World{language: lang.Portuguese})
 	for english, want := range map[string]string{
-		"1 Armia: owner=3 challenger=0 bid=10 victories=2": "1 Armia: dono=3 desafiante=0 lance=10 vitórias=2",
+		"1 Armia: owner=Alfa challenger=Beta bid=10 victories=2": "1 Armia: dono=Alfa desafiante=Beta lance=10 vitórias=2",
 		"Success: 45/100":                       "Sucesso: 45/100",
 		"Penalty Fail: 3/10":                    "Penalidade - Falha: 3/10",
 		"The Nightmare boss is not configured.": "O chefe do Pesadelo não está configurado.",

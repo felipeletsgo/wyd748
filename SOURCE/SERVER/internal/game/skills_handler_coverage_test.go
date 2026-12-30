@@ -114,6 +114,7 @@ func TestOnSkillAttackRejectsInvalidCastsBeforeResources(t *testing.T) {
 			}
 
 			w.onSkillAttack(p, req)
+			settleWrites(w)
 
 			if playerCurMP(p.Char) != beforeMP || len(p.SkillReady) != beforeReady ||
 				p.Session.QueuedPacketsForTest() != beforePackets {
@@ -139,6 +140,7 @@ func TestCoinArmorRejectsInsufficientGoldBeforeChargingSkill(t *testing.T) {
 	beforeMP, beforePackets := playerCurMP(p.Char), p.Session.QueuedPacketsForTest()
 
 	w.onSkillAttack(p, skillCastRequest{Skill: 86, TargetID: p.ID, Motion: 5})
+	settleWrites(w)
 
 	if p.Char.Gold != 499 || playerCurMP(p.Char) != beforeMP || len(p.SkillReady) != 0 || st.saves != 0 {
 		t.Fatalf("insufficient-gold cast mutated state: gold=%d mp=%d cooldowns=%v saves=%d",

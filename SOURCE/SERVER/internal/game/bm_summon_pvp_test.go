@@ -36,7 +36,9 @@ func bmSummonPvPWorld(t *testing.T, x uint16) (*World, *Player, *Player, *Mob) {
 		SummonKind: summonKindBM, SummonRange: mobAttackRange,
 		Def: testNPCDef(model.Score{MaxHP: 500, CurHP: 500})}
 	w.appendMobInstance(summon)
+	settleWrites(w)
 	w.registerMobSpatial(summon)
+	settleWrites(w)
 	owner.show(summon.ID)
 	attacker.show(summon.ID)
 	return w, owner, attacker, summon
@@ -111,6 +113,7 @@ func TestPhysicalAttackDamagesOpponentBMSummon(t *testing.T) {
 	applyScore(p.Char)
 	owner, _ := networkedTestPlayer(p.ID+1, "Owner", p.X+2, p.Y)
 	w.players[owner.Session] = owner
+	claimPlayers(w)
 	w.playersByID[owner.ID] = owner
 	summon := &Mob{ID: 1501, X: p.X + 1, Y: p.Y, HP: 100_000, GenerIndex: -1, SummonerID: owner.ID,
 		SummonKind: summonKindBM, Def: testNPCDef(model.Score{MaxHP: 100_000, CurHP: 100_000})}

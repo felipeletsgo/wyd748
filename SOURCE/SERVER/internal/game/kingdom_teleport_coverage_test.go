@@ -28,6 +28,7 @@ func TestKingdomTeleportRejectsDeadPlayersAndUnalignedKingRequests(t *testing.T)
 func TestNeutralKingdomTeleportUsesPublicLandingPoint(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	w.kingdomCommandTeleport(p.Session, p, false)
+	settleWrites(w)
 	if p.X != 1702 || p.Y != 1726 || p.NextKingdomTeleport.IsZero() {
 		t.Fatalf("neutral public teleport=(%d,%d) cooldown=%v", p.X, p.Y, p.NextKingdomTeleport)
 	}
@@ -47,6 +48,7 @@ func TestHekalotiaKingdomTeleportUsesItsLandingPoints(t *testing.T) {
 			w, p, _ := handlerTestWorld(t)
 			p.Char.Equip[model.CapeSlot] = model.Item{Index: 545}
 			w.kingdomCommandTeleport(p.Session, p, tc.king)
+			settleWrites(w)
 			if p.X != tc.wantX || p.Y != tc.wantY {
 				t.Fatalf("teleport=(%d,%d), want (%d,%d)", p.X, p.Y, tc.wantX, tc.wantY)
 			}
@@ -73,6 +75,7 @@ func TestKingdomTeleportRestoresPositionWhenPersistenceFails(t *testing.T) {
 	st.err = errors.New("disk full")
 	oldX, oldY := p.X, p.Y
 	w.kingdomCommandTeleport(p.Session, p, true)
+	settleWrites(w)
 	if p.X != oldX || p.Y != oldY || p.Char.X != oldX || p.Char.Y != oldY ||
 		!p.NextKingdomTeleport.IsZero() || p.Session.QueuedPacketsForTest() == 0 {
 		t.Fatalf("failed teleport was not rolled back: pos=(%d,%d) char=(%d,%d) cooldown=%v packets=%d",

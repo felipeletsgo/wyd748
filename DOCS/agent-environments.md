@@ -201,7 +201,7 @@ The review covers all canonical skill entrypoints, their instruction references,
 Claude pointers and existing discovery metadata. It does not certify research
 helper algorithms or whole-repository language migration. Legacy Portuguese
 remains in helper scripts such as `inventory_corpus.py`,
-`build_research_queue.py`, `correlate_fingerprints.py`, `ExportWydFlow.java`,
+`correlate_fingerprints.py`, `ExportWydFlow.java`,
 `ExportWydFingerprints.java` and `ExportWydFunctionCatalog.java` under
 `.agents/skills/wyd-client748-research/scripts/`; translate each when that helper
 is changed and validate its affected output/consumer contract. No helper was

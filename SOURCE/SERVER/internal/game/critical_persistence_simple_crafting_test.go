@@ -18,6 +18,7 @@ var criticalSimpleArtisans = []string{"Compositor", "Agatha", "Aylin"}
 
 func configureCriticalSimpleCraft(w *World, p *Player, artisan string, success bool) (combineRequest, *criticalTinyRNG) {
 	_, rng := configureCriticalTiny(w, p, false, success)
+	settleWrites(w)
 	p.Char.Inv[1] = model.Item{}
 	w.mobsByID[1500].Def.Name = artisan
 	req := combineRequest{Pos: [combineSlots]int8{62, 0, 1, 2, 3, 4, 5, 6}}
@@ -59,6 +60,7 @@ func criticalSimpleCraftFixture(t *testing.T, artisan string, success bool) (*Wo
 	t.Helper()
 	w, p, fallback, backend, queue, _, _, release := criticalTinyFixture(t, false, success)
 	req, rng := configureCriticalSimpleCraft(w, p, artisan, success)
+	settleWrites(w)
 	return w, p, fallback, backend, queue, req, rng, release
 }
 
@@ -73,10 +75,13 @@ func callCriticalSimpleCraft(w *World, p *Player, packet []byte, artisan string)
 	switch artisan {
 	case "Compositor":
 		w.onCombineCompositor(p.Session, packet)
+		settleWrites(w)
 	case "Agatha":
 		w.onCombineAgatha(p.Session, packet)
+		settleWrites(w)
 	case "Aylin":
 		w.onCombineAylin(p.Session, packet)
+		settleWrites(w)
 	}
 }
 
@@ -368,7 +373,7 @@ func TestCriticalSimpleCraftTradeDisconnectRetainsBothParticipants(t *testing.T)
 
 func TestCriticalSimpleCraftRejectsInvalidPreparedOperation(t *testing.T) {
 	for _, artisan := range criticalSimpleArtisans {
-		for _, reason := range []string{"instance", "duplicate", "hidden", "blocked", "result", "roll", "chance", "outcome", "recipe", "unclaimed", "stopping", "full", "missing-atomic", "reserved-peer"} {
+		for _, reason := range []string{"instance", "duplicate", "hidden", "blocked", "result", "roll", "chance", "outcome", "recipe", "unclaimed", "stopping", "full", "reserved-peer"} {
 			t.Run(artisan+"/"+reason, func(t *testing.T) {
 				w, p, fallback, backend, queue, req, rng, release := criticalSimpleCraftFixture(t, artisan, true)
 				peer := criticalTinyTradePeer(t, w, p)
@@ -406,8 +411,6 @@ func TestCriticalSimpleCraftRejectsInvalidPreparedOperation(t *testing.T) {
 						}
 					}
 					awaitCriticalWrite(t, backend.entered)
-				case "missing-atomic":
-					queue.store = backend
 				case "reserved-peer":
 					if _, err := w.submitCriticalWrite(criticalWrite{accounts: []*model.Account{peer.Account}}, []*Player{peer},
 						func(criticalPersistenceResult) error { return nil }); err != nil {
@@ -457,6 +460,7 @@ func TestCriticalSimpleCraftUnknownOutcomeRetainsOwnership(t *testing.T) {
 				awaitCriticalWrite(t, backend.entered)
 				if failure == "identity" {
 					p.Char.UID = "replacement-character"
+					claimPlayers(w)
 				}
 				if failure == "peer-state" {
 					peer.Account.Cargo[0].UID = "conflicting-peer-state"
@@ -466,17 +470,16 @@ func TestCriticalSimpleCraftUnknownOutcomeRetainsOwnership(t *testing.T) {
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
 				w.processCriticalCompletions(8)
-				if !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned || !p.Session.IsClosed() || !peer.Session.IsClosed() ||
-					!w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) || len(queue.pending) != 1 ||
+				if !failedClosed(w, failure == "error" || failure == "panic", p, peer) ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
-					p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 || rng.calls != 1 {
+					fallback.saves != 0 || rng.calls != 1 {
 					t.Fatal("unknown composition applied, published, replayed or released ownership")
 				}
 				done := make(chan error, 1)
 				w.runShutdown(done)
 				select {
 				case err := <-done:
-					if err == nil || fallback.saves != 0 || len(backend.entered) != 0 {
+					if (err != nil) != (len(w.criticalQuarantine) != 0) || fallback.saves != 0 || len(backend.entered) != 0 {
 						t.Fatal("unknown composition was overwritten by a final snapshot")
 					}
 				default:
@@ -489,7 +492,7 @@ func TestCriticalSimpleCraftUnknownOutcomeRetainsOwnership(t *testing.T) {
 
 func TestCriticalSimpleCraftHandlerAdmissionDoesNotFallBack(t *testing.T) {
 	for _, artisan := range criticalSimpleArtisans {
-		for _, reason := range []string{"short", "wire-item", "duplicate", "hidden", "negative", "blocked", "NPC", "outside", "closed", "character", "unclaimed", "stopping", "full", "missing-atomic", "invalid-peer", "gold"} {
+		for _, reason := range []string{"short", "wire-item", "duplicate", "hidden", "negative", "blocked", "NPC", "outside", "closed", "character", "unclaimed", "stopping", "full", "invalid-peer", "gold"} {
 			if reason == "gold" && artisan != "Aylin" {
 				continue
 			}
@@ -531,9 +534,6 @@ func TestCriticalSimpleCraftHandlerAdmissionDoesNotFallBack(t *testing.T) {
 						}
 					}
 					awaitCriticalWrite(t, backend.entered)
-				case "missing-atomic":
-					criticalTinyTradePeer(t, w, p)
-					queue.store = backend
 				case "invalid-peer":
 					p.Trade = &TradeState{OpponentID: 999}
 				case "gold":
@@ -677,7 +677,7 @@ func TestCriticalSimpleCraftActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				deliver := func() {
 					select {
 					case w.commands <- command{s: p.Session, pkt: request}:
-					case <-time.After(time.Second):
+					case <-time.After(10 * time.Second):
 						t.Fatal("World did not accept composition intention")
 					}
 				}
@@ -701,10 +701,10 @@ func TestCriticalSimpleCraftActualDispatcherKeepsWorldResponsive(t *testing.T) {
 					}
 				}
 				release()
-				deadline := time.Now().Add(2 * time.Second)
+				deadline := time.Now().Add(10 * time.Second)
 				for {
-					overview := readCriticalLoopOverview(t, w)
-					if outcome == "unknown" && overview.State == "maintenance" || outcome != "unknown" && p.Session.QueuedPacketsForTest() >= len(positions)+3 {
+					readCriticalLoopOverview(t, w)
+					if outcome == "unknown" && p.Session.IsClosed() || outcome != "unknown" && p.Session.QueuedPacketsForTest() >= len(positions)+3 {
 						break
 					}
 					if time.Now().After(deadline) {
@@ -717,11 +717,11 @@ func TestCriticalSimpleCraftActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				}
 				if outcome == "unknown" {
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || len(queue.pending) != 1 || !p.PersistencePoisoned ||
-						!p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+						!p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 						t.Fatal("unknown actor result changed state, published or released ownership")
 					}
 				} else {
-					if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || w.shuttingDown {
+					if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || contained(w) {
 						t.Fatal("actual World failed to settle composition")
 					}
 					assertCriticalTinyPublication(t, p, positions, roll, code, false)

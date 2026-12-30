@@ -1,5 +1,5 @@
 #pragma once
-#include "ExtractedFlow.h"
+#include <optional>
 
 #include "TMScene.h"
 #include "Structures.h"
@@ -30,9 +30,9 @@ public:
 
 private:
 	// Helpers extracted from TMSelectServerScene::OnControlEvent.
-	ExtractedFlow OnServerGroupList(unsigned int idwEvent, int nMaxGroupN, int& extractedResult);
+	std::optional<int> OnServerGroupList(unsigned int idwEvent, int nMaxGroupN);
 	int OnServerSelectOk(const int& nMaxGroupN);
-	ExtractedFlow OnLoginOk(int& extractedResult);
+	std::optional<int> OnLoginOk();
 	bool ExpireLoginAttempt();
 	AccountLoginAttempt m_loginAttempt;
 	unsigned long long m_channelStatusRevision = 0;

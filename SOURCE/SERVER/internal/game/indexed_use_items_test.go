@@ -45,6 +45,7 @@ func TestEquipmentGemsApplyAllFourVariants(t *testing.T) {
 			p.Char.Equip[1] = model.Item{Index: 1000, UID: "gear", Eff: [6]byte{43, 238}}
 
 			w.onUseItem(p.Session, indexedUsePacket(0, 1, placeEquip))
+			settleWrites(w)
 			raw, _ := sancRaw(p.Char.Equip[1])
 			if p.Char.Inv[0].Index != 0 || p.Char.Equip[1].Index != 1000 ||
 				p.Char.Equip[1].UID != "gear" || raw != byte(238+variant) || st.saves != 1 {
@@ -65,6 +66,7 @@ func TestEquipmentGemChangesEarringVariant(t *testing.T) {
 	p.Char.Equip[8] = model.Item{Index: 591, UID: "earring", Eff: [6]byte{43, 230}}
 
 	w.onUseItem(p.Session, indexedUsePacket(0, 8, placeEquip))
+	settleWrites(w)
 	raw, _ := sancRaw(p.Char.Equip[8])
 	if p.Char.Inv[0].Index != 0 || p.Char.Equip[8].Index != 591 || raw != 233 || st.saves != 1 {
 		t.Fatalf("source=%+v earring=%+v raw=%d saves=%d", p.Char.Inv[0], p.Char.Equip[8], raw, st.saves)
@@ -82,6 +84,7 @@ func TestEquipmentGemMigratesWeaponFamilyAndPreservesUID(t *testing.T) {
 	p.Char.Equip[6] = model.Item{Index: 2000, UID: "weapon-uid", Eff: [6]byte{43, 250}}
 
 	w.onUseItem(p.Session, indexedUsePacket(0, 6, placeEquip))
+	settleWrites(w)
 	raw, _ := sancRaw(p.Char.Equip[6])
 	if p.Char.Equip[6].Index != 2003 || p.Char.Equip[6].UID != "weapon-uid" || raw != 253 {
 		t.Fatalf("arma nao migrou corretamente: %+v raw=%d", p.Char.Equip[6], raw)
@@ -99,6 +102,7 @@ func TestEquipmentGemAcceptsAncientWeaponBelowPlusTen(t *testing.T) {
 	p.Char.Equip[6] = model.Item{Index: 2100, UID: "ancient", Eff: [6]byte{43, 7}}
 
 	w.onUseItem(p.Session, indexedUsePacket(0, 6, placeEquip))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || p.Char.Equip[6].Index != 2101 ||
 		p.Char.Equip[6].UID != "ancient" || p.Char.Equip[6].Eff[1] != 7 || st.saves != 1 {
 		t.Fatalf("arma Ancient +7 nao recebeu gema: source=%+v target=%+v saves=%d",
@@ -116,6 +120,7 @@ func TestEquipmentGemRejectsInvalidTargetAndRollsBackSave(t *testing.T) {
 		p.Char.Inv[0] = model.Item{Index: 3386}
 		p.Char.Equip[1] = model.Item{Index: 1000, Eff: [6]byte{43, 9}}
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeEquip))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 3386 || st.saves != 0 {
 			t.Fatal("gema invalida foi consumida")
 		}
@@ -131,6 +136,7 @@ func TestEquipmentGemRejectsInvalidTargetAndRollsBackSave(t *testing.T) {
 		p.Char.Equip[1] = model.Item{Index: 1000, UID: "gear", Eff: [6]byte{43, 230}}
 		st.err = errors.New("database unavailable")
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeEquip))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 3387 || p.Char.Equip[1].Eff[1] != 230 ||
 			p.Char.Equip[1].UID != "gear" {
 			t.Fatalf("rollback incompleto: source=%+v target=%+v", p.Char.Inv[0], p.Char.Equip[1])
@@ -156,6 +162,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		w, p, st := setup(0)
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 0 || p.Char.Inv[1].Index != 3001 ||
 			p.Char.Inv[1].UID != "same-item" || p.Char.Inv[1].Eff[1] != 9 || st.saves != 1 {
 			t.Fatalf("Adamantita sucesso: source=%+v target=%+v saves=%d",
@@ -166,6 +173,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 	t.Run("failure consumes only ore", func(t *testing.T) {
 		w, p, st := setup(99)
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 0 || p.Char.Inv[1].Index != 3000 || st.saves != 1 {
 			t.Fatalf("Adamantita falha: source=%+v target=%+v saves=%d",
 				p.Char.Inv[0], p.Char.Inv[1], st.saves)
@@ -182,6 +190,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 			result.Unique = unique
 			w.items[3001] = result
 			w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+			settleWrites(w)
 			if p.Char.Inv[0].Index != 578 || p.Char.Inv[1].Index != 3000 || st.saves != 0 {
 				t.Fatalf("E set unique %d upgraded: source=%+v target=%+v", unique, p.Char.Inv[0], p.Char.Inv[1])
 			}
@@ -194,6 +203,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 		def.Unique = 7
 		w.items[3000] = def
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 578 || p.Char.Inv[1].Index != 3000 || st.saves != 0 {
 			t.Fatal("Adamantita aceitou familia incompatível")
 		}
@@ -205,6 +215,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 		legend.Pos = 4
 		w.items[3001] = legend
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 578 || p.Char.Inv[1].Index != 3000 || st.saves != 0 {
 			t.Fatal("Adamantita aceitou Extra de outra familia de equipamento")
 		}
@@ -214,6 +225,7 @@ func TestAdamantiteSuccessFailureAndValidation(t *testing.T) {
 		w, p, st := setup(0)
 		st.err = errors.New("database unavailable")
 		w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 578 || p.Char.Inv[1].Index != 3000 {
 			t.Fatalf("rollback incompleto: source=%+v target=%+v", p.Char.Inv[0], p.Char.Inv[1])
 		}

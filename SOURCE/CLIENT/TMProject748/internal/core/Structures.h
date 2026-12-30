@@ -352,34 +352,6 @@ struct stMemo
 	char szString[128];
 };
 
-struct stCam
-{
-	float fHorizonAngle;
-	float fVerticalAngle;
-	float fWantLength;
-	float fX;
-	float fY;
-};
-
-struct stDemoHuman
-{
-	int nFace;
-	int Helm;
-	int Body;
-	int Mantua;
-	int Right;
-	int Left;
-	int nSanc;
-	int nMount;
-	float fX;
-	float fY;
-	float fTX;
-	float fTY;
-	int nAngle;
-	int nSpeed;
-	int nHumanAni;
-};
-
 struct ObjectFileItem
 {
 	unsigned int dwObjType;
@@ -400,13 +372,4 @@ struct stMinimapPos
 	int nCY;
 	unsigned int dwColor;
 	char szTarget[32];
-};
-
-struct stTeleportPos
-{
-	int nX;
-	int nY;
-	int nPrice;
-	const char* szTarget;
-	int targetLocaleRow = -1;
 };

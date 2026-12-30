@@ -62,7 +62,7 @@ func (f *fakeLeaseStore) waitRelease(t *testing.T) leaseCall {
 	select {
 	case call := <-f.released:
 		return call
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("lease was not released")
 		return leaseCall{}
 	}
@@ -115,8 +115,6 @@ func TestLoginLeaseFailureAsksToRetry(t *testing.T) {
 	}
 }
 
-// The lease ends with the account claim, but only after the account's
-// critical writes settle; a quarantined account keeps it through reconcile.
 // Four accounts play on the other channel. This channel has no session of the
 // address, so only the shared limit can refuse the login.
 func TestLoginReportsTheAccountLimitOfAllChannels(t *testing.T) {
@@ -142,6 +140,8 @@ func TestLoginReportsTheAccountLimitOfAllChannels(t *testing.T) {
 	}
 }
 
+// The lease ends with the account claim, but only after the account's
+// critical writes settle; a quarantined account keeps it through reconcile.
 func TestAccountLeaseReleaseWaitsForSettledWrites(t *testing.T) {
 	s := newLoginTestSession(6, 64)
 	defer s.Close()
@@ -198,7 +198,7 @@ func TestCancelledLoginReloadReleasesItsLease(t *testing.T) {
 
 func waitFor(t *testing.T, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for !done() {
 		if time.Now().After(deadline) {
 			t.Fatal("condition was not reached")

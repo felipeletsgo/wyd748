@@ -20,18 +20,8 @@ type quizState struct {
 	claimed         map[string]bool
 	criticalRewards int
 }
-type quizReceipt struct {
-	command control.QuizCommand
-	result  control.QuizResult
-	at      time.Time
-}
-type quizRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.QuizCommand
-	authorize func() bool
-	reply     chan control.QuizResult
-}
+type quizReceipt = commandReceipt[control.QuizCommand, control.QuizResult]
+type quizRequest = actorRequest[control.QuizCommand, control.QuizResult]
 
 func (w *World) QuizStatus(ctx context.Context) (control.QuizStatus, error) {
 	r, err := w.enqueueQuiz(&quizRequest{ctx: ctx})
@@ -44,34 +34,11 @@ func (w *World) QuizCommand(ctx context.Context, actor string, cmd control.QuizC
 	return w.enqueueQuiz(&quizRequest{ctx: ctx, actor: actor, command: &cmd, authorize: authorize})
 }
 func (w *World) enqueueQuiz(req *quizRequest) (control.QuizResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.QuizResult{}, err
-	}
-	if !w.quizPending.CompareAndSwap(false, true) {
-		return control.QuizResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.QuizResult, 1)
-	select {
-	case w.commands <- command{quiz: req, queuedAt: time.Now()}:
-	default:
-		w.quizPending.Store(false)
-		return control.QuizResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.QuizResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.quizPending, command{quiz: req}, req.reply)
 }
 func (w *World) quizSnapshot() control.QuizStatus {
-	if w.quizEpoch == "" {
-		var b [16]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			panic(err)
-		}
-		w.quizEpoch = hex.EncodeToString(b[:])
-	}
+	ensureEpoch(&w.quizEpoch)
 	if !w.shuttingDown && w.quiz != nil && w.quiz.status.EndsAt != nil && !w.now().Before(*w.quiz.status.EndsAt) {
 		w.endQuiz("time")
 	}
@@ -95,12 +62,8 @@ func (w *World) handleQuiz(req *quizRequest) {
 	c := *req.command
 	result.OperationID = c.OperationID
 	finish := func(code string) { result.Code = code; req.reply <- result }
-	if c.Validate() != nil {
-		finish("invalid_command")
-		return
-	}
-	if req.actor == "" || req.authorize == nil || !req.authorize() {
-		finish("capability_required")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	if req.ctx.Err() != nil {
@@ -115,16 +78,15 @@ func (w *World) handleQuiz(req *quizRequest) {
 		return
 	}
 	key := req.actor + ":" + c.OperationID
-	if receipt, exists := w.quizReceipts[key]; exists {
-		if receipt.command != c {
-			finish("operation_conflict")
-			return
-		}
-		result = receipt.result
-		result.Replayed = true
-		// Return current state, not a stale copy from before later kills/stops.
-		result.Status = w.quizSnapshot()
-		req.reply <- result
+	previous, repeated, conflict := repeatedCommand(w.quizReceipts, key, c, w.now())
+	if conflict {
+		finish("operation_conflict")
+		return
+	}
+	if repeated {
+		// Return the current state, not a copy from before later changes.
+		previous.Replayed, previous.Status = true, w.quizSnapshot()
+		req.reply <- previous
 		return
 	}
 	// Exhausting the bounded receipt cache must never prevent stopping the
@@ -136,17 +98,9 @@ func (w *World) handleQuiz(req *quizRequest) {
 		return
 	}
 	canStop := c.Action == "stop" && result.Status.Active && c.ExpectedEventID == result.Status.EventID
-	if len(w.quizReceipts) >= 1024 && !canStop {
-		now := w.now()
-		for k, entry := range w.quizReceipts {
-			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
-				delete(w.quizReceipts, k)
-			}
-		}
-		if len(w.quizReceipts) >= 1024 {
-			finish("operation_capacity")
-			return
-		}
+	if !canStop && !receiptRoom(w.quizReceipts, w.now()) {
+		finish("operation_capacity")
+		return
 	}
 	code := "ok"
 	switch {
@@ -169,7 +123,7 @@ func (w *World) handleQuiz(req *quizRequest) {
 			break
 		}
 		s := control.QuizStatus{EventID: hex.EncodeToString(eventID[:]), Active: true, ItemID: c.ItemID, ItemName: item.Name,
-			RewardQuantity: c.RewardQuantity, StartedAt: &now, Actor: req.actor, NextRoundAt: &now}
+			RewardQuantity: c.RewardQuantity, StartedAt: &now, Actor: req.actor, NextRoundAt: &now, OperationID: c.OperationID}
 		if c.DurationSeconds > 0 {
 			end := now.Add(time.Duration(c.DurationSeconds) * time.Second)
 			s.EndsAt = &end
@@ -180,10 +134,8 @@ func (w *World) handleQuiz(req *quizRequest) {
 		w.endQuiz("manual")
 	}
 	result.Code, result.Status = code, w.quizSnapshot()
-	if w.quizReceipts == nil {
-		w.quizReceipts = make(map[string]quizReceipt)
-	}
-	w.quizReceipts[key] = quizReceipt{command: c, result: result, at: w.now()}
+
+	keepReceipt(&w.quizReceipts, key, c, result, w.now())
 	log.Printf("[web-admin] quiz actor=%q operation=%q action=%q reason=%q result=%q item=%d quantity=%d seconds=%d", req.actor, c.OperationID, c.Action, c.Reason, code, c.ItemID, c.RewardQuantity, c.DurationSeconds)
 	req.reply <- result
 }

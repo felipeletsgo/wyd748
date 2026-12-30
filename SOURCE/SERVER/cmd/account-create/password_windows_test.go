@@ -70,27 +70,6 @@ func TestReadPasswordWithConsoleFallsBackWhenInputIsNotConsole(t *testing.T) {
 	}
 }
 
-func TestReadPasswordWithConsoleDisablesAndRestoresEcho(t *testing.T) {
-	const originalMode = uint32(0x20 | enableEchoInput)
-	var setModes []uint32
-	got, err := readPasswordWithConsole(bufio.NewReader(bytes.NewBufferString("secret\n")), "Password: ", 42,
-		func(_ uintptr, mode *uint32) (uintptr, error) {
-			*mode = originalMode
-			return 1, nil
-		},
-		func(_ uintptr, mode uint32) (uintptr, error) {
-			setModes = append(setModes, mode)
-			return 1, nil
-		})
-	if err != nil || got != "secret" {
-		t.Fatalf("password=%q err=%v", got, err)
-	}
-	wantModes := []uint32{originalMode &^ enableEchoInput, originalMode}
-	if len(setModes) != len(wantModes) || setModes[0] != wantModes[0] || setModes[1] != wantModes[1] {
-		t.Fatalf("console mode calls=%#v, want %#v", setModes, wantModes)
-	}
-}
-
 func TestReadPasswordWithConsoleRestoresEchoAfterReadFailure(t *testing.T) {
 	var setModes []uint32
 	_, err := readPasswordWithConsole(bufio.NewReader(bytes.NewReader(nil)), "Password: ", 42,

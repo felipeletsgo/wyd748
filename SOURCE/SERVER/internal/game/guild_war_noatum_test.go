@@ -48,7 +48,7 @@ func TestNoatumCalendarAlternatesChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	sunday := time.Date(2026, 11, 29, 21, 0, 0, 0, location)
-	w := &World{warConfig: model.DefaultGuildWarConfig(), channel: 1}
+	w := inlineWorld(&World{warConfig: model.DefaultGuildWarConfig(), channel: 1})
 	_, first := w.noatumStart(sunday)
 	_, following := w.noatumStart(sunday.AddDate(0, 0, 7))
 	w.channel = 2
@@ -97,7 +97,7 @@ func TestNoatumHideResetsSealBeforeCaptureSubmission(t *testing.T) {
 	if pvpTestCast(t, w, leader, leader, hide) || w.noatumSeals[leader] != progress {
 		t.Fatal("the refused cast changed seal progress")
 	}
-	clock.Advance(skillPacketInterval)
+	clock.Advance(minimumSkillInterval)
 	setPlayerCurMP(leader.Char, playerMaxMP(leader.Char))
 	if !pvpTestCast(t, w, leader, leader, hide) || !hasActiveAffectAt(leader.Char, 28, clock.Now()) {
 		t.Fatal("the learned Hide cast did not install the effect")
@@ -161,7 +161,7 @@ func TestNoatumRuntimeBreachesAndSealSettlement(t *testing.T) {
 	advance := func(d time.Duration) {
 		t.Helper()
 		clock.Advance(d)
-		if err := w.tickNoatum(clock.Now()); err != nil {
+		if err := settled(w, w.tickNoatum(clock.Now())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -179,7 +179,9 @@ func TestNoatumRuntimeBreachesAndSealSettlement(t *testing.T) {
 	attacker.X, attacker.Y = 1047, 1691
 	w.updatePlayerSpatial(attacker)
 	w.defeatNoatumActor(attacker, w.noatumActors[4], 1)
+	settleWrites(w)
 	w.defeatNoatumActor(attacker, w.noatumActors[1], 1)
+	settleWrites(w)
 	if w.noatumGateAt(noatumGates[0]).State != gateOpen || w.noatumGateAt(noatumGates[1]).State != gateClosed ||
 		w.noatumActors[1] != nil || w.guilds.Wars.Castle.Breaches != 0x12 {
 		t.Fatal("killing breach actors did not persist and open only the corresponding gate")

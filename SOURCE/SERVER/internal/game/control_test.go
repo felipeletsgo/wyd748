@@ -13,13 +13,14 @@ import (
 )
 
 func TestControlReadSnapshotAndPagination(t *testing.T) {
-	w := &World{commands: make(chan command, 2), players: make(map[*wydnet.Session]*Player)}
+	w := inlineWorld(&World{commands: make(chan command, 2), players: make(map[*wydnet.Session]*Player)})
 	for i := 0; i < 55; i++ {
 		s := &wydnet.Session{ID: int64(i + 1)}
 		w.players[s] = &Player{InWorld: true, Account: &model.Account{Name: "account"}, Char: &model.Char{UID: fmt.Sprintf("uid-%03d", i), Name: "Knight", Score: &model.Score{Level: 321}}}
+		claimPlayers(w)
 	}
 	done := make(chan struct{})
-	go func() { defer close(done); w.safeHandle(<-w.commands) }()
+	go func() { defer close(done); w.safeHandle(<-w.commands); settleWrites(w) }()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	got, err := w.Overview(ctx, control.Query{Offset: 50, Search: "knight"})
@@ -37,7 +38,7 @@ func TestControlReadSnapshotAndPagination(t *testing.T) {
 }
 
 func TestControlTimeoutKeepsSingleOutstandingRead(t *testing.T) {
-	w := &World{commands: make(chan command, 2)}
+	w := inlineWorld(&World{commands: make(chan command, 2)})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
 	defer cancel()
 	if _, err := w.Overview(ctx, control.Query{}); err == nil {
@@ -58,7 +59,7 @@ func TestControlTimeoutKeepsSingleOutstandingRead(t *testing.T) {
 }
 
 func TestControlMaintenanceIsReadable(t *testing.T) {
-	w := &World{shuttingDown: true}
+	w := inlineWorld(&World{shuttingDown: true})
 	req := &controlRequest{ctx: context.Background(), reply: make(chan control.Overview, 1)}
 	w.handle(command{control: req})
 	if got := (<-req.reply).State; got != "maintenance" {
@@ -77,7 +78,7 @@ func TestControlPlayerLiveStateUsesRuntimeValues(t *testing.T) {
 			Score: base, RuntimeScore: runtime, GuildID: 19, GuildRank: 3},
 	}
 	p.Party = &Party{Members: []*Player{p, {InWorld: true}}}
-	w := &World{players: map[*wydnet.Session]*Player{s: p}}
+	w := inlineWorld(&World{players: map[*wydnet.Session]*Player{s: p}})
 	req := &controlRequest{ctx: context.Background(), reply: make(chan control.Overview, 1)}
 	w.handleControl(req)
 	got := <-req.reply
@@ -102,7 +103,7 @@ func TestControlPlayerLiveStateFallsBackToBaseScore(t *testing.T) {
 	s := &wydnet.Session{ID: 88}
 	p := &Player{Session: s, InWorld: true, Account: &model.Account{Name: "account"},
 		Char: &model.Char{UID: "uid-base", Name: "Foema", Score: &model.Score{Level: 12, CurHP: 90, MaxHP: 100, CurMP: 45, MaxMP: 60}}}
-	w := &World{players: map[*wydnet.Session]*Player{s: p}}
+	w := inlineWorld(&World{players: map[*wydnet.Session]*Player{s: p}})
 	req := &controlRequest{ctx: context.Background(), reply: make(chan control.Overview, 1)}
 	w.handleControl(req)
 	row := (<-req.reply).Players[0]
@@ -112,9 +113,9 @@ func TestControlPlayerLiveStateFallsBackToBaseScore(t *testing.T) {
 }
 
 func TestControlSearchLengthUsesUnicodeCharacters(t *testing.T) {
-	w := &World{commands: make(chan command, 1), players: make(map[*wydnet.Session]*Player)}
+	w := inlineWorld(&World{commands: make(chan command, 1), players: make(map[*wydnet.Session]*Player)})
 	done := make(chan struct{})
-	go func() { defer close(done); w.safeHandle(<-w.commands) }()
+	go func() { defer close(done); w.safeHandle(<-w.commands); settleWrites(w) }()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if _, err := w.Overview(ctx, control.Query{Search: strings.Repeat("á", 48)}); err != nil {
@@ -129,15 +130,15 @@ func TestControlSearchLengthUsesUnicodeCharacters(t *testing.T) {
 func TestAccountPresenceUsesOneAuthoritativeWorldRead(t *testing.T) {
 	onlineSession := &wydnet.Session{ID: 1}
 	selectingSession := &wydnet.Session{ID: 2}
-	w := &World{
+	w := inlineWorld(&World{
 		commands: make(chan command, 1),
 		players: map[*wydnet.Session]*Player{
 			onlineSession:    {InWorld: true, Account: &model.Account{Name: "Fixture"}},
 			selectingSession: {InWorld: false, Account: &model.Account{Name: "Selecting"}},
 		},
-	}
+	})
 	done := make(chan struct{})
-	go func() { defer close(done); w.safeHandle(<-w.commands) }()
+	go func() { defer close(done); w.safeHandle(<-w.commands); settleWrites(w) }()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	got, err := w.AccountPresence(ctx, []string{"fixture", "offline", "FIXTURE"})

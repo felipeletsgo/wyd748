@@ -10,7 +10,7 @@ import (
 )
 
 func TestControlCommandEndpointsRejectInvalidCommandsBeforeEnqueue(t *testing.T) {
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	ctx := context.Background()
 	allow := func() bool { return true }
 	checks := []struct {
@@ -48,16 +48,16 @@ func TestControlCommandEndpointsRejectInvalidCommandsBeforeEnqueue(t *testing.T)
 
 func TestMessageCatalogUsesOverrideAndDefaultFallback(t *testing.T) {
 	configured := lang.Default()
-	if got := (&World{messages: configured}).messageCatalog(); got != configured {
+	if got := (inlineWorld(&World{messages: configured})).messageCatalog(); got != configured {
 		t.Fatal("world did not retain its configured message catalog")
 	}
-	if got := (&World{}).messageCatalog(); got == nil {
+	if got := (inlineWorld(&World{})).messageCatalog(); got == nil {
 		t.Fatal("world without an override has no default message catalog")
 	}
 }
 
 func TestControlCommandEndpointsPassValidCommandsToEnqueue(t *testing.T) {
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	epoch := "00000000000000000000000000000000"

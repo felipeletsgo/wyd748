@@ -1,7 +1,6 @@
 package game
 
 import (
-	"reflect"
 	"testing"
 	"time"
 
@@ -38,7 +37,7 @@ func TestItemInstanceIdentityAndDeadlineHelperEdges(t *testing.T) {
 	if got := (*World)(nil).nextItemInstanceRuntimeID(&cfg); got != "room" {
 		t.Fatalf("nil world runtime key=%q", got)
 	}
-	w := &World{itemInstances: map[string]*ItemInstance{"room": {}, "room:1": {}}}
+	w := inlineWorld(&World{itemInstances: map[string]*ItemInstance{"room": {}, "room:1": {}}})
 	if got := w.nextItemInstanceRuntimeID(&cfg); got != "room:2" {
 		t.Fatalf("collision-free runtime key=%q", got)
 	}
@@ -47,23 +46,6 @@ func TestItemInstanceIdentityAndDeadlineHelperEdges(t *testing.T) {
 	if remainingInstanceSeconds(time.Time{}, now) != 0 || remainingInstanceSeconds(now, now) != 0 ||
 		remainingInstanceSeconds(now.Add(500*time.Millisecond), now) != 1 {
 		t.Fatal("remaining seconds did not clamp zero and fractional deadlines")
-	}
-	if instanceCombatDeadline(nil) != (time.Time{}) {
-		t.Fatal("nil combat deadline was not zero")
-	}
-	deadline, earlier := now.Add(time.Minute), now.Add(30*time.Second)
-	inst = &ItemInstance{Deadline: deadline, CombatDeadline: deadline}
-	if got := instanceCombatDeadline(inst); !got.Equal(deadline) {
-		t.Fatalf("combat deadline=%v", got)
-	}
-	inst.Deadline = earlier
-	if got := instanceCombatDeadline(inst); !got.Equal(earlier) {
-		t.Fatalf("earlier administrative deadline=%v", got)
-	}
-	setInstanceCombatDeadline(nil, now)
-	setInstanceCombatDeadline(inst, now)
-	if !inst.Deadline.Equal(now) || !inst.CombatDeadline.Equal(now) {
-		t.Fatal("combat deadline setter did not update both fields")
 	}
 }
 
@@ -82,9 +64,9 @@ func TestInstanceParticipantIdentityReservationAndLeaderRepair(t *testing.T) {
 
 	inst := &ItemInstance{RuntimeID: "r", MemberIDs: []uint16{7, 8},
 		MemberCharacterUIDs: []string{" uid-7 ", " "}}
-	w := &World{playersByID: map[uint16]*Player{7: p}, pendingInstanceMembers: map[string]map[string]struct{}{
+	w := inlineWorld(&World{playersByID: map[uint16]*Player{7: p}, pendingInstanceMembers: map[string]map[string]struct{}{
 		"r": {"pending": {}, " ": {}},
-	}}
+	}})
 	if got := w.instanceReservedParticipantKeys(nil); len(got) != 0 {
 		t.Fatalf("nil instance reserved keys=%v", got)
 	}
@@ -113,19 +95,16 @@ func TestInstanceParticipantIdentityReservationAndLeaderRepair(t *testing.T) {
 	}
 }
 
-func TestInstanceMembershipDetachSnapshotAndRestore(t *testing.T) {
+func TestInstanceMembershipDetach(t *testing.T) {
 	w, leader, member, _, _ := instanceTestWorld()
 	inst := &ItemInstance{RuntimeID: "old", MemberIDs: []uint16{leader.ID, member.ID}, LeaderID: leader.ID,
 		MemberCharacterUIDs: []string{leader.Char.UID, member.Char.UID, "offline-uid"},
 		LeaderCharacterUID:  leader.Char.UID}
 	w.itemInstances[inst.RuntimeID] = inst
-	w.indexInstanceMembers(inst)
+	indexMembers(w, inst)
 	w.pendingInstanceMembers = map[string]map[string]struct{}{"old": {leader.Char.UID: {}, "offline-uid": {}}}
 	w.pendingInstanceLeaders = map[string]string{"old": leader.Char.UID}
-	snapshot := w.snapshotInstanceMembership(inst)
-	if got := w.snapshotInstanceMembership(nil); !reflect.DeepEqual(got, instanceMembershipSnapshot{}) {
-		t.Fatalf("nil snapshot=%+v", got)
-	}
+
 	w.detachInstanceMembersAfterCommit(inst, map[uint16]struct{}{leader.ID: {}})
 	if itemInstanceHasMember(inst, leader.ID) || !itemInstanceHasMember(inst, member.ID) ||
 		inst.LeaderID != member.ID || inst.LeaderCharacterUID != "" {
@@ -135,15 +114,6 @@ func TestInstanceMembershipDetachSnapshotAndRestore(t *testing.T) {
 		len(w.pendingInstanceMembers["old"]) != 1 || w.pendingInstanceLeaders["old"] != "" {
 		t.Fatalf("detached UID state=%+v pending=%v leaders=%v", inst, w.pendingInstanceMembers, w.pendingInstanceLeaders)
 	}
-	w.restoreInstanceMembership(inst, snapshot)
-	if !reflect.DeepEqual(inst.MemberIDs, snapshot.memberIDs) || inst.LeaderID != leader.ID ||
-		!reflect.DeepEqual(w.pendingInstanceMembers["old"], snapshot.pendingMembers) ||
-		w.pendingInstanceLeaders["old"] != leader.Char.UID || w.playerRuntimeInstanceID(leader.ID) != "old" {
-		t.Fatalf("membership restore failed: inst=%+v pending=%v leaders=%v index=%v",
-			inst, w.pendingInstanceMembers, w.pendingInstanceLeaders, w.playerInstance)
-	}
-	(*World)(nil).restoreInstanceMembership(inst, snapshot)
-	w.restoreInstanceMembership(nil, snapshot)
 }
 
 func TestInstanceMobAreaAndScheduleInvalidEntries(t *testing.T) {

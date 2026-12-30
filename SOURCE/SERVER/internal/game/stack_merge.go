@@ -145,13 +145,6 @@ func (w *World) tryStackMerge(p *Player, st, sp, dt, dp byte, targetID uint16) b
 		publish()
 		return true
 	}
-	// Economic mutations require the S2 coordinator. Never fall back to an
-	// inline save whose uncertain outcome could publish or undo a committed merge.
-	if w.criticalWrites == nil {
-		resync()
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Stacking_Unavailable_Please_Try_Again")))
-		return true
-	}
 	proposed := accountStateSnapshot(p.Account)
 	planned := &Player{Account: proposed, Char: &proposed.Chars[p.CharSlot]}
 	*playerSlotOf(planned, st, sp), *playerSlotOf(planned, dt, dp) = target, origin

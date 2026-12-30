@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 )
@@ -65,6 +66,11 @@ func (s *guildFlowStore) SaveGameStateWithInstanceState(_ *model.GuildRegistry,
 
 func guildFlowWorld(players ...*Player) (*World, *guildFlowStore) {
 	w := worldWithNetworkedPlayers(players...)
+	for _, p := range players {
+		if p.Char.Citizenship == 0 {
+			p.Char.Citizenship = 1 // Guild founders must be citizens.
+		}
+	}
 	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
 	st := &guildFlowStore{}
 	w.store = st
@@ -77,6 +83,7 @@ func TestGuildCreateInviteAcceptChatPromoteAndExpel(t *testing.T) {
 	w, st := guildFlowWorld(leader, member)
 
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	guild := w.guilds.FindByName("Alpha")
 	if guild == nil || leader.Char.GuildID != guild.ID ||
 		leader.Char.GuildRank != model.GuildRankLeader || st.gameSaves != 1 {
@@ -84,11 +91,9 @@ func TestGuildCreateInviteAcceptChatPromoteAndExpel(t *testing.T) {
 			guild, leader.Char.GuildID, leader.Char.GuildRank, st.gameSaves)
 	}
 
-	w.guildCommandInvite(leader.Session, leader, member.Char.Name)
-	if member.GuildInviteFrom != guild.ID || member.GuildInviteUntil.IsZero() {
-		t.Fatal("guild invitation was not recorded")
-	}
-	w.guildCommandAccept(member.Session, member, "")
+	w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)) // Monday
+	leader.Char.Gold = guildInviteCost
+	recruitGuildMember(w, leader, member, 0)
 	if member.Char.GuildID != guild.ID || guild.Member(member.Char.Name) == nil || st.gameSaves != 2 {
 		t.Fatalf("wrong acceptance: charGuild=%d members=%d saves=%d",
 			member.Char.GuildID, len(guild.Members), st.gameSaves)
@@ -101,6 +106,7 @@ func TestGuildCreateInviteAcceptChatPromoteAndExpel(t *testing.T) {
 	}
 
 	w.guildCommandSubLeader(leader.Session, leader, member.Char.Name)
+	settleWrites(w)
 	if member.Char.GuildRank != model.GuildRankSubFirst ||
 		guild.Member(member.Char.Name).Rank != model.GuildRankSubFirst {
 		t.Fatalf("promotion did not sync character and registry: %d/%d",
@@ -110,6 +116,7 @@ func TestGuildCreateInviteAcceptChatPromoteAndExpel(t *testing.T) {
 	deprivate := make([]byte, 16)
 	binary.LittleEndian.PutUint32(deprivate[12:16], uint32(member.ID))
 	w.onGuildDeprivate(leader.Session, deprivate)
+	settleWrites(w)
 	if member.Char.GuildID != 0 || guild.Member(member.Char.Name) != nil {
 		t.Fatal("expulsion did not remove the member")
 	}
@@ -120,6 +127,7 @@ func TestGuildCommandExpelUsesAuthoritativeHierarchy(t *testing.T) {
 	member, _ := networkedTestPlayer(2, "Member", 2101, 2100)
 	w, st := guildFlowWorld(leader, member)
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	guild := w.guilds.FindByName("Alpha")
 	guild.Members = append(guild.Members, model.GuildMember{
 		Character: member.Char.Name, Rank: model.GuildRankMember,
@@ -128,6 +136,7 @@ func TestGuildCommandExpelUsesAuthoritativeHierarchy(t *testing.T) {
 	member.Char.GuildRank = model.GuildRankMember
 
 	w.guildCommandExpel(leader.Session, leader, member.Char.Name)
+	settleWrites(w)
 	if member.Char.GuildID != 0 || guild.Member(member.Char.Name) != nil ||
 		st.gameSaves != 2 {
 		t.Fatalf("expulsion: guild=%d member=%+v saves=%d",
@@ -179,6 +188,7 @@ func TestGuildCommandExpelRejectsInvalidTargetsAndRollsBack(t *testing.T) {
 			w.guilds.Guilds = []model.Guild{guild}
 
 			w.guildCommandExpel(leader.Session, leader, tc.argument)
+			settleWrites(w)
 
 			current := w.guilds.FindByID(guild.ID)
 			wantSaves := 0
@@ -215,6 +225,7 @@ func TestGuildLeavePromotesOldestMember(t *testing.T) {
 	member.Char.GuildID, member.Char.GuildRank = 1, model.GuildRankMember
 
 	w.guildCommandLeave(leader.Session, leader, "")
+	settleWrites(w)
 	current := w.guilds.FindByID(1)
 	if current == nil || leader.Char.GuildID != 0 ||
 		member.Char.GuildRank != model.GuildRankLeader ||
@@ -230,6 +241,7 @@ func TestGuildPersistenceFailureRollsBackCreationAndAlliance(t *testing.T) {
 	st.err = errors.New("disk full")
 
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	if len(w.guilds.Guilds) != 0 || leader.Char.GuildID != 0 {
 		t.Fatal("a failed guild creation did not restore the state")
 	}
@@ -248,6 +260,7 @@ func TestGuildPersistenceFailureRollsBackCreationAndAlliance(t *testing.T) {
 	binary.LittleEndian.PutUint32(ally[12:16], 1)
 	binary.LittleEndian.PutUint32(ally[16:20], 2)
 	w.onGuildAlly(leader.Session, ally)
+	settleWrites(w)
 	if w.guilds.FindByID(1).Ally != 2 {
 		t.Fatal("a valid alliance was not applied")
 	}
@@ -255,6 +268,7 @@ func TestGuildPersistenceFailureRollsBackCreationAndAlliance(t *testing.T) {
 	st.err = errors.New("disk full")
 	binary.LittleEndian.PutUint32(ally[16:20], 0)
 	w.onGuildAlly(leader.Session, ally)
+	settleWrites(w)
 	if w.guilds.FindByID(1).Ally != 2 {
 		t.Fatal("a failed alliance removal did not restore the snapshot")
 	}

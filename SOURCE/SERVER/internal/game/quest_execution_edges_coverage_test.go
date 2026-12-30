@@ -37,6 +37,7 @@ func TestExecuteQuestRejectionsPreserveCharacterAndCounters(t *testing.T) {
 			w.store = store
 			p := addZonePlayer(w, 1, 2100, 2100, 500)
 			p.Char.UID = "quest-execution-edge"
+			claimPlayers(w)
 			p.SpecialCoins = map[string]uint32{"entry": 3}
 			quest := simpleQuest(901, "Keeper")
 			tc.setup(p, &quest)
@@ -108,6 +109,7 @@ func TestExecuteQuestMutationFailuresRollBackAllState(t *testing.T) {
 			w.store = store
 			p := addZonePlayer(w, 1, 2100, 2100, 500)
 			p.Char.UID = "quest-mutation-edge"
+			claimPlayers(w)
 			p.Char.Gold = 100
 			p.SpecialCoins = map[string]uint32{"entry": 0}
 			quest := simpleQuest(902, "Keeper")
@@ -138,11 +140,13 @@ func TestExecuteQuestCapsOversizedGoldAndKeepsFullStack(t *testing.T) {
 	w.store = st
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
 	p.Char.UID, p.Char.Gold = "quest-limits", 100
+	claimPlayers(w)
 	quest := simpleQuest(904, "Keeper")
 	quest.Rewards.Gold = ^uint32(0)
 	quest.Rewards.Items = []model.QuestItem{{Index: 701, Amount: model.MaxQuestRewardStack}}
 
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 
 	if st.atomicSaves != 1 {
 		t.Fatalf("save count = %d, want 1", st.atomicSaves)
@@ -160,6 +164,7 @@ func TestExecuteQuestCapsGoldAndPublishesCelestialCytheraMilestone(t *testing.T)
 	w.store = store
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
 	p.Char.UID = "quest-cythera"
+	claimPlayers(w)
 	*p.Char = *celestialCharacter("subcelestial", 119)
 	p.Char.UID = "quest-cythera"
 	p.Char.CelestialLevel40Unlocked = true
@@ -169,9 +174,12 @@ func TestExecuteQuestCapsGoldAndPublishesCelestialCytheraMilestone(t *testing.T)
 	p.Char.Equip[1] = model.Item{Index: 3500}
 	quest := simpleQuest(903, "Keeper")
 	quest.Rewards.Gold = 10
-	quest.Rewards.Exp = celestialNextLevel[120] - p.Char.Exp
+	// Quest experience uses the global rate, as the quest items do.
+	w.gameplay.EXPRatePercent = 200
+	quest.Rewards.Exp = (celestialNextLevel[120] - p.Char.Exp + 1) / 2
 
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 
 	if store.atomicSaves != 1 || p.Char.Score.Level != 120 || p.Char.CelestialCytheraTier != 1 ||
 		p.Char.Equip[1].Eff != [6]byte{3, 30, 4, 40} || p.Char.Gold != maxCharacterGold {

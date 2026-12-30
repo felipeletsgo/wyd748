@@ -16,7 +16,6 @@ func TestClosureAuditGroundSettlement(t *testing.T) {
 		for _, outcome := range []string{"commit", "rejection", "unknown"} {
 			t.Run(operation+"/"+outcome, func(t *testing.T) {
 				w, p, ground, _, backend, queue, release := criticalPickupFixture(t)
-				w.criticalAccountContainment = true
 				w.clock = newFakeClock(time.Unix(100, 0))
 				if outcome == "rejection" {
 					backend.failure = criticalCertifiedRejection(t)
@@ -131,7 +130,6 @@ func TestClosureAuditKillSettlement(t *testing.T) {
 			queue := newCriticalTestQueue(t, backend, 1, 2)
 			t.Cleanup(release)
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
-			w.criticalAccountContainment = true
 			before := accountStateSnapshot(p.Account)
 			w.killMobState(p, mob, 500, 37)
 			awaitCriticalWrite(t, backend.entered)
@@ -165,7 +163,7 @@ func TestClosureAuditKillSettlement(t *testing.T) {
 
 func TestClosureAuditWeatherScheduleDoesNotConsumeGameplayRNG(t *testing.T) {
 	gameplay := &sequenceRNG{values: []int{17, 23}}
-	w := &World{rng: gameplay, weatherRNG: &sequenceRNG{values: []int{900, 0, 99}}}
+	w := inlineWorld(&World{rng: gameplay, weatherRNG: &sequenceRNG{values: []int{900, 0, 99}}})
 	origin := time.Unix(200, 0)
 	w.tickWeather(origin)
 	if !w.nextWeatherChange.Equal(origin.Add(weatherMaxDuration)) {

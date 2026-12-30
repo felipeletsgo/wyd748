@@ -77,11 +77,7 @@ int TMButterFly::Render()
 	if (IdleHidesAmbient())
 		return 0;
 
-	if (m_dwKey != -1
-		&& m_dwKey != TreeNode::m_VisualKey1
-		&& m_dwKey != TreeNode::m_VisualKey2
-		&& m_dwKey != TreeNode::m_VisualKey3
-		&& m_dwKey != TreeNode::m_VisualKey4)
+	if (!InCameraSector())
 	{
 		return 0;
 	}
@@ -105,7 +101,7 @@ int TMButterFly::Render()
 
 int TMButterFly::FrameMove(unsigned int dwServerTime)
 {
-	if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
+	if (!InCameraSector())
 	{
 		m_bVisible = 0;
 
@@ -287,12 +283,6 @@ void TMButterFly::RestoreDeviceObjects()
 	}
 
 	m_pSkinMesh->RestoreDeviceObjects();
-}
-
-void TMButterFly::InvalidateDeviceObjects()
-{
-	if (m_pSkinMesh)
-		m_pSkinMesh->InvalidateDeviceObjects();
 }
 
 void TMButterFly::InitPosition(float fX, float fY, float fZ)

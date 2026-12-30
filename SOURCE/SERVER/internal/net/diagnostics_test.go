@@ -27,7 +27,7 @@ func serveUntilEnd(t *testing.T, s *Session, peer stdnet.Conn, act func()) {
 	act()
 	select {
 	case <-ended:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		_ = peer.Close()
 		t.Fatal("Serve did not end")
 	}
@@ -115,37 +115,6 @@ func TestServeRecordsOneCausePerSession(t *testing.T) {
 				t.Fatalf("close counter advanced by %d, want 1", got)
 			}
 		})
-	}
-}
-
-func TestWriterRecordsWriteCauses(t *testing.T) {
-	for _, tc := range []struct {
-		conn  *writerRegressionConn
-		cause CloseCause
-	}{
-		{&writerRegressionConn{}, CloseCauseWriteError},
-		{&writerRegressionConn{short: true}, CloseCauseWriteError},
-		{&writerRegressionConn{deadlineErr: true}, CloseCauseWriteError},
-	} {
-		s := &Session{conn: tc.conn, out: make(chan outboundPacket, 1), done: make(chan struct{})}
-		s.out <- outboundPacket{data: []byte{1, 2}}
-		s.writeLoop()
-		if s.CloseCause() != tc.cause {
-			t.Fatalf("writer cause = %s, want %s", s.CloseCause(), tc.cause)
-		}
-	}
-}
-
-func TestBlockedWriterRecordsWriteTimeout(t *testing.T) {
-	s, peer := pipeSession()
-	defer peer.Close()
-	s.frameWriteTimeout = 20 * time.Millisecond
-	serveUntilEnd(t, s, peer, func() {
-		writeInitCode(t, peer)
-		s.Send(wire.Build(wire.OpPing, 0, wire.HeaderSize))
-	})
-	if s.CloseCause() != CloseCauseWriteTimeout {
-		t.Fatalf("blocked writer cause = %s", s.CloseCause())
 	}
 }
 

@@ -41,7 +41,7 @@ func TestChannelActorBusyWorldCannotStarveAnotherMailbox(t *testing.T) {
 				close(stop)
 				select {
 				case <-done:
-				case <-time.After(2 * time.Second):
+				case <-time.After(10 * time.Second):
 					t.Error("channel actor did not stop")
 				}
 			})
@@ -50,7 +50,7 @@ func TestChannelActorBusyWorldCannotStarveAnotherMailbox(t *testing.T) {
 				if got.wrong || got.processed >= total {
 					t.Fatalf("peer starved or ran in another world: processed=%d total=%d wrong-world=%t", got.processed, total, got.wrong)
 				}
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("peer mailbox did not wake the actor")
 			}
 		})

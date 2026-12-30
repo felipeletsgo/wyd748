@@ -94,7 +94,7 @@ func TestNonCombatExperienceDoesNotPayHold(t *testing.T) {
 }
 
 func TestHeldExperiencePenaltyHalvesAndRestoresRuntimeMaxHP(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := testChar()
 	ch.Score.Level = 100
 	ch.Exp = mortalNextLevel[100]

@@ -1,4 +1,5 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 type Catalog = components['schemas']['PremiumCatalog'];
 type CatalogItem = components['schemas']['PremiumCatalogItem'];
 type CatalogCommand = components['schemas']['PremiumCatalogCommand'];
@@ -6,19 +7,14 @@ type CatalogResult = components['schemas']['PremiumCatalogResult'];
 type Account = components['schemas']['DonateAccount'];
 type CreditCommand = components['schemas']['DonateCreditCommand'];
 type CreditResult = components['schemas']['DonateCreditResult'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
-export function setupPremiumShop(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
+export function setupPremiumShop(api: API, explain: Explain) {
   const setOptionalText = (id: string, value: string) => {
     const node = document.getElementById(id);
     if (node) node.textContent = value;
   };
-  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
-  const categoryLabels = portuguese ? ['Destaque', 'Armia', 'Erion', 'Nifleheim'] : ['Featured', 'Armia', 'Erion', 'Nifleheim'];
-  const categoryLabel = portuguese ? 'Categoria' : 'Category';
-  text('premium-category-heading', categoryLabel);
+  const categoryLabels = ['Destaque', 'Armia', 'Erion', 'Nifleheim'];
+  const categoryLabel = 'Categoria';
 
   let sessionGeneration = 0;
   let catalog: Catalog | undefined;
@@ -33,9 +29,6 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
   let donateReadRequest = 0;
   const firstPage = el<HTMLButtonElement>('donate-first');
   const nextPage = el<HTMLButtonElement>('donate-next');
-  text('donate-pending-label', portuguese ? 'Créditos pendentes' : 'Pending credits');
-  firstPage.textContent = portuguese ? 'Primeira página' : 'First page';
-  nextPage.textContent = portuguese ? 'Próximos créditos' : 'Next credits';
   let donateWriteRequest = 0;
   let donateDraft = 0;
   let selectedDonateAccount = '';
@@ -64,29 +57,22 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       : undefined;
 
   const catalogMessages: Record<string, string> = {
-    ok: 'Catalog saved. Players see it the next time they open the shop.',
-    stale_catalog: 'Another staff member changed the catalog. The current version was loaded; review and save again.',
-    unknown_item: 'One of the item IDs does not exist in the server item list.',
-    invalid_command: 'Invalid catalog. Check cells (0–26, no repeats), item IDs, prices and the reason.',
-    capability_required: 'This session no longer has permission to edit the catalog.',
-    unavailable: 'The premium shop requires the server with PostgreSQL.',
+    ok: 'Catálogo salvo. Os jogadores veem a mudança quando abrirem a loja de novo.',
+    stale_catalog: 'Outra pessoa da equipe mudou o catálogo. A versão atual foi carregada; confira e salve de novo.',
+    unknown_item: 'Um dos IDs não existe na lista de itens do servidor.',
+    invalid_command: 'Catálogo inválido. Confira as células (0 a 26, sem repetir), os IDs, os preços e o motivo.',
+    capability_required: 'Esta sessão não tem mais permissão para editar o catálogo.',
+    unavailable: 'A loja premium exige o servidor com PostgreSQL.',
   };
-  const creditMessages: Record<string, string> = portuguese ? {
+  const creditMessages: Record<string, string> = {
     ok: 'Crédito gravado no PostgreSQL. O servidor do jogo aplica uma vez separadamente.',
     unknown_account: 'Conta não encontrada.',
     request_conflict: 'Este identificador de solicitação já foi usado com outros valores. Inicie um novo crédito.',
     invalid_command: 'Crédito inválido. Verifique o valor e o motivo.',
     capability_required: 'Esta sessão não tem mais permissão para creditar donate.',
     unavailable: 'Donate requer o servidor com PostgreSQL.',
-  } : {
-    ok: 'Credit stored in PostgreSQL. The game server applies it once separately.',
-    unknown_account: 'Account not found.',
-    request_conflict: 'This request identifier was already used with different values. Start a new credit.',
-    invalid_command: 'Invalid credit. Check the amount and the reason.',
-    capability_required: 'This session no longer has permission to credit donate.',
-    unavailable: 'Donate requires the server with PostgreSQL.',
   };
-  const donateCopy = portuguese ? {
+  const donateCopy = {
     noAccount: 'Nenhuma conta selecionada.',
     loadingAccount: 'Consultando conta no PostgreSQL…',
     refreshingAccount: 'Atualizando conta no PostgreSQL…',
@@ -104,24 +90,6 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       replayed
         ? `Comprovante de crédito #${creditId} (${targetAccount}, +${amount.toLocaleString('pt-BR')} · replay: sim). Já estava gravado no PostgreSQL e não foi repetido; o servidor do jogo aplica uma vez separadamente quando o jogador estiver online ou na próxima entrada no mundo.`
         : `Comprovante de crédito #${creditId} (${targetAccount}, +${amount.toLocaleString('pt-BR')} · replay: não). Gravado no PostgreSQL; o servidor do jogo aplica uma vez separadamente quando o jogador estiver online ou na próxima entrada no mundo.`,
-  } : {
-    noAccount: 'No account selected.',
-    loadingAccount: 'Loading account from PostgreSQL…',
-    refreshingAccount: 'Refreshing account from PostgreSQL…',
-    loadingRows: 'Loading…',
-    unavailableRows: 'Account unavailable.',
-    noLedger: 'No balance changes yet.',
-    loaded: (name: string) => `Account ${name} loaded.`,
-    invalidAccount: 'Enter a valid lowercase account name.',
-    waitingCredit: 'Waiting for server confirmation…',
-    blockedSwitch: (locked: string, requestId: string) =>
-      `Resolve the pending credit for ${locked}${requestId ? ` (${requestId})` : ''} before selecting another account.`,
-    unconfirmed: (err: string, requestId: string) =>
-      `${err} Outcome not confirmed. Use the retry button, which keeps the same identifier (${requestId}).`,
-    receipt: (creditId: number, amount: number, targetAccount: string, replayed: boolean) =>
-      replayed
-        ? `Credit receipt #${creditId} (${targetAccount}, +${amount.toLocaleString('en-US')} · replay: yes). Already stored in PostgreSQL and not repeated; the game server applies it once separately when the player is online or at next world entry.`
-        : `Credit receipt #${creditId} (${targetAccount}, +${amount.toLocaleString('en-US')} · replay: no). Stored in PostgreSQL; the game server applies it once separately when the player is online or at next world entry.`,
   };
 
   function buttons() {
@@ -208,13 +176,13 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     body.replaceChildren();
     if (!rows.length) {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 7; td.className = 'empty'; td.textContent = catalog?.available ? 'Empty catalog. Add items to sell.' : 'Premium shop unavailable on this server.';
+      td.colSpan = 7; td.className = 'empty'; td.textContent = catalog?.available ? 'Catálogo vazio. Adicione itens para vender.' : 'Loja premium indisponível neste servidor.';
       tr.append(td); body.append(tr); return;
     }
     rows.forEach((row, index) => {
       const tr = document.createElement('tr');
-      tr.append(cell(input(row.slot, v => { row.slot = Number(v); }, { type: 'number', min: '0', max: '26', 'aria-label': 'Cell' })));
-      tr.append(cell(input(row.itemId, v => { row.itemId = Number(v); row.itemName = ''; }, { type: 'number', min: '1', max: '6499', 'aria-label': 'Item ID' })));
+      tr.append(cell(input(row.slot, v => { row.slot = Number(v); }, { type: 'number', min: '0', max: '26', 'aria-label': 'Célula' })));
+      tr.append(cell(input(row.itemId, v => { row.itemId = Number(v); row.itemName = ''; }, { type: 'number', min: '1', max: '6499', 'aria-label': 'ID do item' })));
       const name = document.createElement('span'); name.textContent = row.itemName || '—'; tr.append(cell(name));
       const category = document.createElement('select'); category.setAttribute('aria-label', categoryLabel);
       categoryLabels.forEach((label, value) => {
@@ -226,9 +194,9 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       tr.append(cell(input(row.effects.join(','), v => {
         const parts = v.split(',').map(part => Number(part.trim()));
         row.effects = parts.length === 6 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255) ? parts : row.effects;
-      }, { 'aria-label': 'Effects', pattern: '^\\s*\\d{1,3}(\\s*,\\s*\\d{1,3}){5}\\s*$' })));
-      tr.append(cell(input(row.price, v => { row.price = Number(v); }, { type: 'number', min: '1', max: '2000000000', 'aria-label': 'Price' })));
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button subtle'; remove.textContent = 'Remove';
+      }, { 'aria-label': 'Efeitos', pattern: '^\\s*\\d{1,3}(\\s*,\\s*\\d{1,3}){5}\\s*$' })));
+      tr.append(cell(input(row.price, v => { row.price = Number(v); }, { type: 'number', min: '1', max: '2000000000', 'aria-label': 'Preço' })));
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button subtle'; remove.textContent = 'Remover';
       remove.addEventListener('click', () => { catalogDraft++; rows.splice(index, 1); renderRows(); buttons(); });
       tr.append(cell(remove));
       body.append(tr);
@@ -238,8 +206,8 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     catalog = value;
     rows = value.items.map(item => ({ ...item, effects: [...item.effects] }));
     text('premium-state', value.available
-      ? `Catalog version ${value.catalogVersion}${value.updatedBy ? ` · saved by ${value.updatedBy} on ${new Date(value.updatedAt).toLocaleString('en-US')}` : ''}.`
-      : 'The premium shop requires the server with PostgreSQL.');
+      ? `Catálogo versão ${value.catalogVersion}${value.updatedBy ? ` · salvo por ${value.updatedBy} em ${new Date(value.updatedAt).toLocaleString('pt-BR')}` : ''}.`
+      : 'A loja premium exige o servidor com PostgreSQL.');
     renderRows(); buttons();
   }
   async function refresh() {
@@ -273,7 +241,7 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     const ownSession = sessionGeneration;
     const ownDraft = catalogDraft;
     const confirmedCatalog = catalog;
-    if (!window.confirm(`Save ${command.items.length} item(s) to the premium catalog?\nReason: ${command.reason}`)) return;
+    if (!window.confirm(`Salvar ${command.items.length} item(ns) no catálogo premium?\nMotivo: ${command.reason}`)) return;
     if (ownSession !== sessionGeneration || ownDraft !== catalogDraft || confirmedCatalog !== catalog ||
         isCatalogReadBusy() || isCatalogWriteBusy()) return;
     const ownRequest = ++catalogWriteRequest;
@@ -284,10 +252,10 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       if (ownSession !== sessionGeneration || ownRequest !== catalogWriteRequest) return;
       if (result.code === 'ok' || result.code === 'stale_catalog') renderCatalog(result.catalog);
       if (result.code === 'ok' && ownDraft === catalogDraft && reason.value.trim() === command.reason) reason.value = '';
-      text('premium-message', catalogMessages[result.code] ?? 'Unexpected result.');
+      text('premium-message', catalogMessages[result.code] ?? 'Resultado inesperado.');
     } catch (error) {
       if (ownSession !== sessionGeneration || ownRequest !== catalogWriteRequest) return;
-      text('premium-message', `${explain(error)} Refresh the catalog to check whether it was saved.`);
+      text('premium-message', `${explain(error)} Atualize o catálogo para saber se foi salvo.`);
     } finally {
       if (ownSession === sessionGeneration && ownRequest === catalogWriteRequest) {
         catalogWriteBusy = undefined;
@@ -304,17 +272,17 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     }
     account = value;
     text('donate-name', value.account);
-    text('donate-balance', value.balance.toLocaleString('en-US')
-      + (value.debt ? ` (${portuguese ? 'dívida' : 'debt'} ${value.debt.toLocaleString('en-US')})` : ''));
+    text('donate-balance', value.balance.toLocaleString('pt-BR')
+      + (value.debt ? ` (dívida ${value.debt.toLocaleString('pt-BR')})` : ''));
     firstPage.hidden = !cursor;
     nextPage.hidden = !value.nextPending;
     const status = value.nextPending
-      ? (portuguese ? 'Lista parcial. Há mais créditos.' : 'Partial list. More credits available.')
-      : cursor ? (portuguese ? 'Última página.' : 'Last page.') : '';
+      ? 'Lista parcial. Há mais créditos.'
+      : cursor ? 'Última página.' : '';
     text('donate-page-status', status);
-    const locale = portuguese ? 'pt-BR' : 'en-US';
+    const locale = 'pt-BR';
     const lines = items.map(p => `#${p.id} · ${p.amount > 0 ? '+' : ''}${p.amount.toLocaleString(locale)} · ${p.actor || p.source}`);
-    text('donate-pending', lines.join('\n') || (portuguese ? 'Nenhum crédito nesta página.' : 'No credits on this page.'));
+    text('donate-pending', lines.join('\n') || 'Nenhum crédito nesta página.');
     el('donate-pending').scrollTop = 0;
     const body = el('donate-ledger');
     body.replaceChildren();
@@ -323,9 +291,9 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     } else {
       for (const entry of value.ledger) {
         const tr = document.createElement('tr');
-        const kind = { credit: 'Credit', purchase: 'Purchase', coin_use: 'Wyden coin', reversal: 'Refund or dispute' }[entry.kind] ?? entry.kind;
-        for (const content of [new Date(entry.createdAt).toLocaleString('en-US'), kind,
-          `${entry.delta > 0 ? '+' : ''}${entry.delta.toLocaleString('en-US')}`, entry.balanceAfter.toLocaleString('en-US'),
+        const kind = { credit: 'Crédito', purchase: 'Compra', coin_use: 'Moeda Wyden', reversal: 'Reembolso ou disputa' }[entry.kind] ?? entry.kind;
+        for (const content of [new Date(entry.createdAt).toLocaleString('pt-BR'), kind,
+          `${entry.delta > 0 ? '+' : ''}${entry.delta.toLocaleString('pt-BR')}`, entry.balanceAfter.toLocaleString('pt-BR'),
           [entry.itemId ? `${entry.itemId}${entry.itemName ? ` ${entry.itemName}` : ''}` : '', entry.character].filter(Boolean).join(' · ') || '—']) {
           const td = document.createElement('td'); td.textContent = content; tr.append(td);
         }
@@ -481,7 +449,7 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
     const command: CreditCommand = { version: 1, requestId: crypto.randomUUID(), account: targetAccount,
       amount: Number(amount.value), reason: reason.value.trim() };
     const binding = { session: sessionGeneration, accountGen: donateAccountGen, draft: donateDraft, command };
-    if (!window.confirm(`Credit ${command.amount.toLocaleString('en-US')} donate to ${command.account}?\nReason: ${command.reason}`)) return;
+    if (!window.confirm(`Creditar ${command.amount.toLocaleString('pt-BR')} de donate em ${command.account}?\nMotivo: ${command.reason}`)) return;
     if (binding.session !== sessionGeneration || binding.accountGen !== donateAccountGen ||
         binding.draft !== donateDraft || activePendingCredit() || isDonateWriteBusy()) return;
     pendingCredit = binding;
@@ -508,7 +476,7 @@ export function setupPremiumShop(api: API, explain: (error: unknown) => string) 
       pendingCredit = undefined;
       el<HTMLInputElement>('donate-account').value = '';
       el<HTMLInputElement>('premium-reason').value = '';
-      text('premium-state', 'Waiting for a query.');
+      text('premium-state', 'Aguardando consulta.');
       text('premium-message', '');
       renderRows();
       resetDonateAccountView({

@@ -20,7 +20,7 @@ func TestDamageBuffAffectScalesByPercent(t *testing.T) {
 	} {
 		ch := &model.Char{Score: testScore(model.Score{Attack: 100, MagicAttack: 200})}
 		ch.Affects[0] = model.Affect{Type: 4, Value: tc.pct, ExpiresAt: time.Now().Add(time.Minute)}
-		(&World{}).applyAffectStats(ch)
+		(inlineWorld(&World{})).applyAffectStats(ch)
 		e := effectiveScore(ch)
 		if e.Attack != tc.wantAtk || e.MagicAttack != tc.wantMagicAtk {
 			t.Fatalf("buff %d%%: atk=%d matk=%d (queria %d/%d)",
@@ -82,12 +82,12 @@ func TestVolatileBuffPackageIsAtomic(t *testing.T) {
 		{SkillID: 41, Level: 320, DurationUnits: 320},
 	}}
 	ch := &model.Char{}
-	w := &World{skills: map[int]model.SkillDef{
+	w := inlineWorld(&World{skills: map[int]model.SkillDef{
 		41: {AffectType: 2, AffectValue: 1},
 		43: {AffectType: 11, AffectValue: 15},
 		44: {AffectType: 9, AffectValue: 90},
 		45: {AffectType: 15, AffectValue: 7},
-	}}
+	}})
 	if result := w.applyVolatileBuff(ch, rule, model.Item{}); result != volatileBuffApplied {
 		t.Fatal("pacote Love valido foi recusado")
 	}
@@ -121,9 +121,9 @@ func TestVolatileBuffPackageIsAtomic(t *testing.T) {
 }
 
 func TestVolatileBuffMissingSkillRollsBackWholePackage(t *testing.T) {
-	w := &World{skills: map[int]model.SkillDef{
+	w := inlineWorld(&World{skills: map[int]model.SkillDef{
 		43: {AffectType: 11, AffectValue: 15},
-	}}
+	}})
 	ch := &model.Char{}
 	ch.Affects[0] = model.Affect{
 		Type: 4, Value: 25, ExpiresAt: time.Now().Add(time.Hour),
@@ -207,7 +207,7 @@ func TestRefineChanceCertainAtZero(t *testing.T) {
 	if refineChance(15) != 0 || refineChance(-1) != 0 {
 		t.Fatal("sanc fora da tabela deveria ter chance zero")
 	}
-	w := &World{rng: fixedRNG{value: 99}} // visible roll 100
+	w := inlineWorld(&World{rng: fixedRNG{value: 99}}) // visible roll 100
 	if roll := w.rollPercent(refineChance(0)); !roll.Success || roll.Roll != 100 {
 		t.Fatalf("100/100 deveria ser sucesso: %+v", roll)
 	}
@@ -216,12 +216,12 @@ func TestRefineChanceCertainAtZero(t *testing.T) {
 // TestRemovePlayerSummonsDespawnsOnlyOwners cobre o bug do felipe: evocacoes
 // orfas seguindo o proximo player a reusar o ID. So as do dono somem.
 func TestRemovePlayerSummonsDespawnsOnlyOwners(t *testing.T) {
-	w := &World{mobs: []*Mob{
+	w := inlineWorld(&World{mobs: []*Mob{
 		{ID: 100, SummonerID: 1, Def: &model.NPCDef{}},
 		{ID: 101, SummonerID: 1, Def: &model.NPCDef{}},
 		{ID: 102, SummonerID: 2, Def: &model.NPCDef{}},
 		{ID: 103, Def: &model.NPCDef{}}, // mob normal
-	}, summons: make(map[uint16]*Mob)}
+	}, summons: make(map[uint16]*Mob)})
 	for _, mob := range w.mobs {
 		if mob.SummonerID != 0 {
 			w.summons[mob.ID] = mob
@@ -237,7 +237,8 @@ func TestRemovePlayerSummonsDespawnsOnlyOwners(t *testing.T) {
 		}
 	}
 	before := len(w.mobs)
-	w.removePlayerSummons(0) // ownerID 0 nunca remove nada
+	w.removePlayerSummons(0)
+	settleWrites(w) // ownerID 0 nunca remove nada
 	if len(w.mobs) != before {
 		t.Fatal("ownerID 0 removeu mobs indevidamente")
 	}

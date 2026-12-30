@@ -178,16 +178,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.mux.ServeHTTP(w, r)
 		return
 	}
-	peerBucket := "read:" + limitNetwork(h.peer(r))
+	peerBucket := "read:" + authlimit.Network(h.peer(r))
 	if r.Method == http.MethodGet && (r.URL.Path == "/api/player/v1/ranking" || strings.HasPrefix(r.URL.Path, "/api/player/v1/guilds/")) {
-		peerBucket = "pub:" + limitNetwork(h.peer(r))
+		peerBucket = "pub:" + authlimit.Network(h.peer(r))
 	}
 	globalBucket := "read:global"
 	if r.Method == http.MethodGet && r.URL.Path == "/api/player/v1/orders" {
 		// The purchase page repeats this request. It must not use the quota of other pages.
-		peerBucket, globalBucket = "orders:"+limitNetwork(h.peer(r)), "orders:global"
+		peerBucket, globalBucket = "orders:"+authlimit.Network(h.peer(r)), "orders:global"
 	}
-	if !h.allow(peerBucket, 120) || !h.allow(globalBucket, 1200) {
+	peerLimit, globalLimit := 120, 1200
+	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/patch/guildmark/") {
+		// Each game client requests the marks that it sees. They must not use the quota of the site.
+		peerBucket, globalBucket = "marks:"+authlimit.Network(h.peer(r)), "marks:global"
+		peerLimit, globalLimit = 600, 3000
+	}
+	if !h.allow(peerBucket, peerLimit) || !h.allow(globalBucket, globalLimit) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}
@@ -210,32 +216,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mux.ServeHTTP(w, r)
 }
 func (h *Handler) peer(r *http.Request) string {
-	addr, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err != nil {
-		return "unknown"
-	}
-	ip := addr.Addr().Unmap()
-	if !h.cfg.TrustLoopbackProxy || !ip.IsLoopback() {
-		return ip.String()
-	}
-	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
-	if forwarded == "" {
-		return ip.String()
-	}
-	parts := strings.Split(forwarded, ",")
-	current := ip
-	for i := len(parts) - 1; i >= 0; i-- {
-		candidate, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
-		if err != nil {
-			return ip.String()
-		}
-		candidate = candidate.Unmap()
-		current = candidate
-		if !candidate.IsLoopback() {
-			return candidate.String()
-		}
-	}
-	return current.String()
+	return authlimit.PeerAddress(r, func(addr netip.Addr) bool {
+		return h.cfg.TrustLoopbackProxy && addr.IsLoopback()
+	})
 }
 func (h *Handler) allow(key string, limit int) bool {
 	h.mu.Lock()
@@ -325,7 +308,7 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (se
 			if anonymous == 1 || s.Created.Before(oldestCreated) {
 				oldest, oldestCreated = key, s.Created
 			}
-			if limitNetwork(s.Peer) == limitNetwork(peer) {
+			if authlimit.Network(s.Peer) == authlimit.Network(peer) {
 				peerAnonymous++
 			}
 		}
@@ -355,7 +338,7 @@ func sessionReply(w http.ResponseWriter, s session) {
 func (h *Handler) getSession(w http.ResponseWriter, r *http.Request) {
 	s, _, ok := h.current(r)
 	if !ok {
-		if !h.allow("session:"+limitNetwork(h.peer(r)), 10) {
+		if !h.allow("session:"+authlimit.Network(h.peer(r)), 10) {
 			failure(w, 429, "Please wait before trying again")
 			return
 		}
@@ -392,7 +375,7 @@ func (h *Handler) work(w http.ResponseWriter, r *http.Request, username, action 
 		failure(w, 422, "Username is too long")
 		return false
 	}
-	if !h.allow(action+":"+limitNetwork(h.peer(r)), 8) || !h.allow(action+":account:"+strings.ToLower(username), 8) || !h.allow("hash:global", 60) {
+	if !h.allow(action+":"+authlimit.Network(h.peer(r)), 8) || !h.allow(action+":account:"+strings.ToLower(username), 8) || !h.allow("hash:global", 60) {
 		failure(w, 429, "Please wait before trying again")
 		return false
 	}
@@ -419,7 +402,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only verified requests use the durable quotas. Otherwise a stranger could
 	// lock an account without solving a challenge.
-	if !h.allow("login-verify:"+limitNetwork(h.peer(r)), 16) {
+	if !h.allow("login-verify:"+authlimit.Network(h.peer(r)), 16) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}
@@ -472,7 +455,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	// Charge attempts before parsing, hashing or accessing the database. Rotating
 	// usernames, sessions or IPv6 addresses within a /64 cannot reset the quota.
-	if wait := h.registrationLimit.admit(limitNetwork(h.peer(r)), h.now()); wait > 0 {
+	if wait := h.registrationLimit.admit(authlimit.Network(h.peer(r)), h.now()); wait > 0 {
 		w.Header().Set("Retry-After", retrySeconds(wait))
 		failure(w, 429, "Too many registration attempts. Please wait before trying again.")
 		return

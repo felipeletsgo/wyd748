@@ -42,7 +42,7 @@ func SavedIdealInventoryRequirements(items []Item) (ideal, rewardSpace bool) {
 		ideal = true
 		amount := byte(1)
 		for effect := 0; effect < 3; effect++ {
-			if item.Eff[effect*2] == 61 {
+			if item.Eff[effect*2] == EffectAmount {
 				amount = item.Eff[effect*2+1]
 				break
 			}

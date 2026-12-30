@@ -87,8 +87,7 @@ func TestWorldLatencySkipsCounterResetAndOverflowHasUpperBound(t *testing.T) {
 	reference.latency.Channels = map[string]control.ChannelLatencyReading{"1": {QueueAge: overflow}}
 	reset := worldSample{}
 	reset.latency.Channels = map[string]control.ChannelLatencyReading{"1": {}}
-	phases := make(map[string]*WorldLatencyPhase)
-	if addLatencyInterval(phases, phaseStable, reference, reset) || len(phases) != 0 {
+	if samplesContinuous(reference, reset) {
 		t.Fatal("a reset must not contribute any observations")
 	}
 }

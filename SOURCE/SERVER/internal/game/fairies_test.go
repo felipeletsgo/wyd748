@@ -38,7 +38,7 @@ func fairyTestWorld() *World {
 	items[3913] = fairyTestDef(3913, 30)
 	items[3914] = fairyTestDef(3914, 7)
 	items[3915] = fairyTestDef(3915, 7)
-	return &World{items: items}
+	return inlineWorld(&World{items: items})
 }
 
 func TestFairyBonusMatrix(t *testing.T) {

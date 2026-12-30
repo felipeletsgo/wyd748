@@ -18,9 +18,11 @@ func newServerWarLetterWorld(t *testing.T) (*World, *Player) {
 	t.Helper()
 	w, p, _ := newEnterWorldPlayer(t, 100, 100)
 	p.Char = &p.Account.Chars[0]
+	claimPlayers(w)
 	p.CharSlot = 0
 	p.InWorld = true
 	p.ID = 1000
+	claimPlayers(w)
 	return w, p
 }
 

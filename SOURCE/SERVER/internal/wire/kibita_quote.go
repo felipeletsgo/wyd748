@@ -12,9 +12,9 @@ const (
 	KibitaConfirmSize         = 36
 )
 
+// Action 2 was the one-hour Soul. Do not reuse its number.
 const (
 	KibitaActionCitizenship uint8 = 1
-	KibitaActionTempSoul    uint8 = 2
 	KibitaActionPermSoul    uint8 = 3
 	KibitaActionReset       uint8 = 4
 	KibitaActionSefirot     uint8 = 5
@@ -41,7 +41,7 @@ type KibitaConfirmData struct {
 }
 
 func validKibitaAction(action uint8) bool {
-	return action >= KibitaActionCitizenship && action <= KibitaActionSefirot
+	return action == KibitaActionCitizenship || action >= KibitaActionPermSoul && action <= KibitaActionSefirot
 }
 
 func KibitaQuote(id uint16, q KibitaQuoteData) []byte {
@@ -92,7 +92,7 @@ func ParseKibitaQuote(b []byte) (KibitaQuoteData, error) {
 		if itemIndex != 0 || itemCount != 0 || benefitParam == 0 {
 			return r, errors.New("kibita citizenship quote")
 		}
-	case KibitaActionTempSoul, KibitaActionPermSoul:
+	case KibitaActionPermSoul:
 		if itemIndex == 0 || itemCount == 0 || goldCost != 0 || benefitParam == 0 {
 			return r, errors.New("kibita soul quote")
 		}

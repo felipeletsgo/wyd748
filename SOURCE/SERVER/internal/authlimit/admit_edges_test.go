@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -149,51 +148,15 @@ func handleStubPostgresConn(conn net.Conn, mode string) {
 }
 
 func TestPostgresLimiterTriggerFailuresInIsolatedSchema(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
-	}
+	pool := quotaTables(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	admin, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	schema := fmt.Sprintf("authlimit_triggers_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		_ = admin.Close(context.Background())
-		t.Fatal(err)
-	}
-	defer func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		_ = admin.Close(context.Background())
-	}()
-
-	if _, err := admin.Exec(ctx, "SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, `CREATE TABLE web_auth_limits(
-		key text PRIMARY KEY, attempts integer NOT NULL, expires_at timestamptz NOT NULL)`); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
 
 	limiter := authlimit.Postgres{Pool: pool}
 	limits := []authlimit.Limit{{Key: "trigger-quota", Window: time.Hour, Maximum: 5}}
 
 	// 1. BEFORE INSERT returning NULL makes INSERT RETURNING yield no rows and SELECT greatest yield no rows.
-	if _, err := admin.Exec(ctx, `
+	if _, err := pool.Exec(ctx, `
 		CREATE FUNCTION skip_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
 		CREATE TRIGGER trg_skip_insert BEFORE INSERT ON web_auth_limits FOR EACH ROW EXECUTE FUNCTION skip_insert();
 	`); err != nil {
@@ -202,12 +165,12 @@ func TestPostgresLimiterTriggerFailuresInIsolatedSchema(t *testing.T) {
 	if wait, err := limiter.Admit(ctx, limits); err == nil || wait != 0 {
 		t.Fatalf("skip-insert trigger Admit = (%v, %v), want error", wait, err)
 	}
-	if _, err := admin.Exec(ctx, `DROP TRIGGER trg_skip_insert ON web_auth_limits`); err != nil {
+	if _, err := pool.Exec(ctx, `DROP TRIGGER trg_skip_insert ON web_auth_limits`); err != nil {
 		t.Fatal(err)
 	}
 
 	// 2. BEFORE DELETE raising an exception fails expired-row cleanup.
-	if _, err := admin.Exec(ctx, `
+	if _, err := pool.Exec(ctx, `
 		INSERT INTO web_auth_limits(key, attempts, expires_at) VALUES ('stale', 1, now() - interval '1 minute');
 		CREATE FUNCTION fail_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'cleanup blocked'; END $$;
 		CREATE TRIGGER trg_fail_delete BEFORE DELETE ON web_auth_limits FOR EACH ROW EXECUTE FUNCTION fail_delete();
@@ -217,12 +180,12 @@ func TestPostgresLimiterTriggerFailuresInIsolatedSchema(t *testing.T) {
 	if wait, err := limiter.Admit(ctx, limits); err == nil || wait != 0 {
 		t.Fatalf("fail-delete trigger Admit = (%v, %v), want error", wait, err)
 	}
-	if _, err := admin.Exec(ctx, `DROP TRIGGER trg_fail_delete ON web_auth_limits; DELETE FROM web_auth_limits`); err != nil {
+	if _, err := pool.Exec(ctx, `DROP TRIGGER trg_fail_delete ON web_auth_limits; DELETE FROM web_auth_limits`); err != nil {
 		t.Fatal(err)
 	}
 
 	// 3. Deferred constraint trigger fails at tx.Commit.
-	if _, err := admin.Exec(ctx, `
+	if _, err := pool.Exec(ctx, `
 		CREATE FUNCTION fail_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'commit blocked'; END $$;
 		CREATE CONSTRAINT TRIGGER trg_fail_commit AFTER INSERT ON web_auth_limits DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_commit();
 	`); err != nil {

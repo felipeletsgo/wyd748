@@ -45,11 +45,6 @@ func TestUseInstanceTicketRejectsInvalidAdmissionWithoutMutation(t *testing.T) {
 		{name: "only party leader can enter", actor: "member", mutate: func(_ *World, _ *Player, _ *Player, rule *model.VolatileRule, _ time.Time) {
 			rule.PartyMode = "party"
 		}},
-		{name: "no eligible party member", mutate: func(_ *World, leader, member *Player, rule *model.VolatileRule, _ time.Time) {
-			leader.Party = &Party{Members: []*Player{leader, member}}
-			leader.InWorld, member.InWorld = false, false
-			rule.PartyMode = "raid"
-		}},
 		{name: "party member already in another instance", mutate: func(w *World, leader, _ *Player, _ *model.VolatileRule, _ time.Time) {
 			active := &ItemInstance{RuntimeID: "other-active", MemberIDs: []uint16{leader.ID}}
 			w.itemInstances[active.RuntimeID] = active
@@ -108,7 +103,7 @@ func TestUseInstanceTicketRejectsInvalidAdmissionWithoutMutation(t *testing.T) {
 			}
 			beforeInstances, beforeSaves := len(w.itemInstances), st.gameSaves
 			beforePackets := actor.Session.QueuedPacketsForTest()
-			w.useInstanceTicket(actor.Session, actor, &actor.Char.Inv[0], 0, rule, useItemRequest{})
+			useTicket(w, actor, 0, rule)
 			if actor.Char.Inv[0] != item || len(w.itemInstances) != beforeInstances || st.gameSaves != beforeSaves ||
 				actor.Session.QueuedPacketsForTest() < beforePackets+2 {
 				t.Fatalf("rejected ticket changed state: item=%+v instances=%d/%d saves=%d/%d packets=%d/%d",

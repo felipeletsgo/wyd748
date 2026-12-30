@@ -34,13 +34,7 @@ func (w *World) useWaterScroll(s *net.Session, p *Player, item *model.Item,
 	if expectedUID != "" && item.UID != expectedUID {
 		return false
 	}
-	if w.criticalWrites != nil {
-		return w.admitCriticalInstanceTicket(p, slot, rule, expectedUID)
-	}
-	before := w.itemInstanceForPlayer(p.ID)
-	w.useInstanceTicket(s, p, item, slot, rule, req)
-	after := w.itemInstanceForPlayer(p.ID)
-	return after != nil && after != before
+	return w.admitCriticalInstanceTicket(p, slot, rule, expectedUID)
 }
 
 // Restart only after a successful terminal room exit has committed. Unlike
@@ -68,9 +62,7 @@ func (w *World) tryWaterAutoRestart(inst *ItemInstance, now time.Time) {
 			!isDurablePrivateWaterConfig(*rule.Instance) || !rule.Instance.ChainStart {
 			return
 		}
-		if w.criticalWrites == nil {
-			w.cancelTrade(leader, "Water auto-restart")
-		}
+
 		w.useWaterScroll(leader.Session, leader, item, byte(slot), rule,
 			useItemRequest{srcType: placeInv, srcPos: uint32(slot)}, item.UID)
 		return
@@ -105,9 +97,7 @@ func (w *World) tryWaterAutoAdvance(inst *ItemInstance,
 	}
 	// This is a domain request, not a fabricated 0x373 frame. The critical
 	// path retains the trade until settlement rather than closing it early.
-	if w.criticalWrites == nil {
-		w.cancelTrade(leader, "Water auto-advance")
-	}
+
 	req := useItemRequest{srcType: placeInv, srcPos: uint32(receipt.Slot)}
 	w.useWaterScroll(leader.Session, leader, item, receipt.Slot, rule, req, receipt.ItemUID)
 }

@@ -28,8 +28,7 @@ func (w *World) handleCircleServiceNPC(s *net.Session, p *Player, m *Mob) bool {
 	}
 	if s == nil || s.IsClosed() || p == nil || p.Session != s || !p.InWorld ||
 		p.Account == nil || p.Char == nil || p.Char.Score == nil ||
-		p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
-		p.Char != &p.Account.Chars[p.CharSlot] || playerCurHP(p.Char) == 0 ||
+		!p.holdsCharSlot() || playerCurHP(p.Char) == 0 ||
 		p.PersistencePoisoned || w.shuttingDown || w.criticalTradeReserved(p) {
 		return true
 	}
@@ -74,21 +73,11 @@ func (w *World) commitCircleService(p *Player, images []criticalPreimage, operat
 		w.syncPlayerVitalsToObservers(p)
 		w.updatePartyMember(p)
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation(operation, images, publish,
-			criticalLiveMutationOptions{reject: rejected}); err != nil {
-			log.Printf("[#%d] %s admission: %v", p.ID, operation, err)
-			rejected()
-		}
-		return
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		w.restoreCriticalPreimages(images)
-		log.Printf("[#%d] %s save: %v", p.ID, operation, err)
+	if err := w.queueCriticalLiveMutation(operation, images, publish,
+		criticalLiveMutationOptions{reject: rejected}); err != nil {
+		log.Printf("[#%d] %s admission: %v", p.ID, operation, err)
 		rejected()
-		return
 	}
-	publish()
 }
 
 func (w *World) useJeffi(p *Player) {

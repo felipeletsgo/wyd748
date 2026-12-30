@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"log"
 
 	"wydgo/internal/model"
@@ -17,7 +16,7 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		p.Char.Inv[slot].Index == 0 || !criticalItemExperience(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalWrites == nil && rule.Action != "quest_reward" || w.criticalWrites != nil && !bindCriticalPlayer(p).current(w) {
+	if !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
@@ -120,28 +119,8 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 			p.Session.ID, rule.Action, index, code, applied, goldApplied, levels)
 	}
 	const failure = "Save failed. The reward was not consumed."
-	if w.criticalWrites != nil {
-		return w.queueCriticalAccountWrite(p, proposed, criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}, rule.Action, failure, apply, publish, true,
-			criticalAccountMutationHooks{recipients: recipients, afterAck: publishRecipients})
-	}
-	// Synchronous worlds must also commit every share with the consumed item.
-	if len(recipients) == 0 {
-		err = w.saveAccount(proposed)
-	} else {
-		accounts := []*model.Account{proposed}
-		for _, grant := range recipients {
-			accounts = append(accounts, grant.account)
-		}
-		err = w.saveAccountsAtomic(accounts...)
-	}
-	if err != nil {
-		log.Printf("[#%d] %s item=%d save failed: %v", p.Session.ID, rule.Action, index, err)
-		return &nativeConsumableRejection{message: failure}
-	}
-	apply()
-	publishRecipients()
-	publish()
-	return nil
+	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{economy: economy(model.EconomyReasonConsumable, rule.Action)}, rule.Action, failure, apply, publish, true,
+		criticalAccountMutationHooks{recipients: recipients, afterAck: publishRecipients})
 }
 
 func criticalItemExperience(action string) bool {
@@ -150,15 +129,6 @@ func criticalItemExperience(action string) bool {
 
 func (w *World) admitItemExperience(p *Player, slot byte, rule model.VolatileRule, code int) {
 	if err := w.queueItemExperience(p, slot, rule, code); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Reward_Use_Unavailable_Please_Try_Again")))
-		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
+		w.refuseConsumable(p, slot, err, rule.Action, "_WG_Reward_Use_Unavailable_Please_Try_Again")
 	}
 }

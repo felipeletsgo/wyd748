@@ -28,7 +28,7 @@ func TestGlobalDropRecoversFinalReservationWithoutReleasingKill(t *testing.T) {
 			t.Cleanup(release)
 			statuses := &statusStore{status: "in progress"}
 			w.store, w.commands = statuses, make(chan command, 2)
-			w.criticalWrites, w.criticalAccountContainment = newCriticalPersistenceOwner(q), true
+			w.criticalWrites = newCriticalPersistenceOwner(q)
 			w.killMobState(p, mob, 100, 100)
 			proposal := awaitCriticalWrite(t, backend.entered)
 			pending := w.globalDropSnapshot()
@@ -79,9 +79,11 @@ func applyGlobalDropTransactionStatus(t *testing.T, w *World) {
 	t.Helper()
 	w.quarantineCheckAt = time.Time{}
 	w.checkQuarantinedCommits(w.now())
+	settleWrites(w)
 	select {
 	case cmd := <-w.commands:
 		w.handle(cmd)
+		settleWrites(w)
 	case <-time.After(5 * time.Second):
 		t.Fatal("missing exact outcome response")
 	}
@@ -98,7 +100,7 @@ func TestGlobalDropCountsConfirmedGrantOnActorApplyFailure(t *testing.T) {
 	}
 	backend := &criticalTestStore{entered: make(chan criticalWrite, 1)}
 	q := newCriticalTestQueue(t, backend, 1, 2)
-	w.criticalWrites, w.criticalAccountContainment = newCriticalPersistenceOwner(q), true
+	w.criticalWrites = newCriticalPersistenceOwner(q)
 	w.killMobState(p, mob, 100, 100)
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if proposal.accounts[0].Chars[0].Inv[0].Index != 500 {
@@ -152,7 +154,7 @@ func TestGlobalDropRecoversCommittedInventoryPostgres(t *testing.T) {
 	q := newCriticalTestQueue(t, backend, 1, 2)
 	t.Cleanup(release)
 	w.store, w.commands = pg, make(chan command, 2)
-	w.criticalWrites, w.criticalAccountContainment = newCriticalPersistenceOwner(q), true
+	w.criticalWrites = newCriticalPersistenceOwner(q)
 	w.killMobState(p, mob, 100, 100)
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if err := pg.SaveCriticalAccounts(proposal.accounts...); err != nil {
@@ -204,7 +206,7 @@ func TestGlobalDropUnknownKillReleasesOnlyUndeliveredGround(t *testing.T) {
 			executeEvent(w, c, true)
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 1), failure: errors.New("unknown write without transaction ID")}
 			q := newCriticalTestQueue(t, backend, 1, 2)
-			w.criticalWrites, w.criticalAccountContainment = newCriticalPersistenceOwner(q), true
+			w.criticalWrites = newCriticalPersistenceOwner(q)
 			w.killMobState(p, mob, 100, 100)
 			awaitCriticalWrite(t, backend.entered)
 			w.applyCriticalCompletion(awaitCriticalResult(t, q))

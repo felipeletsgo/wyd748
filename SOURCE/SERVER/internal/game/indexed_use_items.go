@@ -90,58 +90,24 @@ func (w *World) useEquipmentGem(s *net.Session, p *Player, source *model.Item,
 		newIndex = uint16(candidate)
 	}
 
-	if w.criticalWrites != nil {
-		proposedTarget := *target
-		proposedTarget.Index = newIndex
-		if specialRefine && !setItemSancRaw(&proposedTarget, byte(230+((int(raw)-230)/4)*4+rule.Variant)) {
-			resend("The equipment has no refinement effect.")
-			return
-		}
-		if err := w.queueCriticalIndexedUse(p, sourceSlot, placeEquip, req.dstPos, proposedTarget, func() {
-			s.Send(wire.SendItem(p.ID, placeInv, sourceSlot, p.Char.Inv[sourceSlot]))
-			s.Send(wire.SendItem(p.ID, placeEquip, byte(req.dstPos), p.Char.Equip[req.dstPos]))
-			s.Send(playerScorePacket(p))
-			w.syncPlayerVitalsToObservers(p)
-			w.refreshAppearance(p)
-			w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
-			s.Send(wire.MessagePanel(w.msg("_WG_Gem_Applied_Successfully")))
-		}); err != nil {
-			resend("Item use is unavailable. Please try again later.")
-			log.Printf("[#%d] equipment gem admission: %v", s.ID, err)
-		}
+	proposedTarget := *target
+	proposedTarget.Index = newIndex
+	if specialRefine && !setItemSancRaw(&proposedTarget, byte(230+((int(raw)-230)/4)*4+rule.Variant)) {
+		resend("The equipment has no refinement effect.")
 		return
 	}
-	snapshot := cloneCharacterState(p.Char)
-	oldSource, oldTarget := *source, *target
-	target.Index = newIndex // UID and additional effects belong to the same instance.
-	newRaw := raw
-	if specialRefine {
-		newRaw = byte(230 + ((int(raw)-230)/4)*4 + rule.Variant)
-		if !setItemSancRaw(target, newRaw) {
-			*target = oldTarget
-			resend("The equipment has no refinement effect.")
-			return
-		}
+	if err := w.queueCriticalIndexedUse(p, sourceSlot, placeEquip, req.dstPos, proposedTarget, func() {
+		s.Send(wire.SendItem(p.ID, placeInv, sourceSlot, p.Char.Inv[sourceSlot]))
+		s.Send(wire.SendItem(p.ID, placeEquip, byte(req.dstPos), p.Char.Equip[req.dstPos]))
+		s.Send(playerScorePacket(p))
+		w.syncPlayerVitalsToObservers(p)
+		w.refreshAppearance(p)
+		w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
+		s.Send(wire.MessagePanel(w.msg("_WG_Gem_Applied_Successfully")))
+	}); err != nil {
+		resend("Item use is unavailable. Please try again later.")
+		log.Printf("[#%d] equipment gem admission: %v", s.ID, err)
 	}
-	consumeOne(source)
-	// Persist the score derived from the new equipment in the same transaction.
-	w.recalcPlayer(p.Char)
-	if err := w.saveAccount(p.Account); err != nil {
-		*p.Char = snapshot
-		resend("")
-		log.Printf("[#%d] save equipment gem item=%d: %v", s.ID, oldSource.Index, err)
-		return
-	}
-
-	s.Send(wire.SendItem(p.ID, placeInv, sourceSlot, *source))
-	s.Send(wire.SendItem(p.ID, placeEquip, byte(req.dstPos), *target))
-	s.Send(playerScorePacket(p))
-	w.syncPlayerVitalsToObservers(p)
-	w.refreshAppearance(p)
-	w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
-	s.Send(wire.MessagePanel(w.msg("_WG_Gem_Applied_Successfully")))
-	log.Printf("[#%d] gem item=%d applied target=%d->%d refinement_raw=%d", s.ID,
-		oldSource.Index, oldTarget.Index, target.Index, newRaw)
 }
 
 func oreAcceptsUnique(variant, unique int) bool {
@@ -198,68 +164,31 @@ func (w *World) useOreUpgrade(s *net.Session, p *Player, source *model.Item,
 		return
 	}
 
-	oldSource, oldTarget := *source, *target
+	oldTarget := *target
 	roll := w.rollPercent(rule.SuccessPercent)
 	success := roll.Success
-	if w.criticalWrites != nil {
-		proposedTarget := oldTarget
-		if success {
-			proposedTarget.Index = uint16(def.Extra)
-		}
-		if err := w.queueCriticalIndexedUse(p, sourceSlot, targetType, targetPos, proposedTarget, func() {
-			resend(target, targetType, targetPos, "")
-			if success {
-				if targetType == placeEquip {
-					s.Send(playerScorePacket(p))
-					w.syncPlayerVitalsToObservers(p)
-					w.refreshAppearance(p)
-				}
-				w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
-			} else {
-				w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 0) })
-			}
-			s.Send(wire.MessagePanel(w.tr(roll.message())))
-			if success {
-				s.Send(wire.MessagePanel(w.msg("_WG_Equipment_Became_Legendary")))
-			}
-		}); err != nil {
-			resend(target, targetType, targetPos, "Item use is unavailable. Please try again later.")
-			log.Printf("[#%d] ore upgrade admission: %v", s.ID, err)
-		}
-		return
-	}
-	snapshot := cloneCharacterState(p.Char)
-	consumeOne(source)
+	proposedTarget := oldTarget
 	if success {
-		target.Index = uint16(def.Extra) // Preserve UID, refinement and additional effects.
+		proposedTarget.Index = uint16(def.Extra)
 	}
-	if targetType == placeEquip {
-		w.recalcPlayer(p.Char)
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		*p.Char = snapshot
+	if err := w.queueCriticalIndexedUse(p, sourceSlot, targetType, targetPos, proposedTarget, func() {
 		resend(target, targetType, targetPos, "")
-		log.Printf("[#%d] save Adamantite item=%d: %v", s.ID, oldSource.Index, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Reconnect_Reload_Authoritative_State")))
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "adamantite upgrade", err)
-		return
-	}
-
-	resend(target, targetType, targetPos, "")
-	if success {
-		if targetType == placeEquip {
-			s.Send(playerScorePacket(p))
-			w.syncPlayerVitalsToObservers(p)
-			w.refreshAppearance(p)
+		if success {
+			if targetType == placeEquip {
+				s.Send(playerScorePacket(p))
+				w.syncPlayerVitalsToObservers(p)
+				w.refreshAppearance(p)
+			}
+			w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
+		} else {
+			w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 0) })
 		}
-		w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 3) })
-	} else {
-		w.sendToPlayerView(p, func() []byte { return wire.Motion(p.ID, 14, 0) })
+		s.Send(wire.MessagePanel(w.tr(roll.message())))
+		if success {
+			s.Send(wire.MessagePanel(w.msg("_WG_Equipment_Became_Legendary")))
+		}
+	}); err != nil {
+		resend(target, targetType, targetPos, "Item use is unavailable. Please try again later.")
+		log.Printf("[#%d] ore upgrade admission: %v", s.ID, err)
 	}
-	s.Send(wire.MessagePanel(w.tr(roll.message())))
-	if success {
-		s.Send(wire.MessagePanel(w.msg("_WG_Equipment_Became_Legendary")))
-	}
-	log.Printf("[#%d] Adamantite target=%d result=%d success=%v roll=%d/%d",
-		s.ID, oldTarget.Index, target.Index, success, roll.Roll, roll.Chance)
 }

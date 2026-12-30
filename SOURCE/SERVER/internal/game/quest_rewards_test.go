@@ -16,6 +16,7 @@ func questRewardTestPlayer(t *testing.T, level uint32) (*World, *Player, *craftS
 	w.store = st
 	w.gameplay = model.DefaultGameplayConfig()
 	p := addZonePlayer(w, 1, 2100, 2100, 800)
+	settleWrites(w)
 	p.Char.Score.Level = level
 	p.Char.Score.Version = model.ScoreVersion
 	p.Char.Score.MaxHP, p.Char.Score.CurHP = 1000, 800
@@ -65,6 +66,7 @@ func TestQuestRewardConsomeDepoisDePersistir(t *testing.T) {
 	}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if st.saves != 1 {
 		t.Fatalf("esperava um save sincrono, veio %d", st.saves)
 	}
@@ -84,7 +86,8 @@ func TestQuestRewardRollbackRestauraPersonagemCompleto(t *testing.T) {
 	before := cloneCharacterState(p.Char)
 	st.err = errors.New("disco indisponivel")
 
-	w.useQuestReward(p.Session, p, &p.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(p, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if !reflect.DeepEqual(*p.Char, before) {
 		t.Fatalf("rollback incompleto:\nantes=%+v\ndepois=%+v", before, *p.Char)
 	}
@@ -105,7 +108,7 @@ func TestQuestRewardRejectsWrongLevelAndDisabledExperience(t *testing.T) {
 			before := cloneCharacterState(p.Char)
 			packets := p.Session.QueuedPacketsForTest()
 
-			w.useQuestReward(p.Session, p, &p.Char.Inv[0], 0, wisdomBoxRule(), 191)
+			w.admitItemExperience(p, 0, wisdomBoxRule(), 191)
 
 			if !reflect.DeepEqual(*p.Char, before) || st.saves != 0 {
 				t.Fatal("a rejected quest reward changed the character or saved the account")
@@ -125,7 +128,7 @@ func TestQuestRewardCriticalPathWaitsForPersistenceAcknowledgement(t *testing.T)
 	w.gameplay.EXPRatePercent = 100
 	beforeExp, beforeGold := p.Char.Exp, p.Char.Gold
 
-	w.useQuestReward(p.Session, p, &p.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(p, 0, wisdomBoxRule(), 191)
 	proposal := awaitCriticalWrite(t, base.entered)
 	if len(proposal.accounts) != 1 {
 		t.Fatalf("critical reward wrote %d accounts, want one", len(proposal.accounts))
@@ -151,11 +154,10 @@ func TestQuestRewardDoesNothingWhileDisconnectPersistenceOwnsPlayer(t *testing.T
 		p.Session: {player: p},
 	}
 	before := cloneCharacterState(p.Char)
-	packets := p.Session.QueuedPacketsForTest()
 
-	w.useQuestReward(p.Session, p, &p.Char.Inv[0], 0, wisdomBoxRule(), 191)
-
-	if !reflect.DeepEqual(*p.Char, before) || st.saves != 0 || p.Session.QueuedPacketsForTest() != packets {
+	w.admitItemExperience(p, 0, wisdomBoxRule(), 191)
+	refusalPackets(t, p)
+	if !reflect.DeepEqual(*p.Char, before) || st.saves != 0 {
 		t.Fatal("reserved quest reward changed state, wrote the account, or emitted a result")
 	}
 }

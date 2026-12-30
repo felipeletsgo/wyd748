@@ -32,12 +32,6 @@ CMesh::CMesh(TMSkinMesh* pParentSkin)
     m_numFaces = 0;
     m_bHead = 0;
     m_bMount = 0;
-    m_god2cos = 0;
-    m_bSheild = 0;
-    m_god2Alpha = 255;
-    m_god2Red = 50;
-    m_god2Green = 50;
-    m_god2Brue = 50;
 }
 
 CMesh::~CMesh()

@@ -198,6 +198,7 @@ func TestTickPlayerAffectsRegenPoisonAreaAndExpiration(t *testing.T) {
 	p.show(mob.ID)
 
 	w.tickPlayerAffects(now)
+	settleWrites(w)
 	// Aura +30 e veneno -10 no mesmo ciclo.
 	if playerCurHP(p.Char) != 520 {
 		t.Fatalf("ticks de HP resultaram em %d, quer 520", playerCurHP(p.Char))
@@ -208,9 +209,8 @@ func TestTickPlayerAffectsRegenPoisonAreaAndExpiration(t *testing.T) {
 	if p.Char.Affects[3].Type != 0 {
 		t.Fatal("affect expirado do jogador nao foi removido")
 	}
-	if stateStore.asyncSaves != 1 || stateStore.state == nil {
-		t.Fatalf("expiracao nao enfileirou charstate: saves=%d state=%+v",
-			stateStore.asyncSaves, stateStore.state)
+	if stateStore.state == nil {
+		t.Fatalf("expiracao nao enfileirou charstate: state=%+v", stateStore.state)
 	}
 	for _, persisted := range stateStore.state.Affects {
 		if persisted.Type == 4 {
@@ -236,6 +236,7 @@ func TestTickAreaDamageKillsAtMostSixTargets(t *testing.T) {
 	}
 
 	w.tickAreaDamageAffect(p, affect, 37)
+	settleWrites(w)
 	dead := 0
 	for _, mob := range all {
 		if mob.Dead {

@@ -253,7 +253,7 @@ function createDashboardFixture(fetchImpl, options = {}) {
   addInput('adminPin', loginForm, { type: 'password' });
   const challenge = reg('div', 'staff-challenge', loginForm);
   challenge.dataset = { sitekey: 'test-sitekey', action: 'staff_login' };
-  reg('span', 'access-badge', root).textContent = 'Restricted access';
+  reg('span', 'access-badge', root).textContent = 'Acesso restrito';
   reg('p', 'login-message', loginForm).textContent = 'Preparing access…';
   const loginSubmit = reg('button', 'login-submit', loginForm);
   loginSubmit.disabled = true;
@@ -295,14 +295,14 @@ function createDashboardFixture(fetchImpl, options = {}) {
   const sanctionSettings = reg('fieldset', 'sanction-settings', sanctionForm);
   sanctionSettings.disabled = true;
   addSelect('sanction-kind', [['mute', 'Chat mute'], ['ban', 'Account ban']], sanctionSettings);
-  addSelect('sanction-duration', [['15', '15 minutes'], ['60', '1 hour', true], ['0', 'Permanent']], sanctionSettings);
+  addSelect('sanction-duration', [['15', '15 minutos'], ['60', '1 hora', true], ['0', 'Permanente']], sanctionSettings);
   addInput('sanction-reason', sanctionSettings);
 
   // Maintenance
   const maintForm = reg('form', 'maintenance-form', elements.get('maintenance'));
   const maintSettings = reg('fieldset', 'maintenance-settings', maintForm);
   maintSettings.disabled = true;
-  addSelect('maintenance-kind', [['', 'Select mode', false, true], ['restart', 'Restart'], ['shutdown', 'Shutdown']], maintSettings);
+  addSelect('maintenance-kind', [['', 'Select mode', false, true], ['restart', 'Reinício'], ['shutdown', 'Desligamento']], maintSettings);
   addInput('maintenance-minutes', maintSettings, { type: 'number', defaultValue: '10', value: '10' });
   addInput('maintenance-reason', maintForm);
 
@@ -316,7 +316,7 @@ function createDashboardFixture(fetchImpl, options = {}) {
   const logsOlder = reg('button', 'logs-older', logsForm);
   logsOlder.disabled = true;
   const logsEmpty = reg('p', 'logs-empty', elements.get('logs'));
-  logsEmpty.textContent = 'No query has been made.';
+  logsEmpty.textContent = 'Nenhuma consulta feita.';
   reg('tbody', 'logs-rows', elements.get('logs'));
   reg('button', 'backup-refresh', elements.get('logs'));
 
@@ -359,7 +359,7 @@ function createDashboardFixture(fetchImpl, options = {}) {
 
   // Remaining panel forms and standalone controls
   addInput('npc-channel', elements.get('npc-management'), { defaultValue: '1', value: '1' });
-  addSelect('npc-scope', [['channel', 'Selected channel'], ['both', 'Both']], elements.get('npc-management'));
+  addSelect('npc-scope', [['channel', 'Canal selecionado'], ['both', 'Both']], elements.get('npc-management'));
   addSelect('npc-select', [['', 'Load a channel']], elements.get('npc-management'));
   reg('textarea', 'npc-definition', elements.get('npc-management'));
   addInput('npc-review-check', elements.get('npc-management'), { type: 'checkbox', defaultChecked: false, checked: false });
@@ -432,7 +432,7 @@ function createDashboardFixture(fetchImpl, options = {}) {
   };
 
   const documentObj = {
-    documentElement: { lang: options.lang ?? 'en' },
+    documentElement: { lang: options.lang ?? 'pt-BR' },
     head,
     getElementById: getEl,
     createElement: tag => createElement(tag, '', tracker),
@@ -464,7 +464,7 @@ function createDashboardFixture(fetchImpl, options = {}) {
     crypto: globalThis.crypto,
     document: documentObj,
     window: windowObj,
-    navigator: { language: options.lang ?? 'en' },
+    navigator: { language: options.lang ?? 'pt-BR' },
     fetch: fetchImpl,
     HTMLButtonElement: class {},
     Option: function Option(label = '', value = label, defaultSelected = false, selected = false) {
@@ -620,7 +620,7 @@ test('L13 dashboard WEB-16 session and panel request ownership prevents stale ov
   assert.equal(f.el('backup-refresh').disabled, true);
   assert.equal(f.el('backup-last').textContent, '—');
   assert.equal(f.el('logs-rows').children.length, 0);
-  assert.equal(f.el('logs-empty').textContent, 'No query has been made.');
+  assert.equal(f.el('logs-empty').textContent, 'Nenhuma consulta feita.');
 
   // Session 2's current reads commit cleanly and unlock controls.
   pending.overview[1].resolve(jsonResponse(makeOverview('NewHero', 5)));
@@ -680,7 +680,7 @@ test('L13 dashboard WEB-17 content index isolates search and detail requests and
   itemBtn.dispatch('click');
   assert.equal(f.el('content-detail-title').textContent, '');
   assert.equal(f.el('content-detail').children.length, 0);
-  assert.equal(f.el('content-status').textContent, 'Loading…');
+  assert.equal(f.el('content-status').textContent, 'Carregando…');
 
   mobBtn.dispatch('click');
   await flush();
@@ -701,14 +701,14 @@ test('L13 dashboard WEB-17 content index isolates search and detail requests and
   pending.items[0].resolve(jsonResponse({ id: 401, name: 'Iron Sword', soldBy: [{ npc: 'Aki', slot: 1 }], droppedBy: [], quests: [] }));
   await flush();
   assert.equal(f.el('content-detail-title').textContent, 'Orc Warrior');
-  assert.match(f.el('content-detail').children[0].textContent, /Monster · level 45/);
+  assert.match(f.el('content-detail').children[0].textContent, /Monstro · nível 45/);
   assert.equal(f.el('content-status').textContent, '');
 
   // Issues view is treated as a detail selection: clears Mob Orc immediately during loading.
   f.el('content-issues').dispatch('click');
   assert.equal(f.el('content-detail-title').textContent, '');
   assert.equal(f.el('content-detail').children.length, 0);
-  assert.equal(f.el('content-status').textContent, 'Loading…');
+  assert.equal(f.el('content-status').textContent, 'Carregando…');
   await flush();
   assert.equal(pending.issues.length, 1);
 
@@ -719,13 +719,13 @@ test('L13 dashboard WEB-17 content index isolates search and detail requests and
   await flush();
   assert.equal(f.el('content-detail-title').textContent, '');
   assert.equal(f.el('content-detail').children.length, 0);
-  assert.equal(f.el('content-status').textContent, 'Loading…');
+  assert.equal(f.el('content-status').textContent, 'Carregando…');
 
   pending.items[1].resolve(jsonResponse({ error: 'content_not_found' }, 404));
   await flush();
   assert.equal(f.el('content-detail-title').textContent, '');
   assert.equal(f.el('content-detail').children.length, 0);
-  assert.match(f.el('content-status').textContent, /Not found/);
+  assert.match(f.el('content-status').textContent, /Não encontrado/);
 });
 
 test('L13 dashboard WEB-37 session boundary restores forms controls autofill disabled selectors and identity labels then resets controllers', async () => {
@@ -791,7 +791,7 @@ test('L13 dashboard WEB-37 session boundary restores forms controls autofill dis
   assert.equal(f.el('premium-rows').children.length, 1);
   f.el('new-account-username').value = 'autofilluser';
   f.el('new-account-password').value = 'Secret12';
-  f.el('new-account-confirmation').setCustomValidity('Passwords do not match.');
+  f.el('new-account-confirmation').setCustomValidity('As senhas não são iguais.');
   f.el('username').value = 'staff1';
   f.el('password').value = 'StaffPass1';
   f.el('adminPin').value = '654321';
@@ -822,7 +822,7 @@ test('L13 dashboard WEB-37 session boundary restores forms controls autofill dis
   assert.equal(f.el('adminPin').value, '');
   assert.equal(f.el('session-account').textContent, '—');
   assert.equal(f.el('session-expiry').textContent, '—');
-  assert.equal(f.el('access-badge').textContent, 'Restricted access');
+  assert.equal(f.el('access-badge').textContent, 'Acesso restrito');
   assert.equal(f.el('maintenance-kind').value, '');
   assert.equal(f.el('maintenance-minutes').value, '');
   assert.equal(f.el('maintenance-reason').value, '');
@@ -887,7 +887,7 @@ test('L13 dashboard WEB-45 audit log binds filter generation and page clears sta
   // Stale gm1 response must be ignored; gm2 response renders with nextBefore=50.
   auditCalls[0].deferred.resolve(jsonResponse(makeAuditPage(1, 'gm1', 'a1', 10)));
   await flush();
-  assert.equal(f.el('audit-status').textContent, 'Querying PostgreSQL…');
+  assert.equal(f.el('audit-status').textContent, 'Consultando o PostgreSQL…');
 
   auditCalls[1].deferred.resolve(jsonResponse(makeAuditPage(2, 'gm2', 'a2', 50)));
   await flush();
@@ -914,13 +914,13 @@ test('L13 dashboard WEB-45 audit log binds filter generation and page clears sta
   // Stale older-page response must not publish; failure on newest search clears loading text and disables pagination.
   auditCalls[2].deferred.resolve(jsonResponse(makeAuditPage(3, 'gm2', 'a2', 20)));
   await flush();
-  assert.equal(f.el('audit-status').textContent, 'Querying PostgreSQL…');
+  assert.equal(f.el('audit-status').textContent, 'Consultando o PostgreSQL…');
 
   auditCalls[3].deferred.resolve(jsonResponse({ error: 'audit_unavailable' }, 503));
   await flush();
-  assert.match(f.el('audit-status').textContent, /audit history could not be read/i);
-  assert.notEqual(f.el('audit-status').textContent, 'Querying PostgreSQL…');
-  assert.equal(f.el('audit-rows').children[0].children[0].textContent, 'Audit history unavailable.');
+  assert.match(f.el('audit-status').textContent, /não foi possível ler o histórico/i);
+  assert.notEqual(f.el('audit-status').textContent, 'Consultando o PostgreSQL…');
+  assert.equal(f.el('audit-rows').children[0].children[0].textContent, 'Histórico indisponível.');
   assert.equal(f.el('audit-older').disabled, true);
   assert.equal(f.el('audit-newest').disabled, true);
 });
@@ -966,7 +966,7 @@ test('L13 dashboard WEB-14 WEB-66 WEB-67 WEB-68 WEB-69 account creation ownershi
   f.el('new-account-pin').value = '123456';
   f.el('account-create-form').dispatch('submit');
   assert.equal(accountPosts.length, 0);
-  assert.equal(f.el('new-account-confirmation').validationMessage, 'Passwords do not match.');
+  assert.equal(f.el('new-account-confirmation').validationMessage, 'As senhas não são iguais.');
 
   f.el('new-account-password').value = 'Pass2222';
   f.el('new-account-password').dispatch('input');
@@ -1007,7 +1007,7 @@ test('L13 dashboard WEB-14 WEB-66 WEB-67 WEB-68 WEB-69 account creation ownershi
   f.el('new-account-confirmation').value = 'Mismatch9';
   f.el('account-create-form').dispatch('submit');
   assert.equal(accountPosts.length, 1);
-  assert.equal(f.el('new-account-confirmation').validationMessage, 'Passwords do not match.');
+  assert.equal(f.el('new-account-confirmation').validationMessage, 'As senhas não são iguais.');
   f.el('new-account-confirmation').value = 'NextPass9';
   f.el('new-account-confirmation').dispatch('input');
   assert.equal(f.el('new-account-confirmation').validationMessage, '');
@@ -1017,7 +1017,7 @@ test('L13 dashboard WEB-14 WEB-66 WEB-67 WEB-68 WEB-69 account creation ownershi
   assert.equal(dirGets.length, 1);
   dirGets[0].deferred.resolve(jsonResponse({ error: 'capability_required' }, 403));
   await flush();
-  assert.match(f.el('account-directory-status').textContent, /does not have permission/);
+  assert.match(f.el('account-directory-status').textContent, /não tem permissão/);
 
   // WEB-67: wrong PIN (401 invalid_admin_pin) stays local and preserves valid session.
   f.el('account-create-form').dispatch('submit');
@@ -1025,7 +1025,7 @@ test('L13 dashboard WEB-14 WEB-66 WEB-67 WEB-68 WEB-69 account creation ownershi
   accountPosts[1].deferred.resolve(jsonResponse({ error: 'invalid_admin_pin' }, 401));
   await flush();
   assert.equal(f.el('dashboard').hidden, false);
-  assert.equal(f.el('account-create-message').textContent, 'Invalid admin PIN.');
+  assert.equal(f.el('account-create-message').textContent, 'PIN administrativo inválido.');
   assert.equal(f.el('account-create-submit').disabled, false);
 
   // WEB-67: expiry (401), revocation (staff_revoked) and invalid_csrf each route through one session reset.
@@ -1152,19 +1152,19 @@ test('L13 dashboard WEB-20 WEB-21 server logs cumulative counts outside empty st
   assert.equal(f.el('logs-rows').children.length, 0);
   assert.equal(f.el('logs-empty').hidden, true);
   assert.equal(f.el('logs-older').disabled, false);
-  assert.match(f.el('logs-status').textContent, /^0 line\(s\) shown.*no matches yet/i);
+  assert.match(f.el('logs-status').textContent, /^0 linha\(s\) na tela.*sem achar nada/i);
 
   f.el('logs-older').dispatch('click');
   await flush();
   assert.equal(f.el('logs-rows').children.length, 2);
   assert.equal(f.el('logs-empty').hidden, true);
-  assert.match(f.el('logs-status').textContent, /^2 line\(s\) shown/);
+  assert.match(f.el('logs-status').textContent, /^2 linha\(s\) na tela/);
 
   f.el('logs-older').dispatch('click');
   await flush();
   assert.equal(f.el('logs-rows').children.length, 2);
   assert.equal(f.el('logs-empty').hidden, true);
-  assert.match(f.el('logs-status').textContent, /^2 line\(s\) shown.*scan limit/i);
+  assert.match(f.el('logs-status').textContent, /^2 linha\(s\) na tela.*parou no limite/i);
 
   f.el('logs-older').dispatch('click');
   await flush();
@@ -1172,7 +1172,7 @@ test('L13 dashboard WEB-20 WEB-21 server logs cumulative counts outside empty st
   assert.deepEqual(f.el('logs-rows').children.map(r => r.children[2].textContent), ['first', 'second', 'third']);
   assert.equal(f.el('logs-empty').hidden, true);
   assert.equal(f.el('logs-older').disabled, true);
-  assert.match(f.el('logs-status').textContent, /^3 line\(s\) shown.*start of the window reached/);
+  assert.match(f.el('logs-status').textContent, /^3 linha\(s\) na tela.*início do período alcançado/);
 
   // Completed empty window shows empty message outside #logs-rows with 0 lines counted.
   logPages.push(
@@ -1186,8 +1186,8 @@ test('L13 dashboard WEB-20 WEB-21 server logs cumulative counts outside empty st
   await flush();
   assert.equal(f.el('logs-rows').children.length, 0);
   assert.equal(f.el('logs-empty').hidden, false);
-  assert.equal(f.el('logs-empty').textContent, 'No entries in this window.');
-  assert.match(f.el('logs-status').textContent, /^0 line\(s\) shown.*start of the window reached/);
+  assert.equal(f.el('logs-empty').textContent, 'Nenhum registro neste período.');
+  assert.match(f.el('logs-status').textContent, /^0 linha\(s\) na tela.*início do período alcançado/);
 
   // WEB-21: backup receipt updates all fields atomically and marks entire receipt unavailable on failure.
   backupResponses.push(
@@ -1202,13 +1202,13 @@ test('L13 dashboard WEB-20 WEB-21 server logs cumulative counts outside empty st
   await flush();
   assert.match(f.el('backup-last').textContent, /wyd-2026\.dump/);
   assert.match(f.el('backup-size').textContent, /5\.0 MiB · abcdef0123456789/);
-  assert.match(f.el('backup-restore').textContent, /42 accounts restored/);
+  assert.match(f.el('backup-restore').textContent, /42 contas restauradas/);
 
   f.el('backup-refresh').dispatch('click');
   await flush();
   assert.match(f.el('backup-last').textContent, /wyd-log-reader/);
-  assert.equal(f.el('backup-size').textContent, 'Unavailable');
-  assert.equal(f.el('backup-restore').textContent, 'Unavailable');
+  assert.equal(f.el('backup-size').textContent, 'Indisponível');
+  assert.equal(f.el('backup-restore').textContent, 'Indisponível');
 });
 
 test('L13 dashboard WEB-35 URL fragment navigation selects aria-current restores targets after layout and preserves ordinary clicks', async () => {
@@ -1300,8 +1300,8 @@ test('L13 followup overlapping operator replacement ignores stale overview and d
   assert.equal(pending.overview.length, 2); assert.equal(pending.accounts.length, 2); assert.equal(f.el('login-message').textContent, '');
   pending.overview[0].resolve(jsonResponse({ error: 'authentication_required' }, 401));
   pending.accounts[0].resolve(jsonResponse({ error: 'server_unavailable' }, 503)); await flush();
-  assert.equal(f.el('dashboard').hidden, false); assert.equal(f.el('session-account').textContent, 'staff2'); assert.equal(f.el('access-badge').textContent, 'Staff / staff2');
-  assert.equal(f.el('snapshot-banner').classList.contains('error'), false); assert.equal(f.el('refresh').disabled, true); assert.equal(f.el('account-directory-status').textContent, 'Querying accounts in PostgreSQL…');
+  assert.equal(f.el('dashboard').hidden, false); assert.equal(f.el('session-account').textContent, 'staff2'); assert.equal(f.el('access-badge').textContent, 'Equipe / staff2');
+  assert.equal(f.el('snapshot-banner').classList.contains('error'), false); assert.equal(f.el('refresh').disabled, true); assert.equal(f.el('account-directory-status').textContent, 'Consultando contas no PostgreSQL…');
   pending.overview[1].resolve(jsonResponse(makeOverview('Hero2', 3))); pending.accounts[1].resolve(jsonResponse(makeDirectory('s2acc', ''))); await flush();
   assert.equal(f.el('metric-online').textContent, '3'); assert.equal(f.el('refresh').disabled, false); assert.equal(f.el('account-directory-rows').children[0].children[0].textContent, 's2acc');
 });
@@ -1327,10 +1327,10 @@ test('L13 followup dynamic option reset validity clearing unauth init and contro
   f.el('event-reserved').textContent = '4'; f.el('runtime-breaker').textContent = 'Load'; f.el('account-logins-note').textContent = 'Restricted';
   f.el('sanction-rows').replaceChildren = () => { throw new Error('boom'); };
   f.el('logout').dispatch('click'); await flush();
-  assert.equal(f.el('dashboard').hidden, true); assert.equal(f.el('access-badge').textContent, 'Restricted access'); assert.equal(f.el('session-account').textContent, '—');
+  assert.equal(f.el('dashboard').hidden, true); assert.equal(f.el('access-badge').textContent, 'Acesso restrito'); assert.equal(f.el('session-account').textContent, '—');
   assert.equal(f.el('npc-select').options.length, 1); assert.equal(f.el('npc-select').value, ''); assert.equal(f.el('npc-select').options[0].classList.contains('x'), false);
   for (const id of ['npc-select', 'bosses-reason', 'sanction-reason']) assert.equal(f.el(id).validationMessage, '');
-  assert.equal(f.el('event-reserved').textContent, '—'); assert.equal(f.el('runtime-breaker').textContent, ''); assert.equal(f.el('account-logins-note').textContent, 'Last 50 admitted game logins, kept 90 days.');
+  assert.equal(f.el('event-reserved').textContent, '—'); assert.equal(f.el('runtime-breaker').textContent, ''); assert.equal(f.el('account-logins-note').textContent, 'Últimos 50 logins admitidos no jogo, mantidos por 90 dias.');
 });
 
 test('L13 followup delayed account create ignored across sign-out and replacement', async () => {
@@ -1368,9 +1368,9 @@ test('L13 followup account create invalid PIN stays local while 401 session loss
   posts[0].resolve(jsonResponse({ error: 'invalid_admin_pin' }, 401)); await flush();
   assert.equal(f.el('dashboard').hidden, false); assert.equal(f.el('new-account-username').value, 'pin02'); assert.equal(f.el('account-create-message').textContent, ''); assert.equal(f.el('account-create-submit').disabled, false);
   submitCreate(f, 'pin02'); posts[1].resolve(jsonResponse({ error: 'invalid_admin_pin' }, 401)); await flush();
-  assert.equal(f.el('dashboard').hidden, false); assert.equal(f.el('account-create-message').textContent, 'Invalid admin PIN.');
+  assert.equal(f.el('dashboard').hidden, false); assert.equal(f.el('account-create-message').textContent, 'PIN administrativo inválido.');
   submitCreate(f, 'pin02'); posts[2].resolve(jsonResponse({ error: 'authentication_required' }, 401)); await flush();
-  assert.equal(f.el('dashboard').hidden, true); assert.equal(f.el('access-badge').textContent, 'Restricted access'); assert.equal(f.el('new-account-username').value, ''); assert.match(f.el('login-message').textContent, /session expired/i);
+  assert.equal(f.el('dashboard').hidden, true); assert.equal(f.el('access-badge').textContent, 'Acesso restrito'); assert.equal(f.el('new-account-username').value, ''); assert.match(f.el('login-message').textContent, /sessão venceu/i);
 });
 
 test('L13 followup account create eligible vs restricted directory reload and newer draft preservation', async () => {
@@ -1418,8 +1418,8 @@ for (const code of ['staff_revoked', 'invalid_csrf']) {
     await flush();
     assert.equal(f.el('dashboard').hidden, true);
     assert.equal(f.el('login').hidden, false);
-    assert.equal(f.el('access-badge').textContent, 'Restricted access');
-    assert.match(f.el('login-message').textContent, /sign in/i);
+    assert.equal(f.el('access-badge').textContent, 'Acesso restrito');
+    assert.match(f.el('login-message').textContent, /entre de novo/i);
     for (const id of fields) assert.equal(f.el(id).value, '', id);
     assert.equal(f.el('new-account-confirmation').validationMessage, '');
     assert.equal(writes, 1);
@@ -1460,7 +1460,7 @@ for (const staleFirst of [true, false]) {
     await flush();
     if (!staleFirst) await stale();
     assert.equal(f.el('dashboard').hidden, false);
-    assert.equal(f.el('access-badge').textContent, 'Staff / staff2');
+    assert.equal(f.el('access-badge').textContent, 'Equipe / staff2');
     assert.equal(f.el('logs-submit').disabled, false);
     assert.equal(f.el('logs-rows').children.length, 1);
     assert.equal(f.el('logs-rows').children[0].children[2].textContent, 'Current entry');

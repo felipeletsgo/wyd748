@@ -114,7 +114,8 @@ func TestMobCombatRespectsShardMovementFlagAndHiddenTargets(t *testing.T) {
 	w.registerMobSpatial(m)
 	w.activeMobs[m.ID] = m
 
-	w.tickMobCombat(time.Now(), 0, 2, true) // ID impar pertence ao shard 1.
+	w.tickMobCombat(time.Now(), 0, 2, true)
+	settleWrites(w) // ID impar pertence ao shard 1.
 	if m.TargetID != 0 {
 		t.Fatal("shard incorreto processou o mob")
 	}

@@ -28,7 +28,7 @@ func (w *World) queueScheduledGuildChange(change func(*model.GuildRegistry) erro
 	// Calendar changes edit the active Wars view. Match the worker's detached
 	// snapshot, including ChannelWars, before retaining the post-ack identity.
 	proposed = proposed.Clone()
-	plan := newCriticalGuildPlan(registry, retained, proposed, true)
+	plan := newCriticalGuildPlan(registry, retained, proposed)
 	check := func() error {
 		if w.shutdownErr != nil {
 			return fmt.Errorf("critical persistence: maintenance prevents guild publication")
@@ -98,7 +98,7 @@ func (w *World) queueTowerCapture(p *Player, m *Mob, applied uint32) error {
 	w.addTowerMedals(proposed, "capture")
 	retained := *m
 	publishHP := func() {
-		w.sendToMobViewProtocol(m, func(_ *Player) []byte {
+		w.sendToMobView(m, func() []byte {
 			return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, 0, 0)
 		})
 	}
@@ -146,7 +146,7 @@ func (w *World) queueKefraDeathWithoutPlayer(m *Mob) error {
 		reject: func() {
 			m.HP = max(1, retained.HP)
 			if m.Def.Score != nil {
-				w.sendToMobViewProtocol(m, func(_ *Player) []byte {
+				w.sendToMobView(m, func() []byte {
 					return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, m.Def.Score.MaxMP, m.Def.Score.MaxMP)
 				})
 			}

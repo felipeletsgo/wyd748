@@ -28,7 +28,7 @@ func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *st
 		}
 		registry.Guilds = append(registry.Guilds, guild)
 	}
-	if err := writer.SaveGameState(&registry); err != nil {
+	if err := writer.SaveCriticalGameState(&registry, nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	writer.Flush()
@@ -77,7 +77,7 @@ func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *st
 			}
 		})
 	}
-	if err := writer.SaveGameState(&registry); err != nil {
+	if err := writer.SaveCriticalGameState(&registry, nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	writer.Flush()

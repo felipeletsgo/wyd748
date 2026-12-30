@@ -12,6 +12,7 @@
 #include "TMCamera.h"
 #include "TMObjectContainer.h"
 #include "TMItem.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMLog.h"
 #include "TMScene.h"
@@ -166,7 +167,6 @@ TMScene::TMScene() : TreeNode(0)
 	m_nCurrentGroundIndex = 0;
 	m_dwStartCamTime = 0;
 	g_ClipFar = 70.0f;
-	m_nAdjustTime = 0;
 	m_dwInitTime = 0;
 	m_pMyHuman = nullptr;
 	m_pSky = nullptr;
@@ -178,12 +178,8 @@ TMScene::TMScene() : TreeNode(0)
 	m_bShowNameLabel = 0;
 	m_bCriticalError = 0;
 	m_bAutoRun = 0;
-	m_bReverse = 0;
 	TMLight::m_selectionLightCount = 0;
 	m_pTextIMEDesc = 0;
-
-	for (int nImeCount = 0; nImeCount < 10; ++nImeCount)
-		m_pTextCandidate[nImeCount] = 0;
 
 	m_pTextCompose = nullptr;
 	m_pTextComposeB = nullptr;
@@ -239,7 +235,7 @@ TMScene::TMScene() : TreeNode(0)
 	const auto candidateRect = ImeCandidateLayout(
 		static_cast<float>(g_pDevice->m_dwScreenWidth),
 		static_cast<float>(g_pDevice->m_dwScreenHeight), RenderDevice::m_fUIScaleY);
-	m_pTextCandidate[0] = new SText(-2, "", 0xFFFFFFFF,
+	m_pTextCandidate = new SText(-2, "", 0xFFFFFFFF,
 		candidateRect.x, candidateRect.y, candidateRect.width, candidateRect.height,
 		1, 0x9955AA55, 1, 0);
 
@@ -293,8 +289,8 @@ TMScene::TMScene() : TreeNode(0)
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pMessageBox));
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pMessageBox2));
 
-	m_pTextCandidate[0]->SetVisible(0);
-	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCandidate[0]));
+	m_pTextCandidate->SetVisible(0);
+	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCandidate));
 
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextComposeB));
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCompose));
@@ -403,32 +399,14 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 	if (pStd->Size < sizeof(MSG_STANDARD))
 		return 1;
 
-	if (pStd->Type == MSG_BillingNotice_Opcode)
-	{
-		if (pStd->Size != sizeof(MSG_BillingNotice))
-			return 1;
-
-		g_pObjectManager->m_bBilling = 1;
-		if (m_pMessageBox)
-		{
-			m_pMessageBox->SetMessage(g_pMessageStringTable[132], B_CREATE_ID, nullptr);
-			m_pMessageBox->SetVisible(1);
-		}
-		return 1;
-	}
-
 	if (!pStd->ID && (pStd->Type == MSG_MessagePanel_Opcode ||
-		pStd->Type == MSG_LegacySceneMessage102_Opcode || pStd->Type == MSG_LegacySceneMessage104_Opcode ||
 		pStd->Type == MSG_MessageIndexed_Opcode || pStd->Type == MSG_MessageParameterized_Opcode))
 	{
 		return OnMessagePanelPacket(pStd);
 	}
 	if (pStd->Type == MSG_MessageShout_Opcode)
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = OnShoutMessage(pStd, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		return OnShoutMessage(pStd);
 	}
 	if (m_pControlContainer && m_pControlContainer->OnPacketEvent(dwCode, pSBuffer) == 1)
 		return 1;
@@ -437,8 +415,7 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 	return 0;
 }
 
-// Extracted from TMScene::OnPacketEvent; behavior is unchanged.
-int TMScene::OnMessagePanelPacket(MSG_STANDARD*& pStd)
+int TMScene::OnMessagePanelPacket(MSG_STANDARD* pStd)
 {
 	if (pStd->Type != MSG_MessagePanel_Opcode)
 	{
@@ -498,10 +475,8 @@ int TMScene::OnMessagePanelPacket(MSG_STANDARD*& pStd)
 	}
 	else if (pMsgPanel->String[1] == '!' && pMsgPanel->String[2] == '!' && pMsgPanel->String[3] == '!')
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = ShowFireworkMessage(pMsgPanel, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = ShowFireworkMessage(pMsgPanel))
+			return *result;
 	}
 	else if (pMsgPanel->String[1] == '!' && pMsgPanel->String[2] == '!' && pMsgPanel->String[3] == '#')
 	{
@@ -561,21 +536,8 @@ int TMScene::OnMessagePanelPacket(MSG_STANDARD*& pStd)
 
 }
 
-// Extracted from TMScene::OnMessagePanelPacket; behavior is unchanged.
-int TMScene::OnIndexedSceneMessage(MSG_STANDARD*& pStd)
+int TMScene::OnIndexedSceneMessage(MSG_STANDARD* pStd)
 {
-	// Native FUN_0055890A admits only these exact frame sizes, while
-	// FUN_0049889A consumes both opcodes without reading their payload.
-	// Silently consume malformed variants as well so they cannot fall
-	// through to unrelated controls in this rebuilt dispatcher.
-	if ((pStd->Type == MSG_LegacySceneMessage102_Opcode &&
-		pStd->Size != sizeof(MSG_LegacySceneMessage102)) ||
-		(pStd->Type == MSG_LegacySceneMessage104_Opcode &&
-			pStd->Size != sizeof(MSG_LegacySceneMessage104)))
-	{
-		return 1;
-	}
-
 	if (pStd->Type == MSG_MessageIndexed_Opcode || pStd->Type == MSG_MessageParameterized_Opcode)
 	{
 		const MSG_MessageChat* pMessageChat = nullptr;
@@ -608,11 +570,10 @@ int TMScene::OnIndexedSceneMessage(MSG_STANDARD*& pStd)
 
 }
 
-// Extracted from TMScene::OnMessagePanelPacket; behavior is unchanged.
-ExtractedFlow TMScene::ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& extractedResult)
+std::optional<int> TMScene::ShowFireworkMessage(MSG_MessagePanel* pMsgPanel)
 {
 	if (m_eSceneType != ESCENE_TYPE::ESCENE_FIELD || !m_pMyHuman)
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 
 	auto pFocusedObject = static_cast<TMObject*>(m_pMyHuman);
 
@@ -634,11 +595,10 @@ ExtractedFlow TMScene::ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& ex
 		m_pMessagePanel->SetMessage(pMsgPanel->String, 4000);
 		m_pMessagePanel->SetVisible(1, 1);
 	}
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
-// Extracted from TMScene::OnMessagePanelPacket; behavior is unchanged.
-void TMScene::AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel)
+void TMScene::AppendMessagePanelToChat(MSG_MessagePanel* pMsgPanel)
 {
 	// The later client also copied every panel message into its chat list
 	// (65667), which FieldScene2 does not have: that copy only leaked one
@@ -672,18 +632,17 @@ void TMScene::AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel)
 
 
 
-// Extracted from TMScene::OnPacketEvent; behavior is unchanged.
-ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)
+int TMScene::OnShoutMessage(MSG_STANDARD* pStd)
 {
 	if (pStd->Size != sizeof(MSG_MessageShout))
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 
 	MSG_MessageShout* pShoutMessage = reinterpret_cast<MSG_MessageShout*>(pStd);
 	pShoutMessage->String[sizeof(pShoutMessage->String) - 2] = 0;
 	pShoutMessage->String[sizeof(pShoutMessage->String) - 1] = 0;
 
 	if (GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 
 	TMFieldScene* pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 	if (!pFScene->m_pChatGeneral || !pFScene->m_pCHP || pFScene->m_pCHP->m_bSelectEnable)
@@ -712,10 +671,10 @@ ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)
 		}
 
 		g_pTimerManager->GetServerTime();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
 	else
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 }
 
 
@@ -813,10 +772,7 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 
 		int nShold = 14;
 
-		if (((int)pFocusedObject->m_vecPosition.x >> 7) > 26 &&
-			((int)pFocusedObject->m_vecPosition.x >> 7) < 31 &&
-			((int)pFocusedObject->m_vecPosition.y >> 7) > 20 &&
-			((int)pFocusedObject->m_vecPosition.y >> 7) < 25)
+		if (map_region::IsSnowField(map_region::CellOf(pFocusedObject->m_vecPosition)))
 		{
 			nShold = 20;
 		}

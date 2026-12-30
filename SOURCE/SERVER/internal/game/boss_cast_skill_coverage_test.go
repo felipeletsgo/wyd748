@@ -13,8 +13,10 @@ func bossCastSkillFixture(t *testing.T, x, y uint16) (*World, *Mob, *BossRuntime
 	w, mob, boss, _ := newBossTestWorld(t, testBossProfile(t), 1000)
 	player, _ := networkedTestPlayer(1, "BossTarget", x, y)
 	w.players[player.Session] = player
+	claimPlayers(w)
 	w.playersByID[player.ID] = player
 	w.updatePlayerSpatial(player)
+	settleWrites(w)
 	player.show(mob.ID)
 	mob.Def.Score.MagicAttack = 1200
 	return w, mob, boss, player
@@ -116,6 +118,7 @@ func TestBossReactionUsesCooldownAfterAnEligibleMiss(t *testing.T) {
 	applyScore(target.Char)
 	target.show(mob.ID)
 	w.players[target.Session], w.playersByID[target.ID] = target, target
+	claimPlayers(w)
 	w.updatePlayerSpatial(target)
 	w.skills = map[int]model.SkillDef{26: {Index: 26, Name: "Test Skill"}}
 	w.rng = fixedRNG{value: 99}

@@ -34,7 +34,6 @@ GeomControl::GeomControl()
     m_fHeight = 0.0f;
     m_fWidth = 0.0f;
     nZ = 0;
-    sSanc = 0;
 }
 
 GeomControl::GeomControl(RENDERCTRLTYPE ieRenderType, int inTextureSetIndex, float inPosX, float inPosY, float inWidth, float inHeight, int inLayer, unsigned int idwColor)
@@ -52,7 +51,6 @@ GeomControl::GeomControl(RENDERCTRLTYPE ieRenderType, int inTextureSetIndex, flo
     nTextureSetIndex = inTextureSetIndex;
     nTextureIndex = 0;
     sLegend = 0;
-    sSanc = 0;
     nLayer = -1;
     pFont = 0;
     m_pNextGeom = 0;

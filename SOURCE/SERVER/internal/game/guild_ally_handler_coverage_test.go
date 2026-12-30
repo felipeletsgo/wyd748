@@ -64,11 +64,13 @@ func TestGuildAllyHandlerAcceptsClaimMismatchAndPersistsAllianceBreak(t *testing
 	// The first packet field is untrusted metadata; the authenticated character
 	// and registry membership select the guild to mutate.
 	w.onGuildAlly(leader.Session, guildAllyCoveragePacket(99, 2))
+	settleWrites(w)
 	if got := w.guilds.FindByID(1).Ally; got != 2 || store.gameSaves != 1 {
 		t.Fatalf("mismatched claim applied ally=%d with saves=%d", got, store.gameSaves)
 	}
 
 	w.onGuildAlly(leader.Session, guildAllyCoveragePacket(1, 0))
+	settleWrites(w)
 	if got := w.guilds.FindByID(1).Ally; got != 0 || store.gameSaves != 2 {
 		t.Fatalf("alliance break left ally=%d with saves=%d", got, store.gameSaves)
 	}

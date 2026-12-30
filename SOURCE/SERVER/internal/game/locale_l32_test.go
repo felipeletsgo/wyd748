@@ -49,6 +49,7 @@ func TestAdmissionMessagesL32(t *testing.T) {
 			p.Char.Inv[1] = p.Char.Inv[0]
 			drainPlayerPackets(p)
 			w.startUxmal(p.Session, p)
+			settleWrites(w)
 			if p.Char.Inv[0].Index != 0 || p.Char.Inv[1].Index != 5134 {
 				t.Fatal("ticket count")
 			}
@@ -106,6 +107,7 @@ func TestAdmissionMessagesL32(t *testing.T) {
 				before := p.Char.Inv[0]
 				drainPlayerPackets(p)
 				w.executeQuest(p.Session, p, nil, trainer)
+				settleWrites(w)
 				if tc.want == "" {
 					if st.saves != 1 || countInventoryItem(p.Char, 1738) != 1 || countInventoryItem(p.Char, 524) != 0 {
 						t.Fatalf("exchange failed: %d saves", st.saves)
@@ -120,7 +122,7 @@ func TestAdmissionMessagesL32(t *testing.T) {
 		t.Run(fmt.Sprintf("city-%d", locale), func(t *testing.T) {
 			w, _, p, _, clock := scheduledWarWorld(t, "2026-09-12 12:00")
 			w.language, w.messages = locale, messages
-			w.tickGuildWars(clock.Now())
+			tickWarsNow(w, clock.Now())
 			w.guilds.FindByID(1).Fame = 300
 			drainPlayerPackets(p)
 			for _, tc := range []struct{ arg, want string }{
@@ -131,6 +133,7 @@ func TestAdmissionMessagesL32(t *testing.T) {
 				{"2 1", choose("leader must be a citizen of this channel and inside the challenged city", "O líder deve ser cidadão deste canal e estar na cidade desafiada.")},
 			} {
 				w.guildWarCommand(p, "citywar", tc.arg)
+				settleWrites(w)
 				assertCriticalPickupPacket(t, p, wire.MessageWhisper(0, "[WAR]", tc.want, 7))
 				if w.guilds.FindByID(1).Fame != 177 || len(w.guilds.Wars.Cities.Entries) != 1 || w.guilds.Wars.Cities.Entries[0].Bid != 123 {
 					t.Fatalf("balance changed on %s", tc.arg)

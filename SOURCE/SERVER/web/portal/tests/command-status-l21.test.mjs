@@ -1,23 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
-const scripts = new Map();
-function load(name, context) {
-  if (!scripts.has(name)) {
-    const source = readFileSync(new URL('../src/scripts/' + name + '.ts', import.meta.url), 'utf8');
-    scripts.set(name, new vm.Script(ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText));
-  }
-  const exports = {};
-  scripts.get(name).runInNewContext({ ...context, exports, require: path => load(path.slice(2), context) });
-  return exports;
-}
-
 const asOf = '2026-12-16T14:00:00Z';
 const base = { version: 1, asOf };
 const event = { ...base, epoch: 'a'.repeat(32), active: true, eventId: 'b'.repeat(32), itemId: 41,
@@ -43,16 +28,17 @@ class Element {
   appendChild(item) { this.append(item); }
   replaceChildren(...items) { this.children = items; }
 }
-function panel(name, lang = 'en') {
+function panel(name) {
   const elements = new Map(), writes = [], reads = [];
   const el = id => {
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   };
   let uuid = 0, response = () => views[name];
-  const mod = load(name, { document: { documentElement: { lang }, getElementById: el,
+  const modules = new Map();
+  const mod = loadPanel(name, { document: { getElementById: el,
     createElement: () => new Element(), querySelectorAll: () => [] }, HTMLButtonElement: Element,
-    window: { confirm: () => true }, crypto: { randomUUID: () => 'operation-number-' + ++uuid } });
+    window: { confirm: () => true }, crypto: { randomUUID: () => 'operation-number-' + ++uuid } }, modules);
   const setup = mod[Object.keys(mod).find(key => key.startsWith('setup'))];
   const controller = setup(async (path, method, body) => {
     if (body) {
@@ -60,7 +46,7 @@ function panel(name, lang = 'en') {
       writes.push(structuredClone(body));
     } else reads.push(path);
     return response(body);
-  }, () => 'Request failed');
+  }, error => error.code === 'capability_required' ? 'Sua conta não tem permissão.' : 'Request failed');
   el('notice-message').value = 'Welcome';
   el('notice-count').value = '1';
   for (const prefix of ['bosses', 'quiz', 'event', 'pvp-door', 'persistence-recovery']) el(prefix + '-reason').value = 'Update';
@@ -70,12 +56,12 @@ function panel(name, lang = 'en') {
     el(id).handlers[id.endsWith('-form') ? 'submit' : 'click']({ target, preventDefault() {} });
     await flush();
   };
-  return { el, click, writes, reads, controller, respond(fn) { response = fn; } };
+  return { el, click, writes, reads, controller, APIError: modules.get('panel').APIError, respond(fn) { response = fn; } };
 }
 
 for (const name of ['pvp-door', 'persistence-recovery']) {
   for (const failure of ['lost', 'invalid']) test(name + ' retires snapshot after ' + failure, async () => {
-    const f = panel(name, failure === 'lost' ? 'pt-BR' : 'en');
+    const f = panel(name);
     await f.controller.refresh();
     const action = f.el(buttons[name]);
     assert.equal(action.disabled, false);
@@ -86,7 +72,7 @@ for (const name of ['pvp-door', 'persistence-recovery']) {
     });
     await f.click();
     assert.equal(action.disabled, true);
-    assert.match(f.el(name + '-asof').textContent, /Stale|desatualizados/);
+    assert.match(f.el(name + '-asof').textContent, /desatualizados/);
     f.respond(() => { throw Error('read failed'); });
     await f.controller.refresh();
     await f.click();
@@ -137,8 +123,8 @@ for (const switched of [false, true]) test('boss conflict changes ' + (switched 
   f.respond(cmd => ({ operationId: cmd.operationId, code: 'stale_boss', replayed: false, status }));
   await f.click();
   assert.equal(f.reads.length, 1);
-  assert.match(f.el('bosses-message').textContent, /state changed/);
-  assert.equal(f.el('bosses-body').children[0].children[1].children[0].textContent, 'Revision 9');
+  assert.match(f.el('bosses-message').textContent, /estado do chefe mudou/);
+  assert.equal(f.el('bosses-body').children[0].children[1].children[0].textContent, 'Revisão 9');
   await f.click();
   assert.equal(f.writes[1].expectedRevision, 9);
   assert.equal(f.writes[1].epoch, status.epoch);
@@ -165,7 +151,7 @@ for (const name of Object.keys(views)) test(name + ' ignores a previous session 
 });
 
 test('L21 scheduled notice preserves the typed draft during delayed receipt recovery', async () => {
-  const f = panel('staff-notices', 'pt-BR');
+  const f = panel('staff-notices');
   const notice = { id: 5, nextAt: asOf, actor: 'GM', message: 'Welcome', remaining: 3, repeatEverySeconds: 600 };
   f.el('notice-delay').value = '1';
   f.el('notice-every').value = '10';
@@ -196,7 +182,7 @@ test('L21 scheduled notice preserves the typed draft during delayed receipt reco
 });
 
 test('L21 a notice from the previous operator cannot replace a new pending notice', async () => {
-  const f = panel('staff-notices', 'pt-BR');
+  const f = panel('staff-notices');
   const old = Promise.withResolvers();
   f.respond(() => old.promise);
   await f.click();
@@ -215,7 +201,7 @@ test('L21 a notice from the previous operator cannot replace a new pending notic
 
 test('L21 current-session mismatches cannot confirm or replace snapshots', async () => {
   for (const name of ['pvp-door', 'persistence-recovery', 'quiz', 'global-drop', 'bosses']) {
-    const f = panel(name, 'pt-BR');
+    const f = panel(name);
     await f.controller.refresh();
     f.respond(() => ({ operationId: 'unrelated', code: 'ok', replayed: true, status: views[name] }));
     await f.click();
@@ -237,14 +223,14 @@ test('L21 current-session mismatches cannot confirm or replace snapshots', async
 });
 
 test('L21 live boss conflict shows the revision and disallows another summon', async () => {
-  const f = panel('bosses', 'pt-BR');
+  const f = panel('bosses');
   await f.controller.refresh();
   const alive = { ...boss, alive: true, revision: 23, phase: 2, hp: 95, mobId: 421 };
   f.respond(cmd => ({ operationId: cmd.operationId, replayed: false, code: 'stale_boss',
     status: { ...views.bosses, bosses: [alive] } }));
   await f.click();
   const cell = f.el('bosses-body').children[0].children[1];
-  assert.match(cell.children[0].textContent, /Revisão 23 · Mob 421 · phase 2/);
+  assert.match(cell.children[0].textContent, /Revisão 23 · Mob 421 · fase 2/);
   await f.click();
   assert.equal(f.writes.length, 1);
   assert.equal(f.reads.length, 1);
@@ -258,11 +244,29 @@ test('L21 failed manual read keeps the actionable retry advice', async () => {
     await f.click();
     await f.controller.refresh();
     const prefix = name === 'global-drop' ? 'event' : name;
-    assert.match(f.el(prefix + '-message').textContent, /Retry/);
+    assert.match(f.el(prefix + '-message').textContent, /Tente novamente/);
     assert.equal(f.el(prefix + '-retry').disabled, false);
+    if (name === 'bosses') assert.equal(f.el('bosses-channel').disabled, true, 'a new channel would drop the pending command');
     f.respond(cmd => ({ operationId: cmd.operationId, code: 'ok', replayed: true, status: views[name] }));
     await f.click(prefix + '-retry');
     assert.deepEqual(f.writes[0], f.writes[1]);
     assert.equal(f.el(prefix + '-retry').hidden, true);
+    if (name === 'bosses') assert.equal(f.el('bosses-channel').disabled, false);
+  }
+});
+
+test('A refused command shows the reason and keeps the retry', async () => {
+  for (const name of ['quiz', 'global-drop', 'bosses']) {
+    const f = panel(name);
+    await f.controller.refresh();
+    f.respond(() => { throw new f.APIError(403, 'capability_required'); });
+    await f.click();
+    const prefix = name === 'global-drop' ? 'event' : name;
+    assert.match(f.el(prefix + '-message').textContent, /^Sua conta não tem permissão\. .*Tente novamente/);
+    assert.equal(f.el(prefix + '-retry').hidden, false);
+    f.respond(() => { throw Error('connection lost'); });
+    await f.click(prefix + '-retry');
+    assert.match(f.el(prefix + '-message').textContent, /^Resultado não confirmado/);
+    assert.deepEqual(f.writes[0], f.writes[1]);
   }
 });

@@ -139,14 +139,19 @@ func TestEconomyAuditFindsEachDefect(t *testing.T) {
 	}
 }
 
-// Old accounts exist without a complete history. None is a false alarm.
-func TestEconomyAuditAcceptsOldAccounts(t *testing.T) {
-	pool, ctx := installSchemaFixture(t, oldestUpgradableSchema)
+// The website creates an account without a history. It is not a false alarm.
+func TestEconomyAuditAcceptsWebsiteAccounts(t *testing.T) {
+	pool, ctx := newSchemaBootstrapPool(t)
+	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
+		t.Fatal(err)
+	}
 	st := newPostgresStore(pool, PostgresConfig{})
 	old := postgresTestAccount("oldplayer", "OldPlayer", model.Item{Index: 412, Eff: [6]byte{61, 7}})
 	old.Chars[0].Gold, old.CargoGold = 1000, 5
 	old.Cargo[1] = model.Item{Index: model.MountBabyBase, Eff: [6]byte{61, 9}}
-	insertFixtureAccount(t, ctx, pool, old)
+	if err := st.CreateAccount(old); err != nil {
+		t.Fatal(err)
+	}
 	web := &model.Account{Name: "webplayer", PasswordHash: "hash", Chars: []model.Char{}}
 	web.Cargo[0] = model.Item{Index: 3314, Eff: [6]byte{61, 5}}
 	snapshot, err := snapshotAccount(web)
@@ -156,15 +161,9 @@ func TestEconomyAuditAcceptsOldAccounts(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO accounts(name_key,payload) VALUES($1,$2)`, snapshot.key, snapshot.payload); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE accounts SET version=9 WHERE name_key='oldplayer'`); err != nil {
-		t.Fatal(err)
-	}
-	if err := applyPostgresSchema(ctx, pool, oldestUpgradableSchema); err != nil {
-		t.Fatal(err)
-	}
 	report := auditEconomy(t, ctx, st, EconomyAuditConfig{})
 	if report.DifferenceTotal != 0 || report.GrowthTotal != 0 || report.PendingAccounts != 1 || report.PendingItems != 1 {
-		t.Fatalf("after the upgrade: %+v", report)
+		t.Fatalf("after the registration: %+v", report)
 	}
 	// The baseline is strict: a later edit of the old account is a difference.
 	if _, err := pool.Exec(ctx, `UPDATE accounts SET payload=jsonb_set(payload,'{cargoGold}','6') WHERE name_key='oldplayer'`); err != nil {

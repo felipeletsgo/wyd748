@@ -32,7 +32,7 @@ func TestOfficialCrystalCommitsWeaponAndAffectTogetherPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	beforeState := buildCharState(p, w.now())
-	if err := pg.SaveCharState(p.Char.UID, beforeState); err != nil {
+	if err := pg.SavePlayerState(nil, p.Account, p.Char.UID, beforeState); err != nil {
 		t.Fatal(err)
 	}
 	claimCriticalTestPlayers(t, w, p)
@@ -97,6 +97,7 @@ func TestOfficialCrystalCommitsWeaponAndAffectTogetherPostgres(t *testing.T) {
 	fresh, returning, session := newEnterWorldPlayer(t, 742, 1000)
 	fresh.clock, fresh.store, fresh.items = clock, pg, w.items
 	returning.Account = saved
+	claimPlayers(fresh)
 	clock.Advance(32 * time.Second)
 	fresh.onEnterWorld(session, enterWorldPacket(0))
 	if !returning.InWorld {

@@ -278,7 +278,6 @@ int TMScene::GroundNewAttach(EDirection eDir)
 
 	m_pGround->SetMiniMapData();
 
-	m_nAdjustTime = 0;
 	m_dwInitTime = g_pTimerManager->GetServerTime();
 
 	return 1;
@@ -387,22 +386,7 @@ bool TMScene::TryActorHeight(TMVector2 position, bool gate, float& height) const
 
 int TMScene::GroundGetMask(TMVector2 vecPosition)
 {
-	int nXIndex = (int)vecPosition.x - g_HeightPosX;
-	int nYIndex = (int)vecPosition.y - g_HeightPosY;
-
-	if (nXIndex < 0)
-		nXIndex = 0;
-
-	if (nYIndex < 0)
-		nYIndex = 0;
-
-	if (nXIndex >= 256)
-		nXIndex = 255;
-
-	if (nYIndex >= 256)
-		nYIndex = 255;
-
-	return m_HeightMapData[nYIndex][nXIndex];
+	return GroundGetMask(IVector2{ static_cast<int>(vecPosition.x), static_cast<int>(vecPosition.y) });
 }
 
 int TMScene::GroundGetMask(IVector2 vecPosition)
@@ -431,216 +415,33 @@ float TMScene::GroundGetHeight(TMVector2 position)
 	return owner ? owner->GetHeight(position) : -10000.0f;
 }
 
-WydColorValue TMScene::GroundGetColor(TMVector2 vecPosition)
+WydColorValue TMScene::GroundGetColor(TMVector2 position)
 {
-	WydColorValue color{ 1.0f, 1.0f, 1.0f, 1.0f };
-
-	if (m_pGround != nullptr)
-	{
-		if (vecPosition.x >= m_pGround->m_vecOffset.x &&
-			vecPosition.x < (m_pGround->m_vecOffset.x + 128.0f) &&
-			vecPosition.y >= m_pGround->m_vecOffset.y &&
-			vecPosition.y < (m_pGround->m_vecOffset.y + 128.0f))
-		{
-			color = m_pGround->GetColor(vecPosition);
-		}
-
-		else if (m_pGround->m_pLeftGround
-			&& vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f))
-		{
-			color = m_pGround->m_pLeftGround->GetColor(vecPosition);
-		}
-
-		else if (m_pGround->m_pRightGround
-			&& vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pRightGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pRightGround->m_vecOffset.y + 128.0f))
-		{
-			color = m_pGround->m_pRightGround->GetColor(vecPosition);
-		}
-
-		else if (m_pGround->m_pUpGround
-			&& vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pUpGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pUpGround->m_vecOffset.y + 128.0f))
-		{
-			color = m_pGround->m_pUpGround->GetColor(vecPosition);
-		}
-
-		else if (m_pGround->m_pDownGround
-			&& vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pDownGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pDownGround->m_vecOffset.y + 128.0f))
-		{
-			color = m_pGround->m_pDownGround->GetColor(vecPosition);
-		}
-	}
-
-	return color;
+	auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y);
+	return owner ? owner->GetColor(position) : WydColorValue{ 1.0f, 1.0f, 1.0f, 1.0f };
 }
 
-void TMScene::GroundSetColor(TMVector2 vecPosition, unsigned int dwColor)
+void TMScene::GroundSetColor(TMVector2 position, unsigned int dwColor)
 {
-	if (!m_pGround)
-		return;
-
-	if (vecPosition.x >= m_pGround->m_vecOffset.x && vecPosition.x < (m_pGround->m_vecOffset.x + 128.0f) &&
-		vecPosition.y >= m_pGround->m_vecOffset.y && vecPosition.y < (m_pGround->m_vecOffset.y + 128.0f))
-	{
-		m_pGround->SetColor(vecPosition, dwColor);
-	}
-	else if (m_pGround->m_pLeftGround
-		&& vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x
-		&& vecPosition.x < (m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f)
-		&& vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y
-		&& vecPosition.y < (m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f))
-	{
-		m_pGround->m_pLeftGround->SetColor(vecPosition, dwColor);
-	}
-	else if (m_pGround->m_pRightGround
-		&& vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x
-		&& vecPosition.x < (m_pGround->m_pRightGround->m_vecOffset.x + 128.0f)
-		&& vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y
-		&& vecPosition.y < (m_pGround->m_pRightGround->m_vecOffset.y + 128.0f))
-	{
-		m_pGround->m_pRightGround->SetColor(vecPosition, dwColor);
-	}
-	else if (m_pGround->m_pUpGround
-		&& vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x
-		&& vecPosition.x < (m_pGround->m_pUpGround->m_vecOffset.x + 128.0f)
-		&& vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y
-		&& vecPosition.y < (m_pGround->m_pUpGround->m_vecOffset.y + 128.0f))
-	{
-		m_pGround->m_pUpGround->SetColor(vecPosition, dwColor);
-	}
-	else if (m_pGround->m_pDownGround
-		&& vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x
-		&& vecPosition.x < (m_pGround->m_pDownGround->m_vecOffset.x + 128.0f)
-		&& vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y
-		&& vecPosition.y < (m_pGround->m_pDownGround->m_vecOffset.y + 128.0f))
-	{
-		m_pGround->m_pDownGround->SetColor(vecPosition, dwColor);
-	}
+	if (auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y))
+		owner->SetColor(position, dwColor);
 }
 
-int TMScene::GroundIsInWater(TMVector2 vecPosition, float fHeight, float* pfWaterHeight)
+int TMScene::GroundIsInWater(TMVector2 position, float fHeight, float* pfWaterHeight)
 {
-	if (!m_pGround)
-		return 0;
-
-	if (vecPosition.x >= m_pGround->m_vecOffset.x && (float)(m_pGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_vecOffset.y && (float)(m_pGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->IsInWater(vecPosition, fHeight, pfWaterHeight);
-	}
-	if (m_pGround->m_pLeftGround &&
-		vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x && (float)(m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y && (float)(m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pLeftGround->IsInWater(vecPosition, fHeight, pfWaterHeight);
-	}
-	if (m_pGround->m_pRightGround
-		&& vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x && (float)(m_pGround->m_pRightGround->m_vecOffset.x + 128.0f) > vecPosition.x
-		&& vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y && (float)(m_pGround->m_pRightGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pRightGround->IsInWater(vecPosition, fHeight, pfWaterHeight);
-	}
-	if (m_pGround->m_pUpGround
-		&& vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x && (float)(m_pGround->m_pUpGround->m_vecOffset.x + 128.0f) > vecPosition.x
-		&& vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y && (float)(m_pGround->m_pUpGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pUpGround->IsInWater(vecPosition, fHeight, pfWaterHeight);
-	}
-	if (m_pGround->m_pDownGround
-		&& vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x && (float)(m_pGround->m_pDownGround->m_vecOffset.x + 128.0f) > vecPosition.x
-		&& vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y && (float)(m_pGround->m_pDownGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pDownGround->IsInWater(vecPosition, fHeight, pfWaterHeight);
-	}
-
-	return 0;
+	auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y);
+	return owner ? owner->IsInWater(position, fHeight, pfWaterHeight) : 0;
 }
 
-int TMScene::GroundIsInWater2(TMVector2 vecPosition, float* pfWaterHeight)
+int TMScene::GroundIsInWater2(TMVector2 position, float* pfWaterHeight)
 {
-	if (!m_pGround)
-		return 0;
-
-	if (vecPosition.x >= m_pGround->m_vecOffset.x && (float)(m_pGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_vecOffset.y && (float)(m_pGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->IsInWater(vecPosition, (float)GroundGetMask(vecPosition) * 0.1f, pfWaterHeight);
-	}
-	if (m_pGround->m_pLeftGround &&
-		vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x && (float)(m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y && (float)(m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pLeftGround->IsInWater(vecPosition, (float)GroundGetMask(vecPosition) * 0.1f, pfWaterHeight);
-	}
-	if (m_pGround->m_pRightGround &&
-		vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x && (float)(m_pGround->m_pRightGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y && (float)(m_pGround->m_pRightGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pRightGround->IsInWater(vecPosition, (float)GroundGetMask(vecPosition) * 0.1f, pfWaterHeight);
-	}
-	if (m_pGround->m_pUpGround &&
-		vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x && (float)(m_pGround->m_pUpGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y && (float)(m_pGround->m_pUpGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pUpGround->IsInWater(vecPosition, (float)GroundGetMask(vecPosition) * 0.1f, pfWaterHeight);
-	}
-	if (!m_pGround->m_pDownGround ||
-		vecPosition.x < m_pGround->m_pDownGround->m_vecOffset.x || (float)(m_pGround->m_pDownGround->m_vecOffset.x + 128.0f) <= vecPosition.x ||
-		vecPosition.y < m_pGround->m_pDownGround->m_vecOffset.y || (float)(m_pGround->m_pDownGround->m_vecOffset.y + 128.0f) <= vecPosition.y)
-	{
-		return 0;
-	}
-
-	return m_pGround->m_pDownGround->IsInWater(vecPosition, (float)GroundGetMask(vecPosition) * 0.1f, pfWaterHeight);
+	return GroundIsInWater(position, (float)GroundGetMask(position) * 0.1f, pfWaterHeight);
 }
 
-float TMScene::GroundGetWaterHeight(TMVector2 vecPosition, float* pfWaterHeight, unsigned int now)
+float TMScene::GroundGetWaterHeight(TMVector2 position, float* pfWaterHeight, unsigned int now)
 {
-	if (!m_pGround)
-		return -100.0f;
-
-	if (vecPosition.x >= m_pGround->m_vecOffset.x && (float)(m_pGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_vecOffset.y && (float)(m_pGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->GetWaterHeight(vecPosition, pfWaterHeight, now);
-	}
-	if (m_pGround->m_pLeftGround &&
-		vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x && (float)(m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y && (float)(m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pLeftGround->GetWaterHeight(vecPosition, pfWaterHeight, now);
-	}
-	if (m_pGround->m_pRightGround &&
-		vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x && (float)(m_pGround->m_pRightGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y && (float)(m_pGround->m_pRightGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pRightGround->GetWaterHeight(vecPosition, pfWaterHeight, now);
-	}
-	if (m_pGround->m_pUpGround &&
-		vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x && (float)(m_pGround->m_pUpGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y && (float)(m_pGround->m_pUpGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-		return m_pGround->m_pUpGround->GetWaterHeight(vecPosition, pfWaterHeight, now);
-	}
-	if (m_pGround->m_pDownGround &&
-		vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x && (float)(m_pGround->m_pDownGround->m_vecOffset.x + 128.0f) > vecPosition.x &&
-		vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y && (float)(m_pGround->m_pDownGround->m_vecOffset.y + 128.0f) > vecPosition.y)
-	{
-	    return m_pGround->m_pDownGround->GetWaterHeight(vecPosition, pfWaterHeight, now);
-	}
-
-	return -100.0f;
+	auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y);
+	return owner ? owner->GetWaterHeight(position, pfWaterHeight, now) : -100.0f;
 }
 
 int TMScene::GetMask2(TMVector2 vecPosition)
@@ -767,8 +568,7 @@ void TMScene::Warp2(int nZoneX, int nZoneY)
 		memcpy(m_GateMapData, m_HeightMapData, sizeof(m_GateMapData));
 		RefreshGroundObjects();
 
-		m_nAdjustTime = 0;
-		m_dwInitTime = g_pTimerManager->GetServerTime();
+			m_dwInitTime = g_pTimerManager->GetServerTime();
 	}
 	else if (pNeighbor && nZoneX == pNeighbor->m_vecOffsetIndex.x && nZoneY == pNeighbor->m_vecOffsetIndex.y)
 	{

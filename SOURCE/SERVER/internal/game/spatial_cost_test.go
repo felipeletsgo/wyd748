@@ -21,6 +21,7 @@ func spatialCostWalls(w *World, count, local int) {
 			m.X, m.Y = 2101, 2101
 		}
 		w.registerMobSpatial(m)
+		settleWrites(w)
 	}
 }
 
@@ -31,6 +32,7 @@ func BenchmarkSpatialCost(b *testing.B) {
 				w, ps := l11Directory(n-1, rooms)
 				m := spatialCostActor(3500, 2095, 2100)
 				w.registerMobSpatial(m)
+				settleWrites(w)
 				for _, p := range ps {
 					p.show(m.ID)
 				}
@@ -39,6 +41,7 @@ func BenchmarkSpatialCost(b *testing.B) {
 					prev := m.X
 					m.X = 4191 - prev
 					w.publishMobMove(m, prev, m.Y, 4)
+					settleWrites(w)
 					for _, p := range ps {
 						if _, ok := p.Session.DequeuePacketForTest(); !ok {
 							b.Fatal("missing move")
@@ -53,6 +56,7 @@ func BenchmarkSpatialCost(b *testing.B) {
 			b.Run(fmt.Sprintf("walls%dlocal%d", count, local), func(b *testing.B) {
 				w := testSpatialWorld(nil)
 				spatialCostWalls(w, count, local)
+				settleWrites(w)
 				b.ReportAllocs()
 				for b.Loop() {
 					if w.thornWallAt(2100, 2100, "") {
@@ -72,6 +76,7 @@ func BenchmarkSpatialCost(b *testing.B) {
 				m.Def.Equip.Rosto.Index = criaPetFaceBase
 			}
 			w.registerMobSpatial(m)
+			settleWrites(w)
 		}
 		b.ReportAllocs()
 		for b.Loop() {
@@ -91,7 +96,9 @@ func BenchmarkSpatialCost(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			w.registerMobSpatial(m)
+			settleWrites(w)
 			w.unregisterMobSpatial(m)
+			settleWrites(w)
 		}
 	})
 	for _, local := range []int{0, 16, 64} {
@@ -100,11 +107,15 @@ func BenchmarkSpatialCost(b *testing.B) {
 			w.clock = newFakeClock(time.Date(2026, 12, 16, 2, 0, 0, 0, time.UTC))
 			w.rng = fixedRNG{}
 			w.nextQuestZoneGuard = w.now().Add(time.Hour)
+			settleWrites(w)
 			w.nextQuestZoneReset = w.nextQuestZoneGuard
 			w.nextAutoSave = w.now().Add(accountAutoSaveSliceInterval)
+			settleWrites(w)
 			spatialCostWalls(w, 48, local)
+			settleWrites(w)
 			m := spatialCostActor(3500, 2095, 2100)
 			w.registerMobSpatial(m)
+			settleWrites(w)
 			for _, p := range ps {
 				p.Party = nil
 				p.show(m.ID)
@@ -121,7 +132,9 @@ func BenchmarkSpatialCost(b *testing.B) {
 				prev := m.X
 				m.X = 4191 - prev
 				w.publishMobMove(m, prev, m.Y, 4)
+				settleWrites(w)
 				w.tick()
+				settleWrites(w)
 				times = append(times, time.Since(start).Nanoseconds())
 				if w.shuttingDown {
 					b.Fatal("shutdown")

@@ -6,7 +6,7 @@ import (
 )
 
 func TestCountdownTextPluralityAndRoundingBoundaries(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	for _, test := range []struct {
 		name string
 		left time.Duration

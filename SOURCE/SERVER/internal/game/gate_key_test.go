@@ -14,7 +14,7 @@ import (
 // gives First_Gate_Key (451) and the gate (458) the same EF_KEYID 2.
 
 func worldWithGate(gateKeyID int, gateX, gateY uint16) (*World, *GroundItem) {
-	w := &World{
+	w := inlineWorld(&World{
 		groundItems: map[uint16]*GroundItem{},
 		items: map[uint16]model.ItemDef{
 			451: {Index: 451, Name: "First_Gate_Key",
@@ -25,10 +25,11 @@ func worldWithGate(gateKeyID int, gateX, gateY uint16) (*World, *GroundItem) {
 				StaticEffects: []model.StaticEffect{{Name: "EF_KEYID", Value: gateKeyID}}},
 		},
 		volatiles: model.VolatileCatalog{},
-	}
+	})
 	gate := &GroundItem{ID: 10000, Item: model.Item{Index: 458},
 		X: gateX, Y: gateY, Permanent: true, State: gateClosed}
-	w.groundItems[gate.ID] = gate
+	w.registerGroundItem(gate)
+	settleWrites(w)
 	return w, gate
 }
 
@@ -40,6 +41,7 @@ func playerWithKey(w *World, keyIndex uint16, x, y uint16) (*Player, *net.Sessio
 		InWorld: true, X: x, Y: y, Visible: map[uint16]struct{}{}}
 	p.Char.Inv[0] = model.Item{Index: keyIndex}
 	w.players = map[*net.Session]*Player{session: p}
+	claimPlayers(w)
 	w.store = &craftStore{}
 	return p, session
 }
@@ -49,6 +51,7 @@ func TestGateKeyOpensGateAndDisappears(t *testing.T) {
 	p, s := playerWithKey(w, 451, 2100, 2100)
 
 	w.useGateKey(s, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 3)
+	settleWrites(w)
 
 	if gate.State != gateOpen {
 		t.Error("the gate remained closed")
@@ -61,7 +64,8 @@ func TestGateKeyOpensGateAndDisappears(t *testing.T) {
 // EF_KEYID is authoritative. A key with another ID cannot open or be consumed.
 func TestWrongKeyDoesNotOpenGate(t *testing.T) {
 	w, gate := worldWithGate(2, 2100, 2100)
-	p, s := playerWithKey(w, 452, 2100, 2100) // EF_KEYID 3, gate is 2
+	p, s := playerWithKey(w, 452, 2100, 2100)
+	settleWrites(w) // EF_KEYID 3, gate is 2
 
 	w.useGateKey(s, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 3)
 
@@ -96,6 +100,7 @@ func TestKeyIsRestoredWhenSaveFails(t *testing.T) {
 	w.store = &craftStore{err: errors.New("disk full")}
 
 	w.useGateKey(s, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 3)
+	settleWrites(w)
 
 	if p.Char.Inv[0].Index != 451 {
 		t.Error("the key disappeared despite the persistence failure")
@@ -123,6 +128,7 @@ func TestOpenGateStateReachesLateViewer(t *testing.T) {
 	w, gate := worldWithGate(2, 2100, 2100)
 	p, s := playerWithKey(w, 451, 2100, 2100)
 	w.useGateKey(s, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 3)
+	settleWrites(w)
 
 	if gate.State != gateOpen {
 		t.Fatal("the gate did not open")
@@ -150,6 +156,7 @@ func TestUpdateGroundItemUsesMatchingInventoryKey(t *testing.T) {
 	p.show(gate.ID)
 
 	w.onUpdateGroundItem(s, updateGroundItemPacket(gate.ID, uint32(gateOpen)))
+	settleWrites(w)
 
 	if gate.State != gateOpen || p.Char.Inv[0].Index != 0 {
 		t.Fatalf("0x374 did not open/consume: state=%d key=%+v", gate.State, p.Char.Inv[0])
@@ -162,11 +169,13 @@ func TestUpdateGroundItemRejectsForgedStateAndMissingKey(t *testing.T) {
 	p.show(gate.ID)
 
 	w.onUpdateGroundItem(s, updateGroundItemPacket(gate.ID, 6))
+	settleWrites(w)
 	if gate.State != gateClosed || p.Char.Inv[0].Index != 452 {
 		t.Fatal("a forged state changed the gate")
 	}
 
 	w.onUpdateGroundItem(s, updateGroundItemPacket(gate.ID, uint32(gateOpen)))
+	settleWrites(w)
 	if gate.State != gateClosed || p.Char.Inv[0].Index != 452 {
 		t.Fatal("a key with a different EF_KEYID opened the gate")
 	}
@@ -179,6 +188,7 @@ func TestUpdateGroundItemRollsBackKeyWhenSaveFails(t *testing.T) {
 	w.store = &craftStore{err: errors.New("postgres unavailable")}
 
 	w.onUpdateGroundItem(s, updateGroundItemPacket(gate.ID, uint32(gateOpen)))
+	settleWrites(w)
 
 	if gate.State != gateClosed || p.Char.Inv[0].Index != 451 {
 		t.Fatalf("save failure split the key/gate state: state=%d key=%+v",

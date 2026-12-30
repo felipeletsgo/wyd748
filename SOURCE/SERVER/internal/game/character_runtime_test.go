@@ -37,7 +37,7 @@ func TestArchCreationKeepsCharPointerValid(t *testing.T) {
 	p.Char = &p.Account.Chars[0]
 	prepareArchCandidate(p, 0)
 
-	if !w.createArch(p.Session, p) {
+	if !settled(w, w.createArch(p.Session, p)) {
 		t.Fatal("a ascensao deveria ser tratada")
 	}
 
@@ -111,12 +111,17 @@ func TestCharacterRuntimeIsFullyReset(t *testing.T) {
 			}
 		}
 	}
+	p.pendingPoison = &poisonReplacement{}
 	p.Char = &acc.Chars[0]
 	p.InWorld = false // removePlayerFromWorld nao deve depender disso
 
 	w := newZoneTestWorld()
 	w.players[session] = p
+	claimPlayers(w)
 	w.removePlayerFromWorld(p, "teste")
+	if p.pendingPoison != nil {
+		t.Error("a private character field reached the next character")
+	}
 
 	for i := 0; i < value.NumField(); i++ {
 		name := typ.Field(i).Name
@@ -152,6 +157,7 @@ func TestSpecialCoinsDoNotLeakBetweenCharacters(t *testing.T) {
 
 	w := newZoneTestWorld()
 	w.players[session] = p
+	claimPlayers(w)
 	w.removePlayerFromWorld(p, "volta a selecao")
 
 	if len(p.SpecialCoins) != 0 {
@@ -187,10 +193,8 @@ func TestApplyCharStateReplacesCoins(t *testing.T) {
 	}
 }
 
-// TestGuildInviteDoesNotSurviveCharacterSwitch: o convite e do PERSONAGEM. Sem
-// o reset, dentro dos 30s do TTL dava para ser convidado com A, voltar a
-// selecao, entrar com B e o B entrar na guild -- guildCommandAccept nao valida
-// para quem era o convite.
+// The invitation belongs to the character. Another character of the account
+// must not answer it during the 30 seconds of its lifetime.
 func TestGuildInviteDoesNotSurviveCharacterSwitch(t *testing.T) {
 	session := net.NewTestSession(1, 64)
 	acc := &model.Account{Name: "conta", Chars: []model.Char{{
@@ -198,14 +202,15 @@ func TestGuildInviteDoesNotSurviveCharacterSwitch(t *testing.T) {
 		Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100},
 	}}}
 	p := &Player{Session: session, Account: acc, Char: &acc.Chars[0],
-		GuildInviteFrom: 3, GuildInviteUntil: time.Now().Add(guildInviteTTL)}
+		guildInvitation: &guildInvitation{id: 3, until: time.Now().Add(guildInviteTTL)}}
 
 	w := newZoneTestWorld()
 	w.players[session] = p
+	claimPlayers(w)
 	w.removePlayerFromWorld(p, "volta a selecao")
 
-	if p.GuildInviteFrom != 0 || !p.GuildInviteUntil.IsZero() {
-		t.Fatalf("convite de guild sobreviveu: from=%d ate=%v", p.GuildInviteFrom, p.GuildInviteUntil)
+	if p.guildInvitation != nil {
+		t.Fatalf("the guild invitation survived: %+v", p.guildInvitation)
 	}
 }
 
@@ -221,6 +226,7 @@ func TestSkillCooldownsDoNotLeakBetweenCharacters(t *testing.T) {
 
 	w := newZoneTestWorld()
 	w.players[session] = p
+	claimPlayers(w)
 	w.removePlayerFromWorld(p, "volta a selecao")
 
 	if len(p.SkillReady) != 0 {

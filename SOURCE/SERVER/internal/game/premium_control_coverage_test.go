@@ -43,9 +43,9 @@ func (s *premiumControlCoverageStore) DonateSummaryPage(_ context.Context, _ str
 func premiumControlCoverageWorld() (*World, *premiumControlCoverageStore) {
 	base := &premiumTestStore{criticalTestStore: &criticalTestStore{}}
 	backend := &premiumControlCoverageStore{premiumTestStore: base}
-	w := &World{store: backend, commands: make(chan command, 2), items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{store: backend, commands: make(chan command, 2), items: map[uint16]model.ItemDef{
 		400: {Index: 400, Name: "Premium sword"},
-	}}
+	}})
 	return w, backend
 }
 
@@ -62,7 +62,7 @@ func TestPremiumControlCatalogReadsStoreAndHandlesUnavailableBackend(t *testing.
 	if _, err := w.PremiumCatalog(context.Background()); err == nil {
 		t.Fatal("catalog read error was hidden")
 	}
-	unavailable, err := (&World{}).PremiumCatalog(context.Background())
+	unavailable, err := (inlineWorld(&World{})).PremiumCatalog(context.Background())
 	if err != nil || unavailable.Available || unavailable.Items == nil {
 		t.Fatalf("missing backend view=%+v err=%v", unavailable, err)
 	}
@@ -98,7 +98,7 @@ func TestCreditDonateValidatesAuthorizesPersistsAndNotifies(t *testing.T) {
 	if _, err := w.CreditDonate(context.Background(), "operator", cmd, func() bool { return true }); err == nil {
 		t.Fatal("credit store error was hidden")
 	}
-	if got, err := (&World{}).CreditDonate(context.Background(), "operator", cmd, nil); err != nil || got.Code != "unavailable" {
+	if got, err := (inlineWorld(&World{})).CreditDonate(context.Background(), "operator", cmd, nil); err != nil || got.Code != "unavailable" {
 		t.Fatalf("missing backend result=%+v err=%v", got, err)
 	}
 }
@@ -118,7 +118,7 @@ func TestDonateAccountMapsPendingAndLedger(t *testing.T) {
 	if _, err := w.DonateAccount(context.Background(), "validacct", 0); err == nil {
 		t.Fatal("donate summary error was hidden")
 	}
-	if _, err := (&World{}).DonateAccount(context.Background(), "validacct", 0); !errors.Is(err, control.ErrPremiumUnavailable) {
+	if _, err := (inlineWorld(&World{})).DonateAccount(context.Background(), "validacct", 0); !errors.Is(err, control.ErrPremiumUnavailable) {
 		t.Fatalf("missing backend error=%v", err)
 	}
 }

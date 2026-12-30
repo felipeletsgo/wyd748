@@ -24,10 +24,4 @@ namespace receive_buffer
             queued <= capacity;
     }
 
-    // Validate a frame before advancing the cursor, without accessing the buffer.
-    inline bool CanReadFrame(int size, int available, int minimumSize)
-    {
-        return size >= minimumSize && minimumSize > 0 && available >= 0 &&
-            size <= available;
-    }
 }

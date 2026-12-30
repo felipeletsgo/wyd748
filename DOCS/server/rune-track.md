@@ -369,18 +369,7 @@ successful in-game teleport, or full native parity. The `0x16E2` monster ID is
 now distinguished from the observed player-socket command namespace; any
 separate transport or internal route using the same number remains untraced.
 
-The reproducible converter is `SOURCE/SERVER/cmd/runetrack759`. Run from
-`SOURCE/SERVER/`, specifying the read-only source and an ignored staging output:
-
-```powershell
-go run ./cmd/runetrack759 -source '../references/decompilacao server/descompilacao tmsrv 7.59/DestinyServer-main/TMSRV2/run' -output '../build/rune-track759/import'
-```
-
-It extracts only the event labels and their referenced NPCs, rejects an
-unexpected NPC binary size or unrepresentable EXP/skills, emits independent
-templates and a source-NPC SHA-256 manifest, and does not install them. Review
-the staged data before applying a later import; historical input changes
-invalidate the current import evidence. Delete disposable staging afterward.
+The converter that produced the event data was removed on 2026-12-29. Edit the installed data directly.
 
 ## Automated checks and remaining gameplay checks
 

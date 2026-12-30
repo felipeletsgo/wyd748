@@ -53,7 +53,7 @@ func TestCriticalInstanceTicketRejectsExitGraceOccupiedRoomAndInvalidPartyCapaci
 		{name: "water exit grace without matching receipt", prepare: func(w *World, p *Player, _ *Player, rule *model.VolatileRule) {
 			inst := &ItemInstance{Config: cfgCopy(*rule.Instance), RuntimeID: rule.Instance.ID,
 				MemberIDs: []uint16{p.ID}, RewardGranted: true,
-				ExitAt: w.now().Add(time.Minute), ExitDeadline: w.now().Add(time.Minute), Remaining: 1,
+				ExitAt: w.now().Add(time.Minute), Remaining: 1,
 				HardDeadline: w.now().Add(time.Hour)}
 			w.itemInstances[inst.RuntimeID] = inst
 		}, wantErrorText: "Only the next Water Scroll"},
@@ -223,7 +223,7 @@ func TestCriticalWaterTicketAdvancesFromExitGraceToNewRuntime(t *testing.T) {
 	w.itemInstances[oldRuntime] = &ItemInstance{
 		Config: cfgCopy(*rule.Instance), RuntimeID: oldRuntime, MemberIDs: []uint16{leader.ID},
 		MemberCharacterUIDs: []string{leader.Char.UID}, LeaderID: leader.ID, LeaderCharacterUID: leader.Char.UID,
-		RewardGranted: true, ExitAt: w.now().Add(time.Minute), ExitDeadline: w.now().Add(time.Minute), Remaining: 0,
+		RewardGranted: true, ExitAt: w.now().Add(time.Minute), Remaining: 0,
 	}
 	w.setPlayerInstanceIndex(leader.ID, oldRuntime)
 	if err := w.queueCriticalInstanceTicket(leader, 0, rule, "entry-ticket"); err != nil {

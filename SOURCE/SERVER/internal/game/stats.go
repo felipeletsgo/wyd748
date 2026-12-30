@@ -105,7 +105,7 @@ func mortalStatusPointBudget(level int) int {
 	if level >= 354 {
 		total -= (level - 354) * 8
 	}
-	return maxInt(0, total)
+	return max(0, total)
 }
 
 // archPointsPerMortalLevel e quanto cada nivel do Mortal ACIMA de 299 rende ao
@@ -139,7 +139,7 @@ func archStatusPointBudget(level, mortalLevel int) int {
 	if level >= 354 {
 		total += (level - 354) * archPointsPerLevel
 	}
-	return maxInt(0, total)
+	return max(0, total)
 }
 
 // statusPointBudget escolhe a formula pela evolucao do personagem.
@@ -190,13 +190,13 @@ func celestialStatusPointBudget(ch *model.Char) int {
 	}
 	total := 1000 + int(ch.ArchCrystals)*100 +
 		celestialArchTierBonus(ch.CelestialArchTier) + level*6 + faceBonus*7
-	total += maxInt(0, faceBonus-60) * 3
+	total += max(0, faceBonus-60) * 3
 	for _, threshold := range [...]int{75, 80, 85, 90, 95} {
-		total += maxInt(0, faceBonus-threshold) * 4
+		total += max(0, faceBonus-threshold) * 4
 	}
-	total += maxInt(0, level-120) * 4
+	total += max(0, level-120) * 4
 	for _, threshold := range [...]int{149, 159, 169, 179, 189} {
-		total += maxInt(0, level-threshold) * 2
+		total += max(0, level-threshold) * 2
 	}
 	return total
 }
@@ -204,9 +204,9 @@ func celestialStatusPointBudget(ch *model.Char) int {
 func mortalSkillPointBudget(level int) int {
 	total := level * skillPointsPerLevel
 	if level > 199 {
-		total += minInt(level, 354) - 199
+		total += min(level, 354) - 199
 	}
-	return maxInt(0, total)
+	return max(0, total)
 }
 
 func skillPointBudget(ch *model.Char) int {
@@ -221,7 +221,7 @@ func skillPointBudget(ch *model.Char) int {
 		// BASE_GetBonusSkillPoint: todo Arch nasce com 168 pontos de
 		// habilidade alem do mesmo ganho por nivel do Mortal.
 		level := int(ch.Score.Level)
-		return level*skillPointsPerLevel + maxInt(0, level-199) + 168 + int(ch.SkillPointBonus)
+		return level*skillPointsPerLevel + max(0, level-199) + 168 + int(ch.SkillPointBonus)
 	}
 	return mortalSkillPointBudget(int(ch.Score.Level)) + int(ch.SkillPointBonus)
 }
@@ -240,7 +240,7 @@ func masteryPointLimit(ch *model.Char, detail int) int {
 		return limit
 	}
 	levelLimit := 3 * (int(playerLevel(ch)) + 1) / 2
-	return minInt(limit, levelLimit)
+	return min(limit, levelLimit)
 }
 
 func syncSkillPoints(ch *model.Char) {

@@ -96,6 +96,7 @@ func newWaterClaimFixture(t *testing.T) waterClaimFixture {
 	account := newShutdownAccount(name)
 	account.PasswordHash = "water-reward-test-hash"
 	account.Chars[0].UID = uid
+	claimPlayers(fixture)
 	for slot := 0; slot < model.PlayerCarrySlots; slot++ {
 		item, err := materializeItem(model.Item{Index: 100})
 		if err != nil {
@@ -120,6 +121,7 @@ func newWaterClaimFixture(t *testing.T) waterClaimFixture {
 		w.itemInstances = make(map[string]*ItemInstance)
 		w.nightmarePartyRuns = make(map[string]int)
 		w.accountSessions = make(map[string]*net.Session)
+		claimPlayers(w)
 		if err := w.restoreInstanceState(); err != nil {
 			t.Fatal(err)
 		}
@@ -140,12 +142,15 @@ func newWaterClaimFixture(t *testing.T) waterClaimFixture {
 	}
 	w := newWorld()
 	player := addShutdownPlayer(w, 1, reloadAccount())
+	settleWrites(w)
 	player.X, player.Y = config.X, config.Y
 	claimCriticalTestPlayers(t, w, player)
+	settleWrites(w)
 	inst := &ItemInstance{RuntimeID: runtimeID, Config: *config, LeaderID: player.ID,
 		MemberIDs: []uint16{player.ID}, HardDeadline: clock.Now().Add(2 * time.Minute)}
 	w.itemInstances[runtimeID] = inst
 	w.setPlayerInstanceIndex(player.ID, runtimeID)
+	settleWrites(w)
 	keys := []store.InstanceParticipant{{Channel: 1, RuntimeID: runtimeID}}
 	if err := pg.SaveCriticalInstanceRows(w.instanceStateSnapshot(), keys); err != nil {
 		t.Fatal(err)
@@ -274,7 +279,6 @@ func TestWaterPickupSharedQuarantineAfterCommittedLostReceiptPostgres(t *testing
 	drainPlayerPackets(owner)
 	w.channel = 1
 	w.commands = make(chan command, 1)
-	w.criticalAccountContainment = true
 
 	backend.loseNextReceipt.Store(true)
 	pickup := getItemPacket(drop.ID)

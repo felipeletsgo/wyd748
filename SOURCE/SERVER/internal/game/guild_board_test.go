@@ -70,6 +70,7 @@ func guildBoardFixture(t *testing.T) (w *World, leader, sub, plain *Player, send
 	w, _ = economyWorld(leader, sub, plain)
 	for _, p := range []*Player{leader, sub, plain} {
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 	}
 	w.store = &guildFlowStore{}
 	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{
@@ -88,6 +89,7 @@ func guildBoardFixture(t *testing.T) (w *World, leader, sub, plain *Player, send
 		id++
 		p.nextGuildBoard = time.Time{}
 		w.handle(command{s: p.Session, pkt: guildBoardPacket(action, id, 0, target)})
+		settleWrites(w)
 		got := readGuildBoardPacket(t, p)
 		if got[14] != status || binary.LittleEndian.Uint32(got[16:]) != id {
 			t.Fatalf("action %d target %q: status=%d want=%d", action, target, got[14], status)
@@ -151,7 +153,7 @@ func TestGuildBoardPermissionsAndAbsentMembers(t *testing.T) {
 	if guild().Member("Absent") != nil || guild().Ally != 0 || guild().WarTarget != 0 {
 		t.Fatal("the leader action did not reach the registry")
 	}
-	send(plain, wire.GuildLeave, "", wire.GuildNone)
+	send(plain, wire.GuildLeave, "", wire.GuildOK)
 	if plain.Char.GuildID != 0 || guild().Member("Plain") != nil {
 		t.Fatal("the member did not leave")
 	}
@@ -163,7 +165,8 @@ func TestGuildBoardPresenceOrderAndThrottle(t *testing.T) {
 		logins: map[string]time.Duration{"gone2": 3 * time.Hour, "gone": time.Minute}}
 	w.store, w.commands = st, make(chan command, 2)
 	w.handle(command{s: leader.Session, pkt: guildBoardPacket(wire.GuildBrowse, 1, 24, "")})
-	w.handle(command{s: leader.Session, pkt: guildBoardPacket(wire.GuildBrowse, 1, 0, "")}) // A repeated request has no answer.
+	w.handle(command{s: leader.Session, pkt: guildBoardPacket(wire.GuildBrowse, 1, 0, "")})
+	settleWrites(w) // A repeated request has no answer.
 	leader.nextGuildBoard = time.Time{}
 	w.handle(command{s: leader.Session, pkt: guildBoardPacket(wire.GuildBrowse, 2, 0, "")})
 	if got := readGuildBoardPacket(t, leader); got[14] != wire.GuildBusy || binary.LittleEndian.Uint32(got[16:]) != 2 {
@@ -229,7 +232,7 @@ func TestGuildBoardChangeDuringRead(t *testing.T) {
 		guild.Member("Deputy").Rank, sub.Char.GuildRank = model.GuildRankMember, model.GuildRankMember
 		if removed {
 			w.removeGuildMember(guild, "Deputy")
-			w.applyGuildMembership("Deputy", 0, 0)
+			sub.Char.GuildID, sub.Char.GuildRank = 0, 0
 		}
 		w.handle(<-w.commands)
 		got := readGuildBoardPacket(t, sub)
@@ -266,7 +269,7 @@ func TestGuildBoardPages(t *testing.T) {
 func TestCriticalGuildBoardAbsentMember(t *testing.T) {
 	for _, action := range []byte{wire.GuildPromote, wire.GuildDemote, wire.GuildExpel} {
 		for _, outcome := range []string{"commit", "rejection", "unknown"} {
-			f := criticalGuildJoinFixture(t, false)
+			f := criticalGuildJoinFixture(t, 0)
 			w, actor := f.w, f.actor
 			rank := byte(0)
 			if action == wire.GuildDemote {
@@ -295,7 +298,7 @@ func TestCriticalGuildBoardAbsentMember(t *testing.T) {
 			w.processCriticalCompletions(1)
 			got := w.guilds.FindByID(1).Member("Absent")
 			changed := got == nil || got.Rank != rank
-			if changed != (outcome == "commit") || (outcome == "unknown") != w.shuttingDown {
+			if changed != (outcome == "commit") || (outcome == "unknown") != contained(w) {
 				t.Fatalf("action %d outcome %s: changed=%t", action, outcome, changed)
 			}
 			if outcome == "commit" && (action == wire.GuildExpel) != (got == nil) {

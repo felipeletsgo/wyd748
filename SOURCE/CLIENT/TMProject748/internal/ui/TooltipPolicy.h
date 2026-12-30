@@ -76,6 +76,26 @@ bool FormatExpiry(const Effect (&effects)[N], const char* label, char (&text)[Ca
 }
 }
 
+namespace dated_item_tooltip
+{
+// Later effects replace earlier effects of the same kind; absent is 0.
+template<class Effect, std::size_t N>
+constexpr int EffectByte(const Effect (&effects)[N], int kind)
+{
+    int value = 0;
+    for (const auto& effect : effects)
+        if (static_cast<unsigned char>(effect.cEffect) == kind)
+            value = static_cast<unsigned char>(effect.cValue);
+    return value;
+}
+
+// Growth level at which one mount egg hatchling is complete.
+constexpr int MountGrowthLimit(int index)
+{
+    return index >= 2330 && index <= 2335 ? 25 + 10 * (index - 2330) : 100;
+}
+}
+
 namespace refine_tooltip
 {
 // Percentage suffix of a refined item name. The success table has one entry

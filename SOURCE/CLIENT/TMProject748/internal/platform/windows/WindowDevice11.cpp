@@ -6,7 +6,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 HRESULT CreateSwapChain(ID3D11Device* device, HWND window, IDXGISwapChain1** swapChain,
-    adapter_quirks::Detected& quirks)
+    UINT& vendorId)
 {
     ComPtr<IDXGIDevice> graphicsDevice;
     HRESULT status = device->QueryInterface(IID_PPV_ARGS(graphicsDevice.GetAddressOf()));
@@ -19,7 +19,7 @@ HRESULT CreateSwapChain(ID3D11Device* device, HWND window, IDXGISwapChain1** swa
     DXGI_ADAPTER_DESC adapterInfo{};
     status = adapter->GetDesc(&adapterInfo);
     if (FAILED(status)) return status;
-    quirks = adapter_quirks::Classify(adapterInfo.Description, adapterInfo.VendorId);
+    vendorId = adapterInfo.VendorId;
 
     ComPtr<IDXGIFactory2> factory;
     status = adapter->GetParent(IID_PPV_ARGS(factory.GetAddressOf()));
@@ -50,7 +50,7 @@ HRESULT WindowDevice11::Open(HWND window, D3D_DRIVER_TYPE driver)
     constexpr D3D_FEATURE_LEVEL featureLevel = D3D_FEATURE_LEVEL_11_0;
     HRESULT status = D3D11CreateDevice(nullptr, driver, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
         &featureLevel, 1, D3D11_SDK_VERSION, device_.GetAddressOf(), nullptr, context_.GetAddressOf());
-    if (SUCCEEDED(status)) status = CreateSwapChain(device_.Get(), window, swapChain_.GetAddressOf(), quirks_);
+    if (SUCCEEDED(status)) status = CreateSwapChain(device_.Get(), window, swapChain_.GetAddressOf(), vendorId_);
     if (FAILED(status)) {
         Close();
         return status;

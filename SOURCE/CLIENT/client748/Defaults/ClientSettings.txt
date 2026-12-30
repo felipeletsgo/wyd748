@@ -2,11 +2,11 @@
 # Use Key=Value. A line starting with '#' is a comment. Missing keys use built-in values.
 
 # Frame cap while the window has focus. 0 = monitor refresh (VSync).
-FocusedFps=0
+FocusedFps=60
 
 # Light profile for unfocused or minimized windows (several clients side by side).
 # Set IdleFps to 0 to remove only the idle frame cap. IdleHideAmbient works independently.
-IdleFps=15
+IdleFps=60
 # 1 = do not draw butterflies, fish and rain/snow particles while idle.
 IdleHideAmbient=1
 

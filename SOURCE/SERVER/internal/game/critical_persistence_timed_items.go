@@ -9,7 +9,7 @@ import (
 // queueTimedItemExpiry removes expired instances in a private account. The
 // account fence also covers inactive characters and Cargo until actor delivery.
 func (w *World) queueTimedItemExpiry(p *Player, now time.Time) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.holdsCharSlot() {
 		return errCriticalPersistenceIdentity
 	}
 	removals := findExpiredTimedAccountItems(p.Account, now)

@@ -32,8 +32,10 @@ func submitLabel(w *World, p *Player, whisper bool, name, text string) {
 		copy(packet[12:28], name)
 		copy(packet[28:124], text)
 		w.onMessageWhisper(p.Session, packet)
+		settleWrites(w)
 	} else {
 		w.onMessageChat(p.Session, wire.MessageChat(p.ID, "/"+name+" "+text))
+		settleWrites(w)
 	}
 }
 

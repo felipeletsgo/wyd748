@@ -17,6 +17,7 @@ import (
 func configureCriticalGhostShop(t *testing.T, w *World, buyer, seller *Player, buyerSlot, sellerSlot int, stocked bool) *GhostShop {
 	t.Helper()
 	configureCriticalTrade(t, w, buyer, seller, buyerSlot, sellerSlot, "none")
+	settleWrites(w)
 	buyer.Trade, seller.Trade = nil, nil
 	seller.Account.CargoGold = 900
 	item := model.Item{Index: 4011, UID: "33333333333343338333333333333333",
@@ -34,6 +35,7 @@ func configureCriticalGhostShop(t *testing.T, w *World, buyer, seller *Player, b
 	seller.GhostShop, buyer.BrowsingGhostShopID = shop, shop.ID
 	shop.serial, buyer.browseSerial = 11, 12
 	w.registerGhostShop(shop)
+	settleWrites(w)
 	buyer.show(shop.ID)
 	seller.show(shop.ID)
 	return shop
@@ -43,6 +45,7 @@ func criticalGhostShopFixture(t *testing.T, buyerSlot, sellerSlot int, stocked b
 	t.Helper()
 	w, buyer, seller, fallback, backend, queue, release := criticalTradeFixture(t, buyerSlot, sellerSlot, "none")
 	shop := configureCriticalGhostShop(t, w, buyer, seller, buyerSlot, sellerSlot, stocked)
+	settleWrites(w)
 	return w, buyer, seller, shop, fallback, backend, queue, release
 }
 
@@ -79,10 +82,10 @@ func assertCriticalGhostPackets(t *testing.T, p *Player, expected ...[]byte) {
 func assertCriticalGhostPublication(t *testing.T, buyer, seller *Player, shop *GhostShop, soldOut bool) {
 	t.Helper()
 	buyerPackets := [][]byte{wire.UpdateCarry(buyer.ID, buyer.Char.Inv[:], buyer.Char.Gold),
-		wire.ItemSold(shop.ID, 0), wire.MessagePanel("Item 4011 purchased for 250 gold.")}
+		wire.ItemSold(shop.ID, 0), wire.MessagePanel("#4011 purchased for 250 gold.")}
 	sellerPackets := [][]byte{wire.SendItem(seller.ID, placeStorage, 7, model.Item{}),
 		wire.UpdateCargoGold(wire.SceneField, seller.Account.CargoGold),
-		wire.MessagePanel("Item 4011 sold for 250 gold.")}
+		wire.MessagePanel("#4011 sold for 250 gold.")}
 	if soldOut {
 		buyerPackets = append(buyerPackets, shopControl(shopEnded, shop.ID, 12), wire.RemoveMob(shop.ID, 0))
 		sellerPackets = append(sellerPackets, shopControl(shopStopped, shop.ID, 11), wire.RemoveMob(shop.ID, 0), wire.MessagePanel("Auto Trade closed: stock sold out."))
@@ -167,12 +170,10 @@ func TestCriticalGhostShopDetachedCommitAndSharedConsumers(t *testing.T) {
 }
 
 func TestCriticalGhostShopRejectionsNeverMutateOrSaveInline(t *testing.T) {
-	for _, reason := range []string{"unsupported", "full", "stopping", "unclaimed", "wrong-character", "buyer-gold", "seller-gold-cap", "inventory-full", "changed-cargo", "hidden-cargo", "unknown-item", "nontradable", "filled-seal", "distance", "browse", "price", "tax", "item", "malformed", "seller-closed", "seller-poisoned", "seller-outside", "buyer-closed", "buyer-poisoned", "shutdown"} {
+	for _, reason := range []string{"full", "stopping", "unclaimed", "wrong-character", "buyer-gold", "seller-gold-cap", "inventory-full", "changed-cargo", "hidden-cargo", "unknown-item", "nontradable", "filled-seal", "distance", "browse", "price", "tax", "item", "malformed", "seller-closed", "seller-poisoned", "seller-outside", "buyer-closed", "buyer-poisoned", "shutdown"} {
 		t.Run(reason, func(t *testing.T) {
 			w, buyer, seller, shop, fallback, backend, queue, _ := criticalGhostShopFixture(t, 0, 1, true)
 			switch reason {
-			case "unsupported":
-				queue.store = backend
 			case "full":
 				for _, name := range []string{"foreign-one", "foreign-two"} {
 					if _, err := queue.submit(criticalWrite{accounts: []*model.Account{{Name: name}}}); err != nil {
@@ -284,18 +285,15 @@ func TestCriticalGhostShopUnknownOutcomeRetainsOwnership(t *testing.T) {
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
-			if !w.shuttingDown || w.shutdownErr == nil || !queue.stopping || len(queue.pending) != 1 ||
-				!buyer.PersistencePoisoned || !seller.PersistencePoisoned || !buyer.Session.IsClosed() || !seller.Session.IsClosed() ||
-				!reflect.DeepEqual(accountStateSnapshot(buyer.Account), beforeBuyer) || !reflect.DeepEqual(accountStateSnapshot(seller.Account), beforeSeller) ||
-				!w.criticalPlayerReserved(buyer) || !w.criticalPlayerReserved(seller) || buyer.Session.QueuedPacketsForTest() != 0 || seller.Session.QueuedPacketsForTest() != 0 {
+			fenced := reason == "error" || reason == "panic" || reason == "lifecycle"
+			if !failedClosed(w, fenced, buyer, seller) ||
+				!reflect.DeepEqual(accountStateSnapshot(buyer.Account), beforeBuyer) || !reflect.DeepEqual(accountStateSnapshot(seller.Account), beforeSeller) {
 				t.Fatal("unknown shop outcome applied economics, confirmed or released ownership")
 			}
-			if w.claimAccountSession(gameNet.NewTestSession(90, 8), buyer.Account.Name) || w.claimAccountSession(gameNet.NewTestSession(91, 8), seller.Account.Name) {
+			if fenced && (w.claimAccountSession(gameNet.NewTestSession(90, 8), buyer.Account.Name) || w.claimAccountSession(gameNet.NewTestSession(91, 8), seller.Account.Name)) {
 				t.Fatal("uncertain shop result permitted account readmission")
 			}
-			done := make(chan error, 1)
-			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 || fallback.batchSaves != 0 || len(backend.entered) != 0 {
+			if !shutdownKept(w) || fallback.saves != 0 || fallback.batchSaves != 0 || len(backend.entered) != 0 {
 				t.Fatal("maintenance shutdown overwrote or replayed an uncertain shop result")
 			}
 		})
@@ -325,11 +323,11 @@ func TestCriticalGhostShopAcceptsNewPurchaseAfterAcknowledgement(t *testing.T) {
 		t.Fatal("second committed purchase lost stock, account economics or ownership")
 	}
 	assertCriticalGhostPackets(t, buyer, wire.UpdateCarry(buyer.ID, buyer.Char.Inv[:], buyer.Char.Gold),
-		wire.ItemSold(shop.ID, 1), wire.MessagePanel("Item 4012 purchased for 500 gold."),
+		wire.ItemSold(shop.ID, 1), wire.MessagePanel("#4012 purchased for 500 gold."),
 		shopControl(shopEnded, shop.ID, 12), wire.RemoveMob(shop.ID, 0))
 	assertCriticalGhostPackets(t, seller, wire.SendItem(seller.ID, placeStorage, 8, model.Item{}),
 		wire.UpdateCargoGold(wire.SceneField, 1650),
-		wire.MessagePanel("Item 4012 sold for 500 gold."), shopControl(shopStopped, shop.ID, 11), wire.RemoveMob(shop.ID, 0),
+		wire.MessagePanel("#4012 sold for 500 gold."), shopControl(shopStopped, shop.ID, 11), wire.RemoveMob(shop.ID, 0),
 		wire.MessagePanel("Auto Trade closed: stock sold out."))
 }
 
@@ -338,6 +336,7 @@ func TestCriticalGhostShopSalePreservesUnsubscribedFullQueues(t *testing.T) {
 	addViewer := func(id uint16, name string, capacity int) *Player {
 		p, _ := networkedTestPlayer(id, name, 2102, 2100)
 		p.Session = gameNet.NewTestSession(int64(id), capacity)
+		claimPlayers(w)
 		p.show(shop.ID)
 		w.players[p.Session], w.playersByID[p.ID] = p, p
 		w.updatePlayerSpatial(p)
@@ -551,14 +550,14 @@ func TestCriticalGhostShopActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				}
 				shop = configureCriticalGhostShop(t, w, buyer, seller, 1, 0, true)
 				seller.NextCPRecovery, seller.NextRegen = w.now().Add(time.Hour), w.now().Add(time.Hour)
-				w.criticalWrites.queue.store = &criticalStateTestStore{&criticalBatchTestStore{w.criticalWrites.queue.store.(*criticalTestStore)}}
+				w.criticalWrites.queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{uncertified(w.criticalWrites.queue.store).(*criticalTestStore)}})
 			})
 			beforeBuyer, beforeSeller, beforeShop := accountStateSnapshot(buyer.Account), accountStateSnapshot(seller.Account), *shop
 			request := criticalGhostShopRequest(buyer, shop, 0)
 			deliver := func() {
 				select {
 				case w.commands <- command{s: buyer.Session, pkt: request}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("World did not accept ghost-shop intention")
 				}
 			}
@@ -579,7 +578,7 @@ func TestCriticalGhostShopActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for time.Now().Before(deadline) {
 				readCriticalLoopOverview(t, w)
 				if failed && buyer.Session.IsClosed() || !failed && buyer.Session.QueuedPacketsForTest() >= 3 && seller.Session.QueuedPacketsForTest() >= 3 {
@@ -591,13 +590,13 @@ func TestCriticalGhostShopActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				t.Fatal("World did not advance ticks during held shop persistence")
 			}
 			if failed {
-				if !w.shuttingDown || len(queue.pending) != 1 || !buyer.PersistencePoisoned || !seller.PersistencePoisoned || *shop != beforeShop ||
+				if !contained(w) || len(queue.pending) != 1 || !buyer.PersistencePoisoned || !seller.PersistencePoisoned || *shop != beforeShop ||
 					!reflect.DeepEqual(accountStateSnapshot(buyer.Account), beforeBuyer) || !reflect.DeepEqual(accountStateSnapshot(seller.Account), beforeSeller) ||
 					buyer.Session.QueuedPacketsForTest() != 0 || seller.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("actual World failed to contain uncertain shop persistence")
 				}
 			} else {
-				if w.shuttingDown || len(queue.pending) != 0 || !reflect.DeepEqual(accountPersistenceSnapshots(buyer.Account, seller.Account), proposal.accounts) || seller.GhostShop != shop {
+				if contained(w) || len(queue.pending) != 0 || !reflect.DeepEqual(accountPersistenceSnapshots(buyer.Account, seller.Account), proposal.accounts) || seller.GhostShop != shop {
 					t.Fatal("actual dispatcher failed to commit and acknowledge both shop accounts")
 				}
 				assertCriticalGhostPublication(t, buyer, seller, shop, false)

@@ -111,21 +111,9 @@ func OriginLimitKey(ip string) (string, bool) {
 	return addr.String(), true
 }
 
-// ListenWithConfig limits sockets before the InitCode. The Session packet
-// limit starts only after the handshake and, on its own, does not protect
-// against Slowloris or descriptor exhaustion.
-func ListenWithConfig(addr string, cfg ListenerConfig, onConn func(*Session)) error {
-	ln, err := stdnet.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
-	defer ln.Close()
-	return ServeListenerWithConfig(ln, cfg, onConn)
-}
-
 // ServeListenerWithConfig accepts an already bound socket. Startup can reserve
 // every channel's address before admitting the first account.
-func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func(*Session)) error {
+func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func(*Session)) {
 	if cfg.OutputQueueSize < 1 {
 		cfg.OutputQueueSize = defaultOutputQueueSize
 	}
@@ -140,7 +128,7 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 		c, err := ln.Accept()
 		if err != nil {
 			if errors.Is(err, stdnet.ErrClosed) {
-				return nil
+				return
 			}
 			if acceptDelay == 0 {
 				acceptDelay = 5 * time.Millisecond

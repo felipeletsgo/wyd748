@@ -39,9 +39,14 @@ func (e *economySimulation) invite(target int) {
 	e.clock.Advance(guildInviteCooldown)
 	b := e.packet(wire.OpInviteGuild, e.players[0], 20)
 	binary.LittleEndian.PutUint32(b[12:], uint32(e.players[target].ID))
-	e.send(0, "guild invite", b)
-	e.clock.Advance(guildInviteCooldown)
-	e.send(0, "guild invite repeat", b)
+	e.send(0, "guild window", b)
+	invitation := e.players[target].guildInvitation
+	if invitation == nil || !e.online(target) {
+		return
+	}
+	reply := guildInvitationReply(e.players[target].ID, e.players[0].ID, invitation.id, wire.GuildInvitationAccept)
+	e.send(target, "guild invite", reply)
+	e.send(target, "guild invite repeat", append([]byte(nil), reply...))
 }
 
 func (e *economySimulation) quizCommand(action string) {
@@ -109,18 +114,18 @@ func (e *economySimulation) declareEvent(i int, pkt []byte) (string, func(econom
 	switch wire.ParseHeader(pkt).Type {
 	case wire.OpReqTeleport:
 		return "portal", func(delta economyDelta) bool { return pays(delta, economyPortalPrice) }
-	case wire.OpInviteGuild:
-		target := int(binary.LittleEndian.Uint32(pkt[12:])) - 1
-		if target < 0 || target >= economyPlayers {
+	case wire.OpGuildInvitation:
+		invitation := e.players[i].guildInvitation
+		if invitation == nil {
 			return "", nil
 		}
 		cost := guildInviteCost
-		if binary.LittleEndian.Uint32(pkt[16:]) != 0 { // a replay may ask for a sub-leader
+		if invitation.inviteType != 0 { // a replay may ask for a sub-leader
 			cost = guildSubInviteCost
 		}
 		return "guild invite", func(delta economyDelta) bool {
-			ok := i == 0 && !e.joined[target] && pays(delta, cost) && e.players[target].Char.GuildID == 1
-			e.joined[target] = e.joined[target] || ok
+			ok := i != 0 && !e.joined[i] && pays(delta, cost) && e.players[i].Char.GuildID == 1
+			e.joined[i] = e.joined[i] || ok
 			return ok
 		}
 	case wire.OpQuizAnswer:

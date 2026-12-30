@@ -8,9 +8,9 @@ import (
 )
 
 func TestGroundExpiryHeapAddRemoveAndExpire(t *testing.T) {
-	w := &World{groundItems: make(map[uint16]*GroundItem),
+	w := inlineWorld(&World{groundItems: make(map[uint16]*GroundItem),
 		groundItemCells: make(map[uint32]map[uint16]*GroundItem), groundItemCell: make(map[uint16]uint32),
-		groundExpiryByID: make(map[uint16]time.Time)}
+		groundExpiryByID: make(map[uint16]time.Time)})
 	now := time.Unix(100, 0)
 	first := &GroundItem{ID: 1, Item: model.Item{Index: 412}, X: 100, Y: 100, Expire: now.Add(time.Second)}
 	removed := &GroundItem{ID: 2, Item: model.Item{Index: 413}, X: 101, Y: 100, Expire: now.Add(time.Second)}

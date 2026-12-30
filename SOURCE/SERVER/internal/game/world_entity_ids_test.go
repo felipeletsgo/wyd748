@@ -3,12 +3,12 @@ package game
 import "testing"
 
 func TestWorldEntityIDsKeepMobsAndGroundObjectsDistinct(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		nextMobID: 10000,
 		groundItems: map[uint16]*GroundItem{
 			10000: {ID: 10000},
 		},
-	}
+	})
 	if got := w.allocMobID(); got != 10001 {
 		t.Fatalf("mob ID = %d, want 10001 after occupied ground object", got)
 	}
@@ -22,7 +22,7 @@ func TestWorldEntityIDsKeepMobsAndGroundObjectsDistinct(t *testing.T) {
 }
 
 func TestWorldEntityIDsReserveCannonAndPlayerRanges(t *testing.T) {
-	w := &World{nextMobID: 15001}
+	w := inlineWorld(&World{nextMobID: 15001})
 	if got := w.allocMobID(); got != 15101 {
 		t.Fatalf("mob ID = %d, want 15101 after reserved cannon range", got)
 	}
@@ -41,7 +41,7 @@ func TestWorldEntityIDsReserveCannonAndPlayerRanges(t *testing.T) {
 }
 
 func TestWorldEntityIDsReserveFutureGhostShopIDs(t *testing.T) {
-	w := &World{nextMobID: ghostShopIDBase + 1, nextItemID: ghostShopIDBase + 1}
+	w := inlineWorld(&World{nextMobID: ghostShopIDBase + 1, nextItemID: ghostShopIDBase + 1})
 	want := uint16(ghostShopIDBase) + firstMobID
 	if got := w.allocMobID(); got != want {
 		t.Fatalf("mob ID = %d, want %d after virtual ghost-shop range", got, want)

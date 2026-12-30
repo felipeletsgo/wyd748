@@ -48,18 +48,19 @@ func newTimedSwapWorld(t *testing.T, saveErr error) (*World, *Player, *craftStor
 	}}}
 	session := net.NewTestSession(1, 64)
 	p := &Player{Session: session, Account: acc, Char: &acc.Chars[0], CharSlot: 0, ID: 1, InWorld: true}
-	w := &World{
+	w := inlineWorld(&World{
 		store:   st,
 		items:   map[uint16]model.ItemDef{4300: premiumTestDef(4300, fairySlot)},
 		players: map[*net.Session]*Player{session: p},
 		clock:   newFakeClock(time.Unix(1_700_000_000, 0).UTC()),
-	}
+	})
 	return w, p, st, session
 }
 
 func TestPremiumFirstEquipPersistsDeadlineBeforeConfirm(t *testing.T) {
 	w, p, st, session := newTimedSwapWorld(t, nil)
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	item := p.Char.Equip[fairySlot]
 	if item.Index != 4300 || item.ActivatedUnix != w.now().Unix() ||
 		item.ExpiresUnix != w.now().Add(30*24*time.Hour).Unix() {
@@ -87,11 +88,14 @@ func TestCostumeSlotEquipsBesideFamiliar(t *testing.T) {
 	w, p, st, session := costumeSlotTestWorld(t)
 	p.Char.Inv[1] = model.Item{Index: 3900, UID: "44444444444444448444444444444444"}
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	if p.Char.Equip[fairySlot].Index != 0 || p.Char.Inv[0].Index != 4300 {
 		t.Fatalf("slot 13 accepted a costume: equip=%+v", p.Char.Equip[fairySlot])
 	}
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, model.CostumeSlot))
+	settleWrites(w)
 	w.onSwapItem(session, timedSwapPacket(placeInv, 1, placeEquip, fairySlot))
+	settleWrites(w)
 	costume, familiar := p.Char.Equip[model.CostumeSlot], p.Char.Equip[fairySlot]
 	if costume.Index != 4300 || costume.ExpiresUnix != w.now().Add(30*24*time.Hour).Unix() ||
 		familiar.Index != 3900 || familiar.ExpiresUnix != w.now().Add(3*24*time.Hour).Unix() || st.saves != 2 {
@@ -100,19 +104,19 @@ func TestCostumeSlotEquipsBesideFamiliar(t *testing.T) {
 }
 
 func TestEnterMigratesLegacyCostumeSlotAndKeepsDeadline(t *testing.T) {
-	w, p, st, _ := costumeSlotTestWorld(t)
+	w, p, _, _ := costumeSlotTestWorld(t)
 	now := w.now()
 	legacy := model.Item{Index: 4300, UID: "33333333333343338333333333333333",
 		ActivatedUnix: now.Add(-time.Hour).Unix(), ExpiresUnix: now.Add(time.Hour).Unix()}
 	p.Char.Inv[0], p.Char.Equip[fairySlot] = model.Item{}, legacy
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil {
-		t.Fatal(err)
+	if changed, err := w.planTimedEquipmentForEnter(p, now); err != nil || !changed {
+		t.Fatal("the entry did not migrate the costume", err)
 	}
-	if p.Char.Equip[model.CostumeSlot] != legacy || p.Char.Equip[fairySlot].Index != 0 || st.saves != 1 {
-		t.Fatalf("costume=%+v slot13=%+v saves=%d", p.Char.Equip[model.CostumeSlot], p.Char.Equip[fairySlot], st.saves)
+	if p.Char.Equip[model.CostumeSlot] != legacy || p.Char.Equip[fairySlot].Index != 0 {
+		t.Fatalf("costume=%+v slot13=%+v", p.Char.Equip[model.CostumeSlot], p.Char.Equip[fairySlot])
 	}
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil || st.saves != 1 {
-		t.Fatalf("migration repeated: err=%v saves=%d", err, st.saves)
+	if changed, err := w.planTimedEquipmentForEnter(p, now); err != nil || changed {
+		t.Fatalf("migration repeated: err=%v", err)
 	}
 }
 
@@ -123,12 +127,13 @@ func TestPremiumHorseUsesCatalogSpeedBonusAndLifetime(t *testing.T) {
 	w.items[3980] = model.ItemDef{Index: 3980, Pos: 1 << mountSlot,
 		StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 255}, {Name: premiumTimedMarker, Value: 1}}}
 	w.mounts = model.MountCatalog{Premium: map[uint16]model.PremiumMountStats{
-		3980: {Attack: 35, MagicPercent: 7, Evasion: 3, Resist: 4, Speed: 6, DurationDays: 3}}}
+		3980: {Attack: 35, MagicPercent: 7, Evasion: 3, Resist: 4, Speed: 6, DurationDays: 3, RiderDamagePct: 80}}}
 	p.Char.Inv[0] = model.Item{Index: 3980, UID: "55555555555555558555555555555555"}
 	w.recalcPlayer(p.Char)
 	before := *p.Char.RuntimeScore
 
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, mountSlot))
+	settleWrites(w)
 	horse := p.Char.Equip[mountSlot]
 	if horse.Index != 3980 || horse.ExpiresUnix != w.now().Add(3*24*time.Hour).Unix() || st.saves != 1 {
 		t.Fatalf("horse not activated with its catalog lifetime: %+v saves=%d", horse, st.saves)
@@ -139,9 +144,15 @@ func TestPremiumHorseUsesCatalogSpeedBonusAndLifetime(t *testing.T) {
 		t.Fatalf("horse bonus not applied: before=%+v after=%+v", before, *after)
 	}
 
+	for incoming, want := range map[int]int{1000: 800, 1: 1, 0: 0} {
+		if got := w.absorbMountDamage(p, incoming); got != want || p.Char.Equip[mountSlot] != horse {
+			t.Errorf("damage %d on the horse = %d, want %d", incoming, got, want)
+		}
+	}
+
 	w.clock.(*fakeClock).Advance(3*24*time.Hour + time.Second)
 	w.recalcPlayer(p.Char)
-	if p.Char.RuntimeScore.Attack != before.Attack {
+	if p.Char.RuntimeScore.Attack != before.Attack || w.absorbMountDamage(p, 1000) != 1000 {
 		t.Fatal("expired horse kept its bonus")
 	}
 }
@@ -178,7 +189,7 @@ func TestCriticalShireFirstEquipPublishesExpiry(t *testing.T) {
 }
 
 func TestTimedEquipmentEntryRepairsInvalidRefinement(t *testing.T) {
-	w, p, st, _ := newTimedSwapWorld(t, nil)
+	w, p, _, _ := newTimedSwapWorld(t, nil)
 	now := w.now()
 	w.items[3980] = model.ItemDef{Index: 3980, Pos: 1 << mountSlot,
 		StaticEffects: []model.StaticEffect{{Name: premiumTimedMarker, Value: 1}}}
@@ -190,22 +201,16 @@ func TestTimedEquipmentEntryRepairsInvalidRefinement(t *testing.T) {
 		Eff: [6]byte{43, 6}, ActivatedUnix: now.Add(-time.Hour).Unix(), ExpiresUnix: now.Add(71 * time.Hour).Unix()}
 	p.Char.Inv[0] = fairy
 	p.Account.Cargo[3] = horse
-	st.err = errors.New("write rejected")
-	if err := w.prepareTimedEquipmentForEnter(p, now); err == nil ||
-		p.Char.Inv[0] != fairy || p.Account.Cargo[3] != horse {
-		t.Fatal("entry published a repair without a committed save")
-	}
-	st.err = nil
 	fairy.Eff[2], fairy.Eff[3] = 0, 0
 	horse.Eff = [6]byte{}
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil ||
+	if changed, err := w.planTimedEquipmentForEnter(p, now); err != nil || !changed ||
 		p.Char.Inv[0] != fairy || p.Account.Cargo[3] != horse {
 		t.Fatal("entry did not preserve timers, item UIDs and binding while repairing refinement")
 	}
 	if effects := model.ExpiryDisplayEffects(fairy, now); effects != [6]byte{111, 1, 107, 23, 108, 13} {
 		t.Fatalf("the repaired fairy must show both hours and minutes: %v", effects)
 	}
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil || st.saves != 2 {
+	if changed, err := w.planTimedEquipmentForEnter(p, now); err != nil || changed {
 		t.Fatal("the repair is not idempotent")
 	}
 }
@@ -229,7 +234,10 @@ func TestTimedEquipmentEntryPersistsRepairPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Account, p.Char = account, &account.Chars[0]
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil {
+	if changed, err := w.planTimedEquipmentForEnter(p, now); err != nil || !changed {
+		t.Fatal("the entry did not repair the horse", err)
+	}
+	if err := pg.SaveAccount(p.Account); err != nil {
 		t.Fatal(err)
 	}
 	account, err = pg.LoadAccount(p.Account.Name)
@@ -246,6 +254,7 @@ func TestPremiumFirstEquipSaveFailureRollsBackItemAndDeadline(t *testing.T) {
 	w, p, st, session := newTimedSwapWorld(t, errors.New("db unavailable"))
 	before := p.Char.Inv[0]
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	if p.Char.Inv[0] != before || p.Char.Equip[fairySlot] != (model.Item{}) || st.saves != 1 {
 		t.Fatalf("failed activation leaked: inv=%+v equip=%+v saves=%d",
 			p.Char.Inv[0], p.Char.Equip[fairySlot], st.saves)
@@ -263,8 +272,8 @@ func TestTimedEquipmentRelogDoesNotRestartUIDDeadline(t *testing.T) {
 	p.Char.Inv[0] = model.Item{}
 	p.Char.Equip[fairySlot] = existing
 
-	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil {
-		t.Fatalf("prepare timed equipment: %v", err)
+	if _, err := w.planTimedEquipmentForEnter(p, now); err != nil {
+		t.Fatalf("plan timed equipment: %v", err)
 	}
 	if p.Char.Equip[fairySlot] != existing {
 		t.Fatalf("relog restarted UID deadline: got=%+v want=%+v", p.Char.Equip[fairySlot], existing)
@@ -293,6 +302,7 @@ func TestTimedExpiryPersistsBeforeRemovalAndRollsBackOnFailure(t *testing.T) {
 			}
 			before := p.Char.Equip[fairySlot]
 			w.tickTimedItems(w.now())
+			settleWrites(w)
 			if st.saves != 1 {
 				t.Fatalf("saves=%d", st.saves)
 			}
@@ -322,6 +332,7 @@ func TestTimedExpiryConsumesUIDFromInventoryCargoAndInactiveCharacter(t *testing
 	p.Account.Chars[1].Inv[2].UID = "55555555555545558555555555555555"
 
 	w.tickTimedItems(w.now())
+	settleWrites(w)
 	if st.saves != 1 || p.Char.Inv[0] != (model.Item{}) ||
 		p.Account.Cargo[1] != (model.Item{}) || p.Account.Chars[1].Inv[2] != (model.Item{}) {
 		t.Fatalf("expired UID survived: saves=%d inv=%+v cargo=%+v offline=%+v",
@@ -330,7 +341,7 @@ func TestTimedExpiryConsumesUIDFromInventoryCargoAndInactiveCharacter(t *testing
 }
 
 func TestPremiumMountCatalogBonusIsExactAndExpires(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{4200: premiumTestDef(4200, mountSlot)}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{4200: premiumTestDef(4200, mountSlot)}})
 	now := time.Unix(1_700_000_000, 0).UTC()
 	ch := &model.Char{}
 	ch.Equip[mountSlot] = model.Item{
@@ -384,10 +395,10 @@ func TestPremiumMountRecalcAppliesCatalogBonuses(t *testing.T) {
 		model.StaticEffect{Name: "EF_PARRY", Value: 5},
 		model.StaticEffect{Name: "EF_RESISTALL", Value: 25},
 	)
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{4200: def},
 		clock: newFakeClock(now),
-	}
+	})
 	newChar := func() *model.Char {
 		return &model.Char{Class: 1, Score: &model.Score{
 			Version: model.ScoreVersion,
@@ -425,5 +436,14 @@ func TestPremiumMountRecalcAppliesCatalogBonuses(t *testing.T) {
 	expired := effectiveScore(premium)
 	if *expired != *base {
 		t.Fatalf("expired mount changed score: base=%+v expired=%+v", base, expired)
+	}
+}
+
+func TestTimedEntryRejectsInvalidMetadata(t *testing.T) {
+	w, _, p, _ := manaControlCombatFixture(t, false)
+	w.items = map[uint16]model.ItemDef{4300: premiumTestDef(4300, fairySlot)}
+	p.Char.Equip[fairySlot] = model.Item{Index: 4300, UID: "live-timed-item", ExpiresUnix: w.now().Add(time.Hour).Unix()}
+	if _, err := w.planTimedEquipmentForEnter(p, w.now()); err == nil || err.Error() != "invalid timed item metadata" {
+		t.Fatalf("metadata without an activation time was accepted: %v", err)
 	}
 }

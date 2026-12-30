@@ -91,7 +91,6 @@ func (s *PostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry, g
 			return err
 		}
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -107,9 +106,9 @@ func (s *PostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry, g
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
 	if stateKey != "" {
-		s.fenceCharStates(seq, stateKey)
+		s.forgetUnchanged(nil, []string{stateKey})
 	}
 	writeStarted = true
 	if err := s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {

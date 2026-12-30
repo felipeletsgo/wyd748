@@ -95,6 +95,17 @@ int TMFont2::SetText(const char* szString, unsigned int dwColor, int bCheckZero)
 	return Rasterize();
 }
 
+unsigned int TMFont2::DimForBrightness(unsigned int color)
+{
+	if (RenderDevice::m_nBright <= 58)
+		return color;
+	const int amount = RenderDevice::m_nBright - 40;
+	const auto dim = [amount](unsigned int channel) {
+		return static_cast<unsigned int>((std::max)(0, static_cast<int>(channel) - amount));
+	};
+	return WYD_RGBA(dim(WYDCOLOR_RED(color)), dim(WYDCOLOR_GREEN(color)), dim(WYDCOLOR_BLUE(color)), WYDCOLOR_ALPHA(color));
+}
+
 int TMFont2::StoreText(const char* szString, unsigned int dwColor, int bCheckZero)
 {
 	if (!szString)
@@ -104,26 +115,7 @@ int TMFont2::StoreText(const char* szString, unsigned int dwColor, int bCheckZer
 		return 0;
 	m_nLineNumber = 0;
 
-	if (RenderDevice::m_nBright > 58)
-	{
-		int nValue = RenderDevice::m_nBright - 40;
-		const auto alphaBits = WYDCOLOR_ALPHA(dwColor);
-
-		int nR = WYDCOLOR_RED(dwColor) - nValue;
-		int nG = WYDCOLOR_GREEN(dwColor) - nValue;
-		int nB = WYDCOLOR_BLUE(dwColor) - nValue;
-
-		if (nR < 0)
-			nR = 0;
-		if (nG < 0)
-			nG = 0;
-		if (nB < 0)
-			nB = 0;
-
-		dwColor = WYD_RGBA(nR, nG, nB, alphaBits);
-	}
-
-	m_dwColor = dwColor;
+	m_dwColor = DimForBrightness(dwColor);
 
 	// Render may retry with this instance's own buffer after a device failure.
 	memmove(m_szString, szString, nStrLength + 1);

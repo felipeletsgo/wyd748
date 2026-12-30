@@ -62,8 +62,7 @@ end at `--` or the first positional argument. An explicitly supplied path or
 address flag overrides the corresponding value from the selected file.
 
 The deployed player API is separate from the game process and normally listens
-on loopback port `8083`. `cmd/account-api` remains a legacy registration utility,
-not the current public deployment entry point. The staff listener on `8082`
+on loopback port `8083`. The staff listener on `8082`
 must also remain private. See [current deployment state](current-state.md).
 
 ### Linux server package verification
@@ -101,6 +100,7 @@ versioned files, and record leaf skips as well as package results.
 
 Run integration tests from the repository root with supported CGO tooling.
 Set `WYD_TEST_POSTGRES_URL` to the isolated fixture.
+Each package refuses a test database whose name does not contain `test`, `validation` or `fixture`.
 Run packages serially when they share one database. The game process tests
 end other game connections in that database to verify process replacement.
 
@@ -125,7 +125,7 @@ It restores that database into wyd_restore_validation and checks TestRestoredGam
 The remaining suite includes TestDurableQuotaIntegration, TestPaymentOrdersIntegration and TestStartWebAdminPostgres.
 The [JSON verifier](../tools/repository/verify_database_tests.py) requires each named test to pass once in its expected report.
 It also requires successful package completion and one positive restored account count.
-The [restore rehearsal](../tools/deployment/vps/test-database.sh) requires both portal and restore passes from the same binary and a separate numeric account count.
+The [restore rehearsal](server/public-launch.md#database-restore-rehearsal) checks a backup in a disposable container.
 
 The October 7 [S2 audit](server/s2-closure-audit-2026-10-07.md)
 records a passing full race suite with its S2 PostgreSQL fixtures enabled, but
@@ -152,11 +152,6 @@ server with PostgreSQL, and the C++ client on Windows. It neither publishes
 nor configures an external server. The local runtime is the native
 `build/server/tm.exe` process started from `SOURCE/SERVER/`. Production runs the
 Linux binaries in the [Compose project](server/public-launch.md#compose-deployment).
-
-The historical `cmd/npcconvert` converter is not part of the runtime. When its
-input format is needed, it requires explicit `-in` and `-out` arguments; it
-does not fetch external projects or write active data by default. Review
-converted results before incorporating them into `data/`.
 
 ## Client
 

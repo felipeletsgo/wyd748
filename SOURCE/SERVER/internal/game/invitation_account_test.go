@@ -8,7 +8,7 @@ import (
 )
 
 func TestInvitationAccountWriteOwnership(t *testing.T) {
-	for _, action := range []string{"home", "ticket", "tiny", "lindy", "ehre", "gamble", "guild", "treasury"} {
+	for _, action := range []string{"home", "ticket", "tiny", "lindy", "ehre", "gamble", "guild", "guild gold"} {
 		for _, outcome := range []string{"commit", "reject", "pair", "mismatch", "incoming", "unknown"} {
 			t.Run(action+"/"+outcome, func(t *testing.T) {
 				var w *World
@@ -23,34 +23,36 @@ func TestInvitationAccountWriteOwnership(t *testing.T) {
 					w, p, _, backend, q, req, _, release = criticalTinyFixture(t, true, true)
 					switch action {
 					case "home":
-						submit = func() { w.bindPlayerHomeCityIndex(p, 1) }
+						submit = func() { w.bindPlayerHomeCityIndex(p, 1); settleWrites(w) }
 					case "ticket":
 						configureCriticalNative(w, p, criticalNativeCases()[1])
-						submit = func() { w.handle(command{s: p.Session, pkt: criticalNativeRequest(p)}) }
+						submit = func() { w.handle(command{s: p.Session, pkt: criticalNativeRequest(p)}); settleWrites(w) }
 						cancelOnSuccess = true
 					case "tiny":
-						submit = func() { w.onCombineTiny(p.Session, criticalTinyRequest(p.ID, req)) }
+						submit = func() { w.onCombineTiny(p.Session, criticalTinyRequest(p.ID, req)); settleWrites(w) }
 						cancelOnSuccess = true
 					}
 				case "lindy":
 					var req combineRequest
 					w, p, _, backend, q, req, _, release = criticalLindyFixture(t, archLockLevel355)
-					submit = func() { w.onCombineLindy(p.Session, criticalLindyRequest(p, req)) }
+					submit = func() { w.onCombineLindy(p.Session, criticalLindyRequest(p, req)); settleWrites(w) }
 				case "ehre":
 					tc := advancedCraftCases()[0]
 					var req combineRequest
 					w, p, _, backend, q, req, _, release = criticalAdvancedFixture(t, tc)
-					submit = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, tc.artisan)}) }
+					submit = func() {
+						w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, tc.artisan)})
+					}
 				case "gamble":
 					w, p, _, backend, q, _, release = criticalGambleFixture(t, [3]byte{1, 2, 3})
-					submit = func() { w.onDoJackpotBet(p.Session, criticalGambleRequest(p, 1000)) }
+					submit = func() { w.onDoJackpotBet(p.Session, criticalGambleRequest(p, 1000)); settleWrites(w) }
 					cancelOnSuccess = true
 				case "guild":
 					w, p, _, backend, q, release = criticalGuildCreateFixture(t)
-					submit = func() { w.guildCommandCreate(p.Session, p, "Created") }
-				case "treasury":
+					submit = func() { w.guildCommandCreate(p.Session, p, "Created"); settleWrites(w) }
+				case "guild gold":
 					w, p, _, _, backend, q, release = criticalTreasuryFixture(t, 100)
-					submit = func() { _ = w.withdrawCityTreasury(p, 0) }
+					submit = func() { _ = queueGuildGold(w, p, 100); settleWrites(w) }
 				}
 				peer := criticalTinyTradePeer(t, w, p)
 				p.Trade.id, peer.Trade.id = 97, 97
@@ -142,9 +144,9 @@ func TestInvitationEventAndGuildSettlement(t *testing.T) {
 					p = oxTestPlayer(w, 1, 1340, 1460)
 					p.Char.Inv[2] = model.Item{Index: 1737, UID: "ox-invite"}
 					backend, q, release = oxCriticalStore(t, w, "commit")
-					submit = func() { w.onUseItem(p.Session, useItemPacket(2, 0)) }
+					submit = func() { w.onUseItem(p.Session, useItemPacket(2, 0)); settleWrites(w) }
 				case "join":
-					f := criticalGuildJoinFixture(t, false)
+					f := criticalGuildJoinFixture(t, 0)
 					w, p, backend, q, release, submit = f.w, f.actor, f.base, f.q, f.release, f.request
 					charge = f.cost()
 					recipient = f.target
@@ -159,7 +161,9 @@ func TestInvitationEventAndGuildSettlement(t *testing.T) {
 						}
 					}
 					w, p, _, backend, q, req, _, release = criticalAdvancedFixture(t, tc)
-					submit = func() { w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, tc.artisan)}) }
+					submit = func() {
+						w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, tc.artisan)})
+					}
 				}
 				peer := criticalGuildJoinRegister(t, w, 19, "Outsider", p)
 				invite := &TradeState{OpponentID: peer.ID, id: 111, ExpiresAt: w.now().Add(time.Minute), invitation: tradeInviteRecipient{session: peer.Session, character: peer.Char, characterUID: peer.Char.UID}}

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -110,9 +111,14 @@ func readTestSession(t *testing.T, w *httptest.ResponseRecorder) testSession {
 	}
 	return s
 }
+
+// The hash takes about 100 ms, so the package computes it once. Each login
+// still verifies the real password.
+var testPasswordHash = sync.OnceValues(func() (string, error) { return account.HashPassword("TestPass10") })
+
 func newTestHandler(t *testing.T) (*Handler, map[string]Staff, *testControl, *bytes.Buffer) {
 	t.Helper()
-	hash, err := account.HashPassword("TestPass10")
+	hash, err := testPasswordHash()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -326,6 +326,7 @@ func openPremiumForTest(t *testing.T, w *World, p *Player, shop *Mob) {
 	binary.LittleEndian.PutUint16(request[6:8], p.ID)
 	binary.LittleEndian.PutUint16(request[12:14], shop.ID)
 	w.handle(command{s: p.Session, pkt: request})
+	settleWrites(w)
 	list := nextPacket(t, p)
 	if wire.ParseHeader(list).Type != wire.OpShopList || binary.LittleEndian.Uint32(list[12:16]) != wire.ShopPremium ||
 		binary.LittleEndian.Uint16(list[16+slot*8:]) != 400 || binary.LittleEndian.Uint16(list[16:]) != 0 ||

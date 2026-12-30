@@ -1,21 +1,15 @@
-// Package control defines the private, read-only v1 web/server contract.
+// Package control defines the contract between the staff panel and the World.
 package control
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"expvar"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -154,54 +148,7 @@ func ParseQuery(values url.Values) (Query, error) {
 	return q, nil
 }
 
-func NewHandler(source Source, token string) (http.Handler, error) {
-	if source == nil || len(token) < 32 {
-		return nil, errors.New("control: source and 32+ byte token required")
-	}
-	want := sha256.Sum256([]byte("Bearer " + token))
-	var mu sync.Mutex
-	var next time.Time
-	started := time.Now()
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/overview", func(w http.ResponseWriter, r *http.Request) {
-		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
-		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 || r.Header.Get("X-WYD-Actor") == "" {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		q, err := ParseQuery(r.URL.Query())
-		if err != nil {
-			http.Error(w, "invalid_query", 400)
-			return
-		}
-		mu.Lock()
-		if time.Now().Before(next) {
-			mu.Unlock()
-			w.Header().Set("Retry-After", "1")
-			http.Error(w, "busy", 429)
-			return
-		}
-		next = time.Now().Add(time.Second)
-		mu.Unlock()
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		result, err := source.Overview(ctx, q)
-		if err != nil {
-			http.Error(w, "world_unavailable", 503)
-			return
-		}
-		result = WithProcessDiagnostics(result, started)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(result)
-	})
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		mux.ServeHTTP(w, r)
-	}), nil
-}
-
-// WithProcessDiagnostics completes a World snapshot for either control transport.
+// WithProcessDiagnostics completes a World snapshot for the staff panel.
 // Process metrics are sampled independently and do not change the World timestamp.
 func WithProcessDiagnostics(result Overview, started time.Time) Overview {
 	result.UptimeSeconds = int64(time.Since(started).Seconds())
@@ -226,74 +173,4 @@ func expvarInt(name string) int64 {
 		}
 	}
 	return 0
-}
-
-type Client struct {
-	base, token string
-	http        *http.Client
-}
-
-func NewClient(base, token string) (*Client, error) {
-	u, err := url.Parse(base)
-	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return nil, errors.New("control: expected http loopback origin")
-	}
-	if err := LoopbackAddress(u.Host); err != nil {
-		return nil, err
-	}
-	if len(token) < 32 {
-		return nil, errors.New("control: token too short")
-	}
-	return &Client{base: strings.TrimRight(base, "/"), token: token, http: &http.Client{
-		Timeout:       3 * time.Second,
-		Transport:     &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: time.Second}).DialContext, MaxConnsPerHost: 2, MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 3 * time.Second},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}, nil
-}
-
-func (c *Client) Overview(ctx context.Context, actor string, q Query) (Overview, error) {
-	var result Overview
-	v := url.Values{"search": {q.Search}, "offset": {strconv.Itoa(q.Offset)}}
-	if q.MinLevel != 0 {
-		v.Set("minLevel", strconv.FormatUint(uint64(q.MinLevel), 10))
-	}
-	if q.MaxLevel != 0 {
-		v.Set("maxLevel", strconv.FormatUint(uint64(q.MaxLevel), 10))
-	}
-	if q.HasClass {
-		v.Set("class", strconv.FormatUint(uint64(q.Class), 10))
-	}
-	if q.GuildID != 0 {
-		v.Set("guild", strconv.FormatUint(uint64(q.GuildID), 10))
-	}
-	if q.Radius != 0 {
-		v.Set("x", strconv.FormatUint(uint64(q.AreaX), 10))
-		v.Set("y", strconv.FormatUint(uint64(q.AreaY), 10))
-		v.Set("radius", strconv.FormatUint(uint64(q.Radius), 10))
-	}
-	r, err := http.NewRequestWithContext(ctx, "GET", c.base+"/v1/overview?"+v.Encode(), nil)
-	if err != nil {
-		return result, err
-	}
-	r.Header.Set("Authorization", "Bearer "+c.token)
-	r.Header.Set("X-WYD-Actor", actor)
-	resp, err := c.http.Do(r)
-	if err != nil {
-		return result, errors.New("control unavailable")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 429 {
-		return result, ErrBusy
-	}
-	if resp.StatusCode != 200 {
-		return result, errors.New("control unavailable")
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 128*1024+1))
-	if err != nil || len(data) > 128*1024 {
-		return result, errors.New("invalid control response")
-	}
-	if err = json.Unmarshal(data, &result); err != nil || result.Version != 1 || result.AsOf.IsZero() || result.Diagnostics.Version != 1 || result.Diagnostics.AsOf.IsZero() || len(result.Players) > PageSize {
-		return Overview{}, errors.New("invalid control contract")
-	}
-	return result, nil
 }

@@ -1,7 +1,7 @@
 // Focused page state tests. Rendering and real game transactions are separate gates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../Resources/PremiumNell.html', import.meta.url), 'utf8');
@@ -241,16 +241,37 @@ test('search resets and catalog shrink clamps the current page; language buttons
   assert.equal(f.node('categories').children[0].textContent, 'Featured');
 });
 
-test('item icons only use bounded numeric IDs on the official image endpoint', () => {
+test('item icons only use bounded numeric IDs in the client icon folder', () => {
   const f = fixture();
   f.update();
   const icon = f.node('items').children[0].children[0].children[0];
-  assert.equal(icon.src, 'https://wydmisc.raidhut.com/icons/global_prod/400.gif');
-  assert.equal(icon.referrerPolicy, 'no-referrer');
+  assert.equal(icon.src, 'https://nell-icons.example/400.gif');
   icon.onerror();
   assert.equal(f.node('items').children[0].children[0].textContent, '#400');
   f.update({ items: [{ slot: 2, id: '../checkout', name: 'Safe text', price: 100 }] });
   assert.equal(f.node('items').children[0].children[0].children[0].src, undefined);
+});
+
+test('each shared icon points to one complete GIF file in the client', () => {
+  const folder = new URL('../../client748/UI/NellIcons/', import.meta.url);
+  const files = readdirSync(folder);
+  assert.ok(files.length > 900);
+  for (const name of files) {
+    assert.match(name, /^[1-9][0-9]{0,3}\.gif$/);
+    const bytes = readFileSync(new URL(name, folder));
+    assert.equal(bytes.subarray(0, 6).toString('latin1'), 'GIF89a', name);
+    assert.equal(bytes.at(-1), 0x3b, name);
+  }
+  const shared = Object.entries(JSON.parse(script.match(/const sameIcon=(\{.*?\});/)[1].replace(/(\d+):/g, '"$1":')));
+  assert.ok(shared.length > 1500);
+  for (const [item, file] of shared) {
+    assert.ok(existsSync(new URL(file + '.gif', folder)), item);
+    assert.ok(!files.includes(item + '.gif'), item);
+  }
+  const f = fixture();
+  const [item, file] = shared[0];
+  f.update({ items: [{ slot: 2, id: Number(item), name: 'Shared', price: 100 }] });
+  assert.equal(f.node('items').children[0].children[0].children[0].src, `https://nell-icons.example/${file}.gif`);
 });
 
 for (const locale of ['EN', 'PT']) {

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../application/BoundedText.h"
 #include "../core/ClientLanguage.h"
 #include "ResourceTextGdi.h"
 #include "WeatherPacket.h"
@@ -41,6 +42,31 @@ bool SetTooltipRow(TMFieldScene* scene, int row, const char* text, unsigned int 
 	control->SetText(const_cast<char*>(text), 0);
 	control->SetTextColor(color);
 	return true;
+}
+
+static void FormatPart(char (&text)[128], int row, int value, int shown)
+{
+	text[0] = '\0';
+	if (value)
+		bounded_text::Format(text, g_pMessageStringTable[row], shown);
+}
+
+static void DescribeDatedItem(const STRUCT_ITEM& item, TMFieldScene& scene, int& nLineId)
+{
+	const int day = dated_item_tooltip::EffectByte(item.stEffect, EF_DATE);
+	const int month = dated_item_tooltip::EffectByte(item.stEffect, EF_MONTH);
+	const int year = dated_item_tooltip::EffectByte(item.stEffect, EF_YEAR);
+	char dayText[128];
+	char monthText[128];
+	char yearText[128];
+	char hourText[128];
+	char row[128];
+	FormatPart(dayText, 291, day, day);
+	FormatPart(monthText, 296, month, month);
+	FormatPart(yearText, 297, year, year + 2000);
+	FormatPart(hourText, 298, 1, 0);
+	bounded_text::Format(row, "%s %s %s %s 0%s", g_pMessageStringTable[299], yearText, monthText, dayText, hourText);
+	SetTooltipRow(&scene, nLineId++, row, 0xFFFFFFAA);
 }
 
 // Catalog row of a hovered item, or null for an index outside ItemList (C-35).
@@ -365,17 +391,13 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	}
 	else if (pItem->m_pItem->sIndex == 3443)
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = DescribeItem3443(pItem, pParamText, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = DescribeItem3443(pItem, pParamText))
+			return *result;
 	}
 	else if (pItem->m_pItem->sIndex == 3444)
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = DescribeItem3444(pFScene, pItem, pParamText, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (const auto result = DescribeItem3444(pFScene, pItem, pParamText))
+			return *result;
 	}
 
 	SGridControl::m_pLastMouseOverItem = pItem;
@@ -576,50 +598,7 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	else if (pItem->m_pItem->sIndex >= 3000 && pItem->m_pItem->sIndex <= 3015
 		|| pItem->m_pItem->sIndex >= 3050 && pItem->m_pItem->sIndex <= 3099)
 	{
-		auto itemEffect = pItem->m_pItem->stEffect;
-
-		unsigned char date = 0;
-		unsigned char year = 0;
-		unsigned char month = 0;
-		for (int i = 0; i < 3; ++i)
-		{
-			switch (itemEffect[i].cEffect)
-			{
-			case EF_DATE:
-				date = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_YEAR:
-				year = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_MONTH:
-				month = (unsigned char)itemEffect[i].cValue;
-				break;
-			}
-		}
-
-		char formattedDate[128]{};
-		char formattedYear[128]{};
-		char formattedMonth[128]{};
-
-		if (date)
-			sprintf(formattedDate, g_pMessageStringTable[291], date);
-		else
-			sprintf(formattedDate, "");
-		if (year)
-			sprintf(formattedYear, g_pMessageStringTable[297], year + 2000);
-		else
-			sprintf(formattedYear, "");
-		if (month)
-			sprintf(formattedMonth, g_pMessageStringTable[296], month);
-		else
-			sprintf(formattedMonth, "");
-
-		char timeTypeStr[128]{};
-		sprintf(timeTypeStr, g_pMessageStringTable[298], 0);
-		sprintf(szDesc, "%s %s %s %s 0%s", g_pMessageStringTable[299], formattedYear, formattedMonth, formattedDate, timeTypeStr);
-
-		SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFAA);
-		++nLineId;
+		DescribeDatedItem(*pItem->m_pItem, *pFScene, nLineId);
 
 		for (int i = 1; i < 49; ++i)
 		{
@@ -639,10 +618,6 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	else if (pItem->m_pItem->sIndex >= 4106 && pItem->m_pItem->sIndex < 4110)
 	{
 		// Yeah!
-	}
-	else if (pItem->m_pItem->sIndex == 4147)
-	{
-		return DescribeItem4147(nLineId, pFScene, pItem, szDesc);
 	}
 	else
 	{
@@ -733,8 +708,7 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	return 1;
 }
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
-int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, int& nCellX, int& nCellY)
+int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, int nCellX, int nCellY)
 {
 	// A stale enable color must not remain visible after the cursor releases
 	// its item or changes mode outside the native pickup flow.
@@ -872,11 +846,11 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 
 }
 
-ExtractedFlow SGridControl::DescribeItem3443(SGridControlItem*& pItem, SText*& pParamText, int& extractedResult)
+std::optional<int> SGridControl::DescribeItem3443(SGridControlItem* pItem, SText* pParamText)
 {
 	const auto id = FilledCapsuleId(*pItem->m_pItem);
 	if (!id)
-		return ExtractedFlow::Next;
+		return std::nullopt;
 
 	auto& scene = *static_cast<TMFieldScene*>(g_pCurrentScene);
 	if (m_pLastMouseOverItem != pItem || m_sLastMouseOverIndex != 3443 || scene.m_capsuleHoverId != id)
@@ -904,8 +878,7 @@ ExtractedFlow SGridControl::DescribeItem3443(SGridControlItem*& pItem, SText*& p
             continue;
         if (scene.m_tradePhase == 2 && scene.m_peerSeals[i].CIndex == id)
             UpdateCapsuleInfo(scene.m_peerSeals[i]);
-        extractedResult = 1;
-        return ExtractedFlow::Return;
+        return 1;
     }
     if (scene.m_capsuleTooltipInfo.CIndex == id)
 		UpdateCapsuleInfo(scene.m_capsuleTooltipInfo);
@@ -935,12 +908,10 @@ ExtractedFlow SGridControl::DescribeItem3443(SGridControlItem*& pItem, SText*& p
 	char price[128]{};
 	if (pParamText && AutoSellShowPrice(price))
 		pParamText->SetText(price, 0);
-	extractedResult = 1;
-	return ExtractedFlow::Return;
+	return 1;
 }
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
-ExtractedFlow SGridControl::DescribeItem3444(TMFieldScene*& pFScene, SGridControlItem*& pItem, SText*& pParamText, int& extractedResult)
+std::optional<int> SGridControl::DescribeItem3444(TMFieldScene* pFScene, SGridControlItem* pItem, SText* pParamText)
 {
 	unsigned char nEFV1 = (unsigned char)pItem->m_pItem->stEffect[0].cValue;
 	unsigned char nEFV2 = (unsigned char)pItem->m_pItem->stEffect[1].cValue;
@@ -971,54 +942,12 @@ ExtractedFlow SGridControl::DescribeItem3444(TMFieldScene*& pFScene, SGridContro
 			if (AutoSellShowPrice(Price))
 				pParamText->SetText(Price, 0);
 		}
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		return 1;
 	}
-	return ExtractedFlow::Next;
+	return std::nullopt;
 }
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
-int SGridControl::DescribeItem4147(int& nLineId, TMFieldScene*& pFScene, SGridControlItem*& pItem, char (&szDesc)[128])
-{
-	int match = 0;
-	int scoreA = 0;
-	int scoreB = 0;
-	for (int i = 0; i < 3; ++i)
-	{
-		switch (pItem->m_pItem->stEffect[i].cEffect)
-		{
-		case 64:
-			match = pItem->m_pItem->stEffect[i].cValue;
-			break;
-		case 65:
-			scoreA = pItem->m_pItem->stEffect[i].cValue;
-			break;
-		case 66:
-			scoreB = pItem->m_pItem->stEffect[i].cValue;
-			break;
-		}
-	}
-
-	if (match > 0 && nLineId < NUM_ITEM_DESC_PARAMS)
-	{
-		sprintf_s(szDesc, "Match: %d", match);
-		SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFAA);
-	}
-	if (match > 0 && nLineId < NUM_ITEM_DESC_PARAMS)
-	{
-		sprintf_s(szDesc, "Team A score: %d", scoreA);
-		SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFFF);
-	}
-	if (match > 0 && nLineId < NUM_ITEM_DESC_PARAMS)
-	{
-		sprintf_s(szDesc, "Team B score: %d", scoreB);
-		SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFFF);
-	}
-	return 1;
-
-}
-
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
-int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamText)
+int SGridControl::DescribeOutsideShop(SGridControlItem* pItem, SText* pParamText)
 {
 	if (m_eGridType == TMEGRIDTYPE::GRID_SELL)
 	{
@@ -1049,8 +978,7 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 		if (points > g_pObjectManager->m_stMobData.CurrentScore.SkillPts)
 			pParamText->SetTextColor(0xFFFF0000);
 
-		const bool pt = client_language::Session() == client_language::Language::Portuguese;
-		sprintf_s(szText, pt ? "%u pontos de habilidade, %u de ouro" : "%u skill points, %u gold",
+		bounded_text::Format(szText, ui_text::RowOr(g_UIString, ui_text::kLessonCost, "%u skill points, %u gold"),
 			points, static_cast<unsigned int>(gold));
 		pParamText->SetText(szText, 0);
 	}
@@ -1079,8 +1007,7 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 }
 
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
-void SGridControl::DescribeItemName(SGridControlItem*& pItem, SText*& pDescNameText, int& nSanc)
+void SGridControl::DescribeItemName(SGridControlItem* pItem, SText* pDescNameText, int nSanc)
 {
 	char szText[128]{};
 	unsigned int nItemPos = BASE_GetItemAbility(pItem->m_pItem, 17);
@@ -1183,7 +1110,6 @@ void SGridControl::DescribeItemName(SGridControlItem*& pItem, SText*& pDescNameT
 
 }
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
 void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, unsigned int& dwColor, int& nLineId, char (&szDesc)[128])
 {
 	dwColor = 0xFFFFFFFF;
@@ -1372,55 +1298,23 @@ void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pF
 
 }
 
-// Extracted from SGridControl::MouseOver; behavior is unchanged.
 void SGridControl::DescribeTimedItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, int& nLineId, char (&szDesc)[128])
 {
-	auto itemEffect = pItem->m_pItem->stEffect;
-
-	unsigned char date = 0;
-	unsigned char hour = 0;
-	unsigned char min = 0;
-	for (int i = 0; i < 3; ++i)
-	{
-		switch (itemEffect[i].cEffect)
-		{
-		case EF_DATE:
-			date = (unsigned char)itemEffect[i].cValue;
-			break;
-		case EF_HOUR:
-			hour = (unsigned char)itemEffect[i].cValue;
-			break;
-		case EF_MIN:
-			min = (unsigned char)itemEffect[i].cValue;
-			break;
-		}
-	}
-
-	char formattedDate[128]{};
-	char formattedHour[128]{};
-	char formattedMin[128]{};
-
-	if (date)
-		sprintf(formattedDate, g_pMessageStringTable[291], date);
-	else
-		sprintf(formattedDate, "");
-	if (hour)
-		sprintf(formattedHour, g_pMessageStringTable[292], hour);
-	else
-		sprintf(formattedHour, "");
-	if (min)
-		sprintf(formattedMin, g_pMessageStringTable[293], min);
-	else
-		sprintf(formattedMin, "");
-
+	const auto& effects = pItem->m_pItem->stEffect;
+	const int day = dated_item_tooltip::EffectByte(effects, EF_DATE);
+	const int hour = dated_item_tooltip::EffectByte(effects, EF_HOUR);
+	const int minute = dated_item_tooltip::EffectByte(effects, EF_MIN);
+	char formattedDate[128];
+	char formattedHour[128];
+	char formattedMin[128];
+	FormatPart(formattedDate, 291, day, day);
+	FormatPart(formattedHour, 292, hour, hour);
+	FormatPart(formattedMin, 293, minute, minute);
 
 	// FUN_00418828 formats only day/hour/minute for familiars (remaining time
 	// projected by the server); the "0 hour" suffix belongs to the date branch.
-	sprintf(szDesc, "%s %s %s", formattedDate, formattedHour, formattedMin);
-
-	SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFAA);
-	++nLineId;
-
+	bounded_text::Format(szDesc, "%s %s %s", formattedDate, formattedHour, formattedMin);
+	SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFAA);
 }
 
 // Reserve the final rows for combat and gem bonuses.
@@ -1438,50 +1332,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 			costume_slot::IsCostume(g_pItemList[pItem->m_pItem->sIndex].nIndexMesh,
 				g_pItemList[pItem->m_pItem->sIndex].nPos))
 	{
-		auto itemEffect = pItem->m_pItem->stEffect;
-
-		unsigned char date = 0;
-		unsigned char year = 0;
-		unsigned char month = 0;
-		for (int i = 0; i < 3; ++i)
-		{
-			switch (itemEffect[i].cEffect)
-			{
-			case EF_DATE:
-				date = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_YEAR:
-				year = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_MONTH:
-				month = (unsigned char)itemEffect[i].cValue;
-				break;
-			}
-		}
-
-		char formattedDate[128]{};
-		char formattedYear[128]{};
-		char formattedMonth[128]{};
-
-		if (date)
-			sprintf(formattedDate, g_pMessageStringTable[291], date);
-		else
-			sprintf(formattedDate, "");
-		if (year)
-			sprintf(formattedYear, g_pMessageStringTable[297], year + 2000);
-		else
-			sprintf(formattedYear, "");
-		if (month)
-			sprintf(formattedMonth, g_pMessageStringTable[296], month);
-		else
-			sprintf(formattedMonth, "");
-
-		char timeTypeStr[128]{};
-		sprintf(timeTypeStr, g_pMessageStringTable[298], 0);
-		sprintf(szDesc, "%s %s %s %s 0%s", g_pMessageStringTable[299], formattedYear, formattedMonth, formattedDate, timeTypeStr);
-
-		SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFAA);
-		++nLineId;
+		DescribeDatedItem(*pItem->m_pItem, *pFScene, nLineId);
 	}
 
 	STRUCT_REQ req;
@@ -1489,9 +1340,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 		&req,
 		pItem->m_pItem,
 		&pMobData->CurrentScore,
-		-1,
 		pMobData->Equip[0].sIndex,
-		pMobData->Equip,
 		g_pObjectManager->SelectedCharFaceIndex(),
 		pMobData->HasSoulSkill());
 
@@ -1611,19 +1460,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 					}
 					else
 					{
-						int growth = 100;
-						if (pItem->m_pItem->sIndex == 2330)
-							growth = 25;
-						if (pItem->m_pItem->sIndex == 2331)
-							growth = 35;
-						if (pItem->m_pItem->sIndex == 2332)
-							growth = 45;
-						if (pItem->m_pItem->sIndex == 2333)
-							growth = 55;
-						if (pItem->m_pItem->sIndex == 2334)
-							growth = 65;
-						if (pItem->m_pItem->sIndex == 2335)
-							growth = 75;
+						const int growth = dated_item_tooltip::MountGrowthLimit(pItem->m_pItem->sIndex);
 
 						sprintf(szDesc, "%s : %u/%d", SGridControl::m_szParamString[l], add, growth);
 					}
@@ -1634,19 +1471,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 				else if (dwEFParam[l] == 83)
 				{
 					int nMountSanc = BASE_GetItemAbility(pItem->m_pItem, 81);
-					int growth = 100;
-					if (pItem->m_pItem->sIndex == 2330)
-						growth = 25;
-					if (pItem->m_pItem->sIndex == 2331)
-						growth = 35;
-					if (pItem->m_pItem->sIndex == 2332)
-						growth = 45;
-					if (pItem->m_pItem->sIndex == 2333)
-						growth = 55;
-					if (pItem->m_pItem->sIndex == 2334)
-						growth = 65;
-					if (pItem->m_pItem->sIndex == 2335)
-						growth = 75;
+					const int growth = dated_item_tooltip::MountGrowthLimit(pItem->m_pItem->sIndex);
 
 					sprintf(szDesc, "%s : %d/%d", SGridControl::m_szParamString[l], add, nMountSanc + growth);
 					SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFFF);

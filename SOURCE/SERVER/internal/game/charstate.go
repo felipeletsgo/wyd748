@@ -8,23 +8,14 @@ import (
 	"wydgo/internal/model"
 )
 
-// charStateStore optionally persists session buffs and currencies. Like
-// guildStore, gameplay uses a minimal interface rather than a concrete adapter.
+// charStateStore reads session buffs and currencies.
 type charStateStore interface {
 	LoadCharState(characterUID string) (*model.CharState, error)
-	SaveCharState(characterUID string, state *model.CharState) error
 }
 
 type playerStateStore interface {
 	SavePlayerState(guilds *model.GuildRegistry, account *model.Account,
 		characterUID string, state *model.CharState) error
-}
-
-// A trade peer may be reserved by a sidecar-changing operation. Its unchanged
-// snapshot and the owner's account/sidecar must use one durable transaction.
-type playerStateBatchStore interface {
-	SavePlayerStateBatch(guilds *model.GuildRegistry, characterUID string,
-		state *model.CharState, accounts ...*model.Account) error
 }
 
 // buildCharState snapshots unexpired affects and nonzero player currencies.
@@ -174,28 +165,6 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 	}
 }
 
-// loadCharStateInto restores buffs and currencies before publishing world entry.
-func (w *World) loadCharStateInto(p *Player) error {
-	if p == nil || p.Char == nil {
-		return nil
-	}
-	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
-		return conflict.busy()
-	}
-	var state *model.CharState
-	if stateStore, ok := w.store.(charStateStore); ok {
-		loaded, err := stateStore.LoadCharState(p.Char.UID)
-		if err != nil {
-			return err
-		}
-		state = loaded
-	}
-	// Clear only after a successful read. Otherwise autosave could persist
-	// the loss of authoritative buffs and counters after a failed load.
-	w.installCharState(p, state)
-	return nil
-}
-
 // installCharState replaces the session sidecar with a successfully read one.
 // A nil state means the character has no stored buffs or counters.
 func (w *World) installCharState(p *Player, state *model.CharState) {
@@ -204,51 +173,6 @@ func (w *World) installCharState(p *Player, state *model.CharState) {
 	if state != nil {
 		w.applyCharState(p, state, w.now())
 	}
-}
-
-// saveCharState synchronously persists buffs and currencies on logout or
-// disconnection, before releasing Player. Empty state removes its sidecar.
-func (w *World) saveCharState(p *Player) {
-	if err := w.saveCharStateResult(p); err != nil {
-		log.Printf("[#%d] save charstate %q failed: %v", p.Session.ID, p.Char.Name, err)
-	}
-}
-
-// saveCharStateResult returns a standalone write error. Operations changing
-// account and charstate together must use the atomic aggregate helper instead.
-func (w *World) saveCharStateResult(p *Player) error {
-	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
-		return conflict.busy()
-	}
-	if err := w.syncPersistenceAllowed("character state"); err != nil {
-		return err
-	}
-	store, ok := w.store.(charStateStore)
-	if !ok || p == nil || p.Char == nil {
-		return nil
-	}
-	return store.SaveCharState(p.Char.UID, buildCharState(p, w.now()))
-}
-
-// saveAccountAndCharStateResult requires an atomic transaction when both
-// account and character sidecar persistence are supported.
-func (w *World) saveAccountAndCharStateResult(p *Player) error {
-	if p == nil || p.Account == nil || p.Char == nil {
-		return nil
-	}
-	state := buildCharState(p, w.now())
-	return w.saveAccountAndCharStateForUID(p.Account, p.Char.UID, state)
-}
-
-// saveAccountAndCharStateForUID keeps identity explicit when an operation
-// replaces or removes Player.Char, such as Celestial sealing or extraction.
-// PostgreSQL can delete the sidecar in the same transaction as the cleared slot.
-func (w *World) saveAccountAndCharStateForUID(account *model.Account, uid string, state *model.CharState) error {
-	save, err := w.prepareAccountAndCharStateSave(account, uid, state)
-	if err != nil || save == nil {
-		return err
-	}
-	return save()
 }
 
 // prepareAccountAndCharStateSave checks ownership and detaches the snapshot on
@@ -263,52 +187,23 @@ func (w *World) prepareAccountAndCharStateSave(account *model.Account, uid strin
 	if w.criticalCharacterReserved(uid) {
 		return nil, characterConflict.busy()
 	}
-	if err := w.syncPersistenceAllowed("account and character state"); err != nil {
-		return nil, err
-	}
 	snapshot := w.durableAccount(account)
 	w.stampDirectEconomy(snapshot, uid, economy(model.EconomyReasonSession, "final save"))
 	if transactional, ok := w.store.(playerStateStore); ok {
 		return func() error { return transactional.SavePlayerState(nil, snapshot, uid, state) }, nil
 	}
-	if _, ok := w.store.(charStateStore); ok && uid != "" {
-		// Separate writes cannot be made atomic by ordering or compensating:
-		// a crash can occur between them. Reject before writing either state.
-		return nil, errors.New("store does not support atomic account and character state persistence")
-	}
 	return func() error { return w.store.SaveAccount(snapshot) }, nil
 }
 
-// asyncCharStateStore exposes asynchronous character-state autosave.
-type asyncCharStateStore interface {
-	SaveCharStateAsync(characterUID string, state *model.CharState) error
-}
-
-// saveCharStateAsync writes outside the game loop when supported, otherwise
-// it uses the synchronous standalone save.
-func (w *World) saveCharStateAsync(p *Player) {
+// saveCharacterSoon queues the account and its sidecar before the next autosave
+// slice.
+func (w *World) saveCharacterSoon(p *Player) {
 	if p == nil || p.Char == nil || p.PersistencePoisoned {
 		return
 	}
-	// Under the critical coordinator the sidecar is written atomically with the
-	// account snapshot; a standalone write could race a newer committed state.
 	// A busy or full queue is fine: the next autosave carries the same state.
-	if w.criticalWrites != nil {
-		if err := w.queueAccountAutoSave(p, w.now()); err != nil && !errors.Is(err, errCriticalPersistenceBusy) &&
-			!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceIdentity) {
-			log.Printf("[#%d] queue character state save for %q failed: %v", p.Session.ID, p.Char.Name, err)
-		}
-		return
+	if err := w.queueAccountAutoSave(p, w.now()); err != nil && !errors.Is(err, errCriticalPersistenceBusy) &&
+		!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceIdentity) {
+		log.Printf("[#%d] queue character state save for %q failed: %v", p.Session.ID, p.Char.Name, err)
 	}
-	if w.criticalPlayerReserved(p) || w.syncPersistenceAllowed("legacy character state autosave") != nil {
-		return
-	}
-	state := buildAutosaveCharState(p, w.now())
-	if as, ok := w.store.(asyncCharStateStore); ok {
-		if err := as.SaveCharStateAsync(p.Char.UID, state); err != nil {
-			log.Printf("[#%d] autosave charstate %q failed: %v", p.Session.ID, p.Char.Name, err)
-		}
-		return
-	}
-	w.saveCharState(p)
 }

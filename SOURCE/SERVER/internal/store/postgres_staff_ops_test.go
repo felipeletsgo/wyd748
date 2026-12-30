@@ -48,6 +48,10 @@ func TestPostgresSanctionsLifecycle(t *testing.T) {
 	if err != nil || !state.BanUntil.Equal(PermanentSanction) || !state.MuteUntil.After(time.Now().Add(59*time.Minute)) {
 		t.Fatal(state, err)
 	}
+	states, err := st.ActiveSanctionStates(ctx, []string{name, "nosuchacct1"})
+	if err != nil || len(states) != 1 || states[name] != state {
+		t.Fatal(states, err)
+	}
 	if _, _, err := st.RevokeSanction(ctx, permanent.ID, name, control.SanctionMute, "operator", "wrong kind"); !errors.Is(err, control.ErrUnknownSanction) {
 		t.Fatal("revoked through the wrong capability kind", err)
 	}

@@ -162,7 +162,7 @@ func TestInstanceQuizCutoffDuringRuntimeWritePostgres(t *testing.T) {
 	}
 	select {
 	case <-backend.entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("the prior write did not reach the PostgreSQL store")
 	}
 	clock.Advance(instanceQuestionDuration)

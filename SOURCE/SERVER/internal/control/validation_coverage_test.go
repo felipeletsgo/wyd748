@@ -41,12 +41,12 @@ func TestSharedStaffTextAndIdentityValidators(t *testing.T) {
 			t.Fatalf("invalid account accepted: %q", account)
 		}
 	}
-	for _, message := range []string{"hello", strings.Repeat("x", MaxNoticeBytes)} {
+	for _, message := range []string{"hello", "Manutenção às 21h", strings.Repeat("ã", MaxNoticeBytes)} {
 		if !ValidNoticeText(message) {
 			t.Fatalf("valid notice rejected: %q", message)
 		}
 	}
-	for _, message := range []string{" padded", "trailing ", "line\nbreak", "á", strings.Repeat("x", MaxNoticeBytes+1)} {
+	for _, message := range []string{" padded", "trailing ", "line\nbreak", "日本", "\u0085", "bad\xffbyte", strings.Repeat("x", MaxNoticeBytes+1)} {
 		if ValidNoticeText(message) {
 			t.Fatalf("invalid notice accepted: %q", message)
 		}

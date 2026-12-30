@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"log"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -230,23 +231,14 @@ func (w *World) admitAdvancedComposition(p *Player, req combineRequest, artisan 
 }
 
 func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan string) error {
-	if p == nil || !p.InWorld || p.Char == nil || p.Account == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] || p.Char.Score == nil {
+	if !p.controlsCharacter() || p.Char.Score == nil {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
 		return conflict.busy()
 	}
-	used := make(map[int]bool)
-	for i, item := range req.Items {
-		if item.Index == 0 {
-			continue
-		}
-		pos := int(req.Pos[i])
-		if pos < 0 || pos >= model.PlayerCarrySlots || used[pos] || p.Char.Inv[pos] != item || item.Index == blockedCombineItem {
-			return errAdvancedRecipe
-		}
-		used[pos] = true
+	if !combineIngredientsMatch(p.Char, req) {
+		return errAdvancedRecipe
 	}
 	plan, err := w.prepareAdvancedCraft(p, req, artisan)
 	if err != nil {
@@ -269,11 +261,7 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 		participants = append(participants, retainedTrade.peer)
 		write.accounts = append(write.accounts, retainedTrade.account)
 	}
-	positions := make([]int, 0, len(plan.inv))
-	for pos := range plan.inv {
-		positions = append(positions, pos)
-	}
-	slices.Sort(positions)
+	positions := slices.Sorted(maps.Keys(plan.inv))
 	publishScore := len(plan.equip) != 0
 	_, err = w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {

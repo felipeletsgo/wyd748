@@ -16,10 +16,8 @@
 #include "WYD748Assets.h"
 #include "../../ui/GuildNameDirectory.h"
 #include "../../ui/CapePresentation748.h"
-#include "../../platform/windows/SocketTransport.h"
-#include "../../application/RequestCharacterLogin.h"
 #include "../../application/SceneSafetyPolicy.h"
-#include "../../wire/CharacterLoginSender.h"
+#include "../../wire/CharacterLoginPacket.h"
 
 namespace
 {
@@ -81,9 +79,8 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 		else if (m_pHuman[nSlot] && pSelChar->MobName[nSlot][0])
 		{
 			// Disable the controls only after the request enters the send queue.
-			SocketTransport<CPSock> socketTransport(*g_pSocketManager);
-			CharacterLoginSender loginSender(socketTransport);
-			if (!RequestCharacterLogin(loginSender, nSlot))
+			auto request = MakeCharacterLogin(nSlot);
+			if (!g_pSocketManager->SendPacket({request.Header.Type, reinterpret_cast<char*>(&request), sizeof(request)}))
 			{
 				ShowCharacterOperationMessage(21);
 				return 1;
@@ -470,8 +467,8 @@ int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 	if (dwFlags != 514 ||
 		nX <= 0 ||
 		nY <= 0 ||
-		nX >= static_cast<int>(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift) ||
-		nY >= static_cast<int>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift))
+		nX >= static_cast<int>(g_pDevice->m_dwScreenWidth) ||
+		nY >= static_cast<int>(g_pDevice->m_dwScreenHeight))
 	{
 		return 0;
 	}
@@ -626,8 +623,7 @@ int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 	return 1;
 }
 
-// Extracted from TMSelectCharScene::OnMouseEvent; behavior is unchanged.
-int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
+int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman* pOver)
 {
 	auto pSelChar = m_pControlContainer->FindControl(1282u);
 
@@ -865,27 +861,6 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 			pSoundData->Play(0, 0);
 	}
 
-	if (g_bMoveServer == 1)
-	{
-		// The confirmation reads the human's name before reaching the sender.
-		// Also guard this entry when the slot has already been removed.
-		const int characterSlot = g_pObjectManager->m_cCharacterSlot;
-		if (characterSlot < 0 || characterSlot >= 4 || !m_pHuman[characterSlot])
-			return 1;
-
-		if (m_bMovingNow == 1 || m_pendingCreateStarted)
-			return 1;
-
-		if ((g_pTimerManager->GetServerTime() - m_dwLastMoveTime) < 0x3E8)
-			return 0;
-
-		char szName[128]{};
-
-		sprintf(szName, g_pMessageStringTable[149], m_pHuman[characterSlot]->m_szName);
-
-		m_pMessageBox->SetMessage(szName, 1u, g_pMessageStringTable[200]);
-		m_pMessageBox->SetVisible(1);
-	}
 	return 1;
 
 }

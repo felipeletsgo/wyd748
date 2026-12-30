@@ -8,7 +8,7 @@ import (
 
 func hellGateDefense759(t *testing.T) (*World, *ItemInstance, *fakeClock, *Mob) {
 	t.Helper()
-	w, inst, clock := hellGateVersion2Test(t)
+	w, inst, clock := hellGateTestRoom(t)
 	inst.Config.HellGate.Version = 3
 	if !w.spawnHellGateFinal(inst, clock.Now()) {
 		t.Fatal("historical defense spawn failed")
@@ -102,6 +102,7 @@ func TestHellGateHistoricalReplacementPreservesSurvivorsAndDeadline(t *testing.T
 	killHellGateTestMob(t, w, inst, survivor.ID)
 	clock.Advance(deadline.Sub(clock.Now()))
 	w.tickHellGate(inst, clock.Now())
+	settleWrites(w)
 	if inst.Remaining != 251 {
 		t.Fatal("deadline spawned another attacker")
 	}

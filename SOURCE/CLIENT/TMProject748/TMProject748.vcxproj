@@ -65,7 +65,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\camera;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\resources;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\terrain;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(IncludePath)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\camera;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\resources;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\terrain;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(IncludePath)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -86,7 +86,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;oleaut32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Wininet.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;oleaut32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -110,7 +110,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Wininet.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
   </ItemDefinitionGroup>
@@ -136,21 +136,16 @@
   <ItemGroup>
     <ClInclude Include="CommonFiles\SharedStructs.h" />
     <ClInclude Include="internal\core\Basedef.h" />
-    <ClInclude Include="internal\core\ExtractedFlow.h" />
     <ClInclude Include="internal\core\BasedefLimits.h" />
     <ClInclude Include="internal\core\BasedefStructs.h" />
     <ClInclude Include="internal\core\BasedefPackets.h" />
     <ClInclude Include="internal\core\BasedefTables.h" />
     <ClInclude Include="internal\wire\LoginPacketContract.h" />
     <ClInclude Include="internal\wire\PacketSendBoundary.h" />
-    <ClInclude Include="internal\application\ports\ITransport.h" />
     <ClInclude Include="internal\platform\network\SendBuffer.h" />
     <ClInclude Include="internal\platform\network\ReceiveBuffer.h" />
     <ClInclude Include="internal\application\ports\PacketView.h" />
     <ClInclude Include="internal\application\ports\PacketDispatch.h" />
-    <ClInclude Include="internal\application\ports\ICharacterLoginSender.h" />
-    <ClInclude Include="internal\wire\CharacterLoginSender.h" />
-    <ClInclude Include="internal\application\RequestCharacterLogin.h" />
     <ClInclude Include="internal\wire\MessageHeader.h" />
     <ClInclude Include="internal\wire\CharacterLoginPacket.h" />
     <ClInclude Include="internal\wire\CharacterTransferPacket.h" />
@@ -172,6 +167,7 @@
     <ClInclude Include="internal\wire\ItemSoldContract.h" />
     <ClInclude Include="internal\wire\PlayerChallengeContract.h" />
     <ClInclude Include="internal\application\CCModePolicy.h" />
+    <ClInclude Include="internal\application\InventoryTrash.h" />
     <ClInclude Include="internal\application\PotionDelayPolicy.h" />
     <ClInclude Include="internal\application\DamageNumberPolicy.h" />
     <ClInclude Include="internal\application\FieldInteractionPolicy.h" />
@@ -191,7 +187,6 @@
     <ClInclude Include="internal\render\world\objects\ObjectFileRecordLayout.h" />
     <ClInclude Include="internal\render\world\terrain\TerrainTileMapReader.h" />
     <ClInclude Include="internal\ui\MiniMapLayout.h" />
-    <ClInclude Include="internal\ui\NativeSaleQuote.h" />
     <ClInclude Include="internal\wire\LegacySalePacket.h" />
     <ClInclude Include="internal\wire\QuizEventPacket.h" />
     <ClInclude Include="internal\wire\PremiumShopPacket.h" />
@@ -200,6 +195,7 @@
     <ClInclude Include="internal\application\DropSearchText.h" />
     <ClInclude Include="internal\wire\PartyManagerPacket.h" />
     <ClInclude Include="internal\wire\GuildBoardPacket.h" />
+    <ClInclude Include="internal\wire\GuildInvitationPacket.h" />
     <ClInclude Include="internal\app\scenes\FieldHelpControls.h" />
     <ClInclude Include="internal\render\world\objects\KefraPortalVisual.h" />
     <ClInclude Include="internal\wire\ServerWarLetterContract.h" />
@@ -216,7 +212,6 @@
     <ClInclude Include="internal\game\entities\AppearanceRefinementRefresh.h" />
     <ClInclude Include="internal\game\entities\HumanAnglePolicy.h" />
     <ClInclude Include="internal\game\entities\BaseCostumeLook.h" />
-    <ClInclude Include="internal\game\entities\HumanCostumeRefinement.h" />
     <ClInclude Include="internal\game\entities\SkinMotionPolicy.h" />
     <ClInclude Include="internal\game\entities\BerielAuraPolicy.h" />
     <ClInclude Include="internal\game\entities\DeathMotionPolicy.h" />
@@ -230,12 +225,10 @@
     <ClInclude Include="internal\wire\CharacterLoginConfirmContract.h" />
     <ClInclude Include="internal\wire\PlayerMobName.h" />
     <ClInclude Include="internal\wire\ClientIntegrityArrayContract.h" />
-    <ClInclude Include="internal\wire\TotoPurchasePacket.h" />
     <ClInclude Include="internal\wire\ApplyBonusPacket.h" />
     <ClInclude Include="internal\wire\UseItemPacket.h" />
     <ClInclude Include="internal\wire\PKModePacket.h" />
     <ClInclude Include="internal\wire\DelayStartPacket.h" />
-    <ClInclude Include="internal\wire\BillingNoticePacket.h" />
     <ClInclude Include="internal\wire\PartyAddPacket.h" />
     <ClInclude Include="internal\wire\PartyRemovePacket.h" />
     <ClInclude Include="internal\wire\PartyRequestPacket.h" />
@@ -244,7 +237,6 @@
     <ClInclude Include="internal\wire\MissingEntityRequestPacket.h" />
     <ClInclude Include="internal\wire\RestartRecallPacket.h" />
     <ClInclude Include="internal\wire\KeepalivePingPacket.h" />
-    <ClInclude Include="internal\wire\ChangeCityPacket.h" />
     <ClInclude Include="internal\wire\ReqTeleportPacket.h" />
     <ClInclude Include="internal\wire\UseNPCPacket.h" />
     <ClInclude Include="internal\wire\GuildDeprivatePacket.h" />
@@ -261,13 +253,11 @@
     <ClInclude Include="internal\wire\IndexedMessageContract.h" />
     <ClInclude Include="internal\wire\MessagePanelPacket.h" />
     <ClInclude Include="internal\wire\ChatMessagePacket.h" />
-    <ClInclude Include="internal\wire\LegacySceneMessagePacket.h" />
     <ClInclude Include="internal\ui\GridInsertion.h" />
     <ClInclude Include="internal\ui\ListBoxItems.h" />
     <ClInclude Include="internal\ui\GridItemPresentation.h" />
     <ClInclude Include="internal\ui\SellConfirmationText.h" />
     <ClInclude Include="internal\application\ApplyCargoSlot.h" />
-    <ClInclude Include="internal\platform\windows\SocketTransport.h" />
     <ClInclude Include="internal\core\BasedefGlobals.h" />
     <ClInclude Include="internal\core\UiLayout.h" />
     <ClInclude Include="internal\core\CameraInput.h" />
@@ -372,6 +362,7 @@
     <ClInclude Include="internal\application\OwnedSoundBuffers.h" />
     <ClInclude Include="internal\application\IndexedPartyMessage.h" />
     <ClInclude Include="internal\application\SkillRequestPolicy.h" />
+    <ClInclude Include="internal\application\SkillTargetRules.h" />
     <ClInclude Include="internal\application\AttackAttackerState.h" />
     <ClInclude Include="internal\application\AttackTargetState.h" />
     <ClInclude Include="internal\wire\SkillAttackRequest.h" />
@@ -454,7 +445,6 @@
     <ClInclude Include="internal\render\effects\skills\TMSkillThunderBolt.h" />
     <ClInclude Include="internal\render\effects\skills\TMSkillTownPortal.h" />
     <ClInclude Include="internal\render\mesh\TMSkinMesh.h" />
-    <ClInclude Include="internal\render\mesh\FallbackCostumeTable.h" />
     <ClInclude Include="internal\render\world\sky\TMSky.h" />
     <ClInclude Include="internal\render\effects\weather\TMSnow.h" />
     <ClInclude Include="internal\render\world\sky\TMSun.h" />
@@ -695,11 +685,11 @@
     <ClInclude Include="internal\application\ChatListRows.h" />
     <ClInclude Include="internal\application\ClientSendCadence.h" />
     <ClInclude Include="internal\application\ImeContextBinding.h" />
-    <ClInclude Include="internal\application\ItemPriceOverride.h" />
     <ClInclude Include="internal\application\MixHelpRecord.h" />
     <ClInclude Include="internal\application\RetiredScenes.h" />
     <ClInclude Include="internal\application\LoginScenePolicy.h" />
     <ClInclude Include="internal\application\SceneSafetyPolicy.h" />
+    <ClInclude Include="internal\application\UiText.h" />
     <ClInclude Include="internal\render\mesh\RefinedMaterial.h" />
     <ClInclude Include="internal\application\SceneCountdown.h" />
     <ClInclude Include="internal\application\FieldActionPending.h" />
@@ -715,11 +705,9 @@
     <ClInclude Include="internal\platform\diagnostics\LegacyLogFile.h" />
     <ClInclude Include="internal\platform\diagnostics\ModuleSiblingPath.h" />
     <ClInclude Include="internal\platform\network\SocketEventPolicy.h" />
-    <ClInclude Include="internal\platform\windows\AdapterQuirks.h" />
     <ClInclude Include="internal\platform\windows\ComApartment.h" />
     <ClInclude Include="internal\render\FrameBrightness.h" />
     <ClInclude Include="internal\platform\windows\DirShowGraph.h" />
-    <ClInclude Include="internal\platform\windows\DisplayModeQuery.h" />
     <ClInclude Include="internal\platform\windows\FrameRateSampler.h" />
     <ClInclude Include="internal\platform\windows\SoundPlayback.h" />
     <ClInclude Include="internal\platform\windows\WaveFormatChunk.h" />
@@ -730,8 +718,9 @@
     <ClInclude Include="internal\render\mesh\MsaLoad.h" />
     <ClInclude Include="internal\render\mesh\NativeMountGlow.h" />
     <ClInclude Include="internal\render\mesh\RefinementGlowTexture.h" />
-    <ClInclude Include="internal\render\mesh\ScopeRestore.h" />
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h" />
+    <ClInclude Include="internal\core\MapRegion.h" />
+    <ClInclude Include="internal\render\mesh\TMSkinMeshCostumes.h" />
     <ClInclude Include="internal\render\world\objects\HallPortalLinks.h" />
     <ClInclude Include="internal\render\world\terrain\HeightWindowBounds.h" />
     <ClInclude Include="internal\render\world\terrain\LeafFade.h" />
@@ -749,6 +738,9 @@
     <ClInclude Include="internal\application\ActorLifetime.h" />
     <ClInclude Include="internal\application\AttackSpeedPolicy.h" />
     <ClInclude Include="internal\application\AttackVisualTiming.h" />
+    <ClInclude Include="internal\application\LegacyMountLook.h" />
+    <ClInclude Include="internal\application\WeaponStance.h" />
+    <ClInclude Include="internal\application\RangedWeaponSkill.h" />
     <ClInclude Include="internal\application\BoundedText.h" />
     <ClInclude Include="internal\application\CannonTargeting.h" />
     <ClInclude Include="internal\application\CDataIntegrity.h" />
@@ -793,9 +785,10 @@
     <ClInclude Include="internal\wire\CargoSlotLimits.h" />
     <ClInclude Include="internal\wire\ClientBuildContract.h" />
     <ClInclude Include="internal\wire\CorruptedCrystalAppearance.h" />
-    <ClInclude Include="internal\wire\FieldNoticeContract.h" />
     <ClInclude Include="internal\wire\InstanceQuestionPacket.h" />
     <ClInclude Include="internal\wire\QuotedSalePacket.h" />
+    <ClInclude Include="internal\wire\QuotePackets.h" />
+    <ClInclude Include="internal\wire\TradeSessionPackets.h" />
     <ClInclude Include="internal\wire\ShoutMessagePacket.h" />
   </ItemGroup>
   <Import Project="DirectXTex.targets" />

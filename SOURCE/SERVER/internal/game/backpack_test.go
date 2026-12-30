@@ -27,6 +27,7 @@ func TestBackpackOpensCargoWithoutBanker(t *testing.T) {
 			packet := criticalCargoSwapRequest(p, placeInv, 0, placeStorage, 0)
 			binary.LittleEndian.PutUint32(packet[16:20], 0) // no banker ID
 			w.onSwapItem(p.Session, packet)
+			settleWrites(w)
 			moved := p.Account.Cargo[0].UID == "lac" && p.Char.Inv[0].Index == 0
 			if moved != tc.learned {
 				t.Fatalf("moved=%t cargo=%+v inv=%+v", moved, p.Account.Cargo[0], p.Char.Inv[0])

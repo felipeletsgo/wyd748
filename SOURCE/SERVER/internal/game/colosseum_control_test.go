@@ -13,11 +13,13 @@ import (
 func runColosseumCommand(w *World, cmd control.ColosseumCommand, allowed bool) control.ColosseumResult {
 	req := &colosseumRequest{ctx: context.Background(), actor: "operator", command: &cmd, authorize: func() bool { return allowed }, reply: make(chan control.ColosseumResult, 1)}
 	w.handleColosseum(req)
+	settleWrites(w)
 	return <-req.reply
 }
 
 func colosseumStartCommand(w *World, tier string) control.ColosseumCommand {
 	s := w.colosseumSnapshot()
+	settleWrites(w)
 	return control.ColosseumCommand{Version: 1, OperationID: "operation-0000001", Epoch: s.Epoch, ExpectedRevision: s.Revision, Tier: tier, Reason: "Start today's event early"}
 }
 
@@ -135,7 +137,7 @@ func TestColosseumReceiptsExpireWithoutReplayingAnOldStart(t *testing.T) {
 		t.Fatalf("stale request occupied a receipt: %+v", result)
 	}
 	active := colosseumStartCommand(w, "M")
-	for i := 1; i < colosseumReceiptLimit; i++ {
+	for i := 1; i < staffCommandReceiptLimit; i++ {
 		active.OperationID = fmt.Sprintf("operation-capacity-%04d", i)
 		c.receipts["operator:"+active.OperationID] = colosseumReceipt{
 			command: active, result: control.ColosseumResult{Code: "event_active", OperationID: active.OperationID}, at: clock.Now(),
@@ -182,7 +184,7 @@ func TestColosseumCanceledQueueDoesNotMutateWorld(t *testing.T) {
 	var queued command
 	select {
 	case queued = <-w.commands:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("command did not enter the World queue")
 	}
 	if _, err := w.ColosseumStatus(context.Background()); !errors.Is(err, control.ErrBusy) {
@@ -194,7 +196,7 @@ func TestColosseumCanceledQueueDoesNotMutateWorld(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("canceled command did not return")
 	}
 	w.handleColosseum(queued.colosseum)
@@ -211,7 +213,8 @@ func TestColosseumManualClaimExpiresOnTheNextLocalDay(t *testing.T) {
 	clock.Advance(12 * time.Minute)
 	w.tickColosseum(clock.Now())
 	clock.Advance(23*time.Hour - 12*time.Minute)
-	w.tickColosseum(clock.Now()) // 16:00 next day resets the completed stage.
+	w.tickColosseum(clock.Now())
+	settleWrites(w) // 16:00 next day resets the completed stage.
 	clock.Advance(2*time.Hour + 5*time.Minute)
 	w.tickColosseum(clock.Now())
 	if w.colosseum.stage != 1 || w.colosseum.claimed[0] != "2026-10-22" {

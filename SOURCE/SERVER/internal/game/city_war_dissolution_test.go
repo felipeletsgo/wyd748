@@ -26,11 +26,13 @@ func TestCityWarDissolutionRestoresInactiveChannelOnRejection(t *testing.T) {
 	w.guilds.ChannelWars = map[byte]model.GuildWarState{2: war}
 	backend.err = errors.New("reject guild dissolution")
 	w.guildCommandLeave(leader.Session, leader, "")
+	settleWrites(w)
 	if leader.Char.GuildID != 1 || w.guilds.FindByID(1) == nil || !reflect.DeepEqual(w.guilds.ChannelWars[2], war) {
 		t.Fatal("rejected departure changed the inactive channel's calendar")
 	}
 	backend.err = nil
 	w.guildCommandLeave(leader.Session, leader, "")
+	settleWrites(w)
 	state := w.guilds.ChannelWars[2].Cities
 	if leader.Char.GuildID != 0 || w.guilds.FindByID(1) != nil ||
 		state.Territories[0].Challenger != 2 || state.Territories[0].Bid != 25 || len(state.Entries) != 1 {

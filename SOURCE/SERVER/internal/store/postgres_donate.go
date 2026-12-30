@@ -245,7 +245,6 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 	if err := ValidateDonateLedger(account, ledger); err != nil {
 		return err
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -257,7 +256,7 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
 	key := snapshots[0].key
 	writeStarted = true
 	return s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {

@@ -34,6 +34,7 @@ func TestGuildWarDeclarationReciprocalStartAndCancel(t *testing.T) {
 	w, st, alpha, beta := guildWarTestWorld(t)
 
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 2))
+	settleWrites(w)
 	if got := w.guilds.FindByID(1).WarTarget; got != 2 ||
 		w.guilds.FindByID(2).WarTarget != 0 || st.gameSaves != 1 {
 		t.Fatalf("declaracao unilateral incorreta: alpha=%d beta=%d saves=%d",
@@ -41,6 +42,7 @@ func TestGuildWarDeclarationReciprocalStartAndCancel(t *testing.T) {
 	}
 
 	w.onGuildWar(beta.Session, guildWarTestPacket(beta.ID, 2, 1))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 2 || w.guilds.FindByID(2).WarTarget != 1 ||
 		st.gameSaves != 2 {
 		t.Fatalf("declaracao reciproca nao iniciou a guerra: alpha=%d beta=%d saves=%d",
@@ -48,6 +50,7 @@ func TestGuildWarDeclarationReciprocalStartAndCancel(t *testing.T) {
 	}
 
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 0))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 0 || w.guilds.FindByID(2).WarTarget != 0 ||
 		st.gameSaves != 3 {
 		t.Fatalf("cancelamento nao limpou o par: alpha=%d beta=%d saves=%d",
@@ -62,21 +65,26 @@ func TestGuildWarRejectsForgedLeaderInvalidTargetsAndSecondDeclaration(t *testin
 	// O ID do header pertence ao remetente real; o primeiro campo nao pode
 	// escolher outra guild para conceder autoridade.
 	w.onGuildWar(alpha.Session, guildWarTestPacket(beta.ID, 2, 2))
+	settleWrites(w)
 	if st.gameSaves != before || w.guilds.FindByID(1).WarTarget != 0 {
 		t.Fatal("ID de sessao forjado foi aceito")
 	}
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 2, 1))
+	settleWrites(w)
 	if st.gameSaves != before || w.guilds.FindByID(1).WarTarget != 0 {
 		t.Fatal("guild alvo propria foi aceita")
 	}
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 999))
+	settleWrites(w)
 	if st.gameSaves != before || w.guilds.FindByID(1).WarTarget != 0 {
 		t.Fatal("guild inexistente foi aceita")
 	}
 
 	// Alpha ja declarou contra Beta; uma segunda declaracao nao troca o alvo.
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 2))
+	settleWrites(w)
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 0))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 0 || st.gameSaves != before+2 {
 		t.Fatalf("segunda declaracao/cancelamento alterou estado indevido: target=%d saves=%d",
 			w.guilds.FindByID(1).WarTarget, st.gameSaves)
@@ -89,6 +97,7 @@ func TestGuildWarRollsBackOnSaveFailure(t *testing.T) {
 	st.err = errors.New("postgres indisponivel")
 
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 2))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 0 || st.gameSaves != 1 {
 		t.Fatalf("rollback de guerra incompleto: target=%d saves=%d",
 			w.guilds.FindByID(1).WarTarget, st.gameSaves)

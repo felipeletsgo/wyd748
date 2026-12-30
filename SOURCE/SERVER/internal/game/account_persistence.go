@@ -24,25 +24,6 @@ func accountStateSnapshot(account *model.Account) *model.Account {
 	return &snapshot
 }
 
-// restoreAccountState restores a prior live-account snapshot without aliasing
-// its mutable character slices into the active session.
-func restoreAccountState(account, snapshot *model.Account) {
-	if account == nil || snapshot == nil {
-		return
-	}
-	*account = *snapshot
-	account.Chars = make([]model.Char, len(snapshot.Chars))
-	for i := range snapshot.Chars {
-		account.Chars[i] = cloneCharacterState(&snapshot.Chars[i])
-	}
-	account.CelestialCapsules = make([]model.CelestialCapsule, len(snapshot.CelestialCapsules))
-	for i := range snapshot.CelestialCapsules {
-		account.CelestialCapsules[i] = snapshot.CelestialCapsules[i]
-		account.CelestialCapsules[i].Character = cloneCharacterState(
-			&snapshot.CelestialCapsules[i].Character)
-	}
-}
-
 // accountPersistenceSnapshot projects the live account into the durable
 // representation. Session position is deliberately not persisted: Char.X/Y is
 // normalized to the neutral legacy entry point, while the actual login/recall

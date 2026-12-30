@@ -36,9 +36,9 @@ func (s *premiumCatalogSaveCoverageStore) SavePremiumCatalog(_ context.Context, 
 func premiumCatalogSaveCoverageFixture() (*World, *premiumCatalogSaveCoverageStore) {
 	base := &premiumTestStore{criticalTestStore: &criticalTestStore{}}
 	backend := &premiumCatalogSaveCoverageStore{premiumTestStore: base}
-	w := &World{store: backend, commands: make(chan command, 2), items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{store: backend, commands: make(chan command, 2), items: map[uint16]model.ItemDef{
 		400: {Index: 400, Name: "Premium sword"},
-	}}
+	}})
 	return w, backend
 }
 
@@ -50,7 +50,7 @@ func premiumCatalogSaveCoverageCommand(itemID uint16) control.PremiumCatalogComm
 
 func TestSavePremiumCatalogCoversValidationAuthorizationPersistenceAndStaleReload(t *testing.T) {
 	t.Run("missing backend", func(t *testing.T) {
-		result, err := (&World{}).SavePremiumCatalog(context.Background(), "operator",
+		result, err := (inlineWorld(&World{})).SavePremiumCatalog(context.Background(), "operator",
 			premiumCatalogSaveCoverageCommand(400), func() bool { return true })
 		if err != nil || result.Code != "unavailable" {
 			t.Fatalf("missing backend returned result=%+v err=%v", result, err)

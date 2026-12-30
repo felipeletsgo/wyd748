@@ -82,7 +82,7 @@ func pvpEvasionRate(attacker, defender *model.Char, basic bool) int {
 	}
 	dex := playerDex(defender)
 	rate := clampInt(bonus, 0, 100) + clampInt(dex, 0, 1000)/2 +
-		clampInt(dex-1000, 0, 2000)/4 + maxInt(0, dex-3000)/8
+		clampInt(dex-1000, 0, 2000)/4 + max(0, dex-3000)/8
 
 	rate -= playerDex(attacker)/5 + playerAccuracyBonusPoints(attacker)
 	if basic {
@@ -113,7 +113,7 @@ func pvpEvasionRate(attacker, defender *model.Char, basic bool) int {
 // Immunity always evades at least 10%, also when a skill reduces the rate.
 func pvpAccuracyPercent(defender *model.Char, rate int) int {
 	if hasActiveAffect(defender, affectImmunity) {
-		rate = maxInt(rate, 100)
+		rate = max(rate, 100)
 	}
 	return 100 - (rate+5)/10
 }

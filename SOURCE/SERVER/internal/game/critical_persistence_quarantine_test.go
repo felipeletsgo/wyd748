@@ -25,7 +25,7 @@ func (s *shutdownStatusStore) TransactionStatusContext(_ context.Context, xid st
 }
 
 func TestQuarantineScanStopsAtActorAdmissionBarriers(t *testing.T) {
-	for _, barrier := range []string{"shutdown", "handler panic", "persistence failure"} {
+	for _, barrier := range []string{"shutdown", "handler panic"} {
 		t.Run(barrier, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				w, finalStore := newShutdownWorld()
@@ -51,16 +51,6 @@ func TestQuarantineScanStopsAtActorAdmissionBarriers(t *testing.T) {
 					}
 				case "handler panic":
 					w.failClosedAfterHandlerPanic()
-				case "persistence failure":
-					gate := make(chan struct{})
-					close(gate)
-					backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate, failure: errors.New("unknown completion")}
-					queue := newCriticalTestQueue(t, backend, 1, 1)
-					w.criticalWrites = newCriticalPersistenceOwner(queue)
-					if _, err := w.criticalWrites.submit(criticalWrite{accounts: []*model.Account{{Name: "held"}}}, func(criticalPersistenceResult) error { return nil }); err != nil {
-						t.Fatal(err)
-					}
-					w.applyCriticalCompletion(<-queue.results)
 				}
 				synctest.Wait()
 				if !w.shuttingDown || w.quarantineCheckRunning || w.quarantineRemaining != 0 || len(w.criticalQuarantineXID) != 3 {
@@ -85,7 +75,6 @@ func TestShutdownRetainsUnresolvedFencesAfterVerifiedRelease(t *testing.T) {
 			lookups:         make(chan string, 4),
 		}
 		w.store = st
-		w.criticalAccountContainment = true
 		backend := &criticalTestStore{entered: make(chan criticalWrite, 2)}
 		queue := newCriticalTestQueue(t, backend, 1, 2)
 		w.criticalWrites = newCriticalPersistenceOwner(queue)
@@ -131,7 +120,6 @@ func TestCriticalReservationCleanupPanicKeepsAccountQuarantined(t *testing.T) {
 	for _, outcome := range []string{"confirmed apply failure", "verified transaction"} {
 		t.Run(outcome, func(t *testing.T) {
 			w, p, backend, queue, release := criticalCelestialQueueFixture(t, 399)
-			w.criticalAccountContainment = true
 			if outcome == "verified transaction" {
 				backend.failure = &store.UnresolvedCommitError{XID: "4242", Cause: errors.New("missing commit receipt")}
 			}
@@ -205,7 +193,6 @@ func TestVerifiedQuarantineReleaseNeedsFinalTransactionStatus(t *testing.T) {
 		t.Run(final, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
 			release()
-			w.criticalAccountContainment = true
 			statuses := &statusStore{batchGameStore: fallback, status: "in progress"}
 			w.store, w.commands = statuses, make(chan command, 4)
 			backend.failure = &store.UnresolvedCommitError{XID: "4242", Cause: errors.New("commit acknowledgement lost")}
@@ -227,7 +214,7 @@ func TestVerifiedQuarantineReleaseNeedsFinalTransactionStatus(t *testing.T) {
 				select {
 				case cmd := <-w.commands:
 					w.handle(cmd)
-				case <-time.After(2 * time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("quarantine status was not delivered")
 				}
 			}

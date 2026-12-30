@@ -316,7 +316,7 @@ func (w *World) invalidateNPCShopWindows(npcName string) {
 		}
 		// Keep the advertised grid intact until an in-flight purchase settles.
 		// TCP orders old requests before any later explicit shop reopen.
-		player.ShopNPC, player.ShopTax = 0, 0
+		player.ShopNPC = 0
 		player.retireLesson()
 		player.shopQuote = nil
 	}

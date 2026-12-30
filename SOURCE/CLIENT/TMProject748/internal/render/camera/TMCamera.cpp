@@ -2,6 +2,7 @@
 #include "TMCamera.h"
 #include "EffectTiming.h"
 #include "TMObject.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMHuman.h"
 #include "Enums.h"
@@ -123,7 +124,10 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     if (m_fVerticalAngle > -0.39269909f)
         fSightLength = 11.0f;
 
-    int nIndex = (int)(m_fHorizonAngle / 0.39269909f);
+    // A login camera path uses negative angles. Without the turn, no branch below
+    // selects the map sectors, and all scenery stays hidden.
+    const float sectorAngle = m_fHorizonAngle < 0.0f ? m_fHorizonAngle + 6.2831855f : m_fHorizonAngle;
+    int nIndex = (int)(sectorAngle / 0.39269909f);
 
     m_nMethod = (nIndex - 1) / 2 % 2;
 
@@ -253,32 +257,18 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
 
     if (m_pFocusedObject != nullptr)
     {
-        int posX = (int)m_pFocusedObject->m_vecPosition.x >> 7;
-        int posY = (int)m_pFocusedObject->m_vecPosition.y >> 7;
-
-        bool bValidPos = false;
-
-        if (posX == 31 && posY == 31)
-            bValidPos = true;
-        else if (posX > 26 && posX < 31 && posY > 20 && posY < 25)
-            bValidPos = true;
-
-        if (bValidPos && m_fVerticalAngle > -0.60000002f)
+        const auto cell = map_region::CellOf(m_pFocusedObject->m_vecPosition);
+        if ((cell.x == 31 && cell.y == 31 || map_region::IsSnowField(cell)) && m_fVerticalAngle > -0.60000002f)
         {
             tempX1 = 2 * tempX2 - tempX1;
             tempY1 = 2 * tempY2 - tempY1;
         }
     }
 
-    TreeNode::m_VisualKey1 = PackVisualKey(tempX1, tempY1);
-    TreeNode::m_VisualKey2 = PackVisualKey(tempX1, tempY2);
-    TreeNode::m_VisualKey3 = PackVisualKey(tempX2, tempY1);
-    TreeNode::m_VisualKey4 = PackVisualKey(tempX2, tempY2);
-    TreeNode::m_VisualKey5 = PackVisualKey(tempX1, tempY3);
-    TreeNode::m_VisualKey6 = PackVisualKey(tempX2, tempY3);
-    TreeNode::m_VisualKey7 = PackVisualKey(tempX3, tempY1);
-    TreeNode::m_VisualKey8 = PackVisualKey(tempX3, tempY2);
-    TreeNode::m_VisualKey9 = PackVisualKey(tempX3, tempY3);
+    const int sectors[TreeNode::kAllSectors][2]{ { tempX1, tempY1 }, { tempX1, tempY2 }, { tempX2, tempY1 }, { tempX2, tempY2 },
+        { tempX1, tempY3 }, { tempX2, tempY3 }, { tempX3, tempY1 }, { tempX3, tempY2 }, { tempX3, tempY3 } };
+    for (int i = 0; i < TreeNode::kAllSectors; ++i)
+        TreeNode::s_cameraSectors[i] = PackVisualKey(sectors[i][0], sectors[i][1]);
 
     TMVector2 vec(m_cameraPos.x, m_cameraPos.z);
 

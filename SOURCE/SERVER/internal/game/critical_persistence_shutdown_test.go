@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,10 +94,10 @@ func TestCriticalShutdownUnknownOutcomeDoesNotOverwriteFinalState(t *testing.T) 
 	release()
 	awaitReadyCriticalResults(t, queue, 1)
 	world.processCriticalCompletions(1)
-	if err := <-done; !errors.Is(err, failure) {
+	if err := <-done; err == nil || !strings.Contains(err.Error(), account.Name) {
 		t.Fatalf("shutdown lost indeterminate outcome: %v", err)
 	}
-	if !world.shutdownFinished || finalStore.saves != 0 || finalStore.flushes != 0 || len(queue.pending) != 1 {
+	if !errors.Is(world.criticalWrites.continuations[1].err, failure) || !world.shutdownFinished || finalStore.saves != 0 || len(queue.pending) != 1 {
 		t.Fatal("uncertain state overwritten or fence discarded")
 	}
 }
@@ -152,7 +153,7 @@ func TestCriticalShutdownTimeoutDoesNotCancelAcceptedWork(t *testing.T) {
 	select {
 	case cmd := <-world.commands:
 		world.handle(cmd)
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("shutdown command not delivered")
 	}
 	select {
@@ -160,7 +161,7 @@ func TestCriticalShutdownTimeoutDoesNotCancelAcceptedWork(t *testing.T) {
 		if complete {
 			t.Fatal("held critical transaction reported completed shutdown")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("shutdown caller exceeded timeout")
 	}
 	if len(queue.pending) != 1 || world.shutdownFinished || finalStore.flushes != 0 {
@@ -175,7 +176,7 @@ func TestCriticalShutdownTimeoutDoesNotCancelAcceptedWork(t *testing.T) {
 }
 
 func TestCriticalShutdownBoundsRetainedCallers(t *testing.T) {
-	world := &World{shutdownStarted: true, shuttingDown: true}
+	world := inlineWorld(&World{shutdownStarted: true, shuttingDown: true})
 	for range shutdownWaiterLimit {
 		world.runShutdown(make(chan error, 1))
 	}

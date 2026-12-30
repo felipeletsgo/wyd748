@@ -14,6 +14,7 @@ func TestFairyLifetimePausesAcrossInventoryAndRelogin(t *testing.T) {
 	w.items[3914] = premiumTestDef(3914, fairySlot)
 	p.Char.Inv[0].Index = 3914
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	started := p.Char.Equip[fairySlot]
 	if started.ExpiresUnix == 0 {
 		t.Fatal("fairy was not activated")
@@ -21,6 +22,7 @@ func TestFairyLifetimePausesAcrossInventoryAndRelogin(t *testing.T) {
 	clock := w.clock.(*fakeClock)
 	clock.Advance(time.Hour)
 	w.onSwapItem(session, timedSwapPacket(placeEquip, fairySlot, placeInv, 0))
+	settleWrites(w)
 	paused := p.Char.Inv[0]
 	if paused.PausedUnix != w.now().Unix() {
 		t.Fatalf("unequip did not pause lifetime: %+v", paused)
@@ -40,6 +42,7 @@ func TestFairyLifetimePausesAcrossInventoryAndRelogin(t *testing.T) {
 		t.Fatal("paused fairy expired in inventory")
 	}
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	resumed := p.Char.Equip[fairySlot]
 	if resumed.UID != started.UID || resumed.PausedUnix != 0 || resumed.ExpiresUnix-w.now().Unix() != remaining {
 		t.Fatalf("remaining lifetime changed after relogin: %+v", resumed)
@@ -139,9 +142,11 @@ func TestFairyPauseRollsBackWhenEquipmentSaveFails(t *testing.T) {
 	w.items[3914] = premiumTestDef(3914, fairySlot)
 	p.Char.Inv[0].Index = 3914
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	before := p.Char.Equip[fairySlot]
 	store.err = errors.New("save rejected")
 	w.onSwapItem(session, timedSwapPacket(placeEquip, fairySlot, placeInv, 0))
+	settleWrites(w)
 	if p.Char.Equip[fairySlot] != before || p.Char.Inv[0] != (model.Item{}) {
 		t.Fatal("failed save published a paused fairy")
 	}

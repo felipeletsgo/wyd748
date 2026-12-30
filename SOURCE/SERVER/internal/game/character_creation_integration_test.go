@@ -3,7 +3,6 @@ package game
 import (
 	"encoding/binary"
 	"errors"
-	"strings"
 	"testing"
 
 	"wydgo/internal/model"
@@ -36,6 +35,7 @@ func TestCreateCharacterHandlerPersistsTemplateAndReservesName(t *testing.T) {
 	st := w.store.(*craftStore)
 
 	w.onCreateCharacter(session, newCharacterPacket(2, "FelipeTest", 3))
+	settleWrites(w)
 	if len(p.Account.Chars) != 3 || p.Account.Chars[2].Name != "FelipeTest" ||
 		p.Account.Chars[2].Class != 3 || p.Account.Chars[2].X != playerEntryX {
 		t.Fatalf("personagem criado incorretamente: %+v", p.Account.Chars)
@@ -45,8 +45,8 @@ func TestCreateCharacterHandlerPersistsTemplateAndReservesName(t *testing.T) {
 		t.Fatalf("personagem criado sem UID valido: %q err=%v",
 			p.Account.Chars[2].UID, err)
 	}
-	if st.saves != 1 || !nameIsTaken(w, "felipetest") {
-		t.Fatalf("criacao nao persistiu/reservou nome: saves=%d names=%v", st.saves, w.charNames)
+	if st.saves != 1 {
+		t.Fatalf("criacao nao persistiu: saves=%d", st.saves)
 	}
 	if characterCount(p.Account.Chars) != 1 {
 		t.Fatalf("contagem de personagens=%d", characterCount(p.Account.Chars))
@@ -57,7 +57,7 @@ func TestCreateCharacterHandlerRejectsInvalidDuplicateAndOccupiedSlot(t *testing
 	w, p, session := newDeleteWorld(t, model.Char{Name: "Existing"})
 	installTestCharacterTemplates(w)
 	st := w.store.(*craftStore)
-	w.charNames["takenname"] = struct{}{}
+	w.charNameClaims = map[string]*characterNameClaim{"takenname": {key: "takenname"}}
 
 	for _, pkt := range [][]byte{
 		newCharacterPacket(-1, "ValidName", 0),
@@ -68,14 +68,17 @@ func TestCreateCharacterHandlerRejectsInvalidDuplicateAndOccupiedSlot(t *testing
 		newCharacterPacket(0, "OtherName", 0),
 	} {
 		w.onCreateCharacter(session, pkt)
+		settleWrites(w)
 	}
 	if st.saves != 0 || len(p.Account.Chars) != 1 || p.Account.Chars[0].Name != "Existing" {
 		t.Fatal("criacao recusada alterou/persistiu a conta")
 	}
 
 	p.InWorld = true
+	claimPlayers(w)
 	w.onCreateCharacter(session, newCharacterPacket(1, "OtherName", 0))
 	w.onCreateCharacter(session, []byte{1, 2, 3})
+	settleWrites(w)
 	if st.saves != 0 {
 		t.Fatal("jogador em mundo/pacote curto criou personagem")
 	}
@@ -88,44 +91,16 @@ func TestCreateCharacterHandlerRollsBackSaveAndMissingTemplate(t *testing.T) {
 	st.err = errors.New("disk")
 
 	w.onCreateCharacter(session, newCharacterPacket(0, "Rollback", 0))
-	if len(p.Account.Chars) != 0 || nameIsTaken(w, "Rollback") {
+	settleWrites(w)
+	if storedCharacters(p.Account) != 0 || len(w.charNameClaims) != 0 {
 		t.Fatal("falha de save conservou personagem/nome")
 	}
 
 	st.err = nil
 	w.charTemplates[1] = model.CharacterTemplate{}
 	w.onCreateCharacter(session, newCharacterPacket(0, "NoLayout", 1))
-	if len(p.Account.Chars) != 0 || st.saves != 1 {
+	settleWrites(w)
+	if storedCharacters(p.Account) != 0 || st.saves != 1 {
 		t.Fatal("classe sem layout alterou a conta")
-	}
-}
-
-type nameLookupStore struct {
-	craftStore
-	taken bool
-	err   error
-}
-
-func (s *nameLookupStore) CharacterNameExists(name string) (bool, error) {
-	if strings.EqualFold(name, "ErrorName") {
-		return false, s.err
-	}
-	return s.taken, nil
-}
-
-func TestCharacterNameTakenUsesIndexOrStoreFallback(t *testing.T) {
-	w := &World{charNames: map[string]struct{}{"indexed": {}}}
-	if taken, err := w.characterNameTaken("Indexed"); !taken || err != nil {
-		t.Fatalf("indice nao resolveu nome: taken=%v err=%v", taken, err)
-	}
-
-	st := &nameLookupStore{taken: true, err: errors.New("lookup")}
-	w.charNames = nil
-	w.store = st
-	if taken, err := w.characterNameTaken("AnyName"); !taken || err != nil {
-		t.Fatalf("fallback do store nao resolveu nome: taken=%v err=%v", taken, err)
-	}
-	if _, err := w.characterNameTaken("ErrorName"); !errors.Is(err, st.err) {
-		t.Fatalf("erro do store nao propagou: %v", err)
 	}
 }

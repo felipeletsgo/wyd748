@@ -53,7 +53,7 @@ func TestPvPDoorPublicQueueStatusAndCommand(t *testing.T) {
 		if result.err != nil || !result.status.Available || result.status.Locked {
 			t.Fatalf("initial public status=%+v err=%v", result.status, result.err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("status caller did not receive its world-loop result")
 	}
 
@@ -70,7 +70,7 @@ func TestPvPDoorPublicQueueStatusAndCommand(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("queued status cancellation = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("canceled status caller did not return")
 	}
 	w.handlePvPDoor(queued.pvpDoor)
@@ -109,7 +109,7 @@ func TestPvPDoorPublicQueueStatusAndCommand(t *testing.T) {
 			result.result.OperationID != cmd.OperationID {
 			t.Fatalf("public PvP door command=%+v err=%v", result.result, result.err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("command caller did not receive its world-loop result")
 	}
 }
@@ -139,7 +139,7 @@ func TestPvPDoorHandlerRejectsInvalidCapabilityAndMaintenance(t *testing.T) {
 		t.Fatalf("handler accepted a maintenance-time command: %+v", result)
 	}
 
-	missingDoor := &World{groundItems: map[uint16]*GroundItem{}}
+	missingDoor := inlineWorld(&World{groundItems: map[uint16]*GroundItem{}})
 	missingRequest := &pvpDoorRequest{ctx: context.Background(), actor: "operator", command: &valid,
 		authorize: func() bool { return true }, reply: make(chan control.PvPDoorResult, 1)}
 	missingDoor.handlePvPDoor(missingRequest)

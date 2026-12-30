@@ -1,16 +1,16 @@
 <article id="runtime-charts" class="panel runtime-panel" aria-labelledby="runtime-title">
   <div class="panel-heading">
-    <div><span class="eyebrow">PROCESS HISTORY</span><h2 id="runtime-title">Server load</h2></div>
+    <div><span class="eyebrow">HISTÓRICO DO PROCESSO</span><h2 id="runtime-title">Carga do servidor</h2></div>
     <div class="runtime-controls">
-      <label class="sr-only" for="runtime-window">Time window</label>
-      <select id="runtime-window"><option value="15m">15 minutes</option><option value="1h" selected>1 hour</option><option value="6h">6 hours</option><option value="24h">24 hours</option></select>
-      <button id="runtime-refresh" class="button subtle" type="button">Refresh charts</button>
+      <label class="sr-only" for="runtime-window">Período</label>
+      <select id="runtime-window"><option value="15m">15 minutos</option><option value="1h" selected>1 hora</option><option value="6h">6 horas</option><option value="24h">24 horas</option></select>
+      <button id="runtime-refresh" class="button subtle" type="button">Atualizar gráficos</button>
     </div>
   </div>
   <div class="event-body">
     <p id="runtime-breaker" class="runtime-breaker" role="status" aria-live="polite" hidden></p>
-    <p class="muted">Sampled every 10 seconds inside the server process without querying the World; up to 24 hours are kept in memory and lost on restart. Longer windows merge samples into fixed groups (maxima, totals or means per series, with any partial final group labeled). Histogram p99 series use bucket upper bounds (&gt;1000 ms overflow); heartbeat age and pool wait mean show measured numeric durations.</p>
+    <p class="muted">Uma leitura a cada 10 segundos, dentro do servidor e sem consultar o mundo. Ficam na memória até 24 horas, perdidas ao reiniciar. Períodos longos juntam as leituras em grupos fixos (máximo, total ou média, com aviso se o último grupo estiver incompleto). As séries p99 usam o limite superior de cada faixa (&gt;1000 ms acima da última); a idade do heartbeat e a espera média do pool são tempos medidos.</p>
     <div id="runtime-grid" class="runtime-grid"></div>
-    <p id="runtime-status" class="muted" role="status" aria-live="polite">Not queried.</p>
+    <p id="runtime-status" class="muted" role="status" aria-live="polite">Não consultado.</p>
   </div>
 </article>

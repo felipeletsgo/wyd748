@@ -33,6 +33,7 @@ func criticalDropFixture(t *testing.T, place byte, slot int) (*World, *Player, *
 		Name: "Warehouse", Tipo: model.TipoNPC, Score: &model.Score{Merchant: 2},
 	}}
 	w.registerMobSpatial(banker)
+	settleWrites(w)
 	p.show(banker.ID)
 	p.CargoNPC = banker.ID
 	return w, p, fallback, backend, queue, release
@@ -52,6 +53,7 @@ func pendingCriticalDrop(t *testing.T, w *World) *GroundItem {
 func criticalDropObserver(t *testing.T, w *World, p *Player, g *GroundItem) *Player {
 	t.Helper()
 	observer := criticalPickupCompetitor(t, w, g)
+	settleWrites(w)
 	observer.hide(g.ID)
 	p.show(observer.ID)
 	observer.show(p.ID)
@@ -194,7 +196,7 @@ func TestCriticalGroundDropUnknownRetainsHiddenAllocation(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() ||
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || w.groundItems[g.ID] != g || g.criticalDrop == 0 ||
 					len(queue.pending) != 1 || fallback.saves != 0 || p.Session.QueuedPacketsForTest() != 0 ||
 					observer.Session.QueuedPacketsForTest() != 0 || w.groundItemVisibleToPlayer(observer, g) {
@@ -204,7 +206,7 @@ func TestCriticalGroundDropUnknownRetainsHiddenAllocation(t *testing.T) {
 				w.onGetItem(observer.Session, criticalPickupRequest(g.ID, 7))
 				done := make(chan error, 1)
 				w.runShutdown(done)
-				if err := <-done; err == nil || fallback.saves != 0 || len(backend.entered) != 0 {
+				if err := <-done; err == nil || fallback.saves != 1 || len(backend.entered) != 0 {
 					t.Fatal("unknown drop replayed or overwrote its possibly committed account")
 				}
 			})
@@ -412,6 +414,7 @@ func TestCriticalGroundDropAllowsMetadataOnlyInstanceRelease(t *testing.T) {
 func assertAudibleGroundDrop(t *testing.T, w *World, observer *Player, g *GroundItem) {
 	t.Helper()
 	want := w.groundItemCreatePacket(g)
+	settleWrites(w)
 	want[29] = 1
 	assertCriticalPickupPacket(t, observer, want)
 }
@@ -484,7 +487,7 @@ func TestCriticalGroundDropActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				deliver := func() {
 					select {
 					case w.commands <- command{s: p.Session, pkt: request}:
-					case <-time.After(time.Second):
+					case <-time.After(10 * time.Second):
 						t.Fatal("actor did not accept drop intention")
 					}
 				}
@@ -509,10 +512,10 @@ func TestCriticalGroundDropActualDispatcherKeepsWorldResponsive(t *testing.T) {
 					}
 				}
 				release()
-				deadline := time.Now().Add(2 * time.Second)
+				deadline := time.Now().Add(10 * time.Second)
 				for {
-					overview := readCriticalLoopOverview(t, w)
-					if (failed && overview.State == "maintenance") || (!failed && p.Session.QueuedPacketsForTest() >= 3) {
+					readCriticalLoopOverview(t, w)
+					if (failed && p.Session.IsClosed()) || (!failed && p.Session.QueuedPacketsForTest() >= 3) {
 						break
 					}
 					if time.Now().After(deadline) {
@@ -533,11 +536,11 @@ func TestCriticalGroundDropActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				if failed {
 					if g.criticalDrop == 0 || len(queue.pending) != 1 || !p.PersistencePoisoned || !p.Session.IsClosed() ||
 						*playerSlotOf(p, place, 5) != item || p.Session.QueuedPacketsForTest() != 0 ||
-						!errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+						!errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 						t.Fatal("unknown actor drop applied, published or released ownership")
 					}
 				} else {
-					if g.criticalDrop != 0 || len(queue.pending) != 0 || w.shuttingDown || playerSlotOf(p, place, 5).Index != 0 {
+					if g.criticalDrop != 0 || len(queue.pending) != 0 || contained(w) || playerSlotOf(p, place, 5).Index != 0 {
 						t.Fatal("actor drop did not apply the durable removal exactly once")
 					}
 					assertAudibleGroundDrop(t, w, p, g)

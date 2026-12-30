@@ -1,26 +1,26 @@
 <section id="notices" class="panel staff-ops-panel" aria-labelledby="notices-title">
-  <div class="panel-heading"><div><span class="eyebrow">COMMUNICATION</span><h2 id="notices-title">Notices and staff messages</h2></div><button id="notice-refresh" class="button subtle" type="button">Refresh schedule</button></div>
+  <div class="panel-heading"><div><span class="eyebrow">COMUNICAÇÃO</span><h2 id="notices-title">Avisos e mensagens da equipe</h2></div><button id="notice-refresh" class="button subtle" type="button">Atualizar agenda</button></div>
   <div class="event-body">
-    <p class="muted">Notices use the native top-of-screen banner and a [Staff] chat line. The 7.48 client accepts printable ASCII only, up to 94 characters. Scheduled notices live in this server process and are lost on restart.</p>
+    <p class="muted">O aviso aparece na faixa do topo da tela e em uma linha [Staff] no chat. O client 7.48 aceita acentos, mas não emoji, com até 94 caracteres. Avisos agendados ficam só na memória do servidor e se perdem ao reiniciar.</p>
     <form id="notice-form">
-      <label for="notice-message">Notice for every online player</label><input id="notice-message" maxlength="94" required placeholder="E.g. Double EXP starts at 20:00 server time!" />
+      <label for="notice-message">Aviso para todos os jogadores online</label><input id="notice-message" maxlength="94" required placeholder="Ex.: EXP em dobro começa às 20:00, horário do servidor!" />
       <div class="event-fields">
-        <label>Delay (minutes)<input id="notice-delay" type="number" min="0" max="1440" step="1" value="0" required /></label>
-        <label>Deliveries<input id="notice-count" type="number" min="1" max="100" step="1" value="1" required /></label>
-        <label>Every (minutes)<input id="notice-every" type="number" min="1" max="1440" step="1" value="10" required /></label>
+        <label>Espera (minutos)<input id="notice-delay" type="number" min="0" max="1440" step="1" value="0" required /></label>
+        <label>Envios<input id="notice-count" type="number" min="1" max="100" step="1" value="1" required /></label>
+        <label>A cada (minutos)<input id="notice-every" type="number" min="1" max="1440" step="1" value="10" required /></label>
       </div>
-      <div class="event-actions"><button id="notice-submit" class="button primary" type="submit" disabled>Send / schedule notice</button><button id="notice-retry" class="button subtle" type="button" hidden>Check / retry the same notice</button></div>
+      <div class="event-actions"><button id="notice-submit" class="button primary" type="submit" disabled>Enviar / agendar aviso</button><button id="notice-retry" class="button subtle" type="button" hidden>Conferir / repetir o mesmo aviso</button></div>
     </form>
     <p id="notice-message-status" class="form-message" role="status" aria-live="polite"></p>
     <p id="notice-schedule-status" class="muted" role="status" aria-live="polite"></p>
-    <div class="table-scroll"><table><thead><tr><th>NEXT DELIVERY</th><th>MESSAGE</th><th>REMAINING</th><th>STAFF</th><th>ACTION</th></tr></thead><tbody id="notice-rows"><tr><td colspan="5" class="empty">Schedule not queried.</td></tr></tbody></table></div>
+    <div class="table-scroll"><table><thead><tr><th>PRÓXIMO ENVIO</th><th>MENSAGEM</th><th>FALTAM</th><th>EQUIPE</th><th>AÇÃO</th></tr></thead><tbody id="notice-rows"><tr><td colspan="5" class="empty">Agenda não consultada.</td></tr></tbody></table></div>
     <form id="player-message-form">
       <fieldset id="player-message-settings" disabled>
-        <legend>Message one player</legend>
-        <p id="player-message-target">Select “Message” from the online player list.</p>
-        <label for="player-message-text">Message</label><input id="player-message-text" maxlength="94" required placeholder="E.g. Please contact staff on Discord." />
+        <legend>Mensagem para um jogador</legend>
+        <p id="player-message-target">Escolha “Mensagem” na lista de jogadores online.</p>
+        <label for="player-message-text">Mensagem</label><input id="player-message-text" maxlength="94" required placeholder="Ex.: Fale com a equipe no Discord." />
       </fieldset>
-      <div class="event-actions"><button id="player-message-submit" class="button subtle" type="submit" disabled>Send message</button><button id="player-message-reconcile" class="button subtle" type="button" hidden>Acknowledge audit check</button></div>
+      <div class="event-actions"><button id="player-message-submit" class="button subtle" type="submit" disabled>Enviar mensagem</button><button id="player-message-reconcile" class="button subtle" type="button" hidden>Já conferi o histórico</button></div>
     </form>
     <p id="player-message-status" class="form-message" role="status" aria-live="polite"></p>
   </div>

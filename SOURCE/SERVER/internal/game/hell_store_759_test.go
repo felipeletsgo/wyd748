@@ -20,11 +20,13 @@ func attachDionysStore(w *World, p *Player, merchant *Mob) *ItemInstance {
 		State: "protection", HardDeadline: w.now().Add(time.Minute),
 		MemberIDs: []uint16{p.ID}, NPCIDs: map[uint16]struct{}{merchant.ID: {}},
 	}
+	settleWrites(w)
 	if w.itemInstances == nil {
 		w.itemInstances = make(map[string]*ItemInstance)
 	}
 	w.itemInstances[inst.RuntimeID] = inst
 	w.rebuildPlayerInstanceIndex()
+	settleWrites(w)
 	return inst
 }
 
@@ -48,7 +50,7 @@ func TestDionys759WeightedBoundaries(t *testing.T) {
 		{[]int{1000, 2000}, []int{100, 3100}, 0},
 		{[]int{0, 0}, []int{100, 100}, 0},
 	} {
-		w := &World{rng: &sequenceRNG{values: tc.rolls}}
+		w := inlineWorld(&World{rng: &sequenceRNG{values: tc.rolls}})
 		if got := w.hell759Pick(tc.weights...); got != tc.want {
 			t.Fatalf("weights %v rolls %v: got %d, want %d", tc.weights, tc.rolls, got, tc.want)
 		}
@@ -57,7 +59,7 @@ func TestDionys759WeightedBoundaries(t *testing.T) {
 
 func TestDionys759LotteryGoldenAndCatalog(t *testing.T) {
 	items, _ := hellStoreCatalog(t)
-	w := &World{items: items}
+	w := inlineWorld(&World{items: items})
 	for _, pool := range [][]uint16{hell759Weapons[0][:], hell759Weapons[1][:], hell759Armor[0][:], hell759Armor[1][:], {540, 541, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562}} {
 		for _, index := range pool {
 			if _, exists := items[index]; !exists {
@@ -156,7 +158,7 @@ func TestDionys759ArmorLotteryCoversArmorPartsAndOptions(t *testing.T) {
 			}
 			appendHell759Pick(&rolls, hell759ArmorSecond[test.part*3+kind2][:], 0)
 			rng := &sequenceRNG{values: rolls}
-			w := &World{rng: rng}
+			w := inlineWorld(&World{rng: rng})
 			got := w.hell759ArmorItem()
 			wantIndex := hell759Armor[test.tier][test.part*4+test.class]
 			if got.Index != wantIndex || got.Eff[2] == 0 || got.Eff[4] == 0 ||
@@ -196,6 +198,7 @@ func TestDionys759StoreLifecycleAndFailedSave(t *testing.T) {
 			}
 			gold, inv := p.Char.Gold, p.Char.Inv
 			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7))
+			settleWrites(w)
 			if reason == "success" {
 				if p.Char.Gold != gold-5_000_000 || p.Char.Inv[7].Index != 540 || p.Char.Inv[7].UID == "" || st.saves != 1 {
 					t.Fatal("Dionys did not sell the historical lottery result")

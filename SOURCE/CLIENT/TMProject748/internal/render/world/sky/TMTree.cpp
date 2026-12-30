@@ -34,7 +34,7 @@ int TMTree::Render()
 {
     if (g_bHideBackground == 1)
         return 0;
-    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
         return 0;
 
     if (!m_pSkinMesh || !m_bVisible)
@@ -81,7 +81,7 @@ int TMTree::Render()
 
 int TMTree::FrameMove(unsigned int dwServerTime)
 {
-    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
         return 0;
 
     dwServerTime = g_pTimerManager->GetServerTime();
@@ -91,23 +91,15 @@ int TMTree::FrameMove(unsigned int dwServerTime)
     auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
     auto color = pScene->GroundGetColor(m_vecPosition);
 
-    color.r = (color.r * 0.4f) + (g_pDevice->m_colorLight.r * 0.6f);
-    color.g = (color.g * 0.4f) + (g_pDevice->m_colorLight.g * 0.6f);
-    color.b = (color.b * 0.4f) + (g_pDevice->m_colorLight.b * 0.6f);
+    MixRgb(color, color, 0.4f, g_pDevice->m_colorLight, 0.6f);
 
-    m_pSkinMesh->m_materials.Ambient.r = 0.0f;
-    m_pSkinMesh->m_materials.Ambient.g = 0.0f;
-    m_pSkinMesh->m_materials.Ambient.b = 0.0f;
+    SetRgb(m_pSkinMesh->m_materials.Ambient, 0.0f, 0.0f, 0.0f);
 
     m_pSkinMesh->m_materials.Diffuse = color;
 
-    m_pSkinMesh->m_materials.Specular.r = 1.0f;
-    m_pSkinMesh->m_materials.Specular.g = 1.0f;
-    m_pSkinMesh->m_materials.Specular.b = 1.0f;
+    SetRgb(m_pSkinMesh->m_materials.Specular, 1.0f, 1.0f, 1.0f);
 
-    m_pSkinMesh->m_materials.Emissive.r = (g_pDevice->m_colorBackLight.r * 0.4f) + (color.r * 0.4f);
-    m_pSkinMesh->m_materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f) + (color.g * 0.4f);
-    m_pSkinMesh->m_materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f) + (color.b * 0.4f);
+    MixRgb(m_pSkinMesh->m_materials.Emissive, g_pDevice->m_colorBackLight, 0.4f, color, 0.4f);
 
     if (m_nSkinMeshType == 87)
     {
@@ -154,12 +146,6 @@ void TMTree::RestoreDeviceObjects()
     m_pSkinMesh->m_dwFPS = 80;
     m_pSkinMesh->RestoreDeviceObjects();
     return;
-}
-
-void TMTree::InvalidateDeviceObjects()
-{
-    if (m_pSkinMesh)
-        m_pSkinMesh->InvalidateDeviceObjects();
 }
 
 void TMTree::InitPosition(float fX, float fY, float fZ)

@@ -22,6 +22,7 @@ func saleIngressWorld(t *testing.T) (*World, *Player, *craftStore) {
 		Score: &model.Score{Merchant: nativeShopMerchant},
 	}}
 	w.registerMobSpatial(shop)
+	settleWrites(w)
 	p.show(shop.ID)
 	p.ShopNPC = shop.ID
 	p.Char.Gold = 5000
@@ -88,6 +89,7 @@ func TestSaleIngressValidSlotsPersistOnceAndRejectReplay(t *testing.T) {
 			p.Char.Inv[slot] = model.Item{Index: 419}
 			pkt := saleIngressPacket(p.ShopNPC, placeInv, uint16(slot))
 			w.handle(command{s: p.Session, pkt: pkt})
+			settleWrites(w)
 			if p.Char.Inv[slot].Index != 0 || p.Char.Gold != 5250 || st.saves != 1 {
 				t.Fatal("canonical sale did not persist the expected item/gold transition")
 			}
@@ -131,6 +133,7 @@ func TestQuotedSaleAcceptsEarlierTimedWireProjection(t *testing.T) {
 		t.Fatal("expected a stale display-only countdown")
 	}
 	w.handle(command{s: p.Session, pkt: quotedSalePacket(p, 0, 250, echo)})
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 0 || p.Char.Gold != 5250 || st.saves != 1 {
 		t.Fatal("the quoted sale rejected an earlier valid countdown")
 	}
@@ -142,7 +145,8 @@ func TestSaleIngressPersistenceFailureRestoresState(t *testing.T) {
 	st.err = errors.New("sale persistence unavailable")
 	before := *p.Char
 	w.handle(command{s: p.Session, pkt: saleIngressPacket(p.ShopNPC, placeInv, 0)})
-	if !reflect.DeepEqual(*p.Char, before) || st.saves != 1 || p.Session.QueuedPacketsForTest() != 0 {
+	settleWrites(w)
+	if !reflect.DeepEqual(*p.Char, before) || st.saves != 1 || refusalPackets(t, p) == 0 {
 		t.Fatal("failed sale persistence changed state or published success")
 	}
 }

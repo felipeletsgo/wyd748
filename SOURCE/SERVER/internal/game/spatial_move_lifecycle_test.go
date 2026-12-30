@@ -122,7 +122,7 @@ func TestSpatial40HatchlingOwnership(t *testing.T) {
 	}
 	first := pet(3100)
 	current := pet(3101)
-	w.removeCriaPet(first)
+	w.despawnMob(first)
 	current.InstanceID = "private"
 	if w.findCriaPet(owner.ID) != current || w.findCriaPet(ps[1].ID) != nil {
 		t.Fatal("replacement")

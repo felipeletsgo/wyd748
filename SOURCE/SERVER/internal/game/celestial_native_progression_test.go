@@ -24,6 +24,7 @@ func odinSecretStoneAttempt(t *testing.T, runes [7]uint16, gold uint32, rng RNG)
 	}
 	placeItems(p.Char, items, pos)
 	w.onCombineOdin(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 	return w, p, st
 }
 
@@ -125,7 +126,8 @@ func TestOdinFurySequenceIsNotCapturedByRandomSecretStoneFallback(t *testing.T) 
 
 func TestSubCelestialRequires100Fame(t *testing.T) {
 	w, p, st := newCelestialWorld(t, 399)
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	reenterCelestialTestCharacter(t, w, p)
 	p.Char.Score.Level = 120
 	p.Char.Equip[sefirotSlot] = model.Item{Index: 1763}
@@ -133,7 +135,7 @@ func TestSubCelestialRequires100Fame(t *testing.T) {
 	p.SpecialCoins = map[string]uint32{fameCounter: subCelestialFameCost - 1}
 	before := cloneCharacterState(p.Char)
 
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
 
 	if st.saves != 1 { // only the initial Celestial creation
 		t.Fatalf("Sub with insufficient Fame persisted: saves=%d", st.saves)
@@ -146,7 +148,8 @@ func TestSubCelestialRequires100Fame(t *testing.T) {
 
 func TestSubCelestialSaveFailureRestoresFameAndItems(t *testing.T) {
 	w, p, st := newCelestialWorld(t, 399)
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 	reenterCelestialTestCharacter(t, w, p)
 	p.Char.Score.Level = 120
 	p.Char.Equip[sefirotSlot] = model.Item{Index: 1763}
@@ -155,7 +158,8 @@ func TestSubCelestialSaveFailureRestoresFameAndItems(t *testing.T) {
 	before := cloneCharacterState(p.Char)
 	st.err = errors.New("postgres unavailable")
 
-	w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+	w.admitCelestialConsumable(p, 0, "celestial_ideal")
+	settleWrites(w)
 
 	if st.saves != 2 {
 		t.Fatalf("expected failed Sub persist attempt, saves=%d", st.saves)

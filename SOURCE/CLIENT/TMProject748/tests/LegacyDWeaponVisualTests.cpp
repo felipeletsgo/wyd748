@@ -4,6 +4,7 @@
 #pragma warning(pop)
 #include "../internal/core/LegacyDWeaponVisuals.h"
 #include "../internal/core/WYD748Assets.h"
+#include "TestFixturePath.h"
 
 #include <array>
 #include <cstdio>
@@ -22,21 +23,7 @@ namespace
 
     std::filesystem::path RuntimeItemListPath()
     {
-        wchar_t executable[MAX_PATH]{};
-        const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-        if (length == 0 || length == MAX_PATH)
-            return {};
-
-        auto directory = std::filesystem::path(executable).parent_path();
-        for (int depth = 0; depth < 8 && !directory.empty(); ++depth)
-        {
-            const auto direct = directory / L"SOURCE/CLIENT/client748" / L"ItemList.bin";
-            if (std::filesystem::is_regular_file(direct))
-                return direct;
-
-            directory = directory.parent_path();
-        }
-        return {};
+        return test_fixture::FindFromExecutable("SOURCE/CLIENT/client748/ItemList.bin");
     }
 
     int ItemEffect(const STRUCT_ITEMLIST& item, const short effect)

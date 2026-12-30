@@ -41,23 +41,7 @@ func parseGotoCoordinates(arg string) (uint16, uint16, bool) {
 
 // nearestWalkable returns the closest walkable tile to (x, y) within radius.
 func (w *World) nearestWalkable(x, y uint16, radius int) (uint16, uint16, bool) {
-	for distance := 0; distance <= radius; distance++ {
-		for dy := -distance; dy <= distance; dy++ {
-			for dx := -distance; dx <= distance; dx++ {
-				if distance > 0 && absInt(dx) != distance && absInt(dy) != distance {
-					continue
-				}
-				nx, ny := int(x)+dx, int(y)+dy
-				if nx <= 0 || ny <= 0 || nx >= model.TerrainWidth || ny >= model.TerrainHeight {
-					continue
-				}
-				if w.terrain.Walkable(uint16(nx), uint16(ny)) {
-					return uint16(nx), uint16(ny), true
-				}
-			}
-		}
-	}
-	return 0, 0, false
+	return ringSearch(x, y, 0, radius, w.terrain.Walkable)
 }
 
 // staffGoto reports whether it consumed the command.

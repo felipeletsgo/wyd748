@@ -8,7 +8,6 @@ import (
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
-	"wydgo/internal/wire"
 )
 
 // uxmalScheduleAllowed reproduces TMSrv's three four-minute windows: 16-19,
@@ -39,29 +38,27 @@ func (w *World) validateUxmalConfig() error {
 	if cfg == nil || cfg.Uxmal == nil {
 		return fmt.Errorf("missing template")
 	}
-	if cfg.Uxmal.Version != 0 && cfg.Uxmal.Version != 759 {
+	if cfg.Uxmal.Version != 759 {
 		return fmt.Errorf("unsupported Rune Track version %d", cfg.Uxmal.Version)
 	}
-	if cfg.Uxmal.Version == 759 {
-		seen := map[int]bool{}
-		for _, g := range cfg.Uxmal.Generators {
-			if runeGeneratorRoom(g.Label) < 0 || seen[g.Label] || g.MaxNumMob <= 0 || g.MinGroup < 0 || g.MaxGroup < g.MinGroup || g.Segments[0].X == 0 || g.Segments[0].Y == 0 {
-				return fmt.Errorf("invalid Rune Track generator %d", g.Label)
+	seen := map[int]bool{}
+	for _, g := range cfg.Uxmal.Generators {
+		if runeGeneratorRoom(g.Label) < 0 || seen[g.Label] || g.MaxNumMob <= 0 || g.MinGroup < 0 || g.MaxGroup < g.MinGroup || g.Segments[0].X == 0 || g.Segments[0].Y == 0 {
+			return fmt.Errorf("invalid Rune Track generator %d", g.Label)
+		}
+		seen[g.Label] = true
+		for role, name := range []string{g.Leader, g.Follower} {
+			if name == "" && role == 1 {
+				continue
 			}
-			seen[g.Label] = true
-			for role, name := range []string{g.Leader, g.Follower} {
-				if name == "" && role == 1 {
-					continue
-				}
-				def := w.npcDefByName(name)
-				if def == nil || def.Score == nil || def.Score.MaxHP == 0 || len(def.VisibleName()) > model.MaxNPCDisplayNameBytes {
-					return fmt.Errorf("generator %d requires a valid NPC template: %q", g.Label, name)
-				}
+			def := w.npcDefByName(name)
+			if def == nil || def.Score == nil || def.Score.MaxHP == 0 || len(def.VisibleName()) > model.MaxNPCDisplayNameBytes {
+				return fmt.Errorf("generator %d requires a valid NPC template: %q", g.Label, name)
 			}
 		}
-		if len(seen) != 327 {
-			return fmt.Errorf("Rune Track requires all 327 generators, got %d", len(seen))
-		}
+	}
+	if len(seen) != 327 {
+		return fmt.Errorf("Rune Track requires all 327 generators, got %d", len(seen))
 	}
 	if !strings.EqualFold(strings.TrimSpace(cfg.StateMachine), "uxmal") {
 		return fmt.Errorf("stateMachine must be uxmal")
@@ -93,24 +90,18 @@ func (w *World) validateUxmalConfig() error {
 		return fmt.Errorf("seven rooms are required")
 	}
 	for room, stage := range cfg.Stages {
-		if stage.AreaRadius <= 0 || stage.SpawnX == 0 || stage.SpawnY == 0 || (cfg.Uxmal.Version != 759 && len(stage.Spawns) == 0) {
+		if stage.AreaRadius <= 0 || stage.SpawnX == 0 || stage.SpawnY == 0 {
 			return fmt.Errorf("room %d is incomplete", room)
 		}
 		if !w.terrain.Walkable(stage.SpawnX, stage.SpawnY) {
 			return fmt.Errorf("room %d has a blocked spawn", room)
 		}
 		limit := 3
-		if cfg.Uxmal.Version == 759 && room == 4 {
+		if room == 4 {
 			limit = 4
 		}
 		if len(cfg.Uxmal.RoomPositions[room]) < cfg.Uxmal.MaxParties[room] || cfg.Uxmal.MaxParties[room] < 1 || cfg.Uxmal.MaxParties[room] > limit {
 			return fmt.Errorf("room %d has insufficient slots or invalid maxParties", room)
-		}
-		for _, spawn := range stage.Spawns {
-			def := w.npcDefByName(spawn.NPC)
-			if spawn.Count <= 0 || def == nil || !def.IsMonster() || def.Score == nil {
-				return fmt.Errorf("room %d uses missing hostile template %q", room, spawn.NPC)
-			}
 		}
 		for slot, pos := range cfg.Uxmal.RoomPositions[room] {
 			if pos.X == 0 || pos.Y == 0 || (slot == 2 && cfg.Uxmal.MaxParties[room] < 3) {
@@ -157,30 +148,6 @@ func (w *World) handleUxmalNPC(s *net.Session, p *Player, m *Mob) bool {
 	return true
 }
 
-func uxmalTicketRoom(item model.Item) int {
-	room := itemSanc(item)
-	if room < 0 {
-		return 0
-	}
-	if room > 6 {
-		return 6
-	}
-	return room
-}
-
-func (w *World) uxmalTicketSlot(ch *model.Char, room int) int {
-	if ch == nil || w.uxmal == nil || w.uxmal.Uxmal == nil {
-		return -1
-	}
-	for slot := 0; slot < model.PlayerCarrySlots; slot++ {
-		item := ch.Inv[slot]
-		if item.Index == w.uxmal.Uxmal.TicketItem && uxmalTicketRoom(item) == room {
-			return slot
-		}
-	}
-	return -1
-}
-
 func (w *World) uxmalMembers(leader *Player) ([]*Player, bool) {
 	if leader == nil || leader.Char == nil || !leader.InWorld || playerCurHP(leader.Char) == 0 {
 		return nil, false
@@ -205,141 +172,11 @@ func (w *World) uxmalMembers(leader *Player) ([]*Player, bool) {
 	return members, len(members) > 0 && members[0] == leader
 }
 
-func (w *World) uxmalFreeSlot(room int) int {
-	if w == nil || w.uxmal == nil || w.uxmal.Uxmal == nil || room < 0 || room >= 7 {
-		return -1
-	}
-	limit := w.uxmal.Uxmal.MaxParties[room]
-	for slot := 0; slot < limit; slot++ {
-		runtimeID := fmt.Sprintf("uxmal:%d:%d", room, slot)
-		if inst := w.itemInstances[runtimeID]; inst == nil {
-			return slot
-		}
-	}
-	return -1
-}
-
-func (w *World) uxmalStage(room, slot int) (model.VolatileInstanceStage, bool) {
-	if w == nil || w.uxmal == nil || w.uxmal.Uxmal == nil || room < 0 || room >= 7 || slot < 0 || slot >= 3 {
-		return model.VolatileInstanceStage{}, false
-	}
-	if room >= len(w.uxmal.Stages) || slot >= len(w.uxmal.Uxmal.RoomPositions[room]) {
-		return model.VolatileInstanceStage{}, false
-	}
-	stage := w.uxmal.Stages[room]
-	position := w.uxmal.Uxmal.RoomPositions[room][slot]
-	stage.X, stage.Y = position.X, position.Y
-	stage.SpawnX, stage.SpawnY = position.X, position.Y
-	return stage, true
-}
-
 func (w *World) startUxmal(s *net.Session, p *Player) {
 	if s == nil || p == nil || p.Char == nil || w.uxmal == nil || w.uxmal.Uxmal == nil {
 		return
 	}
-	if w.uxmal.Uxmal.Version == 759 {
-		w.registerRuneTrack(s, p)
-		return
-	}
-	now := w.now()
-	if !uxmalScheduleAllowed(w.uxmal, now) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Rune_Track_Closed_Return_Minutes_Or")))
-		return
-	}
-	members, ok := w.uxmalMembers(p)
-	if !ok {
-		s.Send(wire.MessagePanel(w.msg("_WG_Leader_Every_Member_Must_Rune_Track")))
-		return
-	}
-	if len(members) > w.uxmal.MaxPlayers && w.uxmal.MaxPlayers > 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Rune_Track_Accepts_Most_Players")))
-		return
-	}
-	if w.itemInstanceForPlayer(p.ID) != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_Already_Inside_Rune_Track")))
-		return
-	}
-	room := uxmalTicketRoom(model.Item{})
-	ticketSlot := -1
-	for candidate := 0; candidate <= 6; candidate++ {
-		if slot := w.uxmalTicketSlot(p.Char, candidate); slot >= 0 {
-			room, ticketSlot = candidate, slot
-			break
-		}
-	}
-	if ticketSlot < 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Do_Not_Have_Rune_Track_Ticket")))
-		return
-	}
-	for _, member := range members {
-		if w.itemInstanceForPlayer(member.ID) != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Or_Party_Member_Already_Inside_Another")))
-			return
-		}
-	}
-	partySlot := w.uxmalFreeSlot(room)
-	if partySlot < 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Quest_Currently_Occupied")))
-		return
-	}
-	stage, ok := w.uxmalStage(room, partySlot)
-	if !ok {
-		s.Send(wire.MessagePanel(w.msg("_WG_Rune_Track_Room_Not_Configured")))
-		return
-	}
-	oldTicket := p.Char.Inv[ticketSlot]
-	cfg := cfgCopy(*w.uxmal)
-	cfg.Stages = []model.VolatileInstanceStage{stage}
-	cfg.ID = fmt.Sprintf("uxmal-room-%d", room)
-	cfg.Name = stage.Name
-	inst := &ItemInstance{Config: cfg, RuntimeID: fmt.Sprintf("uxmal:%d:%d", room, partySlot),
-		LeaderID: p.ID, CurrentStage: 0, State: "running", UxmalRoom: room, UxmalSlot: partySlot,
-		MobIDs: make(map[uint16]struct{}), NPCIDs: make(map[uint16]struct{}),
-		MobQuadrants: make(map[uint16]uint8), HellGateLichIDs: make(map[uint8]uint16)}
-	for _, member := range members {
-		inst.MemberIDs = append(inst.MemberIDs, member.ID)
-	}
-	consumeOne(&p.Char.Inv[ticketSlot])
-	w.itemInstances[inst.RuntimeID] = inst
-	// Opening uses the same transactional path as other instances: reserve the
-	// wave, move the party, and only then publish the mobs. The spawn cannot
-	// collide with players still at the entrance, and a persistence failure
-	// reverts position, item and instance state together.
-	failed := func() {
-		delete(w.itemInstances, inst.RuntimeID)
-		p.Char.Inv[ticketSlot] = oldTicket
-		if !s.IsClosed() {
-			s.Send(wire.SendItem(p.ID, placeInv, byte(ticketSlot), oldTicket))
-			s.Send(wire.MessagePanel(w.msg("_WG_Rune_Track_Room_Cannot_Opened_Right")))
-		}
-	}
-	opened := func() {
-		for mobID := range inst.MobIDs {
-			if mob := w.mobsByID[mobID]; mob != nil {
-				w.publishMobSpawn(mob)
-			}
-		}
-		if !s.IsClosed() {
-			s.Send(wire.SendItem(p.ID, placeInv, byte(ticketSlot), p.Char.Inv[ticketSlot]))
-		}
-		w.sendItemInstanceStageStatus(inst)
-		log.Printf("[#%d] UXMAL room=%d slot=%d leader=%s members=%d", s.ID, room, partySlot, p.Char.Name, len(members))
-	}
-	if spawned, _ := w.spawnItemInstanceStageThen(inst, 0, now, true, false, opened, failed); !spawned {
-		failed()
-	}
-}
-
-func (w *World) grantUxmalRewards(inst *ItemInstance, now time.Time) bool {
-	if inst == nil || inst.RewardGranted || w.uxmal == nil || w.uxmal.Uxmal == nil {
-		return inst != nil && inst.RewardGranted
-	}
-	runes := w.uxmal.Uxmal.Runes[inst.UxmalRoom]
-	return w.grantRuneRewards(inst, now, inst.MemberIDs, inst.LeaderID, runes, 0, func() {
-		inst.RewardGranted = true
-		inst.ExitAt = now.Add(10 * time.Second)
-		inst.ExitDeadline = inst.ExitAt
-	})
+	w.registerRuneTrack(s, p)
 }
 
 // grantRuneRewards persists one party's complete grant, including any floor
@@ -474,11 +311,9 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 			return false
 		}
 		createdGround = append(createdGround, item)
-		if w.criticalWrites != nil {
-			// Reserve the unpublished allocation before actor visibility can
-			// discover it. No client may pick it up before commit confirmation.
-			item.criticalDrop = 1
-		}
+		// Reserve the unpublished allocation before actor visibility can
+		// discover it. No client may pick it up before commit confirmation.
+		item.criticalDrop = 1
 	}
 	groundContexts := make([]GroundItem, len(createdGround))
 	for i, item := range createdGround {
@@ -502,7 +337,7 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 			w.publishRuneReward(old.player, &old.char, createdGround)
 		}
 	}, func() {
-		// Same follow-up as an inline save failure: keep the room open.
+		// Keep the room open.
 		rollbackGround()
 		if inst.RuneTrack == nil {
 			inst.Remaining = 1
@@ -513,32 +348,4 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 		rollbackGround()
 	}
 	return admitted
-}
-
-func (w *World) onUxmalMobKilled(m *Mob, now time.Time) {
-	inst := w.itemInstances[m.InstanceID]
-	if inst != nil && inst.RuneTrack != nil {
-		return
-	}
-	if inst == nil || inst.RewardGranted {
-		return
-	}
-	delete(inst.MobIDs, m.ID)
-	if inst.Remaining > 0 {
-		inst.Remaining--
-	}
-	for _, id := range inst.MemberIDs {
-		if member := w.playersByID[id]; member != nil && member.InWorld {
-			member.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, uint32(inst.Remaining)))
-		}
-	}
-	if inst.Remaining == 0 {
-		if !w.grantUxmalRewards(inst, now) {
-			// Do not mark the run complete when persistence fails. The cleanup
-			// tick keeps the original deadline and staff can reprocess the
-			// reward without duplicating the item.
-			inst.Remaining = 1
-			log.Printf("UXMAL room=%d: reward pending after a persistence failure", inst.UxmalRoom)
-		}
-	}
 }

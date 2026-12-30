@@ -1,28 +1,28 @@
 <section id="world" class="panel staff-ops-panel" aria-labelledby="world-title">
-  <div class="panel-heading"><div><span class="eyebrow">WORLD</span><h2 id="world-title">World map and zones</h2></div><button id="world-load" class="button subtle" type="button">Load terrain</button></div>
+  <div class="panel-heading"><div><span class="eyebrow">MUNDO</span><h2 id="world-title">Mapa do mundo e zonas</h2></div><button id="world-load" class="button subtle" type="button">Carregar terreno</button></div>
   <div class="event-body">
-    <p class="muted">The terrain is the attribute map rendered once by the server (one pixel per 4×4 cells, image row = y/4): dark is blocked, amber has the client teleport attribute, blue is the newbie field. Click a point to see the rules there and the live players and monsters around it. Live views are limited to 12 a minute and pause while the server is under load.</p>
+    <p class="muted">O terreno é desenhado uma vez pelo servidor (um ponto para cada 4×4 células, linha da imagem = y/4): escuro é bloqueado, âmbar é ponto de teleporte do client e azul é a área de novatos. Clique em um ponto para ver as regras dele e os jogadores e monstros em volta. São no máximo 12 consultas por minuto, com pausa quando o servidor está sobrecarregado.</p>
     <div class="world-layout">
-      <div class="world-canvas-wrap"><canvas id="world-canvas" width="1024" height="1024" aria-label="World terrain map"></canvas></div>
+      <div class="world-canvas-wrap"><canvas id="world-canvas" width="1024" height="1024" aria-label="Mapa do terreno do mundo"></canvas></div>
       <div class="world-side">
         <form id="world-form" class="player-filters">
           <label>X<input id="world-x" type="number" min="0" max="4095" step="1" required /></label>
           <label>Y<input id="world-y" type="number" min="0" max="4095" step="1" required /></label>
-          <label>Radius<select id="world-radius"><option value="32">32 cells</option><option value="64" selected>64 cells</option><option value="128">128 cells</option></select></label>
-          <div class="player-filter-actions"><button class="button primary" type="submit">Inspect</button></div>
+          <label>Raio<select id="world-radius"><option value="32">32 células</option><option value="64" selected>64 células</option><option value="128">128 células</option></select></label>
+          <div class="player-filter-actions"><button class="button primary" type="submit">Consultar</button></div>
         </form>
         <div class="world-status-group">
-          <p id="world-status" class="muted" role="status" aria-live="polite" data-state="idle">No cell selected.</p>
-          <p id="world-terrain-status" class="muted" role="status" aria-live="polite" data-state="empty">Terrain: not loaded.</p>
-          <p id="world-zone-status" class="muted" role="status" aria-live="polite" data-state="idle">Zone: not queried.</p>
+          <p id="world-status" class="muted" role="status" aria-live="polite" data-state="idle">Nenhuma célula escolhida.</p>
+          <p id="world-terrain-status" class="muted" role="status" aria-live="polite" data-state="empty">Terreno: não carregado.</p>
+          <p id="world-zone-status" class="muted" role="status" aria-live="polite" data-state="idle">Zona: não consultada.</p>
         </div>
         <dl id="world-zone" class="event-status"></dl>
-        <h3 class="account-section-title">Live around this point</h3>
+        <h3 class="account-section-title">Agora em volta deste ponto</h3>
         <label id="world-group-field" hidden>
-          <span id="world-group-label">Space in this snapshot</span>
+          <span id="world-group-label">Espaço nesta consulta</span>
           <select id="world-group" disabled></select>
         </label>
-        <p id="world-live-status" class="muted" role="status" aria-live="polite" data-state="idle" data-capped="false">Live: not queried.</p>
+        <p id="world-live-status" class="muted" role="status" aria-live="polite" data-state="idle" data-capped="false">Agora: não consultado.</p>
         <ul id="world-live" class="world-list"></ul>
       </div>
     </div>

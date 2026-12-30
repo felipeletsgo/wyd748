@@ -25,7 +25,6 @@ struct ImeApi
 EventTranslator::EventTranslator()
     : m_hWnd(nullptr)
 {
-    m_lpCandList = 0;
     for (int i = 0; i < 256; ++i)
         m_bKey[i] = 0;
 
@@ -59,9 +58,6 @@ int EventTranslator::InitializeIME()
 {
     if (!m_hWnd)
         return 0;
-
-    if (m_lpCandList == nullptr)
-        m_lpCandList = (LPCANDIDATELIST)GlobalAlloc(64, 28);
 
     // C-26: keep the replaced context in this object. The window class reserves
     // no extra bytes, and ImmReleaseContext applies only to ImmGetContext.
@@ -111,9 +107,6 @@ void EventTranslator::Finalize()
 
 void EventTranslator::FinalizeIME()
 {
-    GlobalFree(m_lpCandList);
-    m_lpCandList = nullptr;
-
     // Restore the replaced context; destroy only the context created here.
     ImeApi api;
     m_imeBinding.Restore(api);
@@ -174,15 +167,12 @@ void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)
 
     if (!bVisible)
     {
-        for (int i = 0; i < 10; ++i)
-        {
-            if (pScene->m_pTextCandidate[i] != nullptr)
-                pScene->m_pTextCandidate[i]->SetVisible(0);
-        }
+        if (pScene->m_pTextCandidate != nullptr)
+            pScene->m_pTextCandidate->SetVisible(0);
         return;
     }
 
-    SText* pCandidateText = pScene->m_pTextCandidate[0];
+    SText* pCandidateText = pScene->m_pTextCandidate;
     if (pCandidateText == nullptr)
         return;
 
@@ -264,14 +254,8 @@ void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)
         textLength += static_cast<size_t>(appended);
     }
 
-    GlobalFree(m_lpCandList);
-    m_lpCandList = pNewList;
+    GlobalFree(pNewList);
 
-    for (int i = 1; i < 10; ++i)
-    {
-        if (pScene->m_pTextCandidate[i] != nullptr)
-            pScene->m_pTextCandidate[i]->SetVisible(0);
-    }
     pCandidateText->SetText(candidateText, 0);
     pCandidateText->SetVisible(1);
 }
@@ -542,8 +526,8 @@ void EventTranslator::OnRMousePressed()
     if (g_pCursor != nullptr)
     {
         if (g_pCurrentScene && g_pDevice &&
-            g_pCursor->m_nPosX > 0.0f && (float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift) > g_pCursor->m_nPosX
-            && g_pCursor->m_nPosY > 0.0f && (float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift) > g_pCursor->m_nPosY)
+            g_pCursor->m_nPosX > 0.0f && (float)(g_pDevice->m_dwScreenWidth) > g_pCursor->m_nPosX
+            && g_pCursor->m_nPosY > 0.0f && (float)(g_pDevice->m_dwScreenHeight) > g_pCursor->m_nPosY)
         {
             g_pCurrentScene->OnMouseEvent(
                 516,

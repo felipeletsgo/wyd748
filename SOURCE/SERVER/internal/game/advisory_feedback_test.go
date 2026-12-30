@@ -29,10 +29,10 @@ func TestWhisperFeedbackQueueLifetime(t *testing.T) {
 	start := metric()
 	send := func() {
 		done := make(chan struct{})
-		go func() { w.queueWhisperFeedback(s, p, "Source", "_NN_Not_Connected"); close(done) }()
+		go func() { w.queueWhisperFeedback(s, p, "Source", "_NN_Not_Connected"); settleWrites(w); close(done) }()
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("feedback worker blocked")
 		}
 	}

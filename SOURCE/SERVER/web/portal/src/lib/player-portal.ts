@@ -12,7 +12,7 @@ import type { components } from './api.generated';
 import { activePortalLocale } from './portal-locale';
 
 const { t, numberLocale } = activePortalLocale();
-type Session = { version: number; authenticated: boolean; username: string; csrf: string };
+type Session = components['schemas']['PlayerSession'];
 type Character = components['schemas']['PlayerProfileResponse']['profile']['characters'][number];
 export class ApiError extends Error {
   readonly status: number | undefined;

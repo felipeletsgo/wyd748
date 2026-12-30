@@ -105,6 +105,7 @@ func TestEquipmentPvPRatesApplyToAttackAndSkillBeforeManaControl(t *testing.T) {
 					hit = balancePvPDamage(attacker.Char, pvpBasicAttack,
 						directPvPDamage(playerPhysicalHitPlayerWithRNG(&copy, target, 0, w.intn).Damage, 0, -1))
 					w.onAttack(attacker.Session, physicalAttackPacket(1000, target.ID, target.X, target.Y))
+					settleWrites(w)
 				}
 				rider := hit * 75 / 100
 				if hp := target.Char.Equip[mountSlot].MountHP(); hp != 10_000-int(hit-rider) {

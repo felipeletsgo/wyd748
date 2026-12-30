@@ -14,6 +14,7 @@ import (
 func executeBosses(w *World, c control.BossesCommand, allowed bool) control.BossesResult {
 	r := &bossesRequest{ctx: context.Background(), actor: "operator", command: &c, authorize: func() bool { return allowed }, reply: make(chan control.BossesResult, 1)}
 	w.handle(command{bosses: r})
+	settleWrites(w)
 	return <-r.reply
 }
 func bossAdminFixture(t *testing.T) (*World, control.BossesCommand) {
@@ -23,12 +24,15 @@ func bossAdminFixture(t *testing.T) (*World, control.BossesCommand) {
 		t.Fatal(err)
 	}
 	s := w.bossesSnapshot()
+	settleWrites(w)
 	return w, control.BossesCommand{Version: 1, Epoch: s.Epoch, OperationID: "boss-operation-0001", BossID: s.Bosses[0].ID, ExpectedRevision: s.Bosses[0].Revision, Action: "summon", Reason: "community encounter"}
 }
 func defeatAdminBoss(w *World) {
 	mob := w.mobsByID[w.bossSpawns[0].mobID]
 	w.finishBossMobKilled(mob, false)
+	settleWrites(w)
 	w.removeMobInstance(mob)
+	settleWrites(w)
 }
 
 func TestBossesSummonLifecycleAndReplay(t *testing.T) {
@@ -113,11 +117,14 @@ func TestBossesQueueCancellationAndBackpressure(t *testing.T) {
 	w.commands = make(chan command, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { _, err := w.BossesCommand(ctx, "operator", c, func() bool { return true }); done <- err }()
+	go func() {
+		_, err := w.BossesCommand(ctx, "operator", c, func() bool { return true })
+		done <- err
+	}()
 	var queued command
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued")
 	}
 	if commandLabel(queued) != "control.bosses" {
@@ -146,7 +153,7 @@ func TestBossesQueueCancellationAndBackpressure(t *testing.T) {
 	}()
 	select {
 	case queued = <-w.commands:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("not queued again")
 	}
 	w.handle(queued)

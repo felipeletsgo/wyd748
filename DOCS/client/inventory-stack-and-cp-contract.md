@@ -150,8 +150,8 @@ By owner decision on 2026-12-25, an NPC price follows the amount in the stack, a
 Classification: `EXTENSAO_COORDENADA`. The client needs revision 11 to show the same sale price, revision 13 for the Repliction prices, and revision 14 for the resale of Repliction D.
 
 - The catalog price pays the catalog quantity `EF_AMOUNT`, or one unit without this effect. Five units of feed `2420` cost 3,000 gold.
-- **Purchase:** catalog price × amount ÷ catalog quantity, rounded up. Then apply the skill discount and the city tax.
-- **Sale:** a quarter of the catalog price for one unit, rounded down. Then apply the skill bonus and the city tax, and multiply by the amount.
+- **Purchase:** catalog price × amount ÷ catalog quantity, rounded up. Then apply the skill discount. There is no [city tax](../bug-register.md#bug-129--full-audit-corrections).
+- **Sale:** a quarter of the catalog price for one unit, rounded down. Then apply the skill bonus, and multiply by the amount.
 - **No resale:** 134 scrolls and potions, which include healing kits, Water, Nessus, hunting and transformation scrolls, and mount potions.
   The shop slot of these items keeps its catalog price for any amount.
 - By owner decision on 2026-12-26, one unit of Repliction A (`4016`), B (`4017`) or C (`4018`) costs 2,000, 5,000 or 10,000 gold.

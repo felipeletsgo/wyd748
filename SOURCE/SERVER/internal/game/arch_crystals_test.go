@@ -22,8 +22,8 @@ func archComExp(exp uint32, cristais byte) (*World, *Player, *net.Session) {
 	ch.Score.Level = levelForExp(exp)
 	acc := &model.Account{Name: "c", Chars: []model.Char{ch}}
 	p := &Player{ID: 1, Session: s, Account: acc, Char: &acc.Chars[0], InWorld: true}
-	w := &World{store: &craftStore{}, players: map[*net.Session]*Player{s: p},
-		items: map[uint16]model.ItemDef{}}
+	w := inlineWorld(&World{store: &craftStore{}, players: map[*net.Session]*Player{s: p},
+		items: map[uint16]model.ItemDef{}})
 	for i := uint16(0); i < archCrystalCount; i++ {
 		w.items[firstArchCrystal+i] = model.ItemDef{Index: firstArchCrystal + i}
 	}
@@ -32,7 +32,12 @@ func archComExp(exp uint32, cristais byte) (*World, *Player, *net.Session) {
 
 func usarCristal(w *World, p *Player, s *net.Session, indice uint16) {
 	p.Char.Inv[0] = model.Item{Index: indice}
-	w.useArchCrystal(s, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 187)
+	w.volatiles = model.VolatileCatalog{
+		Items:     map[uint16]model.VolatileRule{indice: {Action: "arch_crystal", Consume: true}},
+		ItemCodes: map[uint16]int{indice: 187},
+	}
+	w.onUseItem(s, useItemPacket(0, 0))
+	settleWrites(w)
 }
 
 func TestCristalCobraCemMilhoesERebaixaNivel(t *testing.T) {
@@ -46,6 +51,7 @@ func TestCristalCobraCemMilhoesERebaixaNivel(t *testing.T) {
 	nivelAntes := p.Char.Score.Level
 
 	w.onUseItem(s, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if p.Char.ArchCrystals != 1 {
 		t.Fatalf("cristais=%d, quer 1", p.Char.ArchCrystals)
@@ -91,7 +97,8 @@ func TestCristalNaoRepete(t *testing.T) {
 	w, p, s := archComExp(2_600_000_000, 2)
 	expAntes := p.Char.Exp
 
-	usarCristal(w, p, s, firstArchCrystal+1) // o segundo, ja feito
+	usarCristal(w, p, s, firstArchCrystal+1)
+	settleWrites(w) // o segundo, ja feito
 	if p.Char.ArchCrystals != 2 || p.Char.Exp != expAntes {
 		t.Errorf("refez um cristal ja concluido: cristais=%d exp=%d",
 			p.Char.ArchCrystals, p.Char.Exp)

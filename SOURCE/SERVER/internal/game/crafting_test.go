@@ -24,7 +24,7 @@ func TestCombineResultMessages(t *testing.T) {
 }
 
 func TestCombineNPCResolvesClientSideOpenedArtisan(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	artisan := &Mob{
 		ID: 1500, X: 100, Y: 100,
 		Def: &model.NPCDef{
@@ -49,7 +49,7 @@ func TestCombineNPCResolvesClientSideOpenedArtisan(t *testing.T) {
 }
 
 func TestCombineNPCReplacesStaleArtisanContext(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	old := &Mob{ID: 1500, X: 100, Y: 100, Def: &model.NPCDef{
 		Name: "Tiny", Tipo: model.TipoNPC,
 		Score: &model.Score{Merchant: craftingMerchant},
@@ -85,7 +85,6 @@ func (s *craftStore) SaveAccount(acc *model.Account) error {
 	s.saves++
 	return s.err
 }
-func (s *craftStore) CharacterNameExists(string) (bool, error) { return false, nil }
 
 // Implement the optional instance transaction for tests that exercise the
 // same atomic account+room boundary as PostgreSQL. The fixture only counts the
@@ -105,7 +104,7 @@ func (s *craftStore) SaveGameStateWithInstanceState(*model.GuildRegistry,
 func newCraftWorld(t *testing.T, npcName string, items map[uint16]model.ItemDef, gold uint32) (*World, *Player, *net.Session, *craftStore) {
 	t.Helper()
 	st := &craftStore{}
-	w := &World{store: st, items: items}
+	w := inlineWorld(&World{store: st, items: items})
 	mob := &Mob{
 		ID: 2000,
 		Def: &model.NPCDef{
@@ -115,13 +114,15 @@ func newCraftWorld(t *testing.T, npcName string, items map[uint16]model.ItemDef,
 		X: 100, Y: 100,
 	}
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	session := net.NewTestSession(1, 32)
-	acc := &model.Account{Name: "felipe", Chars: []model.Char{{Name: "felipe", Gold: gold}}}
+	acc := &model.Account{Name: "felipe", Chars: []model.Char{{Name: "felipe", Gold: gold, Score: &model.Score{Version: model.ScoreVersion}}}}
 	p := &Player{
 		ID: 1, Session: session, Account: acc, Char: &acc.Chars[0], InWorld: true,
 		X: 100, Y: 100, CraftNPC: mob.ID, Visible: map[uint16]struct{}{mob.ID: {}},
 	}
 	w.players = map[*net.Session]*Player{session: p}
+	claimPlayers(w)
 	return w, p, session, st
 }
 
@@ -137,11 +138,8 @@ func buildCombinePacket(items [combineSlots]model.Item, pos [combineSlots]int8) 
 	return pkt
 }
 
-func TestCombineLindyCreatesEliteCape(t *testing.T) {
-	w, p, session, st := newCraftWorld(t, "Lindy",
-		map[uint16]model.ItemDef{3193: {Index: 3193}}, 0)
-	var items [combineSlots]model.Item
-	var pos [combineSlots]int8
+// lindyRecipe is the complete package for either Arch unlock.
+func lindyRecipe() (items [combineSlots]model.Item, pos [combineSlots]int8) {
 	items[0], items[1] = model.Item{Index: 3448}, model.Item{Index: 3448}
 	setItemAmount(&items[0], 10)
 	setItemAmount(&items[1], 10)
@@ -152,6 +150,13 @@ func TestCombineLindyCreatesEliteCape(t *testing.T) {
 	for index := range pos {
 		pos[index] = int8(index)
 	}
+	return items, pos
+}
+
+func TestCombineLindyCreatesEliteCape(t *testing.T) {
+	w, p, session, st := newCraftWorld(t, "Lindy",
+		map[uint16]model.ItemDef{3193: {Index: 3193}}, 0)
+	items, pos := lindyRecipe()
 	placeItems(p.Char, items, pos)
 	p.Char.Score = testScore(model.Score{
 		Level: archLockLevel355, MaxHP: 100, CurHP: 100, MaxMP: 100, CurMP: 100,
@@ -166,6 +171,7 @@ func TestCombineLindyCreatesEliteCape(t *testing.T) {
 	p.Char.Equip[15] = originalCape
 
 	w.onCombineLindy(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 	if p.Char.Equip[15].Index != 3193 || p.Char.Equip[15].UID != originalCape.UID ||
 		p.Char.Equip[15].Eff[0] != 54 || p.Char.Equip[15].Eff[1] != 16 ||
 		st.saves != 1 || counterBalance(p, fameCounter) != 0 {
@@ -201,24 +207,14 @@ func TestLindyRequiresSevenFiveFourLaktoreriumPackage(t *testing.T) {
 
 func TestCombineLindyRejectsCharacterOutsideArchLock(t *testing.T) {
 	w, p, session, st := newCraftWorld(t, "Lindy", nil, 0)
-	var items [combineSlots]model.Item
-	var pos [combineSlots]int8
-	items[0], items[1] = model.Item{Index: 3448}, model.Item{Index: 3448}
-	setItemAmount(&items[0], 10)
-	setItemAmount(&items[1], 10)
-	items[2] = model.Item{Index: 4127}
-	for index := 3; index <= 6; index++ {
-		items[index] = model.Item{Index: 413}
-	}
-	for index := range pos {
-		pos[index] = int8(index)
-	}
+	items, pos := lindyRecipe()
 	placeItems(p.Char, items, pos)
 	p.Char.Score = testScore(model.Score{Level: 360, MaxHP: 100, CurHP: 100})
 	p.Char.Evolution = archEvolution
 	before := p.Char.Inv
 
 	w.onCombineLindy(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 0 || p.Char.Inv != before {
 		t.Fatalf("Lindy accepted Arch outside the locks: saves=%d inventoryChanged=%t",
@@ -228,18 +224,7 @@ func TestCombineLindyRejectsCharacterOutsideArchLock(t *testing.T) {
 
 func TestCombineLindyLevel370KeepsEquippedCape(t *testing.T) {
 	w, p, session, st := newCraftWorld(t, "Lindy", nil, 0)
-	var items [combineSlots]model.Item
-	var pos [combineSlots]int8
-	items[0], items[1] = model.Item{Index: 3448}, model.Item{Index: 3448}
-	setItemAmount(&items[0], 10)
-	setItemAmount(&items[1], 10)
-	items[2] = model.Item{Index: 4127}
-	for index := 3; index <= 6; index++ {
-		items[index] = model.Item{Index: 413}
-	}
-	for index := range pos {
-		pos[index] = int8(index)
-	}
+	items, pos := lindyRecipe()
 	placeItems(p.Char, items, pos)
 	p.Char.Score = testScore(model.Score{Level: archLockLevel370, MaxHP: 100, CurHP: 100})
 	p.Char.Evolution = archEvolution
@@ -249,6 +234,7 @@ func TestCombineLindyLevel370KeepsEquippedCape(t *testing.T) {
 	beforeCape := p.Char.Equip[15]
 
 	w.onCombineLindy(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 || !p.Char.ArchLevel370 || counterBalance(p, fameCounter) != 0 {
 		t.Fatalf("incomplete level 370 unlock: saves=%d flag=%t fame=%d",
@@ -262,18 +248,7 @@ func TestCombineLindyLevel370KeepsEquippedCape(t *testing.T) {
 
 func TestCombineLindyLevel370RequiresOneFameWithoutConsumingRecipe(t *testing.T) {
 	w, p, session, st := newCraftWorld(t, "Lindy", nil, 0)
-	var items [combineSlots]model.Item
-	var pos [combineSlots]int8
-	items[0], items[1] = model.Item{Index: 3448}, model.Item{Index: 3448}
-	setItemAmount(&items[0], 10)
-	setItemAmount(&items[1], 10)
-	items[2] = model.Item{Index: 4127}
-	for index := 3; index <= 6; index++ {
-		items[index] = model.Item{Index: 413}
-	}
-	for index := range pos {
-		pos[index] = int8(index)
-	}
+	items, pos := lindyRecipe()
 	placeItems(p.Char, items, pos)
 	p.Char.Score = testScore(model.Score{Level: archLockLevel370, MaxHP: 100, CurHP: 100})
 	p.Char.Evolution = archEvolution
@@ -281,6 +256,7 @@ func TestCombineLindyLevel370RequiresOneFameWithoutConsumingRecipe(t *testing.T)
 	before := p.Char.Inv
 
 	w.onCombineLindy(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 0 || p.Char.ArchLevel370 || p.Char.Inv != before {
 		t.Fatalf("level 370 without Fame changed state: saves=%d flag=%t inventoryChanged=%t",
@@ -307,18 +283,7 @@ func TestCombineLindyUnlocksRollBackFlagsFameAndRecipeOnSaveFailure(t *testing.T
 				defs[3193] = model.ItemDef{Index: 3193}
 			}
 			w, p, session, st := newCraftWorld(t, "Lindy", defs, 0)
-			var items [combineSlots]model.Item
-			var pos [combineSlots]int8
-			items[0], items[1] = model.Item{Index: 3448}, model.Item{Index: 3448}
-			setItemAmount(&items[0], 10)
-			setItemAmount(&items[1], 10)
-			items[2] = model.Item{Index: 4127}
-			for index := 3; index <= 6; index++ {
-				items[index] = model.Item{Index: 413}
-			}
-			for index := range pos {
-				pos[index] = int8(index)
-			}
+			items, pos := lindyRecipe()
 			placeItems(p.Char, items, pos)
 			p.Char.Score = testScore(model.Score{Level: test.level, MaxHP: 100, CurHP: 100})
 			p.Char.Evolution = archEvolution
@@ -329,6 +294,7 @@ func TestCombineLindyUnlocksRollBackFlagsFameAndRecipeOnSaveFailure(t *testing.T
 			st.err = errors.New("database unavailable")
 
 			w.onCombineLindy(session, buildCombinePacket(items, pos))
+			settleWrites(w)
 
 			if st.saves != 1 || p.Char.Inv != beforeInv || p.Char.Equip[15] != beforeCape ||
 				p.Char.ArchLevel370 || p.Char.ArchLevel355 != (test.level == archLockLevel370) ||
@@ -390,6 +356,7 @@ func TestCombineAgathaChanceMatchesPortedFormula(t *testing.T) {
 		w, p, session, st := newCraftWorld(t, "Agatha", defs, 0)
 		placeItems(p.Char, items, pos)
 		w.onCombineAgatha(session, pkt)
+		settleWrites(w)
 		if st.saves != 1 {
 			t.Fatalf("attempt %d: saves=%d, want 1 (persist-before-confirm)", i, st.saves)
 		}
@@ -433,6 +400,7 @@ func TestCombineAgathaRejectsWrongPosition(t *testing.T) {
 	w, p, session, st := newCraftWorld(t, "Agatha", defs, 0)
 	placeItems(p.Char, items, pos)
 	w.onCombineAgatha(session, pkt)
+	settleWrites(w)
 	if st.saves != 0 {
 		t.Fatalf("different positions should not save, saves=%d", st.saves)
 	}
@@ -465,6 +433,7 @@ func TestCombineTinySucceedsAndChargesGoldOnce(t *testing.T) {
 	w.rng = fixedRNG{value: 0}
 	placeItems(p.Char, items, pos)
 	w.onCombineTiny(session, pkt)
+	settleWrites(w)
 
 	if st.saves != 1 {
 		t.Fatalf("saves=%d, want 1", st.saves)
@@ -498,6 +467,7 @@ func TestCombineTinyRejectsBelowGoldCost(t *testing.T) {
 	w, p, session, st := newCraftWorld(t, "Tiny", defs, tinyGoldCost-1)
 	placeItems(p.Char, items, pos)
 	w.onCombineTiny(session, pkt)
+	settleWrites(w)
 
 	if st.saves != 0 {
 		t.Fatalf("insufficient gold should not save, saves=%d", st.saves)
@@ -532,6 +502,7 @@ func TestCombineAylinRollsBackGoldAndInventoryOnSaveFailure(t *testing.T) {
 	oldInv := p.Char.Inv
 
 	w.onCombineAylin(session, pkt)
+	settleWrites(w)
 
 	if st.saves != 1 {
 		t.Fatalf("should attempt exactly one save, saves=%d", st.saves)
@@ -541,17 +512,6 @@ func TestCombineAylinRollsBackGoldAndInventoryOnSaveFailure(t *testing.T) {
 	}
 	if p.Char.Inv != oldInv {
 		t.Fatalf("inventory was not rolled back after save failure")
-	}
-}
-
-func TestAylinChanceUsesOneToHundredBoundary(t *testing.T) {
-	w := &World{rng: fixedRNG{value: 39}} // visible roll 40
-	if got := w.rollPercent(40); !got.Success || got.Roll != 40 {
-		t.Fatalf("roll 40/40 should succeed: %+v", got)
-	}
-	w.rng = fixedRNG{value: 40} // visible roll 41
-	if got := w.rollPercent(40); got.Success || got.Roll != 41 {
-		t.Fatalf("roll 41/40 should fail: %+v", got)
 	}
 }
 
@@ -569,6 +529,7 @@ func TestCombineEhreRollsBackSoulOnSaveFailure(t *testing.T) {
 	st.err = errors.New("postgres indisponivel")
 
 	w.onCombineEhre(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.SoulInfo != 7 || p.Char.Inv != before {
 		t.Fatalf("incomplete Ehre soul rollback: saves=%d soul=%d inventoryChanged=%t",
@@ -591,6 +552,7 @@ func TestCombineEhreRollsBackExperienceOnSaveFailure(t *testing.T) {
 	st.err = errors.New("postgres indisponivel")
 
 	w.onCombineEhre(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Exp != beforeExp || p.Char.Inv != beforeInv {
 		t.Fatalf("incomplete Ehre experience rollback: saves=%d exp=%d/%d inventoryChanged=%t",
@@ -618,6 +580,7 @@ func TestCombineEhreRejectsRefinementWithoutEffectSlot(t *testing.T) {
 	beforeInv, beforeExp := p.Char.Inv, p.Char.Exp
 
 	w.onCombineEhre(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 0 || p.Char.Inv != beforeInv || p.Char.Exp != beforeExp {
 		t.Fatalf("Ehre consumed items without being able to store EF_SANC: saves=%d inv=%t exp=%d/%d",
@@ -645,6 +608,7 @@ func TestCombineOdinCapeRejectsWhenRefinementHasNoEffectSlot(t *testing.T) {
 	beforeInv, beforeCape := p.Char.Inv, p.Char.Equip[15]
 
 	w.onCombineOdin(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 
 	if st.saves != 0 || p.Char.Inv != beforeInv || p.Char.Equip[15] != beforeCape {
 		t.Fatalf("Odin consumed recipe without being able to store EF_SANC: saves=%d inv=%t cape=%+v",
@@ -679,14 +643,14 @@ func TestCombineRejectsBlockedItem(t *testing.T) {
 
 // W2PP GetMatchCombineAilyn plus the WYD-Go Ancient-weapon rule.
 func TestAylinRecipeRules(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		811:  {Index: 811, Pos: 192},              // normal weapon
 		2491: {Index: 2491, Pos: 192, Grade: 5},   // Diamond Ancient
 		2494: {Index: 2494, Pos: 192, Grade: 8},   // Garnet Ancient
 		1209: {Index: 1209, Pos: 4, Grade: 1},     // armor
 		3502: {Index: 3502, Pos: 2, Grade: 26},    // Mystic Cythera
 		1711: {Index: 1711, Pos: 128, Unique: 51}, // shield
-	}}
+	}})
 	request := func(index uint16, gems ...uint16) combineRequest {
 		var req combineRequest
 		req.Items[0], req.Items[1] = model.Item{Index: index}, model.Item{Index: index}

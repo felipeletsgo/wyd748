@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"wydgo/internal/authlimit"
 )
 
 func TestLimitNetworkCanonicalization(t *testing.T) {
@@ -18,7 +20,7 @@ func TestLimitNetworkCanonicalization(t *testing.T) {
 		"2001:db8:1:2::1": "2001:db8:1:2::/64", "2001:db8:1:2::abcd": "2001:db8:1:2::/64",
 		"2001:db8:1:3::1": "2001:db8:1:3::/64", "fe80::1%eth0": "fe80::/64", "invalid": "unknown",
 	} {
-		if got := limitNetwork(peer); got != want {
+		if got := authlimit.Network(peer); got != want {
 			t.Errorf("network %q: got %q, want %q", peer, got, want)
 		}
 	}
@@ -37,7 +39,7 @@ func TestRegistrationNetworkWindowsAndRejectedAttempts(t *testing.T) {
 			t.Fatal("rejection changed the lockout", wait)
 		}
 	}
-	if l.buckets["global:day"].count != 5 || l.buckets["network:192.0.2.1:day"].count != 5 {
+	if l.buckets["network:192.0.2.1:day"].count != 5 {
 		t.Fatal("rejected requests consumed quota")
 	}
 	if wait := l.admit("192.0.2.2", now); wait != 0 {
@@ -64,34 +66,17 @@ func TestRegistrationNetworkWindowsAndRejectedAttempts(t *testing.T) {
 	}
 }
 
-func TestRegistrationGlobalWindows(t *testing.T) {
+// Requests without a human verification must not use a quota that all share.
+func TestRegistrationNetworksDoNotShareTheMemoryQuota(t *testing.T) {
+	var l registrationLimiter
 	now := time.Date(2026, 10, 12, 12, 0, 0, 0, time.UTC)
-	for _, tc := range []struct {
-		name            string
-		count           int
-		at              func(int) time.Duration
-		blockedAt, wait time.Duration
-	}{
-		{"minute", 30, func(int) time.Duration { return 0 }, 0, time.Minute},
-		{"hour", 300, func(i int) time.Duration { return time.Duration(i/30) * time.Minute }, 10 * time.Minute, 50 * time.Minute},
-		{"day", 1000, func(i int) time.Duration {
-			return time.Duration(i/300)*time.Hour + time.Duration((i%300)/30)*time.Minute
-		}, 4 * time.Hour, 20 * time.Hour},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var l registrationLimiter
-			for i := 0; i < tc.count; i++ {
-				if wait := l.admit(fmt.Sprintf("network-%d", i), now.Add(tc.at(i))); wait != 0 {
-					t.Fatal("early global rejection", i, wait)
-				}
-			}
-			if wait := l.admit("new-network", now.Add(tc.blockedAt)); wait != tc.wait {
-				t.Fatal("global limit missing", wait, tc.wait)
-			}
-			if wait := l.admit("new-network", now.Add(tc.blockedAt+tc.wait)); wait != 0 {
-				t.Fatal("global quota did not recover", wait)
-			}
-		})
+	for i := 0; i < 2*registrationBucketCapacity; i++ {
+		if wait := l.admit(fmt.Sprintf("network-%d", i), now); wait != 0 {
+			t.Fatal("other networks stopped a registration", i, wait)
+		}
+	}
+	if len(l.buckets) > registrationBucketCapacity {
+		t.Fatal("the quota storage is not bounded", len(l.buckets))
 	}
 }
 
@@ -110,17 +95,17 @@ func TestRegistrationLimiterConcurrencyAndBoundedStorage(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if admitted.Load() != 5 || len(l.buckets) != 5 {
+	if admitted.Load() != 5 || len(l.buckets) != 2 {
 		t.Fatal("concurrent quota bypass", admitted.Load(), len(l.buckets))
 	}
 	l = registrationLimiter{buckets: make(map[string]registrationBucket)}
 	for i := 0; i < registrationBucketCapacity; i++ {
 		l.buckets[strconv.Itoa(i)] = registrationBucket{expires: now.Add(time.Hour)}
 	}
-	if wait := l.admit("192.0.2.1", now); wait == 0 || len(l.buckets) != registrationBucketCapacity {
-		t.Fatal("storage overflow did not fail closed")
+	if wait := l.admit("192.0.2.1", now); wait != 0 || len(l.buckets) != registrationBucketCapacity {
+		t.Fatal("a full storage stopped a registration or evicted a quota")
 	}
-	if wait := l.admit("192.0.2.1", now.Add(time.Hour)); wait != 0 || len(l.buckets) != 5 {
+	if wait := l.admit("192.0.2.1", now.Add(time.Hour)); wait != 0 || len(l.buckets) != 2 {
 		t.Fatal("expired storage was not reclaimed", wait, len(l.buckets))
 	}
 	if wait := l.admit("unknown", now); wait == 0 {
@@ -215,8 +200,7 @@ func TestRegistrationQuotaDoesNotBlockLogin(t *testing.T) {
 			t.Fatal(w.Code)
 		}
 	}
-	// Also saturate global registration quotas and occupy the registration slot.
-	h.registrationLimit.buckets["global:minute"] = registrationBucket{expires: h.now().Add(time.Minute), count: 30}
+	// Also occupy the registration slot.
 	h.registrationSlots <- struct{}{}
 	h.slots <- struct{}{}
 	w := request(h, "POST", "/api/player/v1/login", `{"username":"Missing","password":"Safe1234","turnstileToken":"test-token"}`, c, csrf)
@@ -361,5 +345,25 @@ func TestRateSweepIsAmortizedAndCurrentKeyExpires(t *testing.T) {
 	now = now.Add(time.Minute)
 	if !h.allow("next", 1) || len(h.rates) != 1 {
 		t.Fatal("scheduled sweep failed", h.rates)
+	}
+}
+
+// Marks have their own quota. Game clients must not close the site.
+func TestGuildMarkRequestsKeepTheSiteQuota(t *testing.T) {
+	h, _ := testHandler(t)
+	get := func(path string) int {
+		r := httptest.NewRequest("GET", "https://wyd.example.com"+path, nil)
+		r.RemoteAddr = "192.0.2.1:42"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := range 601 {
+		if code := get("/patch/guildmark/none.bmp"); (code == 429) != (i == 600) {
+			t.Fatalf("mark request %d: status %d", i, code)
+		}
+	}
+	if code := get("/api/player/v1/session"); code == 429 {
+		t.Fatal("marks used the quota of the site")
 	}
 }

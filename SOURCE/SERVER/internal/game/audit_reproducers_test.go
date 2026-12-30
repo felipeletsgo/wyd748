@@ -41,14 +41,10 @@ func TestReproGuildLeadershipHijackOnDeleteAndCelestialSeal(t *testing.T) {
 				}},
 			}},
 		}
-		w.charNames = map[string]struct{}{"leadername": {}}
 
 		w.onDeleteCharacter(sessionA, deleteCharacterPacket(0, "LeaderName", deleteTestPassword))
 		if leaderA.Account.Chars[0].Name != "LeaderName" {
 			t.Fatal("guild leader character deletion should have been rejected until leaving/dissolving guild")
-		}
-		if _, exists := w.charNames["leadername"]; !exists {
-			t.Fatal("rejected guild leader deletion should preserve charNames reservation")
 		}
 
 		accB := &model.Account{
@@ -82,13 +78,13 @@ func TestReproGuildLeadershipHijackOnDeleteAndCelestialSeal(t *testing.T) {
 		w, p, _ := handlerTestWorld(t)
 		p.Account.Name = "celowner"
 		p.Char.UID = uidA
+		claimPlayers(w)
 		p.Char.Name = "CelLeader"
 		p.Char.Evolution = "celestial"
 		p.Char.GuildID = 2
 		p.Char.GuildRank = model.GuildRankLeader
 		p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
 		w.items = map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem}}
-		w.charNames = map[string]struct{}{"celleader": {}}
 		w.guilds = &model.GuildRegistry{
 			Version: model.GuildRegistryVersion,
 			Guilds: []model.Guild{{
@@ -105,9 +101,6 @@ func TestReproGuildLeadershipHijackOnDeleteAndCelestialSeal(t *testing.T) {
 		w.useCelestialCapsule(p.Session, p, &p.Char.Inv[0], 0)
 		if len(p.Account.CelestialCapsules) != 0 || p.Account.Chars[p.CharSlot].Name != "CelLeader" {
 			t.Fatal("guild leader Celestial sealing should have been rejected until leaving/dissolving guild")
-		}
-		if _, exists := w.charNames["celleader"]; !exists {
-			t.Fatal("rejected Celestial sealing should preserve charNames reservation")
 		}
 
 		accB := &model.Account{
@@ -136,7 +129,7 @@ func TestReproGlobalCombatFreezeOnQuarantinedGuildOrInstance(t *testing.T) {
 		w, held, bystander, queue, _, _, _ := containedCriticalWorld(t, errors.New("water room commit lost"))
 		base := &criticalTestStore{entered: make(chan criticalWrite, 4), failure: errors.New("water room commit lost")}
 		rowsBackend := &criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}}
-		queue.store = rowsBackend
+		queue.store = certified(rowsBackend)
 
 		_, err := w.submitCriticalWrite(criticalWrite{
 			accounts:     []*model.Account{accountStateSnapshot(held.Account)},
@@ -183,7 +176,6 @@ func TestReproGlobalCombatFreezeOnQuarantinedGuildOrInstance(t *testing.T) {
 func TestReproEmptyNonNilInstanceKeysTriggersWholeAggregateQuarantineAndShutdown(t *testing.T) {
 	t.Run("settleOXRound_empty_non_nil_instanceKeys", func(t *testing.T) {
 		w, clock := colosseumWorld(t, time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC))
-		w.criticalAccountContainment = true
 		runOXEvent(w, "start", true)
 		winner := oxTestPlayer(w, 1, 1340, 1460)
 		loser := oxTestPlayer(w, 2, 1338, 1460)
@@ -226,7 +218,6 @@ func TestReproEmptyNonNilInstanceKeysTriggersWholeAggregateQuarantineAndShutdown
 
 	t.Run("commitInstanceExit_empty_non_nil_instanceKeys", func(t *testing.T) {
 		w, p, _ := handlerTestWorld(t)
-		w.criticalAccountContainment = true
 		claimCriticalTestPlayers(t, w, p)
 
 		inst := &ItemInstance{
@@ -286,7 +277,6 @@ func TestReproVerifiedQuarantineLeaksSideLocksAndOmitsQuarantinedFromCapacity(t 
 
 		// Part B: Quiz criticalRewards counter leak.
 		qw, qp, qBackend, qQueue := criticalQuizWorld(t, errors.New("quiz commit lost"), nil, 2)
-		qw.criticalAccountContainment = true
 		startTestQuiz(t, qw)
 		participant := qw.quiz.participants[qp.Session]
 		qw.onQuizAnswer(qp.Session, quizResponse(qp, participant))
@@ -309,7 +299,6 @@ func TestReproVerifiedQuarantineLeaksSideLocksAndOmitsQuarantinedFromCapacity(t 
 	t.Run("gamble_and_guild_admission_omit_quarantined_from_capacity", func(t *testing.T) {
 		stops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(1000, r) == 0 })
 		w, p, _, base, q, _, release := criticalGambleFixture(t, stops)
-		w.criticalAccountContainment = true
 		q.capacity = 1
 		release()
 
@@ -351,7 +340,6 @@ func TestReproVerifiedQuarantineLeaksSideLocksAndOmitsQuarantinedFromCapacity(t 
 // 5. Hell Gate External Party False-Positive Quarantine.
 func TestReproHellGateExternalPartyMovementQuarantinesParticipantsAndRuntime(t *testing.T) {
 	w, clock := colosseumWorld(t, time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC))
-	w.criticalAccountContainment = true
 	w.terrain = model.TerrainMap{
 		Height:    make([]byte, model.TerrainCells),
 		Attribute: make([]byte, model.AttributeCells),
@@ -395,10 +383,9 @@ func TestReproHellGateExternalPartyMovementQuarantinesParticipantsAndRuntime(t *
 	proposedInst := plan.proposed.itemInstances[inst.RuntimeID]
 	proposedInst.RewardGranted = true
 	proposedInst.ExitAt = clock.Now().Add(10 * time.Second)
-	proposedInst.ExitDeadline = proposedInst.ExitAt
 
-	if err := w.queueCriticalHellGateExperience(inst, plan, clock.Now()); err != nil {
-		t.Fatalf("queueCriticalHellGateExperience failed: %v", err)
+	if err := w.hellGateRewardProposal(inst, plan, clock.Now()); err != nil {
+		t.Fatalf("hellGateRewardProposal failed: %v", err)
 	}
 	awaitCriticalWrite(t, base.entered)
 
@@ -444,6 +431,7 @@ func TestReproRuneTrackEntryPermanentDeadlockWhenPartyLeavesBeforeStart(t *testi
 	}
 
 	w.startUxmal(leader.Session, leader)
+	settleWrites(w)
 	inst := w.itemInstances["uxmal:0"]
 	if inst == nil || inst.State != "entry" {
 		t.Fatalf("expected uxmal:0 in entry state, got %+v", inst)
@@ -455,6 +443,7 @@ func TestReproRuneTrackEntryPermanentDeadlockWhenPartyLeavesBeforeStart(t *testi
 	// Advance past Start and past the 15-minute run window into the next cycle (:36).
 	clock.Advance(20 * time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 
 	if inst.State == "entry" || !inst.RuneTrack.Settled || w.itemInstances["uxmal:0"] != nil {
 		t.Fatalf("Rune Track room remained stuck in entry state when registered party disbanded before Start: state=%q settled=%v registered=%v",
@@ -464,13 +453,13 @@ func TestReproRuneTrackEntryPermanentDeadlockWhenPartyLeavesBeforeStart(t *testi
 
 // 7. Cross-Process Guild Split-Brain on Reused guild_id.
 func TestReproInstallGuildRowDropsRecreatedGuildAfterHigherDissolvedVersion(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		guilds: &model.GuildRegistry{
 			Version: model.GuildRegistryVersion,
 			Guilds:  []model.Guild{{ID: 1, Name: "OldDissolved"}},
 		},
 		guildVersions: map[uint16]int64{0: 4, 1: 5},
-	}
+	})
 
 	recreated := model.Guild{ID: 1, Name: "NewReusedID"}
 	if !w.installGuildRow(store.GuildRowState{
@@ -692,6 +681,7 @@ func TestReproEhreMysteriousStoneWipesFullPowderStackAndTinyWipesTrailingSlots(t
 	wEhre, pEhre, sEhre, _ := newCraftWorld(t, "Ehre", ehreDefs, 0)
 	placeItems(pEhre.Char, ehreItems, ehrePos)
 	wEhre.onCombineEhre(sEhre, buildCombinePacket(ehreItems, ehrePos))
+	settleWrites(wEhre)
 	remainingPowderInline := countInventoryItem(pEhre.Char, 413)
 	if remainingPowderInline != 110 || pEhre.Char.Inv[0].Index != mysteriousStoneItem || pEhre.Char.Inv[2].UID != "lac-stack-120" {
 		t.Fatalf("Ehre Mysterious Stone (inline) failed to deduct 10 from 120 Lac Powder stack: remaining=%d slot0=%+v slot2=%+v",
@@ -741,6 +731,7 @@ func TestReproCarbMasterDeadPlayerAndExplicitMortalPlusKibitaCapeMissingUID(t *t
 	explicitMortal.Char.Evolution = "mortal"
 	explicitMortal.Char.Score.Level = 10
 	wCarb.handleCarbMasterNPC(explicitMortal.Session, explicitMortal, npc)
+	settleWrites(wCarb)
 	mortalRejected := explicitMortal.Char.Affects[0].Type == 0
 
 	deadPlayer := addZonePlayer(wCarb, 2, 2101, 2100, 0)

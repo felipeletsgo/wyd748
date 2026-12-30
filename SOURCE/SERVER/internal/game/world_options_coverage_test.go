@@ -28,12 +28,6 @@ func (*worldGuildRowsFailureStore) LoadGuildRowStates([]uint16) ([]store.GuildRo
 	return nil, errors.New("guild rows failed")
 }
 
-type worldCharacterNamesFailureStore struct{ *craftStore }
-
-func (*worldCharacterNamesFailureStore) CharacterNames() (map[string]struct{}, error) {
-	return nil, errors.New("character index failed")
-}
-
 type worldNPCDefinitionsFailureStore struct {
 	*craftStore
 	store.NPCDefinitionStore
@@ -116,7 +110,6 @@ func TestNewWorldReturnsPersistenceInitializationFailures(t *testing.T) {
 	}{
 		{name: "guilds", store: &worldGuildLoadFailureStore{&craftStore{}}, want: "load guilds: guild load failed"},
 		{name: "guild rows", store: &worldGuildRowsFailureStore{&craftStore{}}, want: "load guild row versions: guild rows failed", opt: WithGuildRowVersions()},
-		{name: "character names", store: &worldCharacterNamesFailureStore{&craftStore{}}, want: "index character names: character index failed"},
 		{name: "NPC definitions", store: &worldNPCDefinitionsFailureStore{craftStore: &craftStore{}}, want: "load PostgreSQL NPC definitions: NPC synchronization failed"},
 	}
 	for _, tc := range tests {

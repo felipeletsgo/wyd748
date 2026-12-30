@@ -105,10 +105,10 @@ func TestPlayerMovePublishesBeforeNewObserverEntersView(t *testing.T) {
 	mover.show(existing.ID)
 	existing.show(mover.ID)
 
-	w := &World{
+	w := inlineWorld(&World{
 		players:     map[*net.Session]*Player{mover.Session: mover, existing.Session: existing, entering.Session: entering},
 		playersByID: map[uint16]*Player{mover.ID: mover, existing.ID: existing, entering.ID: entering},
-	}
+	})
 	w.updatePlayerSpatial(mover)
 	w.updatePlayerSpatial(existing)
 	w.updatePlayerSpatial(entering)
@@ -184,7 +184,7 @@ func TestPlayerStopUsesSingleSoftAdjustmentOnlyWhenInterrupted(t *testing.T) {
 	copy(mover.MovePublishedRoute[:], []byte("6666666666"))
 	mover.show(observer.ID)
 	observer.show(mover.ID)
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.updatePlayerSpatial(mover)
 	w.updatePlayerSpatial(observer)
 

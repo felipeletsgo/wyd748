@@ -23,69 +23,13 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
           !IsCharacterSelectionReturn(0, 0) && !IsCharacterSelectionReturn(0x7532, 0x7532),
           "a return snapshot must identify the active character, not a peer or account login");
 
-    // Every envelope emitted during login/selection passes through the same
-    // global boundary before the scenes' large casts.
     struct SelectionEnvelope { unsigned int opcode; std::size_t size; };
-    const std::array<SelectionEnvelope, 6> selectionEnvelopes{{
-        {MSG_CNFAccountLogin_Opcode, kAccountLoginConfirmPacketSize},
-        {MSG_CNFNewCharacter_Opcode, kCharacterSelectionUpdatePacketSize},
-        {MSG_CNFDeleteCharacter_Opcode, kCharacterSelectionUpdatePacketSize},
-        {MSG_CNFCharacterLogin_Opcode, kCharacterLoginConfirmPacketSize},
-        {MSG_CNFNewCharacterFail_Opcode, kSelectionFailurePacketSize},
-        {MSG_AlreadyPlaying_Opcode, kSelectionFailurePacketSize},
-    }};
-    for (const auto& contract : selectionEnvelopes)
-    {
-        std::vector<char> packet(contract.size + 1, 0);
-        packet[0] = static_cast<char>(contract.size & 0xFF);
-        packet[1] = static_cast<char>((contract.size >> 8) & 0xFF);
-        packet[4] = static_cast<char>(contract.opcode & 0xFF);
-        packet[5] = static_cast<char>((contract.opcode >> 8) & 0xFF);
-        const auto originalPacket = packet;
-        int selectionCalls = 0;
-        const auto receiveSelection = [&](const PacketView& frame) {
-            ++selectionCalls;
-            check(frame.data == packet.data() && frame.size == contract.size &&
-                frame.opcode == contract.opcode,
-                "selection dispatch preserves the transport view");
-        };
-
-        for (std::size_t size = 0; size < contract.size; ++size)
-            check(!received_packet::Dispatch({contract.opcode, packet.data(), size},
-                receiveSelection), "every truncated selection prefix is rejected");
-        check(!received_packet::Dispatch({contract.opcode, nullptr, contract.size},
-            receiveSelection), "null selection frame rejected");
-        check(!received_packet::Dispatch({contract.opcode, packet.data(), contract.size + 1},
-            receiveSelection), "oversized selection frame rejected");
-        check(!received_packet::Dispatch({0x119, packet.data(), contract.size},
-            receiveSelection), "metadata cannot hide the selection Type");
-
-        packet[0] = static_cast<char>((contract.size - 1) & 0xFF);
-        packet[1] = static_cast<char>(((contract.size - 1) >> 8) & 0xFF);
-        check(!received_packet::Dispatch({contract.opcode, packet.data(), contract.size},
-            receiveSelection), "selection rejects a mismatched declared Size");
-        packet[0] = static_cast<char>(contract.size & 0xFF);
-        packet[1] = static_cast<char>((contract.size >> 8) & 0xFF);
-
-        packet[4] = 0x19;
-        packet[5] = 0x01;
-        check(!received_packet::Dispatch({contract.opcode, packet.data(), contract.size},
-            receiveSelection), "selection rejects a mismatched inner Type");
-        packet[4] = static_cast<char>(contract.opcode & 0xFF);
-        packet[5] = static_cast<char>((contract.opcode >> 8) & 0xFF);
-
-        check(selectionCalls == 0, "invalid selection frame does not call the consumer");
-        check(received_packet::Dispatch({contract.opcode, packet.data(), contract.size},
-            receiveSelection) && selectionCalls == 1,
-            "exact selection frame delivered once");
-        check(packet == originalPacket, "selection gate does not modify the buffer");
-    }
 
     // Inventory of the fixed envelopes actually produced by WYD-Go. The
     // numeric sizes deliberately mirror the Go builders: using sizeof of the
     // C++ structs here would hide a mismatch between the two peers.
-    struct ActiveServerEnvelope { unsigned int opcode; std::size_t size; };
-    const ActiveServerEnvelope activeServerEnvelopes[] = {
+    // CheckFixedFrame runs every framing case for each one.
+    const SelectionEnvelope activeServerEnvelopes[] = {
         {MSG_MessagePanel_Opcode, 108},
         {MSG_MessageShout_Opcode, 108},
         {MSG_MessageIndexed_Opcode, 108},
@@ -110,6 +54,7 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
         {MSG_UpdateCargoGold_Opcode, 16},
         {MSG_UpdateEquip_Opcode, 60},
         {MSG_Action_Opcode, 52},
+        {MSG_Action_Stop_Opcode, 52},
         {MSG_Action2_Opcode, 52},
         {MSG_Motion_Opcode, 20},
         {MSG_InstanceTime_Opcode, 16},
@@ -155,64 +100,10 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
             contract.opcode, contract.size);
         check(received_packet::ExpectedSize(contract.opcode) == contract.size,
             description);
+        // The quiz gate also reads the question, so its own test sends the frame.
+        if (contract.opcode != quiz_event::ChallengeOpcode)
+            CheckFixedFrame(check, contract.opcode, contract.size);
     }
-
-    // The server sends the challenge invitation as MSG_STANDARDPARM2. The handler
-    // reads both DWORDs, so no prefix shorter than 20 bytes is safe.
-    std::array<char, kPlayerChallengePacketSize + 1> playerChallenge{};
-    playerChallenge[0] = static_cast<char>(kPlayerChallengePacketSize);
-    playerChallenge[4] = static_cast<char>(MSG_PlayerChallenge_Opcode & 0xFF);
-    playerChallenge[5] = static_cast<char>((MSG_PlayerChallenge_Opcode >> 8) & 0xFF);
-    playerChallenge[kPlayerChallengePlayerIdOffset] = 0x34;
-    playerChallenge[kPlayerChallengePlayerIdOffset + 1] = 0x12;
-    playerChallenge[kPlayerChallengeModeOffset] = 3;
-    const auto originalPlayerChallenge = playerChallenge;
-    int playerChallengeCalls = 0;
-    const auto receivePlayerChallenge = [&](const PacketView& frame) {
-        ++playerChallengeCalls;
-        check(frame.data == playerChallenge.data() &&
-            frame.size == kPlayerChallengePacketSize &&
-            frame.opcode == MSG_PlayerChallenge_Opcode,
-            "challenge preserves the 20-byte transport view");
-        check(static_cast<unsigned char>(frame.data[kPlayerChallengePlayerIdOffset]) == 0x34 &&
-            static_cast<unsigned char>(frame.data[kPlayerChallengeModeOffset]) == 3,
-            "challenge preserves player and mode at the contract offsets");
-    };
-    check(received_packet::ExpectedSize(MSG_PlayerChallenge_Opcode) == 20 &&
-        kPlayerChallengePacketSize == 20, "challenge has an exact 20-byte size in the dispatcher");
-    for (std::size_t size = 0; size < kPlayerChallengePacketSize; ++size)
-        check(!received_packet::Dispatch({MSG_PlayerChallenge_Opcode,
-            playerChallenge.data(), size}, receivePlayerChallenge),
-            "every truncated challenge prefix is rejected");
-    check(!received_packet::Dispatch({MSG_PlayerChallenge_Opcode, nullptr,
-        kPlayerChallengePacketSize}, receivePlayerChallenge),
-        "challenge with a null frame rejected");
-    check(!received_packet::Dispatch({MSG_PlayerChallenge_Opcode,
-        playerChallenge.data(), kPlayerChallengePacketSize + 1}, receivePlayerChallenge),
-        "challenge with an oversized frame rejected");
-    check(!received_packet::Dispatch({0x119, playerChallenge.data(),
-        kPlayerChallengePacketSize}, receivePlayerChallenge),
-        "unknown metadata does not hide the challenge Type");
-
-    playerChallenge[0] = static_cast<char>(kPlayerChallengePacketSize - 1);
-    check(!received_packet::Dispatch({MSG_PlayerChallenge_Opcode,
-        playerChallenge.data(), kPlayerChallengePacketSize}, receivePlayerChallenge),
-        "challenge rejects a mismatched declared Size");
-    playerChallenge[0] = static_cast<char>(kPlayerChallengePacketSize);
-    playerChallenge[4] = 0x19;
-    playerChallenge[5] = 0x01;
-    check(!received_packet::Dispatch({MSG_PlayerChallenge_Opcode,
-        playerChallenge.data(), kPlayerChallengePacketSize}, receivePlayerChallenge),
-        "challenge rejects a mismatched inner Type");
-    playerChallenge[4] = static_cast<char>(MSG_PlayerChallenge_Opcode & 0xFF);
-    playerChallenge[5] = static_cast<char>((MSG_PlayerChallenge_Opcode >> 8) & 0xFF);
-
-    check(playerChallengeCalls == 0, "invalid challenge does not call the consumer");
-    check(received_packet::Dispatch({MSG_PlayerChallenge_Opcode,
-        playerChallenge.data(), kPlayerChallengePacketSize}, receivePlayerChallenge) &&
-        playerChallengeCalls == 1, "exact challenge delivered once");
-    check(playerChallenge == originalPlayerChallenge,
-        "challenge gate does not modify the buffer");
 
     // Both selection emitters use this copy before sending 0xFAA.
     char oldTransferName[16] = "OldCharacter";
@@ -303,43 +194,10 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
     check(!received_packet::CanDispatch({MSG_CNFCharacterLoginFail_Opcode, bytes, 13}),
         "character entry rejection requires exactly the header");
 
-    // The native city-war prompt is only the MSG_STANDARD (0x18D).
-    std::array<char, sizeof(MSG_STANDARD) + 1> challengePrompt{};
-    challengePrompt[0] = static_cast<char>(sizeof(MSG_STANDARD));
-    challengePrompt[4] = static_cast<char>(MSG_ReqChallenge_Opcode & 0xFF);
-    challengePrompt[5] = static_cast<char>((MSG_ReqChallenge_Opcode >> 8) & 0xFF);
-    int challengePromptCalls = 0;
-    const auto receiveChallengePrompt = [&](const PacketView& frame) {
-        ++challengePromptCalls;
-        check(frame.data == challengePrompt.data() && frame.size == sizeof(MSG_STANDARD) &&
-            frame.opcode == MSG_ReqChallenge_Opcode,
-            "contest prompt preserves the native 12-byte frame");
-    };
-    for (std::size_t n = 0; n < sizeof(MSG_STANDARD); ++n)
-        check(!received_packet::Dispatch({MSG_ReqChallenge_Opcode, challengePrompt.data(), n},
-            receiveChallengePrompt), "truncated contest prompt rejected");
-    check(!received_packet::Dispatch({MSG_ReqChallenge_Opcode, challengePrompt.data(),
-        sizeof(MSG_STANDARD) + 1}, receiveChallengePrompt),
-        "oversized contest prompt rejected");
-    check(!received_packet::Dispatch({0x119, challengePrompt.data(), sizeof(MSG_STANDARD)},
-        receiveChallengePrompt), "contest prompt does not accept a mismatched opcode");
-    challengePrompt[0] = static_cast<char>(sizeof(MSG_STANDARD) - 1);
-    check(!received_packet::Dispatch({MSG_ReqChallenge_Opcode, challengePrompt.data(),
-        sizeof(MSG_STANDARD)}, receiveChallengePrompt),
-        "contest prompt rejects a mismatched Size");
-    challengePrompt[0] = static_cast<char>(sizeof(MSG_STANDARD));
-    check(challengePromptCalls == 0, "invalid contest prompt does not call the consumer");
-    check(received_packet::Dispatch({MSG_ReqChallenge_Opcode, challengePrompt.data(),
-        sizeof(MSG_STANDARD)}, receiveChallengePrompt) && challengePromptCalls == 1,
-        "exact contest prompt delivered once");
-
     // Consumer lower bounds protect existing casts without imposing an
     // unproven exact native size or rejecting future trailing fields.
     const SelectionEnvelope consumerMinimums[] = {
-        {0x3B2, 32}, {0x3A2, 24}, {0x18A, 18}, {0x1D6, 28},
-        {0x3A3, 16}, {0x3AC, 16}, {0x3A4, 16}, {0x3BB, 16}, {0x3CF, 16},
-        {0x3AF, 16}, {0x193, 16}, {0x3AD, 16},
-        {0x1C2, 20}, {0x3D0, 20}, {0x3B4, 20}
+        {0x3A2, 24}, {0x18A, 18}, {0x3AC, 16}, {0x3A4, 16}, {0x3AD, 16}
     };
     for (const auto& contract : consumerMinimums)
     {
@@ -383,6 +241,10 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
         {0x1CF, 16}, {0x7DB, 16}, {0xADA, 16}, {0xBFF, 180}, {0xBBF, 180},
         {0x7BE, 12}, {0xFBC, 12}, {0x13BD, 12},
         {0x7BE, 180}, {0xFBC, 180}, {0x13BD, 180},
+        // The server never sends these legacy packets.
+        {0x102, 116}, {0x104, 152}, {0x11B, 12}, {0x11D, 12}, {0x193, 16}, {0x194, 16}, {0x196, 12},
+        {0x19C, 12}, {0x1C2, 20}, {0x1D6, 28}, {0x292, 16}, {0x3A3, 16}, {0x3AF, 16}, {0x3B2, 32},
+        {0x3B3, 12}, {0x3B4, 20}, {0x3BB, 16}, {0x3CF, 16}, {0x3D0, 20}, {0x7A9, 12}, {0x7B1, 400},
     };
     for (const auto& contract : unsupportedEnvelopes)
     {
@@ -399,46 +261,6 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
                 [&](const PacketView&) { retiredDelivered = true; }),
                 "unsupported opcode is rejected at the receive boundary");
             check(!retiredDelivered && frame == snapshot, "unsupported frame causes no delivery or mutation");
-        }
-    }
-
-    using namespace field_notice;
-    for (const auto& contract : {SelectionEnvelope{HpModeOpcode, NativeHpModeSize},
-         SelectionEnvelope{LongPanelOpcode, NativePanelSize}})
-    {
-        const bool hp = contract.opcode == HpModeOpcode;
-        const auto extended = hp ? ExtendedHpModeSize : ExtendedPanelSize;
-        for (std::size_t size = sizeof(MSG_STANDARD); size <= extended + 4; ++size)
-        {
-            const bool expected = size == contract.size || size >= extended;
-            std::vector<char> noticeBytes(size + 2, 'X');
-            auto* data = noticeBytes.data() + 1;
-            MSG_STANDARD header{};
-            header.Type = static_cast<unsigned short>(contract.opcode);
-            header.Size = static_cast<unsigned short>(size);
-            std::memcpy(data, &header, sizeof(header));
-            const short mode = -22;
-            if (expected && hp)
-                std::memcpy(data + (size == NativeHpModeSize ? 14 : 16), &mode, sizeof(mode));
-            const auto snapshot = noticeBytes;
-            const PacketView view{contract.opcode, data, size};
-            check(received_packet::CanDispatch(view) == expected, "field notice admits only the two format ranges");
-            check(!received_packet::CanDispatch({0x119, data, size}), "field notice rejects mismatched opcode");
-            if (expected && hp)
-            {
-                short parsedMode{};
-                check(ReadHpMode(data, size, parsedMode) && parsedMode == mode, "signed HP mode uses the correct offset");
-            }
-            if (!hp)
-            {
-                unsigned int noticeDeliveries = 0;
-                check(received_packet::Dispatch(view, [&](const PacketView& received) {
-                    if (received.data == data && received.opcode == contract.opcode)
-                        ++noticeDeliveries;
-                }) == expected && noticeDeliveries == static_cast<unsigned int>(expected),
-                    "legacy notice frames retain one validated delivery");
-            }
-            check(noticeBytes == snapshot, "decoders preserve the received frame and its sentinels");
         }
     }
 

@@ -112,18 +112,18 @@ func TestProjectSkipsOnlyEmptySentinelDefinitions(t *testing.T) {
 
 func validQuestProjection() (model.QuestFile, model.QuestZoneFile) {
 	return model.QuestFile{Version: model.QuestFileVersion, Quests: []model.QuestDef{{
-			ID: 1, NPC: "Guide", Repeatable: true,
-			Requires: model.QuestRequirements{MinLevel: 4, MaxLevel: 8, Gold: 11,
-				Items: []model.QuestItem{{Index: 10, Amount: 2}}, Counters: map[string]uint32{"kefra_ticket": 2}},
-			Consumes: []model.QuestItem{{Index: 10}},
-			Rewards: model.QuestRewards{Gold: 12, Exp: 13, Items: []model.QuestItem{{Index: 10, Amount: 3}},
-				Teleport: &model.QuestTeleport{X: 5, Y: 7}, Citizenship: true,
-				Refine: &model.QuestRefine{Slot: 6, Sanc: 4}, Counters: map[string]uint32{"kefra_ticket": 1}},
-			Recharge:        &model.QuestRecharge{Item: 10, Counter: "kefra_ticket", Amount: 5},
-			ConsumeCounters: map[string]uint32{"kefra_ticket": 1},
-			Messages:        model.QuestMessages{Offer: "Bring the token", Success: "Thank you"},
-		}}}, model.QuestZoneFile{Version: model.QuestZoneFileVersion,
-			Zones: []model.QuestZone{{Name: "reset", X1: 4, Y1: 6, X2: 6, Y2: 8}}}
+		ID: 1, NPC: "Guide", Repeatable: true,
+		Requires: model.QuestRequirements{MinLevel: 4, MaxLevel: 8, Gold: 11,
+			Items: []model.QuestItem{{Index: 10, Amount: 2}}, Counters: map[string]uint32{"kefra_ticket": 2}},
+		Consumes: []model.QuestItem{{Index: 10}},
+		Rewards: model.QuestRewards{Gold: 12, Exp: 13, Items: []model.QuestItem{{Index: 10, Amount: 3}},
+			Teleport: &model.QuestTeleport{X: 5, Y: 7}, Citizenship: true,
+			Refine: &model.QuestRefine{Slot: 6, Sanc: 4}, Counters: map[string]uint32{"kefra_ticket": 1}},
+		Recharge:        &model.QuestRecharge{Item: 10, Counter: "kefra_ticket", Amount: 5},
+		ConsumeCounters: map[string]uint32{"kefra_ticket": 1},
+		Messages:        model.QuestMessages{Offer: "Bring the token", Success: "Thank you"},
+	}}}, model.QuestZoneFile{Version: model.QuestZoneFileVersion,
+		Zones: []model.QuestZone{{Name: "reset", X1: 4, Y1: 6, X2: 6, Y2: 8}}}
 }
 
 func TestProjectQuestsProjectsEveryPublicRewardAndPrerequisiteField(t *testing.T) {

@@ -63,6 +63,7 @@ func TestOfficialAirTransportDatasetCompletesFlight(t *testing.T) {
 		}
 		clock.Advance(airMoveMinimumDuration)
 		w.handle(command{s: p.Session, pkt: airMovePacket(p.ID, uint32(route), 2)})
+		settleWrites(w)
 		if p.AirMoveActive || p.X != destination.x || p.Y != destination.y {
 			t.Fatalf("route %d did not reach %v: (%d,%d)", route, destination, p.X, p.Y)
 		}
@@ -155,6 +156,7 @@ func TestOfficialShopStockPurchasesAcrossClientGridBlocks(t *testing.T) {
 	binary.LittleEndian.PutUint16(buy[12:14], shop.ID)
 	binary.LittleEndian.PutUint16(buy[14:16], slot%9+27*(slot/9))
 	w.onBuyItem(p.Session, buy)
+	settleWrites(w)
 	if got := p.Char.Inv[0]; got.Index != item.Index || got.Eff != item.Eff || got.UID == "" {
 		t.Fatalf("purchase selected a different imported product: got=%+v want=%+v", got, item)
 	}

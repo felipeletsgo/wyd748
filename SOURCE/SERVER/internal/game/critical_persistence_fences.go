@@ -46,10 +46,6 @@ func (w *World) criticalCharacterInputReserved(uid string) bool {
 	return q.failedCharacters[uid] != 0 || q.holdsInput(q.characters[uid])
 }
 
-func (w *World) criticalPlayerInputReserved(p *Player) bool {
-	return w.criticalPlayerInputConflict(p) != noConflict
-}
-
 func (w *World) criticalPlayerInputConflict(p *Player) criticalConflict {
 	if p == nil || w.criticalWrites == nil {
 		return noConflict
@@ -99,14 +95,6 @@ func (w *World) criticalGuildIDReserved(id uint16) bool {
 	}
 	q, name := w.criticalWrites.queue, guildRowKey(store.GuildParticipant{GuildID: id})
 	return q.guildKeys[name] != 0 || q.failedGuildKeys[name] != 0
-}
-
-func (w *World) criticalGuildRowsSupported() bool {
-	if w == nil || w.criticalWrites == nil || w.criticalWrites.queue == nil {
-		return false
-	}
-	_, ok := w.criticalWrites.queue.store.(criticalGameStateRowsStore)
-	return ok
 }
 
 func (w *World) criticalGuildMemberReserved(character string) bool {
@@ -196,10 +184,6 @@ func (w *World) criticalGuildMutationConflict(players ...*Player) criticalConfli
 	return noConflict
 }
 
-func (w *World) criticalAccountStateReserved(account *model.Account) bool {
-	return w.criticalAccountStateConflict(account) != noConflict
-}
-
 func (w *World) criticalAccountStateConflict(account *model.Account) criticalConflict {
 	if account != nil && !w.shuttingDown {
 		session := w.accountSessions[accountSessionKey(account.Name)]
@@ -283,16 +267,9 @@ func (w *World) criticalKillParticipantsReserved(killer *Player, targets ...*Mob
 	if w.criticalWrites == nil {
 		return false
 	}
-	_, instanceRows := w.criticalWrites.queue.store.(criticalInstanceRowsStore)
 	if space := w.gameplaySpaceForPlayer(killer); space != "" {
 		if w.criticalInstanceRuntimeReserved(space) {
 			return true
-		}
-		if !instanceRows {
-			if inst := w.itemInstances[space]; scheduledNightmare(inst) && inst.NightmareBossSpawned &&
-				!inst.NightmareBossKilled && w.criticalInstanceReserved() {
-				return true
-			}
 		}
 	}
 	for _, target := range targets {

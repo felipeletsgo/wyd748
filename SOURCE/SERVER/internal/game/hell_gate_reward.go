@@ -2,7 +2,6 @@ package game
 
 import (
 	"errors"
-	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -71,10 +70,8 @@ func (w *World) queueHellGateRewardCheckpoint(runtimeID string, version uint64) 
 	if w.shuttingDown {
 		return errCriticalPersistenceStopping
 	}
-	write := criticalWrite{instances: w.instanceStateSnapshot()}
-	if _, keyed := w.criticalWrites.queue.store.(criticalInstanceRowsStore); keyed {
-		write.instanceKeys = []store.InstanceParticipant{{Channel: w.instanceRowChannel(), RuntimeID: runtimeID}}
-	}
+	write := criticalWrite{instances: w.instanceStateSnapshot(),
+		instanceKeys: []store.InstanceParticipant{{Channel: w.instanceRowChannel(), RuntimeID: runtimeID}}}
 	_, err := w.criticalWrites.submitWithRejection(write, func(result criticalPersistenceResult) error {
 		if result.err == nil && w.instanceDirtyRuntimes[runtimeID] == version {
 			delete(w.instanceDirtyRuntimes, runtimeID)
@@ -166,13 +163,13 @@ func publishHellGateExperience(w *World, changes []hellGateExperienceChange) {
 }
 
 func (w *World) hellGateRewardProposal(inst *ItemInstance, plan *criticalInstanceDeparture, now time.Time) error {
-	if w == nil || w.criticalWrites == nil || inst == nil || plan == nil || w.shuttingDown {
+	if w == nil || inst == nil || plan == nil || w.shuttingDown {
 		return errCriticalPersistenceIdentity
 	}
 	if w.criticalInstanceWholeReserved() || w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		return instanceConflict.busy()
 	}
-	if !hellGateVersion2(inst) {
+	if !isHellGate(inst) {
 		return errCriticalPersistenceIdentity
 	}
 	cfg, ok := hellGateInstance(inst)
@@ -184,8 +181,7 @@ func (w *World) hellGateRewardProposal(inst *ItemInstance, plan *criticalInstanc
 		return errCriticalPersistenceIdentity
 	}
 	proposed := plan.proposed.itemInstances[id]
-	if proposed == nil || !proposed.RewardGranted || !proposed.ExitAt.Equal(now.Add(10*time.Second)) ||
-		!proposed.ExitDeadline.Equal(proposed.ExitAt) {
+	if proposed == nil || !proposed.RewardGranted || !proposed.ExitAt.Equal(now.Add(10*time.Second)) {
 		return errCriticalPersistenceIdentity
 	}
 	grants, deferred := w.hellGateGrants(inst)
@@ -244,74 +240,6 @@ func (w *World) hellGateRewardProposal(inst *ItemInstance, plan *criticalInstanc
 	return w.queueCriticalInstanceRewardAccounts(members[0], members, accountChanges, plan, apply, publish, nil, nil)
 }
 
-// queueCriticalHellGateExperience prepares the configured EXP grant, honoring
-// normal grantExp caps, and the ten-second exit grace as one detached
-// account/instance transaction.
-func (w *World) queueCriticalHellGateExperience(inst *ItemInstance, plan *criticalInstanceDeparture, now time.Time) error {
-	return w.hellGateRewardProposal(inst, plan, now)
-}
-
-// grantHellGateExperience settles the reward through the synchronous adapter.
-func (w *World) grantHellGateExperience(inst *ItemInstance, now time.Time) bool {
-	if w == nil || w.criticalWrites != nil || inst == nil || w.shuttingDown || !hellGateVersion2(inst) {
-		return false
-	}
-	if inst.RewardGranted {
-		return true
-	}
-	cfg, ok := hellGateInstance(inst)
-	if !ok || (cfg.RewardEXP == 0 && inst.State != hellGateRewardPending) {
-		return false
-	}
-	id := itemInstanceGameplaySpace(inst)
-	if id == "" || w.itemInstances[id] != inst || !inst.ExitAt.IsZero() {
-		return false
-	}
-	grants, deferred := w.hellGateGrants(inst)
-	changes := make([]hellGateExperienceChange, 0, len(grants))
-	accounts := make([]*model.Account, 0, len(grants))
-	seenAccounts := make(map[*model.Account]struct{}, len(grants))
-	for _, grant := range grants {
-		member := grant.player
-		change, err := prepareHellGateExperience(w, member, grant.exp)
-		if err != nil {
-			return false
-		}
-		if _, duplicate := seenAccounts[member.Account]; duplicate {
-			return false
-		}
-		seenAccounts[member.Account] = struct{}{}
-		changes = append(changes, change)
-		accounts = append(accounts, member.Account)
-	}
-	beforeAccounts := make(map[*model.Account]*model.Account, len(accounts))
-	for _, account := range accounts {
-		beforeAccounts[account] = accountStateSnapshot(account)
-	}
-	wasGranted, beforeExit, beforeDeadline := inst.RewardGranted, inst.ExitAt, inst.ExitDeadline
-	beforePending, beforeRewards := inst.HellGatePendingRewards, w.hellGateRewards
-	rollback := func() {
-		for account, snapshot := range beforeAccounts {
-			installAccountInPlace(account, snapshot)
-		}
-		inst.RewardGranted, inst.ExitAt, inst.ExitDeadline = wasGranted, beforeExit, beforeDeadline
-		inst.HellGatePendingRewards, w.hellGateRewards = beforePending, beforeRewards
-	}
-	for _, change := range changes {
-		if !installAccountInPlace(change.player.Account, change.account) {
-			rollback()
-			return false
-		}
-	}
-	inst.RewardGranted = true
-	inst.HellGatePendingRewards = nil
-	w.hellGateRewards = append(w.hellGateRewards, deferred...)
-	inst.ExitAt = now.Add(10 * time.Second)
-	inst.ExitDeadline = inst.ExitAt
-	return w.commitInstanceMutation("Hell Gate EXP reward", accounts, rollback,
-		func() { publishHellGateExperience(w, changes) }, nil)
-}
-
 // Deliver one deferred claim to its character on the owning channel. The
 // account update and receipt removal share a transaction.
 func (w *World) deliverDeferredHellGateExperience(now time.Time) error {
@@ -347,38 +275,21 @@ func (w *World) deliverDeferredHellGateExperience(now time.Time) error {
 			publishHellGateExperience(w, []hellGateExperienceChange{change})
 		}
 		next := slices.Delete(slices.Clone(w.hellGateRewards), claimIndex, claimIndex+1)
-		if w.criticalWrites != nil {
-			plan := &criticalInstanceDeparture{at: now, generation: w.criticalInstanceGeneration,
-				before: cloneCriticalInstanceMembership(w), proposed: cloneCriticalInstanceMembership(w),
-				originals: maps.Clone(w.itemInstances)}
-			plan.proposed.hellGateRewards = next
-			committed := false
-			err := w.queueCriticalInstanceRewardAccounts(p, []*Player{p}, map[*Player]*model.Account{p: change.account},
-				plan, func() { installAccountInPlace(p.Account, change.account); committed = true }, publish, func() {
-					if !committed {
-						postpone()
-					}
-				}, nil)
-			if err != nil {
-				postpone()
-			}
-			return err
-		}
-		if _, atomic := w.store.(instanceRuntimeTransactionStore); !atomic {
-			return errors.New("store does not support atomic Hell Gate reward persistence")
-		}
-		before, beforeRewards := accountStateSnapshot(p.Account), w.hellGateRewards
-		if !installAccountInPlace(p.Account, change.account) {
-			return errCriticalPersistenceIdentity
-		}
-		w.hellGateRewards = next
-		if !w.commitInstanceMutation("deferred Hell Gate EXP", []*model.Account{p.Account}, func() {
-			installAccountInPlace(p.Account, before)
-			w.hellGateRewards = beforeRewards
-		}, publish, nil) {
+		plan := &criticalInstanceDeparture{at: now, generation: w.criticalInstanceGeneration,
+			before: cloneCriticalInstanceMembership(w), proposed: cloneCriticalInstanceMembership(w),
+			originals: maps.Clone(w.itemInstances)}
+		plan.proposed.hellGateRewards = next
+		committed := false
+		err = w.queueCriticalInstanceRewardAccounts(p, []*Player{p}, map[*Player]*model.Account{p: change.account},
+			plan, func() { installAccountInPlace(p.Account, change.account); committed = true }, publish, func() {
+				if !committed {
+					postpone()
+				}
+			}, nil)
+		if err != nil {
 			postpone()
 		}
-		return nil
+		return err
 	}
 	return nil
 }
@@ -564,81 +475,4 @@ func (r *hellGateClaimRetirement) snapshot(w *World) *model.InstanceStateSnapsho
 	}
 	root.Channels = channels
 	return &root
-}
-
-func (w *World) commitSyncCharacterDeletionWithInstances(account *model.Account, uid string, retirement *hellGateClaimRetirement) error {
-	if err := w.syncPersistenceAllowed("character deletion and Hell Gate claims"); err != nil {
-		return err
-	}
-	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
-		return conflict.busy()
-	}
-	if uid != "" && w.criticalCharacterReserved(uid) {
-		return characterConflict.busy()
-	}
-	for _, entry := range retirement.plans {
-		if entry.world.criticalInstanceWholeReserved() {
-			return instanceConflict.busy()
-		}
-		for _, key := range retirement.keys {
-			if key.Channel == entry.world.instanceRowChannel() &&
-				entry.world.criticalInstanceRuntimeReserved(key.RuntimeID) {
-				return instanceConflict.busy()
-			}
-		}
-	}
-	snapshot := retirement.snapshot(w)
-	if w.cluster == nil || (len(retirement.plans) == 1 && retirement.plans[0].world == w) {
-		snapshot = w.persistedChannelInstances(snapshot)
-	} else {
-		snapshot = snapshot.Clone()
-	}
-	accSnapshot := w.durableAccount(account)
-	w.stampDirectEconomy(accSnapshot, uid, economyOf("character deletion"))
-	keyedCommit := false
-	switch backend := w.store.(type) {
-	case criticalGameStateRowsStore:
-		if err := backend.SaveCriticalGameStateRows(nil, nil, snapshot, retirement.keys, uid, nil, accSnapshot); err != nil {
-			return err
-		}
-		keyedCommit = true
-	case criticalGameStateStore:
-		if err := backend.SaveCriticalGameState(nil, snapshot, uid, nil, accSnapshot); err != nil {
-			return err
-		}
-	case criticalInstanceRowsStore:
-		if _, hasSidecar := w.store.(charStateStore); hasSidecar && uid != "" {
-			return errors.New("store does not support atomic character deletion with Hell Gate claims and character state")
-		}
-		if err := backend.SaveCriticalInstanceRows(snapshot, retirement.keys, accSnapshot); err != nil {
-			return err
-		}
-		keyedCommit = true
-	case criticalInstanceStore:
-		if _, hasSidecar := w.store.(charStateStore); hasSidecar && uid != "" {
-			return errors.New("store does not support atomic character deletion with Hell Gate claims and character state")
-		}
-		if err := backend.SaveCriticalInstanceState(snapshot, accSnapshot); err != nil {
-			return err
-		}
-	case instanceRuntimeTransactionStore:
-		if err := backend.SaveGameStateWithInstanceState(nil, snapshot, accSnapshot); err != nil {
-			return err
-		}
-		if stateStore, ok := w.store.(charStateStore); ok && uid != "" {
-			if err := stateStore.SaveCharState(uid, nil); err != nil {
-				log.Printf("failed to clear deleted character %q charstate: %v", uid, err)
-			}
-		}
-	default:
-		return errors.New("store does not support atomic character deletion with Hell Gate claims")
-	}
-	if keyedCommit {
-		w.mergeCommittedChannelInstances(snapshot, retirement.keys)
-	} else {
-		w.committedChannelInstances(snapshot)
-	}
-	retirement.install()
-	refreshArchMortalLevel(account)
-	return nil
 }

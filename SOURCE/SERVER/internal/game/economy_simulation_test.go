@@ -160,12 +160,6 @@ func (s *economyStore) load(name string) *model.Account {
 	return accountPersistenceSnapshot(s.accounts[name])
 }
 
-func (s *economyStore) storedGuilds() *model.GuildRegistry {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.guilds
-}
-
 func (s *economyStore) counters() (writes, rejected, unknown int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -183,6 +177,10 @@ func (s *economyStore) SaveCriticalInstanceState(_ *model.InstanceStateSnapshot,
 }
 func (s *economyStore) SaveCriticalGameState(g *model.GuildRegistry, _ *model.InstanceStateSnapshot,
 	_ string, _ *model.CharState, a ...*model.Account) error {
+	return s.commitGuilds(g, a...)
+}
+func (s *economyStore) SaveCriticalGameStateRows(g *model.GuildRegistry, _ []store.GuildParticipant, _ *model.InstanceStateSnapshot,
+	_ []store.InstanceParticipant, _ string, _ *model.CharState, a ...*model.Account) error {
 	return s.commitGuilds(g, a...)
 }
 
@@ -376,7 +374,7 @@ func newEconomySimulation(t *testing.T, cfg economyConfig) *economySimulation {
 	e.w, err = NewWorld(e.st, npcs, nil, model.Catalog{Items: fixtures.items}, [model.MaxCarry]int{},
 		fixtures.volatiles, model.CharacterTemplateFile{}, fixtures.terrain, WithClock(e.clock),
 		WithRNG(rand.New(rand.NewSource(cfg.seed))), WithGameplayLog("quiet"), WithNPCGenerLog("quiet"),
-		WithCriticalPersistence(1, 256), WithCriticalAccountContainment())
+		WithCriticalPersistence(1, 256))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -964,9 +962,6 @@ func (e *economySimulation) act(i, j int) string {
 func (e *economySimulation) snapshot() (economyTotals, error) {
 	total := economyTotals{items: map[uint16]uint64{}, uids: map[string]economyItem{}}
 	e.st.mu.Lock()
-	if treasury := treasuryOf(e.st.guilds); treasury != 0 {
-		total.items[economyTreasury] = treasury
-	}
 	e.st.mu.Unlock()
 	for _, name := range e.names {
 		if err := e.addAccount(&total, e.st.load(name)); err != nil {

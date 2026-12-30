@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include "TMEffectBillBoard3.h"
 #include "TMGlobal.h"
 #include "TMHuman.h"
@@ -84,10 +85,7 @@ void TMEffectBillBoard3::SetColor(unsigned int dwColor)
 		m_vertex1[i].diffuse = dwColor;
 		m_vertex2[i].diffuse = dwColor;
 	}
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = (dwColor & 0xFF0000) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = static_cast<unsigned char>(dwColor);
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
@@ -118,16 +116,11 @@ int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
 
 	if (m_nFade == 1 && fProgress < 1.0f)
 	{
-		float fAlpha = sinf(fProgress * 3.1415927f);
-		unsigned int dwA = (unsigned int)((float)m_dwA * fAlpha);
-		unsigned int dwR = (unsigned int)((float)m_dwR * fAlpha);
-		unsigned int dwG = (unsigned int)((float)m_dwG * fAlpha);
-		unsigned int dwB = (unsigned int)((float)m_dwB * fAlpha);
-
+		const unsigned int faded = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, sinf(fProgress * 3.1415927f));
 		for (int i = 0; i < 4; ++i)
 		{
-			m_vertex1[i].diffuse = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
-			m_vertex2[i].diffuse = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
+			m_vertex1[i].diffuse = faded;
+			m_vertex2[i].diffuse = faded;
 		}
 	}
 

@@ -3,55 +3,17 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
 func newIsolatedPostgresStoreForCoverage(t *testing.T) (*PostgresStore, context.Context) {
 	t.Helper()
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	schema := fmt.Sprintf("wyd_store_cov_%d", time.Now().UnixNano())
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
-			t.Errorf("drop isolated NPC schema: %v", err)
-		}
-	})
-	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.ConnConfig.RuntimeParams == nil {
-		cfg.ConnConfig.RuntimeParams = make(map[string]string)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	pool, ctx := newSchemaBootstrapPool(t)
 	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		t.Fatalf("apply isolated PostgreSQL schema: %v", err)
 	}
@@ -59,15 +21,7 @@ func newIsolatedPostgresStoreForCoverage(t *testing.T) (*PostgresStore, context.
 }
 
 func TestLoadNPCDefinitionChangesReturnsQueryFailure(t *testing.T) {
-	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool.Close()
+	pool := dbtest.ClosedPool(t)
 
 	changes, err := (&PostgresStore{pool: pool}).LoadNPCDefinitionChanges(context.Background(), 1, 0)
 	if err == nil || changes != nil {

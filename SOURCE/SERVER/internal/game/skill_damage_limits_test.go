@@ -11,10 +11,10 @@ import (
 
 func TestAcceptedMagicScoreDoesNotOverflow(t *testing.T) {
 	now := time.Unix(1700000000, 0)
-	w := &World{
+	w := inlineWorld(&World{
 		items: map[uint16]model.ItemDef{4200: premiumTestDef(4200, mountSlot)},
 		clock: newFakeClock(now),
-	}
+	})
 	for _, class := range []struct {
 		name string
 		id   byte
@@ -58,7 +58,7 @@ func TestAcceptedMagicScoreDoesNotOverflow(t *testing.T) {
 }
 
 func TestSkillBaseRetainsDefenseHeadroom(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := &model.Char{Class: 1, Score: &model.Score{
 		Version: model.ScoreVersion, NativeBaseStats: true, MagicAttack: model.MaxScoreValue,
 	}}

@@ -13,6 +13,21 @@ struct WydColorValue {
     constexpr WydColorValue(float r, float g, float b, float a) : r(r), g(g), b(b), a(a) {}
 };
 
+// Weighted sum of two colors. The alpha of the target does not change.
+inline void MixRgb(WydColorValue& target, const WydColorValue& a, float aPart, const WydColorValue& b, float bPart)
+{
+    target.r = a.r * aPart + b.r * bPart;
+    target.g = a.g * aPart + b.g * bPart;
+    target.b = a.b * aPart + b.b * bPart;
+}
+
+inline void SetRgb(WydColorValue& target, float r, float g, float b)
+{
+    target.r = r;
+    target.g = g;
+    target.b = b;
+}
+
 using WydPackedColor = std::uint32_t;
 
 // Local render-state and mesh-layout identifiers retain their original values.
@@ -45,9 +60,6 @@ enum D3DBLEND : unsigned {
 enum D3DCMPFUNC : unsigned { D3DCMP_GREATEREQUAL = 7, D3DCMP_ALWAYS = 8 };
 enum D3DCULL : unsigned { D3DCULL_NONE = 1, D3DCULL_CW = 2, D3DCULL_CCW = 3 };
 constexpr unsigned D3DZB_FALSE = 0;
-constexpr unsigned D3DFVF_XYZ = 0x002;
-constexpr unsigned D3DFVF_NORMAL = 0x010;
-constexpr unsigned D3DFVF_TEX1 = 0x100;
 enum D3DMATERIALCOLORSOURCE : unsigned { D3DMCS_COLOR1 = 1 };
 enum D3DLIGHTTYPE : unsigned { D3DLIGHT_POINT = 1, D3DLIGHT_DIRECTIONAL = 3 };
 
@@ -182,3 +194,20 @@ WydVECTOR4* WydVec3Transform(WydVECTOR4* out, const WydVECTOR3* vector, const Wy
 WydVECTOR3* WydVec3TransformCoord(WydVECTOR3* out, const WydVECTOR3* vector, const WydMATRIX* matrix);
 BOOL WydIntersectTri(const WydVECTOR3* a, const WydVECTOR3* b, const WydVECTOR3* c,
     const WydVECTOR3* origin, const WydVECTOR3* direction, float* u, float* v, float* distance);
+
+// Ray under the cursor, tested against simple shapes.
+struct PickRay
+{
+    WydVECTOR3 origin{};
+    WydVECTOR3 direction{};
+
+    bool Hits(const WydVECTOR3& a, const WydVECTOR3& b, const WydVECTOR3& c) const
+    {
+        return WydIntersectTri(&a, &b, &c, &origin, &direction, nullptr, nullptr, nullptr) == 1;
+    }
+    // Corners in reading order: upper left, upper right, lower left, lower right.
+    bool HitsQuad(const WydVECTOR3& a, const WydVECTOR3& b, const WydVECTOR3& c, const WydVECTOR3& d) const
+    {
+        return Hits(a, c, b) || Hits(c, d, b);
+    }
+};

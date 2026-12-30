@@ -277,14 +277,9 @@ ownership. This guard is classified as `MODERNIZACAO_COMPATIVEL`.
 
 ## Extracted character-login request — 2026-09-05
 
-`TMSelectCharScene` delegates construction and transmission of `0x213` to
-`RequestCharacterLogin(ICharacterLoginSender&, slot)`. The use case validates
-slots 0..3 and calls the semantic port once, without importing wire or
-platform concerns. `CharacterLoginSender` encodes one zero-initialized
-`MSG_CharacterLogin` via `ITransport`; `SocketTransport<CPSock>` borrows the
-socket and forwards once to `CPSock::SendPacket`. The scene still owns
-character-existence checks, debounce, timestamps, and button disabling,
-including when sending fails. No receive handler was extracted.
+`TMSelectCharScene` builds `0x213` with `MakeCharacterLogin` and sends it with `CPSock::SendPacket`.
+The scene owns the slot check, the character existence check, the delay between clicks and the buttons.
+The ports and adapters for this one packet were removed on 2026-12-29.
 
 Classification: `MODERNIZACAO_COMPATIVEL`; local extraction from existing
 source. Reused evidence: `scene-transition.md` in

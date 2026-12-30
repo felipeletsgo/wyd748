@@ -162,11 +162,6 @@ func TestReproVisitAccountItemRefsOmitsAlternateCelestialFaceAndCapsuleItems(t *
 		visited[ref.item] = ref.location
 	}
 
-	jsonStore := NewJSONStore(t.TempDir())
-	t.Cleanup(jsonStore.Flush)
-	if err := jsonStore.SaveAccount(acc); err != nil {
-		t.Fatalf("SaveAccount returned unexpected error: %v", err)
-	}
 	pgSnap, err := snapshotAccount(acc)
 	if err != nil {
 		t.Fatalf("snapshotAccount returned unexpected error: %v", err)

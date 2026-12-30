@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install a Turnstile secret from stdin without printing or logging its value."""
+"""Install a Turnstile secret from stdin for the Compose services without printing or logging its value."""
 import os
 from pathlib import Path
 import re
@@ -33,21 +33,14 @@ def configure(path: Path, secret: str) -> None:
 def main() -> None:
     if os.geteuid() != 0:
         raise ValueError("Root is required to configure authentication environments")
+    if sys.argv[1:]:
+        raise ValueError("Supply the secret on stdin without arguments")
     # Both services validate tokens; preflight both paths before replacing either.
-    game = Path("/etc/wyd-go/game.env")
-    player = Path("/etc/wyd-go/player.env")
+    game = Path("/srv/wyd-go/compose/private/channel1.env")
+    player = Path("/srv/wyd-go/compose/private/player.env")
     if any(path.is_symlink() or not path.is_file() for path in (game, player)):
         raise ValueError("Authentication environments must already exist")
-    if sys.argv[1:] == ["--from-player-env"]:
-        values = [line.split('=', 1)[1] for line in player.read_text().splitlines()
-                  if line.startswith("WYD_TURNSTILE_SECRET=")]
-        if len(values) != 1:
-            raise ValueError("Exactly one configured Turnstile secret is required")
-        secret = values[0]
-    elif not sys.argv[1:]:
-        secret = sys.stdin.readline(258).rstrip("\r\n")
-    else:
-        raise ValueError("Unknown Turnstile installer option")
+    secret = sys.stdin.readline(258).rstrip("\r\n")
     configure(player, secret)
     configure(game, secret)
     print("Turnstile secret installed in root-only authentication environments")

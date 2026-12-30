@@ -113,9 +113,12 @@ func loadProbePlayerWithQueue(w *World, id uint16, x, y uint16, queue int) *Play
 		X: x, Y: y, Visible: map[uint16]struct{}{}}
 	p.Char.X, p.Char.Y = x, y
 	w.players[session] = p
+	claimPlayers(w)
 	w.playersByID[id] = p
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	w.refreshPlayerVisibility(p)
+	settleWrites(w)
 	return p
 }
 

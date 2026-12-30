@@ -2,6 +2,7 @@ package game
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"wydgo/internal/data"
@@ -39,14 +40,28 @@ func TestAllFourClassTemplatesCreatePlayableCharacters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{items: catalog.Items, skills: catalog.Skills, charSpawn: cfg.Spawn}
+	w := inlineWorld(&World{items: catalog.Items, skills: catalog.Skills, charSpawn: cfg.Spawn})
 	for _, tpl := range cfg.Classes {
 		w.charTemplates[tpl.Class] = tpl
 	}
+	identities := make(map[string]bool)
 	for class := 0; class < 4; class++ {
 		ch, ok := w.newCharacterFromTemplate("Teste", class)
 		if !ok {
 			t.Fatalf("classe %d nao foi criada", class)
+		}
+		named := 0
+		for _, item := range slices.Concat(ch.Equip[:], ch.Inv[:]) {
+			if item.Index == 0 {
+				continue
+			}
+			if item.UID == "" || identities[item.UID] {
+				t.Fatalf("class %d item %d has no identity of its own", class, item.Index)
+			}
+			identities[item.UID], named = true, named+1
+		}
+		if named == 0 {
+			t.Fatalf("class %d has no starting items", class)
 		}
 		if int(ch.Class) != class || ch.X != 2100 || ch.Y != 2100 {
 			t.Fatalf("classe %d identidade/nascimento incorretos: %+v", class, ch)

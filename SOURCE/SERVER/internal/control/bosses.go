@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 )
 
 const BossesCapability = "game.boss.summon"
@@ -23,14 +22,10 @@ type BossesCommand struct {
 }
 
 func (c BossesCommand) Validate() error {
-	if c.Version != 1 || len(c.Epoch) != 32 || len(c.OperationID) < 16 || len(c.OperationID) > 64 ||
+	if c.Version != 1 || len(c.Epoch) != 32 || !validOperationID(c.OperationID) ||
 		c.Action != "summon" || strings.TrimSpace(c.BossID) == "" || len(c.BossID) > 128 ||
 		c.ExpectedRevision == 0 || c.ExpectedRevision > 9007199254740991 ||
-		!utf8.ValidString(c.Reason) || utf8.RuneCountInString(strings.TrimSpace(c.Reason)) < 3 || utf8.RuneCountInString(c.Reason) > 200 ||
-		strings.IndexFunc(c.Reason+c.BossID, unicode.IsControl) >= 0 ||
-		strings.IndexFunc(c.OperationID, func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-')
-		}) >= 0 {
+		!validReason(c.Reason) || strings.IndexFunc(c.BossID, unicode.IsControl) >= 0 {
 		return errors.New("invalid_command")
 	}
 	return nil

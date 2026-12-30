@@ -40,16 +40,9 @@ func (w *World) tickGuildWarEconomy(local time.Time) (bool, error) {
 			w.warNotice("Saturday bidding closed. Unspent guild fame reset; accepted city bids retained.")
 		}
 	}
-	if w.criticalWrites != nil {
-		err := w.queueScheduledGuildChange(func(registry *model.GuildRegistry) error {
-			*registry = *proposed
-			return nil
-		}, publish)
-		return true, err
-	}
-	if err := w.warCommit(func() error { *w.guilds = *proposed; return nil }); err != nil {
-		return false, err
-	}
-	publish()
-	return false, nil
+	err := w.queueScheduledGuildChange(func(registry *model.GuildRegistry) error {
+		*registry = *proposed
+		return nil
+	}, publish)
+	return true, err
 }

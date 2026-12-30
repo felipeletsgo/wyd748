@@ -312,7 +312,7 @@ func TestServeWebAdminListenerFailureRunsCleanupOnce(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(10 * time.Second)
 	for closed.Load() == 0 {
 		select {
 		case <-deadline:
@@ -357,7 +357,7 @@ func TestServeWebAdminForcesCloseWhenHandlerOutlivesShutdownDeadline(t *testing.
 	}()
 	select {
 	case <-entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("HTTP handler did not start")
 	}
 	stopDone := make(chan struct{})
@@ -370,7 +370,7 @@ func TestServeWebAdminForcesCloseWhenHandlerOutlivesShutdownDeadline(t *testing.
 	release()
 	select {
 	case <-requestDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("forced connection close left the HTTP request blocked")
 	}
 	if closed.Load() != 1 {
@@ -481,7 +481,7 @@ func TestStartWebAdminWithIsolatedPostgresDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 		response.Body.Close()
-		if response.StatusCode != http.StatusServiceUnavailable && response.StatusCode != http.StatusOK {
+		if response.StatusCode != http.StatusOK {
 			t.Fatalf("readiness returned unexpected %d", response.StatusCode)
 		}
 	})

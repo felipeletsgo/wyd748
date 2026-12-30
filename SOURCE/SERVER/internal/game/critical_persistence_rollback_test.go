@@ -12,7 +12,6 @@ func TestCriticalInventoryCertifiedFailureCancelsAndAllowsRetry(t *testing.T) {
 	for _, kind := range []string{"delete", "split"} {
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalInventoryFixture(t, 5, 0)
-			w.criticalAccountContainment = true
 			backend.failure = criticalCertifiedRejection(t)
 			before := accountStateSnapshot(p.Account)
 			request := criticalInventoryRequest(kind, p.ID, 5)
@@ -54,7 +53,6 @@ func TestCriticalCompositionCertifiedFailureKeepsIngredientsGoldAndTrade(t *test
 		}
 		t.Run(name, func(t *testing.T) {
 			w, p, fallback, backend, queue, req, rng, release := criticalTinyFixture(t, true, true)
-			w.criticalAccountContainment = true
 			backend.failure = criticalCertifiedRejection(t)
 			var peer *Player
 			if withTrade {

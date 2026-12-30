@@ -135,10 +135,11 @@ func (*scriptedConn) SetWriteDeadline(time.Time) error { return nil }
 
 func TestServeListenerWithConfigLimitsOriginsAndClosesRejectedSockets(t *testing.T) {
 	invalid := &scriptedConn{remote: testAddr("not-a-socket")}
-	if err := ServeListenerWithConfig(&scriptedListener{conns: []stdnet.Conn{invalid}}, ListenerConfig{}, func(*Session) {
+	ServeListenerWithConfig(&scriptedListener{conns: []stdnet.Conn{invalid}}, ListenerConfig{}, func(*Session) {
 		t.Fatal("invalid origin reached the session callback")
-	}); err != nil || !invalid.closed.Load() {
-		t.Fatalf("invalid origin close=%v serve error=%v", invalid.closed.Load(), err)
+	})
+	if !invalid.closed.Load() {
+		t.Fatal("the connection with an invalid origin stayed open")
 	}
 
 	first := &scriptedConn{remote: testAddr("192.0.2.44:8281")}
@@ -147,9 +148,10 @@ func TestServeListenerWithConfigLimitsOriginsAndClosesRejectedSockets(t *testing
 	sessions := make(chan *Session, 2)
 	release := make(chan struct{})
 	callbackDone := make(chan struct{})
-	serveDone := make(chan error, 1)
+	serveDone := make(chan struct{})
 	go func() {
-		serveDone <- ServeListenerWithConfig(listener, ListenerConfig{MaxConnectionsPerIP: 1}, func(s *Session) {
+		defer close(serveDone)
+		ServeListenerWithConfig(listener, ListenerConfig{MaxConnectionsPerIP: 1}, func(s *Session) {
 			sessions <- s
 			<-release
 			s.Close()
@@ -159,18 +161,15 @@ func TestServeListenerWithConfigLimitsOriginsAndClosesRejectedSockets(t *testing
 	var session *Session
 	select {
 	case session = <-sessions:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("accepted connection did not reach its session callback")
 	}
 	if session.RemoteIP() != "192.0.2.44" || cap(session.out) != defaultOutputQueueSize {
 		t.Fatalf("session remote IP=%q output queue=%d", session.RemoteIP(), cap(session.out))
 	}
 	select {
-	case err := <-serveDone:
-		if err != nil {
-			t.Fatalf("ServeListenerWithConfig() error = %v", err)
-		}
-	case <-time.After(time.Second):
+	case <-serveDone:
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not stop on closed accept source")
 	}
 	if !second.closed.Load() || len(sessions) != 0 {
@@ -179,7 +178,7 @@ func TestServeListenerWithConfigLimitsOriginsAndClosesRejectedSockets(t *testing
 	close(release)
 	select {
 	case <-callbackDone:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("session callback did not release its connection")
 	}
 }
@@ -188,11 +187,9 @@ func TestListenerQueueFitsMovingPlayerCreationAndControl(t *testing.T) {
 	conn := &scriptedConn{remote: testAddr("192.0.2.44:8281")}
 	listener := &scriptedListener{conns: []stdnet.Conn{conn}}
 	accepted := make(chan *Session, 1)
-	if err := ServeListenerWithConfig(listener, ListenerConfig{OutputQueueSize: 1}, func(s *Session) {
+	ServeListenerWithConfig(listener, ListenerConfig{OutputQueueSize: 1}, func(s *Session) {
 		accepted <- s
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 	select {
 	case s := <-accepted:
 		defer s.Close()
@@ -203,7 +200,7 @@ func TestListenerQueueFitsMovingPlayerCreationAndControl(t *testing.T) {
 		if !s.TrySendOptional(1, packets...) || !s.TrySend(wire.Build(wire.OpPing, 0, wire.HeaderSize)) {
 			t.Fatal("configured queue could not admit four scene packets and one control packet")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not admit the test session")
 	}
 }

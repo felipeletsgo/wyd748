@@ -47,7 +47,7 @@ func TestWaterExitGraceExpiresBeforeCleanupTick(t *testing.T) {
 		RewardGranted: true,
 		ExitAt:        now.Add(10 * time.Second),
 	}
-	w := &World{clock: clock, itemInstances: map[string]*ItemInstance{"water-normal-8": inst}}
+	w := inlineWorld(&World{clock: clock, itemInstances: map[string]*ItemInstance{"water-normal-8": inst}})
 	if w.itemInstanceExitGraceForPlayer(7) != nil {
 		t.Fatal("exit grace expirada continuou elegivel antes do tick")
 	}
@@ -70,7 +70,7 @@ func TestWaterChainRejectsEveryNonNextTicket(t *testing.T) {
 		RewardGranted: true,
 		ExitAt:        now.Add(time.Second),
 	}
-	w := &World{clock: newFakeClock(now), itemInstances: map[string]*ItemInstance{"water-normal-8": inst}}
+	w := inlineWorld(&World{clock: newFakeClock(now), itemInstances: map[string]*ItemInstance{"water-normal-8": inst}})
 	for _, itemID := range []uint16{3173, 3174, 3180, 3182, 785, 3190} {
 		if w.itemInstanceExitGraceAllowsItem(7, itemID) {
 			t.Fatalf("ticket %d aceito fora da progressao; proximo=3181", itemID)
@@ -82,10 +82,10 @@ func TestWaterChainRejectsEveryNonNextTicket(t *testing.T) {
 }
 
 func TestWaterRuntimeIDsDoNotReuseLiveRoom(t *testing.T) {
-	w := &World{itemInstances: map[string]*ItemInstance{
+	w := inlineWorld(&World{itemInstances: map[string]*ItemInstance{
 		"water-normal-1":   {},
 		"water-normal-1:1": {},
-	}}
+	}})
 	cfg := &model.VolatileInstance{ID: "water-normal-1"}
 	if got := w.nextItemInstanceRuntimeID(cfg); got != "water-normal-1:2" {
 		t.Fatalf("runtime id reutilizado: got %q", got)
@@ -102,6 +102,7 @@ func TestWaterLaterScrollCannotStartWithoutCompletedPredecessor(t *testing.T) {
 	leader.Char.Inv[0] = model.Item{Index: 3174}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 3174 || len(w.itemInstances) != 0 || st.gameSaves != 0 {
 		t.Fatalf("scroll posterior abriu sem Room 1 concluida: item=%d instances=%v saves=%d",
 			leader.Char.Inv[0].Index, w.itemInstances, st.gameSaves)
@@ -109,7 +110,7 @@ func TestWaterLaterScrollCannotStartWithoutCompletedPredecessor(t *testing.T) {
 }
 
 func TestWaterDetachAfterCommitLeavesOldRuntimeIndexed(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	old := &ItemInstance{MemberIDs: []uint16{1, 2, 3}, LeaderID: 1}
 	w.detachInstanceMembersAfterCommit(old, map[uint16]struct{}{1: {}, 2: {}})
 	if itemInstanceHasMember(old, 1) || itemInstanceHasMember(old, 2) ||

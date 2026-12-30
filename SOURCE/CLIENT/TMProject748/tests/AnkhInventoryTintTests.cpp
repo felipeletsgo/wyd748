@@ -1,4 +1,5 @@
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -14,16 +15,7 @@ namespace
 {
 std::string ReadSource(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH) return {};
-    auto directory = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !directory.empty(); ++depth) {
-        std::ifstream input(directory / relative, std::ios::binary);
-        if (input) return {std::istreambuf_iterator<char>(input), {}};
-        directory = directory.parent_path();
-    }
-    return {};
+    return test_fixture::ReadText(relative);
 }
 }
 

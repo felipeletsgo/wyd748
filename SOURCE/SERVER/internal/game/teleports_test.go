@@ -76,6 +76,7 @@ func TestPortalActivationMarginKeepsFeesAndRejectsOutside(t *testing.T) {
 				DestX: 2200, DestY: 2201, Price: 700}}
 			p.Char.Gold = tc.gold
 			w.onReqTeleport(session, make([]byte, 16))
+			settleWrites(w)
 			if tc.want {
 				if p.X != 2200 || p.Y != 2201 || p.Char.Gold != tc.gold-700 || st.saves != 1 {
 					t.Fatalf("portal did not relocate and charge once: pos=(%d,%d) gold=%d saves=%d",
@@ -126,6 +127,7 @@ func TestArmiaTeleportWorksAfterContinuous748Movement(t *testing.T) {
 	}
 
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if chebyshev(p.X, p.Y, 1044, 1724) > 3 {
 		t.Fatalf("Armia->Noatum did not complete: (%d,%d)", p.X, p.Y)
 	}
@@ -175,6 +177,7 @@ func TestArmiaTeleportWorksAfterNative748ActionStop(t *testing.T) {
 		t.Fatalf("stop did not reconcile the portal area: (%d,%d)", p.X, p.Y)
 	}
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if chebyshev(p.X, p.Y, 1044, 1724) > 3 {
 		t.Fatalf("portal rejected after a valid ActionStop: (%d,%d)", p.X, p.Y)
 	}
@@ -212,6 +215,7 @@ func TestArmiaTeleportRouteCanCrossTestShopRow(t *testing.T) {
 	}
 
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if chebyshev(p.X, p.Y, 1044, 1724) > 3 {
 		t.Fatalf("portal rejected after crossing shops: (%d,%d)", p.X, p.Y)
 	}

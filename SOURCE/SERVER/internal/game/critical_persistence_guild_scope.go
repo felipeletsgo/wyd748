@@ -24,7 +24,6 @@ type criticalGuildPlan struct {
 	absentMembers []string
 	header        bool
 	readHeader    bool
-	keyed         bool
 }
 
 func registryHeader(r *model.GuildRegistry) model.GuildRegistry {
@@ -65,14 +64,10 @@ func guildPlanLookup(guilds []model.Guild) func(uint16) *model.Guild {
 	return func(id uint16) *model.Guild { return byID[id] }
 }
 
-// newCriticalGuildPlan computes the scope of a proposal. keyed false keeps
-// the whole-registry semantics for producers that read across guilds.
-func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry, keyed bool) *criticalGuildPlan {
+// newCriticalGuildPlan computes the scope of a proposal.
+func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry) *criticalGuildPlan {
 	plan := &criticalGuildPlan{registry: registry, retained: retained, proposed: proposed,
-		guilds: make(map[uint16]bool), keyed: keyed}
-	if !keyed {
-		return plan
-	}
+		guilds: make(map[uint16]bool)}
 	findRetained, findProposed := guildPlanLookup(retained.Guilds), guildPlanLookup(proposed.Guilds)
 	for i := range retained.Guilds {
 		guild := &retained.Guilds[i]
@@ -99,7 +94,7 @@ func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry, key
 }
 
 func (plan *criticalGuildPlan) readGuild(id uint16) {
-	if plan == nil || !plan.keyed || id == 0 || plan.guilds[id] {
+	if plan == nil || id == 0 || plan.guilds[id] {
 		return
 	}
 	if plan.readGuilds == nil {
@@ -108,16 +103,9 @@ func (plan *criticalGuildPlan) readGuild(id uint16) {
 	plan.readGuilds[id] = true
 }
 
-func (plan *criticalGuildPlan) readHeaderRow() {
-	if plan == nil || !plan.keyed || plan.header {
-		return
-	}
-	plan.readHeader = true
-}
-
 func (plan *criticalGuildPlan) requireNoGuild(character string) {
 	character = strings.TrimSpace(character)
-	if plan == nil || !plan.keyed || character == "" {
+	if plan == nil || character == "" {
 		return
 	}
 	for _, existing := range plan.absentMembers {
@@ -136,11 +124,8 @@ func maps2Keys(m map[uint16]bool) []uint16 {
 	return keys
 }
 
-// keys returns the declared participants, or nil for a whole-registry plan.
+// keys returns the declared participants.
 func (plan *criticalGuildPlan) keys() []store.GuildParticipant {
-	if !plan.keyed {
-		return nil
-	}
 	keys := make([]store.GuildParticipant, 0, len(plan.guilds)+len(plan.readGuilds)+len(plan.absentMembers)+1)
 	if plan.header {
 		keys = append(keys, store.GuildParticipant{})
@@ -179,9 +164,6 @@ func (plan *criticalGuildPlan) matches(w *World, want *model.GuildRegistry) bool
 		return false
 	}
 	live := w.criticalGuildSnapshot()
-	if !plan.keyed {
-		return reflect.DeepEqual(live, want)
-	}
 	for id := range plan.guilds {
 		a, okA := guildByID(live, id)
 		b, okB := guildByID(want, id)
@@ -207,9 +189,6 @@ func (plan *criticalGuildPlan) unchanged(w *World) bool {
 	if !plan.matches(w, plan.retained) {
 		return false
 	}
-	if !plan.keyed {
-		return true
-	}
 	for _, character := range plan.absentMembers {
 		if guild, _ := w.guilds.FindByCharacter(character); guild != nil {
 			return false
@@ -229,13 +208,8 @@ func (plan *criticalGuildPlan) unchanged(w *World) bool {
 // installed checks the committed participants before publication.
 func (plan *criticalGuildPlan) installed(w *World) bool { return plan.matches(w, plan.proposed) }
 
-// install applies the proposal. A keyed plan changes only its participants
-// and keeps every other guild's live state.
+// install changes only the participants and keeps every other guild's live state.
 func (plan *criticalGuildPlan) install(w *World) {
-	if !plan.keyed {
-		*w.guilds = *plan.proposed
-		return
-	}
 	for id := range plan.guilds {
 		next, present := guildByID(plan.proposed, id)
 		index := slices.IndexFunc(w.guilds.Guilds, func(g model.Guild) bool { return g.ID == id })

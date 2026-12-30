@@ -41,6 +41,7 @@ func TestPartyRemoveRequiresExactNativeEnvelope(t *testing.T) {
 			}
 			// Exercise the handler's own guard independently of ingress filtering.
 			w.onPartyRemove(players[0].Session, pkt)
+			settleWrites(w)
 			if !reflect.DeepEqual(party.Members, beforeMembers) || st.saves != 0 || st.batchSaves != 0 {
 				t.Fatal("non-native removal envelope changed membership or persistence")
 			}

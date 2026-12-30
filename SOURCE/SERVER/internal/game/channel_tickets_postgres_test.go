@@ -80,11 +80,13 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatal(err)
 	}
 	p.Account.Name, p.Account.Chars[0].Name, p.Account.Chars[0].UID = account, account+"Hero", uid
+	claimPlayers(one)
 	oldHash := "pbkdf2-sha256$600000$" + strings.Repeat("a", 22) + "$" + strings.Repeat("a", 43)
 	newHash := "pbkdf2-sha256$600000$" + strings.Repeat("b", 22) + "$" + strings.Repeat("b", 43)
 	p.Account.PasswordHash = oldHash
 	p.Account.Chars[0].Gold = 321
 	one.onEnterWorld(source, enterWorldPacket(0))
+	settleWrites(one)
 	if !p.InWorld {
 		t.Fatal("source did not enter")
 	}
@@ -104,12 +106,16 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	one.commands = make(chan command, 4)
 	one.leases = &AccountLeases{store: pg, tickets: pg, process: sourceProcess}
 	WithRemoteChannels(2)(one)
+	settleWrites(one)
 	connectTestChannelArrival(t, one)
+	settleWrites(one)
 	one.accountSessions = map[string]*gameNet.Session{key: source}
+	claimPlayers(one)
 	if err := one.leases.claim(account, 1, source.ID, store.LeaseOrigin{}); err != nil {
 		t.Fatalf("source lease: %v", err)
 	}
 	one.holdAccountLease(source, account, true)
+	settleWrites(one)
 	// The website changes the password while the player is on channel 1.
 	var changed bool
 	if err := conn.QueryRow(ctx, `SELECT wyd_change_account_password($1,$2,$3)`, key, oldHash, newHash).Scan(&changed); err != nil || !changed {
@@ -117,6 +123,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	}
 
 	one.requestChannelTransfer(p, "2")
+	settleWrites(one)
 	if one.remoteTransfers[source] == nil || source.QueuedPacketsForTest() != 0 {
 		t.Fatal("remote transfer did not wait for the durable ticket")
 	}
@@ -129,12 +136,13 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatalf("plain login during the transfer: %v", err)
 	}
 	one.onChannelTicketReserved(cmd.s, cmd.channelTicket)
+	settleWrites(one)
 	select {
 	case got := <-backend.entered:
 		if got != uid {
 			t.Fatalf("unexpected character in final save: %q", got)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("transfer did not start the final account and character save")
 	}
 	reservationHash := cmd.channelTicket.transfer.activation.ticket.Hash
@@ -159,6 +167,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatalf("final save: %v, ticket activation: %v", result.err, result.channelTicketErr)
 	}
 	one.applyCriticalCompletion(result)
+	settleWrites(one)
 	packet, ok := source.DequeuePacketForTest()
 	if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != 0x52A {
 		t.Fatal("missing migration response")
@@ -174,6 +183,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	two.gameplay = one.gameplay
 	two.store, two.channel = pg, 2
 	two.accountSessions = make(map[string]*gameNet.Session)
+	claimPlayers(two)
 	two.authPending = map[*gameNet.Session]bool{destination: true}
 	two.leases = &AccountLeases{store: pg, tickets: pg, process: targetProcess}
 	hash := channelTicketHash(token)
@@ -185,6 +195,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatalf("final gold was not committed: %v", err)
 	}
 	two.onLoginResult(destination, &loginResult{accountName: account, account: committed, durableTicket: hash})
+	settleWrites(two)
 	arrived := two.players[destination]
 	if arrived == nil || !arrived.InWorld || arrived.Char.UID != uid || arrived.Char.Gold != 4321 {
 		t.Fatalf("target did not enter the committed character: %+v", arrived)
@@ -204,9 +215,11 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	three := newZoneTestWorld()
 	three.store, three.channel = pg, 2
 	three.accountSessions = make(map[string]*gameNet.Session)
+	claimPlayers(three)
 	three.authPending = map[*gameNet.Session]bool{replay: true}
 	three.leases = &AccountLeases{store: pg, tickets: pg, process: replayProcess}
 	three.onLoginResult(replay, &loginResult{accountName: account, account: committed, durableTicket: hash})
+	settleWrites(three)
 	pkt, ok := replay.DequeuePacketForTest()
 	if !ok || !wire.Decrypt(pkt) || !strings.Contains(string(pkt[12:]), three.msg("_WG_Channel_Transfer_Expired_Sign_Again")) ||
 		three.players[replay] != nil {

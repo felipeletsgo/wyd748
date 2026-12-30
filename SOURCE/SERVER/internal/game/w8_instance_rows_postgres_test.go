@@ -37,7 +37,7 @@ func TestInstanceRuntimeWritesProgressIndependentlyPostgres(t *testing.T) {
 		_ = conn.Close(ctx)
 	})
 	w, err := NewWorld(st, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16), WithCriticalAccountContainment())
+		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,14 +90,16 @@ func TestInstanceRuntimeWritesProgressIndependentlyPostgres(t *testing.T) {
 	}
 	a.CurrentStage = 2
 	w.markInstanceRuntimeDirty(idA)
-	w.flushInstanceStateIfDirty() // held by the row lock
+	w.flushInstanceStateIfDirty()
+	settleWrites(w) // held by the row lock
 	time.Sleep(100 * time.Millisecond)
 	if !w.criticalInstanceRuntimeReserved(idA) || w.criticalInstanceRuntimeReserved(idB) || w.criticalInstanceWholeReserved() {
 		t.Fatal("the held write does not own exactly its runtime")
 	}
 	b.CurrentStage = 3
 	w.markInstanceRuntimeDirty(idB)
-	w.flushInstanceStateIfDirty() // must not wait for runtime A
+	w.flushInstanceStateIfDirty()
+	settleWrites(w) // must not wait for runtime A
 	for end := time.Now().Add(5 * time.Second); w.criticalInstanceRuntimeReserved(idB) && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		w.processCriticalCompletions(criticalCompletionBatchLimit)
 	}

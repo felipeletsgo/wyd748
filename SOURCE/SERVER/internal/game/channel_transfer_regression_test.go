@@ -122,6 +122,7 @@ func TestChannelTransferRejectsUnsafeEntryWithoutSaving(t *testing.T) {
 					p = nil
 				case "nil-session":
 					p.Session = nil
+					claimPlayers(w)
 				case "nil-account":
 					p.Account = nil
 				case "nil-character":

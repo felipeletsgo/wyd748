@@ -47,7 +47,7 @@ func TestMountEssenceAdultGrowthOutcomes(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			rng := &mountEssenceSequenceRNG{values: tc.rng}
-			w := &World{rng: rng}
+			w := inlineWorld(&World{rng: rng})
 			mount := model.Item{Index: 2360}
 			mount.SetMountHP(5000)
 			mount.SetMountLongev(10)
@@ -67,7 +67,7 @@ func TestMountEssenceAdultGrowthOutcomes(t *testing.T) {
 }
 
 func TestMountEssenceRejectsMaximumAdultWithoutMutatingHP(t *testing.T) {
-	w := &World{rng: fixedRNG{value: 0}}
+	w := inlineWorld(&World{rng: fixedRNG{value: 0}})
 	mount := model.Item{Index: 2360}
 	mount.SetMountHP(5000)
 	mount.SetMountLongev(10)

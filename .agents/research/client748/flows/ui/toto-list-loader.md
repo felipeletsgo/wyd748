@@ -9,6 +9,8 @@ updated: 2026-08-31
 
 # Load the Field TOTO match list from its CSV resource
 
+**Superseded on 2026-12-29.** WYD-Go removed the TOTO ticket. This record is evidence of the native client only.
+
 ## Pergunta
 
 Como o client nativo 7.48 carrega `UI\\TOTOGame.csv`, materializa a tabela

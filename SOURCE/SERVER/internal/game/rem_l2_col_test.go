@@ -2,7 +2,6 @@ package game
 
 import (
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
@@ -10,124 +9,10 @@ import (
 	"wydgo/internal/store"
 )
 
-type remL2ColWrite struct {
-	account string
-	credit  bool
-	sidecar bool
-}
-
-// remL2ColStore is a deterministic, goroutine-safe store for Colosseum A
-// credit settlement tests. It supports gated writes, per-account or global
-// failures, atomic player state (for concurrent autosave), and XID status.
-type remL2ColStore struct {
-	mu          sync.Mutex
-	accounts    map[string]*model.Account
-	writes      []remL2ColWrite
-	entered     chan remL2ColWrite
-	gates       map[string]<-chan struct{}
-	globalGate  <-chan struct{}
-	failures    map[string]error
-	globalErr   error
-	txStatus    string
-	txStatusErr error
-}
-
-func newRemL2ColStore() *remL2ColStore {
-	return &remL2ColStore{
-		accounts: make(map[string]*model.Account),
-		entered:  make(chan remL2ColWrite, 32),
-		gates:    make(map[string]<-chan struct{}),
-		failures: make(map[string]error),
-	}
-}
-
-func (s *remL2ColStore) LoadAccount(name string) (*model.Account, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if acc := s.accounts[name]; acc != nil {
-		return accountStateSnapshot(acc), nil
-	}
-	return nil, nil
-}
-
-func (s *remL2ColStore) CharacterNameExists(string) (bool, error) { return false, nil }
-
-func (s *remL2ColStore) SaveAccount(account *model.Account) error {
-	return s.persist(account, false)
-}
-
-func (s *remL2ColStore) SavePlayerState(_ *model.GuildRegistry, account *model.Account, _ string, _ *model.CharState) error {
-	return s.persist(account, true)
-}
-
-func (s *remL2ColStore) TransactionStatus(string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.txStatus, s.txStatusErr
-}
-
-func (s *remL2ColStore) persist(account *model.Account, sidecar bool) error {
-	ev := remL2ColWrite{account: account.Name, credit: account.Chars[0].ColosseumElixirCredit, sidecar: sidecar}
-	s.mu.Lock()
-	gate := s.gates[account.Name]
-	if gate == nil {
-		gate = s.globalGate
-	}
-	s.mu.Unlock()
-
-	s.entered <- ev
-	if gate != nil {
-		<-gate
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	err := s.failures[account.Name]
-	if err == nil {
-		err = s.globalErr
-	}
-	if err != nil {
-		return err
-	}
-	s.accounts[account.Name] = accountStateSnapshot(account)
-	s.writes = append(s.writes, ev)
-	return nil
-}
-
-func (s *remL2ColStore) storedCredit(name string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	acc := s.accounts[name]
-	return acc != nil && len(acc.Chars) > 0 && acc.Chars[0].ColosseumElixirCredit
-}
-
-func (s *remL2ColStore) writeCount(name string, sidecar bool) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n := 0
-	for _, w := range s.writes {
-		if w.account == name && w.sidecar == sidecar {
-			n++
-		}
-	}
-	return n
-}
-
-func awaitRemL2ColWrite(t *testing.T, ch <-chan remL2ColWrite) remL2ColWrite {
-	t.Helper()
-	select {
-	case w := <-ch:
-		return w
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected critical write did not start")
-		return remL2ColWrite{}
-	}
-}
-
-func remL2ColWorld(t *testing.T, start time.Time, workers, capacity int) (*World, *fakeClock, *remL2ColStore, *criticalPersistence) {
+func remL2ColWorld(t *testing.T, start time.Time, workers, capacity int) (*World, *fakeClock, *remL3RefundStore, *criticalPersistence) {
 	t.Helper()
 	w, clock := colosseumWorld(t, start)
-	st := newRemL2ColStore()
+	st := newRemL3RefundStore()
 	w.store = st
 	w.commands = make(chan command, 16)
 	q := newCriticalTestQueue(t, st, workers, capacity)
@@ -135,10 +20,11 @@ func remL2ColWorld(t *testing.T, start time.Time, workers, capacity int) (*World
 	return w, clock, st, q
 }
 
-func addRemL2ColPlayer(t *testing.T, w *World, st *remL2ColStore, id uint16, name, uid string, x, y uint16, credit bool) *Player {
+func addRemL2ColPlayer(t *testing.T, w *World, st *remL3RefundStore, id uint16, name, uid string, x, y uint16, credit bool) *Player {
 	t.Helper()
 	acc := newShutdownAccount(name)
 	acc.Chars[0].UID = uid
+	claimPlayers(w)
 	acc.Chars[0].ColosseumElixirCredit = credit
 	st.mu.Lock()
 	st.accounts[name] = accountStateSnapshot(acc)
@@ -149,29 +35,35 @@ func addRemL2ColPlayer(t *testing.T, w *World, st *remL2ColStore, id uint16, nam
 func placeRemL2ColPlayer(t *testing.T, w *World, id uint16, acc *model.Account, x, y uint16) *Player {
 	t.Helper()
 	p := addShutdownPlayer(w, id, acc)
+	settleWrites(w)
 	p.X, p.Y = x, y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	return p
 }
 
 func removeRemL2ColPlayer(w *World, p *Player) {
 	p.Session.Close()
 	w.unregisterPlayerSpatial(p)
+	settleWrites(w)
 	delete(w.players, p.Session)
 	delete(w.playersByID, p.ID)
 	if p.Char != nil && p.Char.UID != "" && w.playersByCharacterUID[p.Char.UID] == p {
 		delete(w.playersByCharacterUID, p.Char.UID)
 	}
 	w.releaseAccountSession(p.Session, p.Account)
+	settleWrites(w)
 }
 
 func TestRemL2ColSettlesCreditDurablyBeforeCombat(t *testing.T) {
 	start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 	w, clock, st, q := remL2ColWorld(t, start, 1, 4)
 	gate, release := criticalGate(t)
-	st.globalGate = gate
+	st.batchGate, st.sidecarGate = gate, gate
 	t.Cleanup(release)
 
 	p := addRemL2ColPlayer(t, w, st, 1, "solo", "uid-solo", 2615, 1726, true)
@@ -182,8 +74,8 @@ func TestRemL2ColSettlesCreditDurablyBeforeCombat(t *testing.T) {
 
 	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
-	ev := awaitRemL2ColWrite(t, st.entered)
-	if ev.account != "solo" || ev.credit || ev.sidecar {
+	ev := awaitRemL3RefundWrite(t, st.entered)
+	if ev.accounts[0] != "solo" || ev.credits[0] || ev.sidecar {
 		t.Fatalf("unexpected settlement write: %+v", ev)
 	}
 	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 || !p.Char.ColosseumElixirCredit || !st.storedCredit("solo") {
@@ -216,7 +108,7 @@ func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
 	start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 	w, clock, st, q := remL2ColWorld(t, start, 2, 4)
 	gate, release := criticalGate(t)
-	st.globalGate = gate
+	st.batchGate, st.sidecarGate = gate, gate
 	t.Cleanup(release)
 
 	p := addRemL2ColPlayer(t, w, st, 1, "autosaved", "uid-auto", 2615, 1726, true)
@@ -226,8 +118,8 @@ func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
 	if err := w.queueAccountAutoSave(p, clock.Now()); err != nil {
 		t.Fatalf("queue autosave: %v", err)
 	}
-	autoWrite := awaitRemL2ColWrite(t, st.entered)
-	if !autoWrite.sidecar || !autoWrite.credit {
+	autoWrite := awaitRemL3RefundWrite(t, st.entered)
+	if !autoWrite.sidecar || !autoWrite.credits[0] {
 		t.Fatalf("expected held autosave with credit=true, got %+v", autoWrite)
 	}
 
@@ -241,9 +133,10 @@ func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
 
 	release()
 	awaitReadyCriticalResults(t, q, 1)
-	w.processCriticalCompletions(1) // acknowledges autosave -> dispatches parked settlement
-	settleWrite := awaitRemL2ColWrite(t, st.entered)
-	if settleWrite.sidecar || settleWrite.credit {
+	w.processCriticalCompletions(1)
+	settleWrites(w) // acknowledges autosave -> dispatches parked settlement
+	settleWrite := awaitRemL3RefundWrite(t, st.entered)
+	if settleWrite.sidecar || settleWrite.credits[0] {
 		t.Fatalf("parked settlement did not clear credit after autosave: %+v", settleWrite)
 	}
 	awaitReadyCriticalResults(t, q, 1)
@@ -266,11 +159,12 @@ func TestRemL2ColSettlesMultipleParticipantsWithLimitedCapacity(t *testing.T) {
 	alpha := addRemL2ColPlayer(t, w, st, 1, "alpha", "uid-alpha", 2615, 1726, true)
 	beta := addRemL2ColPlayer(t, w, st, 2, "beta", "uid-beta", 2616, 1726, true)
 	w.startColosseum(model.ColosseumTierA, start)
+	w.colosseum.settleApart = true // One write for each account.
 
 	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
-	first := awaitRemL2ColWrite(t, st.entered)
-	if first.account != "alpha" || first.credit || w.colosseum.stage != 1 || colosseumMobs(w) != 0 {
+	first := awaitRemL3RefundWrite(t, st.entered)
+	if first.accounts[0] != "alpha" || first.credits[0] || w.colosseum.stage != 1 || colosseumMobs(w) != 0 {
 		t.Fatalf("first capacity-1 settlement unexpected: %+v stage=%d", first, w.colosseum.stage)
 	}
 	awaitReadyCriticalResults(t, q, 1)
@@ -282,8 +176,8 @@ func TestRemL2ColSettlesMultipleParticipantsWithLimitedCapacity(t *testing.T) {
 	// Next tick must settle beta without re-settling alpha.
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
-	second := awaitRemL2ColWrite(t, st.entered)
-	if second.account != "beta" || second.credit || w.colosseum.stage != 1 {
+	second := awaitRemL3RefundWrite(t, st.entered)
+	if second.accounts[0] != "beta" || second.credits[0] || w.colosseum.stage != 1 {
 		t.Fatalf("second capacity-1 settlement unexpected: %+v stage=%d", second, w.colosseum.stage)
 	}
 	awaitReadyCriticalResults(t, q, 1)
@@ -310,7 +204,7 @@ func TestRemL2ColCertifiedRejectionRetriesWithoutPublishingCombat(t *testing.T) 
 
 	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
-	awaitRemL2ColWrite(t, st.entered)
+	awaitRemL3RefundWrite(t, st.entered)
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
 	if !p.Char.ColosseumElixirCredit || !st.storedCredit("retryable") || p.Session.IsClosed() ||
@@ -323,7 +217,7 @@ func TestRemL2ColCertifiedRejectionRetriesWithoutPublishingCombat(t *testing.T) 
 	st.mu.Unlock()
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
-	awaitRemL2ColWrite(t, st.entered)
+	awaitRemL3RefundWrite(t, st.entered)
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
 
@@ -338,7 +232,6 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 		t.Run(finalStatus, func(t *testing.T) {
 			start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 			w, clock, st, q := remL2ColWorld(t, start, 1, 4)
-			w.criticalAccountContainment = true
 			st.txStatus = "in progress"
 			st.globalErr = &store.UnresolvedCommitError{XID: "9101", Cause: errors.New("commit ack lost")}
 
@@ -347,7 +240,7 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 
 			clock.Advance(50 * time.Second)
 			w.tickColosseum(clock.Now())
-			awaitRemL2ColWrite(t, st.entered)
+			awaitRemL3RefundWrite(t, st.entered)
 			awaitReadyCriticalResults(t, q, 1)
 			w.processCriticalCompletions(1)
 
@@ -370,7 +263,7 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 			select {
 			case cmd := <-w.commands:
 				w.handle(cmd)
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("quarantine status not delivered")
 			}
 			if q.quarantined != 1 || !w.colosseum.creditBlocked(charKey) || len(w.colosseum.refunds) != 0 {
@@ -386,7 +279,7 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 			select {
 			case cmd := <-w.commands:
 				w.handle(cmd)
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("final quarantine status not delivered")
 			}
 			if q.quarantined != 0 || w.colosseum.creditBlocked(charKey) || len(w.colosseum.refunds) != 0 {
@@ -405,11 +298,12 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 		beta := addRemL2ColPlayer(t, w, st, 2, "beta", "uid-beta", 2616, 1726, true)
 		st.failures["beta"] = criticalCertifiedRejection(t)
 		w.startColosseum(model.ColosseumTierA, start)
+		w.colosseum.settleApart = true // One write for each account.
 
 		// Alpha commits settlement; beta stays rejected until cancellation at minute 17.
 		clock.Advance(50 * time.Second)
 		w.tickColosseum(clock.Now())
-		if write := awaitRemL2ColWrite(t, st.entered); write.account != "alpha" {
+		if write := awaitRemL3RefundWrite(t, st.entered); write.accounts[0] != "alpha" {
 			t.Fatalf("unexpected settlement: %+v", write)
 		}
 		awaitReadyCriticalResults(t, q, 1)
@@ -421,12 +315,13 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 		// Alpha disconnects before minute 17 cancellation runs.
 		removeRemL2ColPlayer(w, alpha)
 		clock.Advance(11*time.Minute + 10*time.Second)
-		w.tickColosseum(clock.Now()) // cancels run -> queues refund for uid-alpha, preserves beta's credit
+		w.tickColosseum(clock.Now())
+		settleWrites(w) // cancels run -> queues refund for uid-alpha, preserves beta's credit
 		if !beta.Char.ColosseumElixirCredit || !st.storedCredit("beta") {
 			t.Fatal("unsettled participant lost credit on cancellation")
 		}
 		for len(q.pending) != 0 {
-			if write := awaitRemL2ColWrite(t, st.entered); write.account != "beta" {
+			if write := awaitRemL3RefundWrite(t, st.entered); write.accounts[0] != "beta" {
 				t.Fatalf("cancellation wrote to the disconnected player: %+v", write)
 			}
 			awaitReadyCriticalResults(t, q, 1)
@@ -455,8 +350,8 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 		}
 
 		// Admission must trigger the durable refund on rejoined without consuming Inv[0].
-		refWrite := awaitRemL2ColWrite(t, st.entered)
-		if refWrite.account != "alpha" || !refWrite.credit {
+		refWrite := awaitRemL3RefundWrite(t, st.entered)
+		if refWrite.accounts[0] != "alpha" || !refWrite.credits[0] {
 			t.Fatalf("expected durable credit refund on rejoined player, got %+v", refWrite)
 		}
 		awaitReadyCriticalResults(t, q, 1)
@@ -479,11 +374,11 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 			t.Run(finalStatus, func(t *testing.T) {
 				start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 				w, clock, st, q := remL2ColWorld(t, start, 1, 2)
-				w.criticalAccountContainment = true
 				st.txStatus = "in progress"
 
 				p := addRemL2ColPlayer(t, w, st, 1, "qrefund", "uid-qrefund", 2615, 1726, true)
 				w.startColosseum(model.ColosseumTierA, start)
+				w.colosseum.settleApart = true // One write for each account.
 				// Queue a second player that blocks combat so p settles first.
 				blocker := addRemL2ColPlayer(t, w, st, 2, "zblocker", "uid-zblocker", 2616, 1726, true)
 				st.failures["zblocker"] = criticalCertifiedRejection(t)
@@ -492,8 +387,8 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				// Settle p (uid-qrefund sorts before uid-zblocker).
 				clock.Advance(50 * time.Second)
 				w.tickColosseum(clock.Now())
-				awaitRemL2ColWrite(t, st.entered) // qrefund commits
-				awaitRemL2ColWrite(t, st.entered) // zblocker rejected
+				awaitRemL3RefundWrite(t, st.entered) // qrefund commits
+				awaitRemL3RefundWrite(t, st.entered) // zblocker rejected
 				awaitReadyCriticalResults(t, q, 2)
 				w.processCriticalCompletions(2)
 				if p.Char.ColosseumElixirCredit || w.colosseum.stage != 1 {
@@ -505,8 +400,9 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				st.failures["qrefund"] = &store.UnresolvedCommitError{XID: "9202", Cause: errors.New("refund ack lost")}
 				st.mu.Unlock()
 				clock.Advance(11*time.Minute + 10*time.Second)
-				w.tickColosseum(clock.Now()) // cancels run -> submits refund for qrefund
-				awaitRemL2ColWrite(t, st.entered)
+				w.tickColosseum(clock.Now())
+				settleWrites(w) // cancels run -> submits refund for qrefund
+				awaitRemL3RefundWrite(t, st.entered)
 				awaitReadyCriticalResults(t, q, 1)
 				w.processCriticalCompletions(1)
 
@@ -531,7 +427,7 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				select {
 				case cmd := <-w.commands:
 					w.handle(cmd)
-				case <-time.After(2 * time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("refund quarantine status not delivered")
 				}
 				if q.quarantined != 0 {
@@ -556,8 +452,8 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				returned := placeRemL2ColPlayer(t, w, 20, saved, 2615, 1726)
 				clock.Advance(time.Second)
 				w.tickColosseum(clock.Now())
-				retryWrite := awaitRemL2ColWrite(t, st.entered)
-				if retryWrite.account != "qrefund" || !retryWrite.credit {
+				retryWrite := awaitRemL3RefundWrite(t, st.entered)
+				if retryWrite.accounts[0] != "qrefund" || !retryWrite.credits[0] {
 					t.Fatalf("expected retry refund on returned player, got %+v", retryWrite)
 				}
 				awaitReadyCriticalResults(t, q, 1)

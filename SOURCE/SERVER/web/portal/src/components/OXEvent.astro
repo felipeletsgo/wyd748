@@ -1,26 +1,28 @@
 <section id="ox-event" class="panel bosses-panel" aria-labelledby="ox-event-title">
   <div class="panel-heading">
-    <div><span class="eyebrow">EVENTS</span><h2 id="ox-event-title">OX quiz arena</h2></div>
-    <button id="ox-event-refresh" class="button subtle" type="button">Refresh arena</button>
+    <div><span class="eyebrow">EVENTOS</span><h2 id="ox-event-title">Arena do quiz OX</h2></div>
+    <button id="ox-event-refresh" class="button subtle" type="button">Atualizar arena</button>
   </div>
   <div class="event-body">
-    <p class="muted">Start OX event opens 60 seconds of enrollment. Use an Entrance Ticket in the Big Cube lobby (X 1308–1375, Y 1444–1743). The 24 Cube questions run automatically: 10 seconds to answer, then 50 seconds until the next question. Only correct answers earn the configured EXP; winners stay and losers leave. O is west of X 1341; X is east. Side overrides apply at the end of the full answer window. Stopping the event evacuates the arena. Inactive or closed entry never consumes a ticket.</p>
+    <p class="muted">Iniciar evento OX abre 60 segundos de inscrição. O jogador usa um Entrance Ticket no saguão do Big Cube (X 1308–1375, Y 1444–1743). As 24 perguntas do Cubo rodam sozinhas: 10 segundos para responder e mais 50 até a próxima. Só quem acerta ganha a EXP configurada; quem acerta fica e quem erra sai. O lado O fica a oeste de X 1341; o lado X, a leste. A escolha manual do lado perdedor vale no fim do tempo de resposta. Parar o evento esvazia a arena. Com o evento desligado ou a entrada fechada, o ticket não é gasto.</p>
     <div class="bosses-toolbar">
-      <label for="ox-event-reason">Reason for operation</label>
-      <input id="ox-event-reason" minlength="3" maxlength="200" required placeholder="E.g. Saturday OX event" />
+      <label for="ox-event-channel">Canal</label>
+      <input id="ox-event-channel" type="number" min="1" max="255" value="1" required />
+      <label for="ox-event-reason">Motivo da operação</label>
+      <input id="ox-event-reason" minlength="3" maxlength="200" required placeholder="Ex.: evento OX de sábado" />
     </div>
-    <p><strong>Quiz mode:</strong> <span id="ox-event-mode">Not queried</span> · <strong>Gates:</strong> <span id="ox-event-doors">Not queried</span> · <strong>Players:</strong> <span id="ox-event-players">Not queried</span></p>
-    <p><strong>Cycle:</strong> <span id="ox-event-cycle">Not queried</span></p>
+    <p><strong>Modo quiz:</strong> <span id="ox-event-mode">Não consultado</span> · <strong>Portões:</strong> <span id="ox-event-doors">Não consultado</span> · <strong>Jogadores:</strong> <span id="ox-event-players">Não consultado</span></p>
+    <p><strong>Ciclo:</strong> <span id="ox-event-cycle">Não consultado</span></p>
     <div class="bosses-toolbar">
-      <button id="ox-event-mode-on" class="button subtle" type="button" disabled>Quiz mode on</button>
-      <button id="ox-event-start" class="button subtle" type="button" disabled>Start OX event</button>
-      <button id="ox-event-mode-off" class="button subtle" type="button" disabled>Quiz mode off</button>
-      <button id="ox-event-doors-lock" class="button subtle" type="button" disabled>Lock gates</button>
-      <button id="ox-event-doors-open" class="button subtle" type="button" disabled>Open gates</button>
-      <button id="ox-event-result-x" class="button subtle" type="button" disabled>X side loses</button>
-      <button id="ox-event-result-o" class="button subtle" type="button" disabled>O side loses</button>
+      <button id="ox-event-mode-on" class="button subtle" type="button" disabled>Ligar modo quiz</button>
+      <button id="ox-event-start" class="button subtle" type="button" disabled>Iniciar evento OX</button>
+      <button id="ox-event-mode-off" class="button subtle" type="button" disabled>Desligar modo quiz</button>
+      <button id="ox-event-doors-lock" class="button subtle" type="button" disabled>Trancar portões</button>
+      <button id="ox-event-doors-open" class="button subtle" type="button" disabled>Abrir portões</button>
+      <button id="ox-event-result-x" class="button subtle" type="button" disabled>Lado X perde</button>
+      <button id="ox-event-result-o" class="button subtle" type="button" disabled>Lado O perde</button>
     </div>
     <p id="ox-event-message" class="form-message" role="status" aria-live="polite"></p>
-    <p id="ox-event-asof" class="muted">No automatic refresh.</p>
+    <p id="ox-event-asof" class="muted">Sem atualização automática.</p>
   </div>
 </section>

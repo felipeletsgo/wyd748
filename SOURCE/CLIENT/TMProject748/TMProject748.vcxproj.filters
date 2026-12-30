@@ -6,6 +6,7 @@
     <ClInclude Include="internal\application\DropSearchText.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\wire\PartyManagerPacket.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\wire\GuildBoardPacket.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="internal\wire\GuildInvitationPacket.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\app\scenes\FieldHelpControls.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -143,12 +144,6 @@
     <ClInclude Include="internal\platform\windows\CPSock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="internal\platform\windows\SocketTransport.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\application\ports\ITransport.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="internal\platform\network\SendBuffer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -159,15 +154,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\application\ports\PacketDispatch.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\application\ports\ICharacterLoginSender.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\wire\CharacterLoginSender.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\application\RequestCharacterLogin.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\MessageHeader.h">
@@ -269,9 +255,6 @@
     <ClInclude Include="internal\game\entities\BaseCostumeLook.h">
       <Filter>Header Files\Engine</Filter>
     </ClInclude>
-    <ClInclude Include="internal\game\entities\HumanCostumeRefinement.h">
-      <Filter>Header Files\Engine</Filter>
-    </ClInclude>
     <ClInclude Include="internal\game\entities\SkinMotionPolicy.h">
       <Filter>Header Files\Engine</Filter>
     </ClInclude>
@@ -308,9 +291,6 @@
     <ClInclude Include="internal\wire\ClientIntegrityArrayContract.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="internal\wire\TotoPurchasePacket.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="internal\wire\ApplyBonusPacket.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -321,9 +301,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\DelayStartPacket.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\wire\BillingNoticePacket.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\PartyAddPacket.h">
@@ -348,9 +325,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\KeepalivePingPacket.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\wire\ChangeCityPacket.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\ReqTeleportPacket.h">
@@ -398,9 +372,6 @@
     <ClInclude Include="internal\wire\ChatMessagePacket.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="internal\wire\LegacySceneMessagePacket.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="internal\ui\GridInsertion.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -414,9 +385,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\core\Basedef.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\core\ExtractedFlow.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="internal\core\BasedefLimits.h">
@@ -450,9 +418,6 @@
       <Filter>Header Files\Skills</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\mesh\TMSkinMesh.h">
-      <Filter>Header Files\Engine</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\render\mesh\FallbackCostumeTable.h">
       <Filter>Header Files\Engine</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\world\sky\TMSky.h">
@@ -636,6 +601,9 @@
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
     <ClInclude Include="internal\application\SkillRequestPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\SkillTargetRules.h">
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
     <ClInclude Include="internal\application\AttackAttackerState.h">
@@ -1440,6 +1408,9 @@
     <ClInclude Include="internal\application\CCModePolicy.h">
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
+    <ClInclude Include="internal\application\InventoryTrash.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
     <ClInclude Include="internal\application\PotionDelayPolicy.h">
       <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
@@ -1498,9 +1469,6 @@
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\ui\MiniMapLayout.h">
-      <Filter>Header Files\Engine\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\ui\NativeSaleQuote.h">
       <Filter>Header Files\Engine\UI</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\LegacySalePacket.h">
@@ -1562,7 +1530,6 @@
     <ClInclude Include="internal\application\ChatListRows.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\ClientSendCadence.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\ImeContextBinding.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
-    <ClInclude Include="internal\application\ItemPriceOverride.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\MixHelpRecord.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\RetiredScenes.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\LoginScenePolicy.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
@@ -1581,11 +1548,9 @@
     <ClInclude Include="internal\platform\diagnostics\LegacyLogFile.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\diagnostics\ModuleSiblingPath.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\network\SocketEventPolicy.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
-    <ClInclude Include="internal\platform\windows\AdapterQuirks.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\windows\ComApartment.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\render\FrameBrightness.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\platform\windows\DirShowGraph.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
-    <ClInclude Include="internal\platform\windows\DisplayModeQuery.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\windows\FrameRateSampler.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\windows\SoundPlayback.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\platform\windows\WaveFormatChunk.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
@@ -1597,8 +1562,9 @@
     <ClInclude Include="internal\render\mesh\NativeMountGlow.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\RefinedMaterial.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\RefinementGlowTexture.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
-    <ClInclude Include="internal\render\mesh\ScopeRestore.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
+    <ClInclude Include="internal\core\MapRegion.h"><Filter>Header Files\Internal\Game</Filter></ClInclude>
+    <ClInclude Include="internal\render\mesh\TMSkinMeshCostumes.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\world\objects\HallPortalLinks.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\world\terrain\HeightWindowBounds.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\world\terrain\LeafFade.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
@@ -1812,9 +1778,6 @@
       <Filter>Header Files\Internal\Wire</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\CorruptedCrystalAppearance.h">
-      <Filter>Header Files\Internal\Wire</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\wire\FieldNoticeContract.h">
       <Filter>Header Files\Internal\Wire</Filter>
     </ClInclude>
     <ClInclude Include="internal\wire\InstanceQuestionPacket.h">

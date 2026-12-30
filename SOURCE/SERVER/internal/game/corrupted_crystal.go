@@ -203,9 +203,13 @@ func (w *World) readyCorruptedCrystalStart(event *corruptedCrystal, now time.Tim
 		case result := <-event.claim:
 			event.claim = nil
 			if result.err != nil {
+				// Only the database can say that the week was used. Try again
+				// inside the start window.
 				log.Printf("corrupted crystal channel %d: weekly start unconfirmed: %v", w.channel, result.err)
+				event.due = now.Add(crystalRetryDelay)
+				return false
 			}
-			if !result.claimed || result.err != nil {
+			if !result.claimed {
 				event.nextStart = event.nextStart.AddDate(0, 0, 7)
 				return false
 			}

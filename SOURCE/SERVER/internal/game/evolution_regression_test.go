@@ -14,7 +14,7 @@ func TestIdealStoneKeepsEquippedHelmet(t *testing.T) {
 	t.Run("direct", func(t *testing.T) {
 		w, p, store := newCelestialWorld(t, 399)
 		p.Char.Equip[cytheraEquipSlot], p.Char.Inv[0] = helmet, stone
-		w.useCelestialIdeal(p.Session, p, &p.Char.Inv[0], 0)
+		w.admitCelestialConsumable(p, 0, "celestial_ideal")
 		if store.saves != 0 || p.Char.Equip[cytheraEquipSlot] != helmet ||
 			p.Char.Evolution != archEvolution || p.Char.Inv[0] != stone {
 			t.Fatal("the rejected conversion changed the character")

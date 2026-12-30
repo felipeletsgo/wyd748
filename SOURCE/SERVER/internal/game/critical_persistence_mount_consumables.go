@@ -1,9 +1,7 @@
 package game
 
 import (
-	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"wydgo/internal/model"
@@ -140,15 +138,6 @@ func (w *World) queueMountConsumable(p *Player, slot byte, rule model.VolatileRu
 
 func (w *World) admitMountConsumable(p *Player, slot byte, rule model.VolatileRule, req useItemRequest, incubation bool) {
 	if err := w.queueMountConsumable(p, slot, rule, req, incubation); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Mount_Item_Use_Unavailable_Please_Try")))
-		log.Printf("[#%d] mount consumable admission rejected: %v", p.Session.ID, err)
+		w.refuseConsumable(p, slot, err, "mount consumable", "_WG_Mount_Item_Use_Unavailable_Please_Try")
 	}
 }

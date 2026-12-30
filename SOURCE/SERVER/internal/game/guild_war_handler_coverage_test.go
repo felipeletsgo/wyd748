@@ -33,6 +33,7 @@ func TestGuildWarHandlerRejectsMalformedUnauthorizedAndOutOfRangeTarget(t *testi
 func TestGuildWarHandlerRejectsDuplicatePendingDeclaration(t *testing.T) {
 	w, st, alpha, beta := guildWarTestWorld(t)
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 2))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 2 || st.gameSaves != 1 {
 		t.Fatal("initial declaration did not persist")
 	}
@@ -54,6 +55,7 @@ func TestGuildWarCancellationDoesNothingWithoutDeclarationAndRestoresFailedSave(
 	w.guilds.FindByID(1).WarTarget, w.guilds.FindByID(2).WarTarget = 2, 1
 	st.err = errors.New("injected war cancellation failure")
 	w.onGuildWar(alpha.Session, guildWarTestPacket(alpha.ID, 1, 0))
+	settleWrites(w)
 	if w.guilds.FindByID(1).WarTarget != 2 || w.guilds.FindByID(2).WarTarget != 1 || st.gameSaves != 1 {
 		t.Fatalf("failed reciprocal cancellation changed state: alpha=%d beta=%d saves=%d",
 			w.guilds.FindByID(1).WarTarget, w.guilds.FindByID(2).WarTarget, st.gameSaves)

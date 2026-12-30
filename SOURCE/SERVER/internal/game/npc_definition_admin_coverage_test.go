@@ -67,7 +67,7 @@ func TestNPCDefinitionsCatalogFiltersAndAppliesWorldState(t *testing.T) {
 		t.Fatalf("NPC world state was not attached: %+v", npc)
 	}
 
-	if view, err := (&World{}).NPCDefinitions(context.Background(), 1); err != nil || view.Available || len(view.NPCs) != 0 {
+	if view, err := (inlineWorld(&World{})).NPCDefinitions(context.Background(), 1); err != nil || view.Available || len(view.NPCs) != 0 {
 		t.Fatalf("missing channel view=%+v err=%v", view, err)
 	}
 	w.store = base

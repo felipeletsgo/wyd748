@@ -24,9 +24,10 @@ func magicChamberPartyRule() model.VolatileRule {
 
 func assertChamberPeers(t *testing.T, w *World, a, b *Player, together bool) {
 	t.Helper()
-	if w.playersShareGameplaySpace(a, b) != together || a.hasVisible(b.ID) != together || b.hasVisible(a.ID) != together {
+	if settled(w, w.playersShareGameplaySpace(a, b)) != together || a.hasVisible(b.ID) != together || b.hasVisible(a.ID) != together {
 		t.Fatalf("party visibility mismatch: players=%d/%d space=%q/%q visible=%v/%v want=%v",
 			a.ID, b.ID, w.gameplaySpaceForPlayer(a), w.gameplaySpaceForPlayer(b), a.hasVisible(b.ID), b.hasVisible(a.ID), together)
+		settleWrites(w)
 	}
 }
 
@@ -40,11 +41,14 @@ func TestMagicChamberConcurrentPartiesStayIsolatedAcrossRooms(t *testing.T) {
 	otherMember.Party = otherLeader.Party
 	for _, p := range []*Player{otherLeader, otherMember} {
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
 	}
 	otherLeader.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	w.onUseItem(otherLeader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(w.itemInstances) != 2 || otherLeader.Char.Inv[0].Index != 0 {
 		t.Fatalf("independent parties did not both enter: instances=%d ticket=%d", len(w.itemInstances), otherLeader.Char.Inv[0].Index)
 	}
@@ -57,6 +61,7 @@ func TestMagicChamberConcurrentPartiesStayIsolatedAcrossRooms(t *testing.T) {
 		}
 		for _, id := range inst.MemberIDs {
 			p := w.playerByID(id)
+			settleWrites(w)
 			p.MovePublished = true
 			p.MoveAuthorityRoute = []byte{1, 1}
 			p.AirMoveActive = true
@@ -144,10 +149,12 @@ func TestMagicChamberIndividualEntryDoesNotPullParty(t *testing.T) {
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.gameplaySpaceForPlayer(member) == "" || w.gameplaySpaceForPlayer(leader) != "" {
 		t.Fatal("individual entry moved or required the party leader")
 	}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(w.itemInstances) != 2 {
 		t.Fatal("individual executions reused the same runtime")
 	}

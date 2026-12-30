@@ -144,7 +144,7 @@ func TestAreaRenewalPreservesDuePulseAndCriticalSettlement(t *testing.T) {
 		t.Fatalf("due pulse before acknowledgement: effect=%+v HP=%d writes=%d MP=%d gold=%d",
 			caster.Char.Affects[0], survivor.HP, len(proposal.accounts), playerCurMP(caster.Char), caster.Char.Gold)
 	}
-	clock.Advance(skillPacketInterval)
+	clock.Advance(minimumSkillInterval)
 	if pvpTestCast(t, w, caster, caster, skillID) || playerCurMP(caster.Char) != initialMP ||
 		len(w.criticalDeferred[caster.Session]) != 1 {
 		t.Fatal("renewal did not wait for settlement with its mana intact")

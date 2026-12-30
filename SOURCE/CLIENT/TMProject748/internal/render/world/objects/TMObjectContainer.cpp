@@ -4,6 +4,7 @@
 #include "TMGround.h"
 #include "TerrainQueryPolicy.h"
 #include "TMGlobal.h"
+#include "MapRegion.h"
 #include "TMObject.h"
 #include "TMLight.h"
 #include "TMEffectBillBoard.h"
@@ -41,6 +42,63 @@ namespace
 			return 0;
 		// GetColor decodes terrain channels with a divisor of 256.
 		return channel >= 1.0f ? 255u : static_cast<unsigned int>(channel * 256.0f);
+	}
+
+	unsigned int AverageColor(unsigned int a, unsigned int b)
+	{
+		unsigned int result = 0;
+		for (int shift = 0; shift < 32; shift += 8)
+			result |= ((((a >> shift) & 0xFF) + ((b >> shift) & 0xFF)) >> 1) << shift;
+		return result;
+	}
+
+	// Kind of a house object, or -1 for all other objects.
+	int HouseKind(unsigned int type)
+	{
+		switch (type)
+		{
+		case 251: case 252: case 253: case 254: case 1696:
+			return 0;
+		case 474:
+			return 1;
+		case 195: case 273: case 274: case 697: case 699: case 1520: case 1535: case 1695: case 1993:
+			return 2;
+		case 292: case 490: case 1526: case 1665: case 2005:
+			return 3;
+		case 607:
+			return 4;
+		case 610:
+			return 5;
+		case 614:
+			return 6;
+		case 1750:
+			return 7;
+		case 1739:
+			return 8;
+		case 1711:
+			return 9;
+		case 1855:
+			return 11;
+		default:
+			return -1;
+		}
+	}
+
+	// Mesh of the shine over an object, or zero for an object without shine.
+	int ShineMesh(unsigned int type)
+	{
+		if (type == 1528)
+			return 1555;
+		if (type >= 1540 && type <= 1543)
+			return type + 16;
+		return type == 1597 ? 1598 : 0;
+	}
+
+	bool IsAlphaObject(unsigned int type)
+	{
+		return type >= 1870 && type <= 1875 || type >= 1877 && type <= 1888 || type >= 1891 && type <= 1895 ||
+			type == 1901 || type >= 1909 && type <= 1913 || type >= 1916 && type <= 1919 ||
+			type == 1931 || type >= 1935 && type <= 1936;
 	}
 
 	bool IsKefraPortalOpen()
@@ -97,6 +155,7 @@ int TMObjectContainer::Load(const char* szFileName)
 		return 0;
 
 	const bool fieldScene = g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
+	const bool selectionScene = g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_SELCHAR;
 	std::unordered_map<unsigned int, TreeNode*> cells, effectCells;
 	const auto addToCell = [fieldScene](TreeNode* root, auto& index, TreeNode* object, unsigned int key)
 	{
@@ -127,7 +186,7 @@ int TMObjectContainer::Load(const char* szFileName)
 	const auto addEffect = [&](TreeNode* effect, unsigned int key)
 	{
 		// The selection camera sees the whole hall. Do not hide its torches by cell.
-		if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_SELCHAR)
+		if (selectionScene)
 		{
 			m_pGroundEffectContainer->AddChild(effect);
 			return;
@@ -169,30 +228,61 @@ int TMObjectContainer::Load(const char* szFileName)
 	static_assert(offsetof(ObjectFileItem, vecPosition) == 4, "Unexpected Field*.dat position offset");
 	static_assert(offsetof(ObjectFileItem, fScaleH) == 28, "Unexpected Field*.dat scale offset");
 
-	int sz1 = 28;
-	int sz2 = 8;
-
 	for (m_nObjectIndex = 0; m_nObjectIndex < MAX_OBJECT_LIST && pos < sz; ++m_nObjectIndex)
 	{
-		ObjectFileItem record{};
+		ObjectFileItem item{};
 		std::uint32_t type = 0;
 		std::memcpy(&type, buff.get() + pos, sizeof type);
-		std::memcpy(&record, buff.get() + pos, ObjectFileRecordSize(type));
-		const ObjectFileItem* item = &record;
-		unsigned int dwObjType = item->dwObjType;
-		TMVector2 vecPosition = item->vecPosition;
-		float fHeight = item->fHeight;
-		float fAngle = item->fAngle;
-		int nTextureSetIndex = item->nTextureSetIndex;
-		int nMaskIndex = item->nMaskIndex;
-		float fScaleH = item->fScaleH;
-		float fScaleV = item->fScaleV;
+		const auto recordSize = ObjectFileRecordSize(type);
+		std::memcpy(&item, buff.get() + pos, recordSize);
+		pos += static_cast<int>(recordSize);
 
-		pos += sz1;
-		int intx = (int)(vecPosition.x + m_fOffsetX);
-		int inty = (int)(vecPosition.y + m_fOffsetY);
-		unsigned int Key = ObjectFileSpatialKey(intx, inty);
+		const unsigned int dwObjType = item.dwObjType;
+		const float fHeight = item.fHeight;
+		const float fAngle = item.fAngle;
+		const float fScaleH = item.fScaleH;
+		const float fScaleV = item.fScaleV;
+		const TMVector2 world(m_fOffsetX + item.vecPosition.x, m_fOffsetY + item.vecPosition.y);
+		const TMVector3 place(world.x, fHeight, world.y);
+		const auto region = map_region::CellOf(world);
+		const bool kefraCastle = fieldScene && map_region::IsKefraCastle(region);
+		const unsigned int Key = ObjectFileSpatialKey(static_cast<int>(world.x), static_cast<int>(world.y));
 
+		const auto addGlow = [&](int texture, const TMVector3& scale, unsigned int color, const TMVector3& position, int frames = 1)
+		{
+			auto* glow = new TMEffectBillBoard(texture, 0, scale.x, scale.y, scale.z, 0.0f, frames, 80);
+			glow->m_nFade = 0;
+			glow->SetColor(color);
+			glow->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+			glow->m_vecPosition = position;
+			addEffect(glow, Key);
+			return glow;
+		};
+		const auto addMesh = [&](int mesh, unsigned int color, const TMVector3& position, float scaleH = 1.0f, float scaleV = 1.0f)
+		{
+			auto* effect = new TMEffectMesh(mesh, color, fAngle - 1.5707964f, 0);
+			effect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+			effect->m_fScaleH = scaleH;
+			effect->m_fScaleV = scaleV;
+			effect->m_vecPosition = position;
+			addEffect(effect, Key);
+			return effect;
+		};
+		const auto animate = [](TMEffectMesh* effect, unsigned int cycle)
+		{
+			effect->m_cShine = 1;
+			effect->m_dwCycleTime = cycle;
+		};
+		const auto addShade = [&](int size, int texture, unsigned int color)
+		{
+			auto* shade = new TMShade(size, texture, 1.0f);
+			shade->SetColor(color);
+			shade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+			shade->SetPosition(world);
+			addEffect(shade, Key);
+		};
+
+		auto& object = m_pObjectList[m_nObjectIndex];
 		if (dwObjType == 2)
 		{
 			TMGround* pGround = m_pGround;
@@ -203,165 +293,57 @@ int TMObjectContainer::Load(const char* szFileName)
 				pGround->m_nSeaIndex < static_cast<int>(std::extent_v<decltype(TMGround::m_pSeaList)>))
 			{
 				auto* sea = new TMSea();
-				if (sea)
-				{
-					if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
-						(int)(m_fOffsetX + vecPosition.x) >> 7 > 26 &&
-						(int)(m_fOffsetX + vecPosition.x) >> 7 < 31 &&
-						(int)(m_fOffsetY + vecPosition.y) >> 7 > 20 &&
-						(int)(m_fOffsetY + vecPosition.y) >> 7 < 25)
-					{
-						sea->m_bAlpha = 0;
-					}
+				if (fieldScene && map_region::IsSnowField(region))
+					sea->m_bAlpha = 0;
 
-					sea->m_nTextureSetIndex = nTextureSetIndex;
-					sea->m_nMaskIndex = nMaskIndex;
-					if (!sea->InitObject())
-					{
-						delete sea;
-						continue;
-					}
-					sea->InitAngle(0.0f, fAngle, 0.0f);
-					sea->InitPosition(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-					AddChild(sea);
-					pGround->m_pSeaList[pGround->m_nSeaIndex++] = sea;
+				sea->m_nTextureSetIndex = item.nTextureSetIndex;
+				sea->m_nMaskIndex = item.nMaskIndex;
+				if (!sea->InitObject())
+				{
+					delete sea;
+					continue;
 				}
+				sea->InitAngle(0.0f, fAngle, 0.0f);
+				sea->InitPosition(place.x, place.y, place.z);
+				AddChild(sea);
+				pGround->m_pSeaList[pGround->m_nSeaIndex++] = sea;
 			}
 			continue;
 		}
-		else if (dwObjType == 343)
+		else if (dwObjType == 343 || dwObjType == 4 || dwObjType == 6 || dwObjType == 7)
 		{
-			TMButterFly* pFly[5]{ nullptr };
-			for (int nFly = 0; nFly < 5; ++nFly)
+			const int kind = dwObjType == 343 ? 0 : dwObjType == 4 ? 1 : dwObjType == 6 ? 3 : 2;
+			for (int i = 0; i < 5; ++i)
 			{
-				pFly[nFly] = new TMButterFly(dwObjType, 0, nullptr);
-
-				if (pFly[nFly] != nullptr)
+				auto* fly = new TMButterFly(dwObjType, kind, nullptr);
+				fly->InitObject();
+				fly->InitAngle(0.0f, kind == 2 ? -WydToRadian(90) : (float)(rand() % 4) * WydToRadian(180) / 12.0f, 0.0f);
+				fly->InitPosition(world.x + (float)(rand() % 5) * 0.1f, (rand() % 10) * 0.2f + fHeight, world.y + (float)(rand() % 5) * 0.1f);
+				if (kind == 3)
 				{
-					pFly[nFly]->InitObject();
-					pFly[nFly]->InitAngle(0.0f, ((float)(rand() % 4) * WydToRadian(180) / 12.0f), 0.0f);
-					pFly[nFly]->InitPosition(
-						(m_fOffsetX + vecPosition.x) + (((float)(rand() % 5)) * 0.1f),
-						((rand() % 10) * 0.2f) + fHeight,
-						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
-
-					addToCell(this, cells, pFly[nFly], Key);
+					fly->m_fParticleH *= 0.5f;
+					fly->m_fParticleV *= 0.5f;
 				}
+				else if (kind == 2)
+				{
+					fly->m_dwStartTime = 200 * i;
+					fly->m_fParticleH = 5.0f;
+					fly->m_fParticleV = 5.0f;
+				}
+				if (kind >= 2)
+					fly->m_fCircleSpeed = i + 8.0f;
+				addToCell(this, cells, fly, Key);
 			}
 			continue;
 		}
-		else if (dwObjType == 4)
+		else if (dwObjType == 344 || dwObjType == 12)
 		{
-			TMButterFly* pFly[5]{ nullptr };
-
-			for (int nFly = 0; nFly < 5; ++nFly)
+			for (int i = 0; i < 5; ++i)
 			{
-				pFly[nFly] = new TMButterFly(dwObjType, 1, nullptr);
-
-				if (pFly[nFly] != nullptr)
-				{
-					pFly[nFly]->InitObject();
-					pFly[nFly]->InitAngle(0.0f, ((float)(rand() % 4) * WydToRadian(180) / 12.0f), 0.0f);
-					pFly[nFly]->InitPosition(
-						(m_fOffsetX + vecPosition.x) + (((float)(rand() % 5)) * 0.1f),
-						((rand() % 10) * 0.2f) + fHeight,
-						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
-
-					addToCell(this, cells, pFly[nFly], Key);
-				}
-			}
-			continue;
-		}
-		else if (dwObjType == 6)
-		{
-			TMButterFly* pFly[5]{ nullptr };
-
-			for (int nFly = 0; nFly < 5; ++nFly)
-			{
-				pFly[nFly] = new TMButterFly(dwObjType, 3, nullptr);
-
-				if (pFly[nFly] != nullptr)
-				{
-					pFly[nFly]->InitObject();
-					pFly[nFly]->InitAngle(0.0f, ((float)(rand() % 4) * WydToRadian(180) / 12.0f), 0.0f);
-					pFly[nFly]->InitPosition(
-						(m_fOffsetX + vecPosition.x) + (((float)(rand() % 5)) * 0.1f),
-						((rand() % 10) * 0.2f) + fHeight,
-						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
-
-					pFly[nFly]->m_fParticleH = pFly[nFly]->m_fParticleH * 0.5f;
-					pFly[nFly]->m_fParticleV = pFly[nFly]->m_fParticleV * 0.5f;
-					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
-
-					addToCell(this, cells, pFly[nFly], Key);
-				}
-			}
-			continue;
-		}
-		else if (dwObjType == 7)
-		{
-			TMButterFly* pFly[5]{ nullptr };
-
-			for (int nFly = 0; nFly < 5; ++nFly)
-			{
-				pFly[nFly] = new TMButterFly(dwObjType, 2, nullptr);
-
-				if (pFly[nFly] != nullptr)
-				{
-					pFly[nFly]->InitObject();
-					pFly[nFly]->InitAngle(0.0f, -WydToRadian(90), 0.0f);
-					pFly[nFly]->InitPosition(
-						(m_fOffsetX + vecPosition.x) + (((float)(rand() % 5)) * 0.1f),
-						((rand() % 10) * 0.2f) + fHeight,
-						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
-
-					pFly[nFly]->m_dwStartTime = 200 * nFly;
-					pFly[nFly]->m_fParticleH = 5.0f;
-					pFly[nFly]->m_fParticleV = 5.0f;
-					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
-
-					addToCell(this, cells, pFly[nFly], Key);
-				}
-			}
-			continue;
-		}
-		else if (dwObjType == 344)
-		{
-			TMFish* pFish[5]{ nullptr };
-			for (int nFish = 0; nFish < 5; ++nFish)
-			{
-				pFish[nFish] = new TMFish(dwObjType, 0);
-
-				if (pFish[nFish] != nullptr)
-				{
-					pFish[nFish]->InitObject();
-					pFish[nFish]->InitPosition(
-						m_fOffsetX + vecPosition.x + ((float)(rand() % 5) * 0.05f),
-						((float)(rand() % 10) * 0.02f) + fHeight,
-						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
-
-					addToCell(this, cells, pFish[nFish], Key);
-				}
-			}
-			continue;
-		}
-		else if (dwObjType == 12)
-		{
-			TMFish* pFish[5]{ nullptr };
-			for (int nFish = 0; nFish < 5; ++nFish)
-			{
-				pFish[nFish] = new TMFish(dwObjType, 3);
-
-				if (pFish[nFish] != nullptr)
-				{
-					pFish[nFish]->InitObject();
-					pFish[nFish]->InitPosition(
-						m_fOffsetX + vecPosition.x + ((float)(rand() % 5) * 0.05f),
-						((float)(rand() % 10) * 0.02f) + fHeight,
-						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
-
-					addToCell(this, cells, pFish[nFish], Key);
-				}
+				auto* fish = new TMFish(dwObjType, dwObjType == 12 ? 3 : 0);
+				fish->InitObject();
+				fish->InitPosition(world.x + (float)(rand() % 5) * 0.05f, (float)(rand() % 10) * 0.02f + fHeight, world.y + (float)(rand() % 5) * 0.05f);
+				addToCell(this, cells, fish, Key);
 			}
 			continue;
 		}
@@ -370,678 +352,219 @@ int TMObjectContainer::Load(const char* szFileName)
 			if (!m_pGround)
 				continue;
 
-			TMLeaf* pLeaf = new TMLeaf(dwObjType);
+			auto* pLeaf = new TMLeaf(dwObjType);
+			const bool large = dwObjType >= 317;
+			pLeaf->m_stLookInfo.Mesh0 = large ? 2 : 0;
+			pLeaf->m_stLookInfo.Skin0 = large ? (unsigned char)(dwObjType - 57)
+				: map_region::IsSnowField(region) ? 9 : (unsigned char)(dwObjType - 55);
 
-			if (pLeaf != nullptr)
-			{
-				if (dwObjType - 311 >= 6)
-				{
-					pLeaf->m_stLookInfo.Mesh0 = 2;
-					pLeaf->m_stLookInfo.Skin0 = (unsigned char)(dwObjType - 57);
-				}
-				else
-				{
-					pLeaf->m_stLookInfo.Mesh0 = 0;
+			terrain_tile_samples::StampLeaf(m_pGround->m_pVAttrData, item.vecPosition.x, item.vecPosition.y);
 
-					if ((int)(m_fOffsetX + vecPosition.x) >> 7 > 26
-						&& (int)(m_fOffsetX + vecPosition.x) >> 7 < 31
-						&& (int)(m_fOffsetY + vecPosition.y) >> 7 > 20
-						&& (int)(m_fOffsetY + vecPosition.y) >> 7 < 25)
-					{
-						pLeaf->m_stLookInfo.Skin0 = 9;
-					}
-					else
-						pLeaf->m_stLookInfo.Skin0 = (unsigned char)(dwObjType - 55);
-				}
-
-				terrain_tile_samples::StampLeaf(m_pGround->m_pVAttrData, vecPosition.x, vecPosition.y);
-
-				pLeaf->m_dwObjType = dwObjType;
-				pLeaf->m_nTextureSetIndex = nTextureSetIndex;
-				pLeaf->m_nMaskIndex = nMaskIndex;
-				pLeaf->InitObject();
-				pLeaf->InitAngle(0.0f, fAngle, 0.0f);
-				pLeaf->InitPosition(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				if (dwObjType == 312 && m_pGround->m_vecOffsetIndex.x == 28 && m_pGround->m_vecOffsetIndex.y == 24)
-					m_pGroundEffectContainer->AddChild(pLeaf);
-				else
-					addEffect(pLeaf, Key);
-			}
+			pLeaf->m_dwObjType = dwObjType;
+			pLeaf->m_nTextureSetIndex = item.nTextureSetIndex;
+			pLeaf->m_nMaskIndex = item.nMaskIndex;
+			pLeaf->InitObject();
+			pLeaf->InitAngle(0.0f, fAngle, 0.0f);
+			pLeaf->InitPosition(place.x, place.y, place.z);
+			if (dwObjType == 312 && m_pGround->m_vecOffsetIndex.x == 28 && m_pGround->m_vecOffsetIndex.y == 24)
+				m_pGroundEffectContainer->AddChild(pLeaf);
+			else
+				addEffect(pLeaf, Key);
 			continue;
 		}
 		else if (dwObjType >= 331 && dwObjType <= 342 || dwObjType >= 351 && dwObjType <= 378)
-			m_pObjectList[m_nObjectIndex] = new TMTree(dwObjType);
+			object = new TMTree(dwObjType);
 		else if (dwObjType >= 487 && dwObjType <= 489)
-			m_pObjectList[m_nObjectIndex] = new TMShip(dwObjType);
-		else if (dwObjType == 3)
-			m_pObjectList[m_nObjectIndex] = new TMFloat(dwObjType);
-		else if (dwObjType == 5)
-			m_pObjectList[m_nObjectIndex] = new TMFloat(dwObjType);
-		else if (dwObjType >= 251 && dwObjType <= 254//
-			|| dwObjType == 474//
-			|| dwObjType == 273//
-			|| dwObjType == 274//
-			|| dwObjType == 292//
-			|| dwObjType == 607//
-			|| dwObjType == 610//
-			|| dwObjType == 614//
-			|| dwObjType == 195//
-			|| dwObjType == 697//
-			|| dwObjType == 699//
-			|| dwObjType == 490//
-			|| dwObjType == 1520//
-			|| dwObjType == 1535//
-			|| dwObjType == 1526//
-			|| dwObjType == 1665//
-			|| dwObjType == 1993//
-			|| dwObjType == 2005//
-			|| dwObjType == 1695//
-			|| dwObjType == 1696//
-			|| dwObjType == 1750//
-			|| dwObjType == 1739//
-			|| dwObjType == 1711//
-			|| dwObjType == 1855)//
-		{
-			char cHouseType = 0;
-			switch (dwObjType)
-			{
-			case 474:
-				cHouseType = 1;
-				break;
-			case 195:
-			case 273:
-			case 274:
-			case 1520:
-			case 1535:
-			case 1695:
-			case 697:
-			case 699:
-			case 1993:
-				cHouseType = 2;
-				break;
-			case 607:
-				cHouseType = 4;
-				break;
-			case 292:
-			case 1526:
-			case 1665:
-			case 2005:
-			case 490:
-				cHouseType = 3;
-				break;
-			case 610:
-				cHouseType = 5;
-				break;
-			case 614:
-				cHouseType = 6;
-				break;
-			case 1750:
-				cHouseType = 7;
-				break;
-			case 1739:
-				cHouseType = 8;
-				break;
-			case 1711:
-				cHouseType = 9;
-				break;
-			case 1855:
-				cHouseType = 11;
-				break;
-			}
-
-			m_pObjectList[m_nObjectIndex] = new TMHouse(cHouseType);
-		}
+			object = new TMShip(dwObjType);
+		else if (dwObjType == 3 || dwObjType == 5)
+			object = new TMFloat(dwObjType);
+		else if (const int house = HouseKind(dwObjType); house >= 0)
+			object = new TMHouse(static_cast<char>(house));
 		else if (dwObjType == 121)
 			continue;
-		else if (dwObjType >= 501 && dwObjType < 506)
+		else if (dwObjType >= 501 && dwObjType <= 503)
 		{
-			TMEffectBillBoard* pEffect = 0;
-			TMEffectBillBoard* pEffect2 = 0;
-			TMEffectBillBoard* pEffect3 = 0;
-			pos += sz2;
-			switch (dwObjType)
-			{
-			case 501:
-				pEffect = new TMEffectBillBoard(11, 0, fScaleH, fScaleV, fScaleH, 0.0f, 8, 80);
-				if (pEffect)
-				{
-					pEffect->SetColor(0xEEEECC00);
-					pEffect->m_nFade = 0;
-				}
+			// A flame with its halo, and its light on the ground.
+			const bool violet = dwObjType == 503;
+			const TMVector3 size(fScaleH, fScaleV, fScaleH);
+			const TMVector3 halo(fScaleH * 2.8f, fScaleV * 2.8f, fScaleH * 2.8f);
+			if (violet)
+				addGlow(101, TMVector3(fScaleH * 0.5f, fScaleV * 0.5f, fScaleH * 0.5f), 0xFFFFFFFF,
+					TMVector3(world.x, fHeight - fScaleV * 0.2f, world.y), 8);
+			addGlow(2, halo, violet ? 0xFF330055 : 0x55553300, place);
+			if (dwObjType == 501)
+				addGlow(11, size, 0xEEEECC00, place, 8);
+			else if (dwObjType == 502)
+				addGlow(61, size, 0xFFFFFFFF, place, 6);
+			else
+				addGlow(101, size, 0xFF5500FF, place, 8);
 
-				pEffect2 = new TMEffectBillBoard(2, 0, fScaleH * 2.8f, fScaleV * 2.8f, fScaleH * 2.8f, 0.0f, 1, 80);
+			WydColorValue GCol = g_pCurrentScene->GroundGetColor(world);
+			const unsigned int ground = GroundColorByte(GCol.a) << 24 | GroundColorByte(GCol.r) << 16 |
+				GroundColorByte(GCol.g) << 8 | GroundColorByte(GCol.b);
+			g_pCurrentScene->GroundSetColor(world, AverageColor(ground, violet ? 0x00AA00FF : 0x00FFAA00));
 
-				if (pEffect2)
-				{
-					pEffect2->m_nFade = 0;
-					pEffect2->SetColor(0x55553300);
-					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-					pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-
-					addEffect(pEffect2, Key);
-				}
-				break;
-			case 502:
-				pEffect = new TMEffectBillBoard(61, 0, fScaleH, fScaleV, fScaleH, 0.0f, 6, 80);
-				if (pEffect)
-				{
-					pEffect->m_nFade = 0;
-				}
-
-				pEffect2 = new TMEffectBillBoard(2, 0, fScaleH * 2.8f, fScaleV * 2.8f, fScaleH * 2.8f, 0.0f, 1, 80);
-
-				if (pEffect2)
-				{
-					pEffect2->m_nFade = 0;
-					pEffect2->SetColor(0x55553300);
-					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-					pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-
-					addEffect(pEffect2, Key);
-				}
-				break;
-			case 503:
-				pEffect = new TMEffectBillBoard(101, 0, fScaleH, fScaleV, fScaleH, 0.0f, 8, 80);
-				if (pEffect)
-				{
-					pEffect->SetColor(0xFF5500FF);
-					pEffect->m_nFade = 0;
-				}
-
-				pEffect2 = new TMEffectBillBoard(101, 0, fScaleH * 0.5f, fScaleV * 0.5f, fScaleH * 0.5f, 0.0f, 8, 80);
-
-				if (pEffect2)
-				{
-					pEffect2->m_nFade = 0;
-					pEffect2->SetColor(0xFFFFFFFF);
-					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-					pEffect2->m_vecPosition = TMVector3(
-						m_fOffsetX + vecPosition.x,
-						fHeight - (float)(fScaleV * 0.2f),
-						m_fOffsetY + vecPosition.y);
-
-					addEffect(pEffect2, Key);
-				}
-
-				pEffect3 = new TMEffectBillBoard(2, 0, fScaleH * 2.8f, fScaleV * 2.8f, fScaleH * 2.8f, 0.0f, 1, 80);
-
-				if (pEffect3)
-				{
-					pEffect3->m_nFade = 0;
-					pEffect3->SetColor(0xFF330055);
-					pEffect3->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pEffect3->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-					addEffect(pEffect3, Key);
-				}
-				break;
-			case 504:
-				pEffect = new TMEffectBillBoard(56, 0, fScaleH, fScaleV, fScaleH, 0.0f, 1, 80);
-				if (pEffect)
-				{
-					pEffect->m_nFade = 2;
-					pEffect->SetColor(0xFFFF0000);
-				}
-				break;
-			case 505:
-				pEffect = new TMEffectBillBoard(79, 0, fScaleH, fScaleV, fScaleH, 0.0f, 1, 80);
-				if (pEffect)
-				{
-					pEffect->m_nFade = 0;
-					pEffect->m_bLookCam = 0;
-					pEffect->m_fAxisAngle = fAngle;
-					pEffect->SetColor(0x33330000);
-				}
-				break;
-			}
-
-			if (pEffect)
-			{
-				pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-				pEffect->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				addEffect(pEffect, Key);
-			}
-
-			if (dwObjType >= 501 && dwObjType <= 503)
-			{
-				int nTexIndex = dwObjType - 501;
-				unsigned int col[3][2];
-				col[0][0] = 0x00FFAA00;
-				col[0][1] = 0x33331100;
-				col[1][0] = 0x00FFAA00;
-				col[1][1] = 0x33331100;
-				col[2][0] = 0x00AA00FF;
-				col[2][1] = 0x11033;
-
-				WydColorValue GCol = g_pCurrentScene->GroundGetColor(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
-
-				unsigned int dwGA = GroundColorByte(GCol.a);
-				unsigned int dwGR = GroundColorByte(GCol.r);
-				unsigned int dwGG = GroundColorByte(GCol.g);
-				unsigned int dwGB = GroundColorByte(GCol.b);
-				unsigned int dwCA = (col[nTexIndex][0] & 0xFF000000) >> 24;
-				unsigned int dwCR = ((unsigned int)0xFF0000 & col[nTexIndex][0]) >> 16;
-				unsigned int dwCG = (col[nTexIndex][0] & 0xFF00) >> 8;
-				unsigned int dwCB = col[nTexIndex][0] & 0xFF;
-				unsigned int dwA = (dwCA + dwGA) >> 1;
-				unsigned int dwR = (dwCR + dwGR) >> 1;
-				unsigned int dwG = (dwCG + dwGG) >> 1;
-				unsigned int dwB = (dwCB + dwGB) >> 1;
-				unsigned int dwCol = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
-
-				g_pCurrentScene->GroundSetColor(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y), dwCol);
-
-				int nLightR = 5;
-				if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
-					nLightR = 9;
-
-				TMShade* pLightShade = new TMShade(nLightR, 7, 1.0f);
-
-				if (pLightShade)
-				{
-					pLightShade->SetColor(col[nTexIndex][1]);
-					pLightShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-					pLightShade->SetPosition(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
-
-					addEffect(pLightShade, Key);
-				}
-			}
+			addShade(selectionScene ? 9 : 5, 7, violet ? 0x00011033 : 0x33331100);
+			continue;
+		}
+		else if (dwObjType == 504)
+		{
+			addGlow(56, TMVector3(fScaleH, fScaleV, fScaleH), 0xFFFF0000, place)->m_nFade = 2;
+			continue;
+		}
+		else if (dwObjType == 505)
+		{
+			auto* glow = addGlow(79, TMVector3(fScaleH, fScaleV, fScaleH), 0x33330000, place);
+			glow->m_bLookCam = 0;
+			glow->m_fAxisAngle = fAngle;
 			continue;
 		}
 		else if (dwObjType == 506)
 		{
-			pos += sz2;
-			unsigned dwLightColor = 0x44554444;
-			if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
-				dwLightColor = 0xFF887777;
-			else if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
-				(int)(m_fOffsetX + vecPosition.x) >> 7 > 16
-				&& (int)(m_fOffsetX + vecPosition.x) >> 7 < 20
-				&& (int)(m_fOffsetY + vecPosition.y) >> 7 > 29)
-			{
-				dwLightColor = 0x0FF222288;
-			}
-
-			TMEffectMesh* pChild = new TMEffectMesh(dwObjType, dwLightColor, fAngle - 1.5707964f, 0);
-
-			if (pChild)
-			{
-				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-				pChild->m_cShine = 1;
-				pChild->m_dwCycleTime = 5000;
-				if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
-					pChild->m_dwCycleTime = 10000;
-
-				pChild->m_fScaleH = fScaleH;
-				pChild->m_fScaleV = fScaleV;
-
-				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
-					m_pGroundEffectContainer->AddChild(pChild);
-				else
-					addEffect(pChild, Key);
-			}
-
-			g_pCurrentScene->GroundSetColor(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y), 0xFFFFDDDD);
-
-			int nGridNum = 3;
-			if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
-				nGridNum = 5;
-
-			TMShade* pShade = new TMShade(nGridNum, 118, 1.0);
-
-			if (pShade)
-			{
-				if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
-					(int)(m_fOffsetX + vecPosition.x) >> 7 > 16
-					&& (int)(m_fOffsetX + vecPosition.x) >> 7 < 20
-					&& (int)(m_fOffsetY + vecPosition.y) >> 7 > 29)
-				{
-					pShade->SetColor(0xFF222288);
-				}
-				else
-				{
-					pShade->SetColor(0x88998888);
-				}
-
-				pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-				pShade->SetPosition(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
-				addEffect(pShade, Key);
-			}
+			const unsigned int color = selectionScene ? 0xFF887777 : kefraCastle ? 0xFF222288 : 0x44554444;
+			animate(addMesh(dwObjType, color, place, fScaleH, fScaleV), selectionScene ? 10000 : 5000);
+			g_pCurrentScene->GroundSetColor(world, 0xFFFFDDDD);
+			addShade(selectionScene ? 5 : 3, 118, kefraCastle ? 0xFF222288 : 0x88998888);
 			continue;
 		}
 		else if (dwObjType == 2035)
 		{
-			const bool hallPortal = kefra_portal::IsHallPortal(dwObjType,
-				m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y);
-			TMEffectBillBoard* pEffect1 = hallPortal
-				? new KefraPortalEffect(423, 0, 1.7f, 3.5999999f, 1.7f, 0.0f, 1, 80)
-				: new TMEffectBillBoard(423, 0, 1.7f, 3.5999999f, 1.7f, 0.0f, 1, 80);
-
-			if (pEffect1)
+			const bool hallPortal = kefra_portal::IsHallPortal(dwObjType, world.x, world.y);
+			const auto addPortalGlow = [&](int texture, const TMVector3& scale, float height)
 			{
-				pEffect1->m_nFade = 0;
-				pEffect1->SetColor(0xFFFFFFFF);
-				pEffect1->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-				pEffect1->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight + 3.5699999f, m_fOffsetY + vecPosition.y);
-				pEffect1->m_nAnimationType = 1;
-				addEffect(pEffect1, Key);
-			}
-
-			TMEffectBillBoard* pEffect2 = hallPortal
-				? new KefraPortalEffect(424, 0, 1.0f, 1.0f, 1.0f, 0.0f, 1, 80)
-				: new TMEffectBillBoard(424, 0, 1.0f, 1.0f, 1.0f, 0.0f, 1, 80);
-			if (pEffect2)
+				TMEffectBillBoard* glow = hallPortal
+					? new KefraPortalEffect(texture, 0, scale.x, scale.y, scale.z, 0.0f, 1, 80)
+					: new TMEffectBillBoard(texture, 0, scale.x, scale.y, scale.z, 0.0f, 1, 80);
+				glow->m_nFade = 0;
+				glow->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+				glow->m_vecPosition = TMVector3(world.x, fHeight + height, world.y);
+				glow->m_nAnimationType = 1;
+				addEffect(glow, Key);
+				return glow;
+			};
+			auto* pEffect1 = addPortalGlow(423, TMVector3(1.7f, 3.6f, 1.7f), 3.57f);
+			auto* pEffect2 = addPortalGlow(424, TMVector3(1.0f, 1.0f, 1.0f), 0.5f);
+			if (hallPortal && fieldScene)
 			{
-				pEffect2->m_nFade = 0;
-				pEffect2->SetColor(0xFFFFFFFF);
-				pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-				pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight + 0.5f, m_fOffsetY + vecPosition.y);
-				pEffect2->m_nAnimationType = 1;
-				addEffect(pEffect2, Key);
-			}
-
-			TMFieldScene* pScene = (TMFieldScene*)g_pCurrentScene;
-			if (hallPortal && g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-			{
+				auto* pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 				pScene->m_pKhepraPortalEff1 = pEffect1;
 				pScene->m_pKhepraPortalEff2 = pEffect2;
 				m_pHallPortalEffect[0] = pEffect1;
 				m_pHallPortalEffect[1] = pEffect2;
 			}
 
-			m_pObjectList[m_nObjectIndex] = hallPortal
-				? static_cast<TMObject*>(new KefraPortalObject()) : new TMObject();
+			object = hallPortal ? static_cast<TMObject*>(new KefraPortalObject()) : new TMObject();
 		}
 		else if (dwObjType >= 511 && dwObjType < 519)
 		{
-			pos += sz2;
-			WydColorValue colorValue;
-			colorValue.r = 1.0f;
-			colorValue.g = 1.0f;
-			colorValue.b = 0.0f;
-			colorValue.a = 1.0f;
-
+			WydColorValue colorValue{ 1.0f, 1.0f, 0.0f, 1.0f };
 			float range = 4.0f;
-			if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
+			if (selectionScene)
 			{
 				// WYD.exe 7.48 (0x543BAC): range 5, and 7 for the light behind the curtain.
 				range = 5.0f;
 				const auto index = TMLight::m_selectionLightCount++;
 				if (index < 2)
-				{
-					colorValue.r = 1.0f;
-					colorValue.g = 0.0f;
-					colorValue.b = 0.0f;
-				}
+					SetRgb(colorValue, 1.0f, 0.0f, 0.0f);
 				else if (index < 4)
-				{
-					colorValue.r = 0.0;
-					colorValue.g = 0.6f;
-					colorValue.b = 0.0;
-				}
+					SetRgb(colorValue, 0.0f, 0.6f, 0.0f);
 				else if (index == 4)
-				{
 					range = 7.0f;
-				}
 			}
 
-			m_pLightContainer[m_nLightIndex] = new TMLight(colorValue, 1, range);
-			m_pLightContainer[m_nLightIndex]->InitPosition(m_fOffsetX + vecPosition.x,
-				fHeight,
-				m_fOffsetY + vecPosition.y);
-
-			++m_nLightIndex;
+			auto*& light = m_pLightContainer[m_nLightIndex++];
+			light = new TMLight(colorValue, 1, range);
+			light->InitPosition(place.x, place.y, place.z);
 			continue;
 		}
 		else if (dwObjType >= 520 && dwObjType <= 530)
 		{
-			// Render suppresses these meshes. Consume the scale pair without
-			// attaching a node that would query the mesh on every update.
-			pos += sz2;
+			// Render suppresses these meshes. Do not attach a node that would
+			// query the mesh on every update.
 			continue;
 		}
-		else if (dwObjType == 1528
-			|| dwObjType == 1540
-			|| dwObjType == 1541
-			|| dwObjType == 1542
-			|| dwObjType == 1543
-			|| dwObjType == 1597)
+		else if (const int shine = ShineMesh(dwObjType))
 		{
-			unsigned int dwEfType = 0;
-			if (dwObjType == 1528)
-				dwEfType = 1555;
-			if (dwObjType == 1540)
-				dwEfType = 1556;
-			if (dwObjType == 1541)
-				dwEfType = 1557;
-			if (dwObjType == 1542)
-				dwEfType = 1558;
-			if (dwObjType == 1543)
-				dwEfType = 1559;
-			if (dwObjType == 1597)
-				dwEfType = 1598;
-
-			TMEffectMesh* pChild = new TMEffectMesh(dwEfType, 0x223333u, fAngle - 1.5707964f, 0);
-			if (pChild)
-			{
-				pChild->m_fScaleH = 1.0f;
-				pChild->m_fScaleV = 1.0f;
-				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				addEffect(pChild, Key);
-			}
-
-			m_pObjectList[m_nObjectIndex] = new TMObject();
-		}
-		else if (dwObjType > 532 && dwObjType < 600)
-		{
-			pos += sz2;
-			m_pObjectList[m_nObjectIndex] = new TMObject();
+			addMesh(shine, 0x00223333, place);
+			object = new TMObject();
 		}
 		else if (dwObjType == 531)
-		{
-			pos += sz2;
-			m_pObjectList[m_nObjectIndex] = new TMDust(fScaleV, 0);
-		}
+			object = new TMDust(fScaleV, 0);
 		else if (dwObjType == 532)
 		{
-			pos += sz2;
-			TMEffectMesh* pChild = new TMEffectMesh(dwObjType, 0xAAAAAAAA, fAngle - 1.5707964f, 0);
-			if (pChild)
-			{
-				pChild->m_cShine = 1;
-				pChild->m_cUScroll = 1;
-				pChild->m_dwCycleTime = 5000;
-				pChild->m_fScaleH = fScaleH;
-				pChild->m_fScaleV = fScaleV;
-				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				addEffect(pChild, Key);
-			}
-
+			auto* effect = addMesh(dwObjType, 0xAAAAAAAA, place, fScaleH, fScaleV);
+			animate(effect, 5000);
+			effect->m_cUScroll = 1;
 			continue;
 		}
 		else if (dwObjType == 8)
-		{
-			m_pObjectList[m_nObjectIndex] = new TMDust(1.0f, 0);
-		}
+			object = new TMDust(1.0f, 0);
 		else if (dwObjType == 9)
-		{
-			m_pObjectList[m_nObjectIndex] = new TMDust(1.0f, 2);
-		}
+			object = new TMDust(1.0f, 2);
 		else if (dwObjType == 10)
 		{
-			TMDrop* pDrop = new TMDrop(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
-
-			if (pDrop)
-				addEffect(pDrop, Key);
+			addEffect(new TMDrop(world), Key);
 			continue;
 		}
 		else if (dwObjType == 13)
-		{
-			m_pObjectList[m_nObjectIndex] = new TMDust(1.0f, 1);
-		}
-		else if (dwObjType == 1549 || dwObjType == 1550 || dwObjType == 1551)
-		{
-			m_pObjectList[m_nObjectIndex] = new TMBike();
-		}
+			object = new TMDust(1.0f, 1);
+		else if (dwObjType >= 1549 && dwObjType <= 1551)
+			object = new TMBike();
 		else if (dwObjType == 1980)
 		{
-			if (g_pCurrentScene != nullptr)
-			{
-				TMEffectMesh* pChild = new TMEffectMesh(dwObjType, 0xAAAAAAAA, fAngle - 1.5707964f, 0);
-				if (pChild)
-				{
-					pChild->m_fScaleH = 1.0f;
-					pChild->m_fScaleV = 1.0f;
-					pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-					addEffect(pChild, Key);
-				}
-
-				TMEffectMesh* pChild2 = new TMEffectMesh(dwObjType - 1, 0xAAAAAAAA, fAngle - 1.5707964f, 0);
-				if (pChild2)
-				{
-					pChild2->m_cShine = 1;
-					pChild2->m_cUScroll = 1;
-					pChild2->m_dwCycleTime = 5000;
-					pChild2->m_fScaleH = 0.98f;
-					pChild2->m_fScaleV = (float)(fHeight / 15.4f) + 0.72000003f;
-
-					pChild2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pChild2->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 4.5799999f,
-						0.3f,
-						(float)(m_fOffsetY + vecPosition.y) + 4.5f);
-
-					addEffect(pChild2, Key);
-				}
-
-				TMEffectMesh* pChild3 = new TMEffectMesh(dwObjType + 1, 0x88888888, fAngle - 1.5707964f, 0);
-				if (pChild3)
-				{
-					pChild3->m_fScaleH = 1.0f;
-					pChild3->m_fScaleV = 1.0f;
-					pChild3->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pChild3->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 4.5799999f,
-						0.30000001f,
-						(float)(m_fOffsetY + vecPosition.y) + 4.5f);
-
-					addEffect(pChild3, Key);
-				}
-			}
+			const TMVector3 base(world.x + 4.58f, 0.3f, world.y + 4.5f);
+			addMesh(dwObjType, 0xAAAAAAAA, place);
+			auto* column = addMesh(dwObjType - 1, 0xAAAAAAAA, base, 0.98f, fHeight / 15.4f + 0.72f);
+			animate(column, 5000);
+			column->m_cUScroll = 1;
+			addMesh(dwObjType + 1, 0x88888888, base);
 			continue;
 		}
 		else if (dwObjType == 1846)
 		{
-			TMEffectMesh* pChild = new TMEffectMesh(dwObjType, 0xFFFFFFFF, fAngle - 1.5707964f, 0);
-			if (pChild)
+			// A chandelier with a ring of 12 flames and a ring of 8 halos.
+			addMesh(dwObjType, 0xFFFFFFFF, place)->m_efAlphaType = EEFFECT_ALPHATYPE::EF_ALPHA;
+			const TMVector3 halo(2.8f, 2.8f, 2.8f);
+			const auto onRing = [&](int index, int count, float radius, float height)
 			{
-				pChild->m_fScaleH = 1.0f;
-				pChild->m_fScaleV = 1.0f;
-				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_ALPHA;
-
-				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				addEffect(pChild, Key);
-			}
-
+				const float turn = ((float)index * 3.1415927f) * 2.0f / (float)count;
+				return TMVector3(world.x + 0.5f + cosf(turn) * radius, fHeight + height, world.y + sinf(turn) * radius);
+			};
 			for (int i = 0; i < 12; ++i)
 			{
-				TMEffectBillBoard* pEffect = new TMEffectBillBoard(2, 0, 2.8f, 2.8f, 2.8f, 0.0, 1, 80);
-
-				if (pEffect)
-				{
-					pEffect->m_nFade = 0;
-					pEffect->SetColor(0x55553300);
-					pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pEffect->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f),
-						fHeight + 2.9000001f, m_fOffsetY + vecPosition.y + +(float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f));
-
-					addEffect(pEffect, Key);
-				}
-
-				TMEffectBillBoard* pEffect2 = new TMEffectBillBoard(11, 0, 1.0, 1.0, 1.0, 0.0, 8, 80);
-
-				if (pEffect2)
-				{
-					pEffect2->SetColor(0x0EEEECC00);
-					pEffect2->m_nFade = 0;
-					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pEffect2->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f),
-						fHeight + 2.9000001f, m_fOffsetY + vecPosition.y + (float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f));
-
-					addEffect(pEffect2, Key);
-				}
+				const auto position = onRing(i, 12, 3.0f, 2.9f);
+				addGlow(2, halo, 0x55553300, position);
+				addGlow(11, TMVector3(1.0f, 1.0f, 1.0f), 0xEEEECC00, position, 8);
 			}
-
 			for (int i = 0; i < 8; ++i)
-			{
-				TMEffectBillBoard* pEffect = new TMEffectBillBoard(2, 0, 2.8f, 2.8f, 2.8f, 0.0f, 1, 80);
-
-				if (pEffect)
-				{
-					pEffect->m_nFade = 0;
-					pEffect->SetColor(0x55553300);
-					pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-					pEffect->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 8.0f) * 2.25f),
-						fHeight + 4.6500001f, m_fOffsetY + vecPosition.y + (float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 8.0f) * 2.25f));
-
-					addEffect(pEffect, Key);
-				}
-			}
+				addGlow(2, halo, 0x55553300, onRing(i, 8, 2.25f, 4.65f));
 			continue;
 		}
 		else
-		{
-			m_pObjectList[m_nObjectIndex] = new TMObject();
-		}
+			object = new TMObject();
 
 		if (dwObjType == 657 || dwObjType == 658)
-			m_pObjectList[m_nObjectIndex]->m_bNullObj = 1;
+			object->m_bNullObj = 1;
 
-		m_pObjectList[m_nObjectIndex]->m_dwObjType = dwObjType;
-		m_pObjectList[m_nObjectIndex]->m_nTextureSetIndex = nTextureSetIndex;
-		m_pObjectList[m_nObjectIndex]->m_nMaskIndex = nMaskIndex;
+		object->m_dwObjType = dwObjType;
+		object->m_nTextureSetIndex = item.nTextureSetIndex;
+		object->m_nMaskIndex = item.nMaskIndex;
+		if (IsAlphaObject(dwObjType))
+			object->m_bAlphaObj = 1;
 
-		if (dwObjType >= 0x74E && dwObjType <= 0x753
-			|| dwObjType >= 0x755 && dwObjType <= 0x760
-			|| dwObjType >= 0x763 && dwObjType <= 0x767
-			|| dwObjType >= 0x775 && dwObjType <= 0x779
-			|| dwObjType >= 0x77C && dwObjType <= 0x77F
-			|| dwObjType == 1901
-			|| dwObjType == 1931
-			|| dwObjType >= 0x78F && dwObjType <= 0x790)
+		object->InitObject();
+		object->InitAngle(0.0f, fAngle, 0.0f);
+		object->InitPosition(place.x, place.y, place.z);
+
+		if (fieldScene && kefra_portal::IsHallPortal(dwObjType, world.x, world.y))
 		{
-			m_pObjectList[m_nObjectIndex]->m_bAlphaObj = 1;
+			static_cast<TMFieldScene*>(g_pCurrentScene)->m_pKhepraPortal = object;
+			m_pHallPortalObject = object;
 		}
 
-		m_pObjectList[m_nObjectIndex]->InitObject();
-		m_pObjectList[m_nObjectIndex]->InitAngle(0.0f, fAngle, 0.0f);
-		m_pObjectList[m_nObjectIndex]->InitPosition(m_fOffsetX + vecPosition.x,
-			fHeight,
-			m_fOffsetY + vecPosition.y);
+		object->RegisterMask(m_pGround, item.vecPosition.x, item.vecPosition.y);
 
-		if (kefra_portal::IsHallPortal(dwObjType, m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y) &&
-			g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-		{
-			TMFieldScene* pScene = (TMFieldScene*)g_pCurrentScene;
-			pScene->m_pKhepraPortal = m_pObjectList[m_nObjectIndex];
-			m_pHallPortalObject = m_pObjectList[m_nObjectIndex];
-		}
-
-		m_pObjectList[m_nObjectIndex]->RegisterMask(m_pGround, vecPosition.x, vecPosition.y);
-
-		addToCell(this, cells, m_pObjectList[m_nObjectIndex], Key);
+		addToCell(this, cells, object, Key);
 	}
 
 	return 1;

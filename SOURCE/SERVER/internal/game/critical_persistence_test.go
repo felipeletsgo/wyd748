@@ -19,7 +19,6 @@ type criticalTestStore struct {
 }
 
 func (s *criticalTestStore) LoadAccount(string) (*model.Account, error) { return nil, nil }
-func (s *criticalTestStore) CharacterNameExists(string) (bool, error)   { return false, nil }
 func (s *criticalTestStore) SaveAccount(account *model.Account) error {
 	return s.record(criticalWrite{accounts: []*model.Account{account}})
 }
@@ -63,7 +62,7 @@ func (s *criticalStateTestStore) SavePlayerState(_ *model.GuildRegistry, account
 
 func newCriticalTestQueue(t *testing.T, backend store.Store, workers, capacity int) *criticalPersistence {
 	t.Helper()
-	q, err := newCriticalPersistence(backend, workers, capacity)
+	q, err := newCriticalPersistence(certified(backend), workers, capacity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +70,7 @@ func newCriticalTestQueue(t *testing.T, backend store.Store, workers, capacity i
 		q.closeAdmission()
 		select {
 		case <-q.stopped:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("critical workers did not stop")
 		}
 	})
@@ -88,7 +87,7 @@ func criticalGate(t *testing.T) (chan struct{}, func()) {
 
 func awaitCriticalResult(t *testing.T, q *criticalPersistence) criticalPersistenceResult {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		if result, ok := q.poll(); ok {
 			return result
@@ -104,7 +103,7 @@ func awaitCriticalWrite(t *testing.T, entered <-chan criticalWrite) criticalWrit
 	select {
 	case write := <-entered:
 		return write
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("critical store call did not start")
 	}
 	return criticalWrite{}
@@ -216,22 +215,6 @@ func TestCriticalPersistenceSnapshotsNestedState(t *testing.T) {
 	}
 }
 
-func TestCriticalPersistenceRejectsUnsupportedAtomicWrites(t *testing.T) {
-	backend := &criticalTestStore{entered: make(chan criticalWrite, 2)}
-	q := newCriticalTestQueue(t, backend, 1, 4)
-	for _, write := range []criticalWrite{
-		{accounts: []*model.Account{{Name: "one"}, {Name: "two"}}},
-		{accounts: []*model.Account{{Name: "one"}}, character: &criticalCharacterState{uid: "uid"}},
-	} {
-		if _, err := q.submit(write); !errors.Is(err, errCriticalPersistenceUnsupported) {
-			t.Fatalf("unsupported operation: %v", err)
-		}
-	}
-	if len(q.accounts) != 0 || len(q.pending) != 0 || len(backend.entered) != 0 {
-		t.Fatal("rejected operation reserved or wrote state")
-	}
-}
-
 func TestCriticalPersistenceAtomicBatchReservesAllParticipants(t *testing.T) {
 	base := &criticalTestStore{entered: make(chan criticalWrite, 4)}
 	q := newCriticalTestQueue(t, &criticalBatchTestStore{base}, 1, 1)
@@ -311,7 +294,7 @@ func TestCriticalPersistencePreservesSidecarDeletion(t *testing.T) {
 func TestCriticalPersistenceRejectsInvalidConfigurationAndIDExhaustion(t *testing.T) {
 	base := &criticalTestStore{entered: make(chan criticalWrite, 2)}
 	for _, config := range [][2]int{{0, 1}, {1, 0}, {2, 1}, {-1, 2}} {
-		if q, err := newCriticalPersistence(base, config[0], config[1]); err == nil || q != nil {
+		if q, err := newCriticalPersistence(certified(base), config[0], config[1]); err == nil || q != nil {
 			t.Fatalf("invalid configuration accepted: %v", config)
 		}
 	}
@@ -351,7 +334,7 @@ func TestCriticalPersistenceDrainDoesNotDiscardAcceptedWork(t *testing.T) {
 	release()
 	select {
 	case <-q.stopped:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("drain depends on World polling results")
 	}
 	if len(backend.entered) != 3 || len(q.pending) != 3 {

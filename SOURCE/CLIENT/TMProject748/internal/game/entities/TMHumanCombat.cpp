@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMHuman.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "SControl.h"
 #include "TMItem.h"
@@ -19,6 +20,7 @@
 #include "ItemEffect.h"
 #include "EntitySafetyPolicy.h"
 #include "../../application/CCModePolicy.h"
+#include "../../application/RangedWeaponSkill.h"
 #include "../../application/SkillRequestPolicy.h"
 #include "../../ui/ResourceBarProjection.h"
 #include "SControlContainer.h"
@@ -77,6 +79,103 @@ bool TMHuman::CanOfferIronSpearSecondaryPlayer(TMHuman& target)
             target.m_bParty == 1, TMFieldScene::m_bPK != 0, g_pObjectManager->m_usWarGuild, target.m_usGuild);
 }
 
+// Finds the actor behind the target for a piercing Iron Spear hit. The click
+// path accepts ordinary monsters (A03-10). The other paths keep the legacy
+// request and report the first neutral monster for the local visuals only.
+TMHuman* TMHuman::FindPierceTarget(TMFieldScene& scene, TMHuman& target, bool ordinaryMonsters,
+    unsigned short* neutralTarget)
+{
+    const int targetX = (int)target.m_vecPosition.x;
+    const int targetY = (int)target.m_vecPosition.y;
+    const auto step = [](int delta) { return (delta > 0) - (delta < 0); };
+    const int cellX = targetX + step(targetX - (int)m_vecPosition.x);
+    const int cellY = targetY + step(targetY - (int)m_vecPosition.y);
+
+    auto* node = scene.m_pHumanContainer ? static_cast<TMHuman*>(scene.m_pHumanContainer->m_pDown) : nullptr;
+    for (; node; node = static_cast<TMHuman*>(node->m_pNextLink))
+    {
+        if (node == this || node == &target || !human_combat::IsLivingActor(*node) ||
+            (int)node->m_vecPosition.x != cellX || (int)node->m_vecPosition.y != cellY)
+            continue;
+        if (node->m_dwID > 0 && node->m_dwID < 1000)
+        {
+            if (!CanOfferIronSpearSecondaryPlayer(*node))
+                continue;
+            return node;
+        }
+        if (neutralTarget && !*neutralTarget && IsNeutralPierceTarget(*node))
+            *neutralTarget = static_cast<unsigned short>(node->m_dwID);
+        const bool guildless = !node->m_usGuild;
+        const bool protectedSummon = !TMFieldScene::m_bPK && node->m_cSummons == 1 &&
+            (guildless || g_pObjectManager->m_usWarGuild != node->m_usGuild);
+        if (protectedSummon || (guildless && !ordinaryMonsters))
+            continue;
+        return node;
+    }
+    return nullptr;
+}
+
+// Chooses the one-target or two-target request. Returns its frame size.
+int TMHuman::SelectPhysicalRequest(TMFieldScene& scene, TMHuman& target, MSG_Attack& attack,
+    int singleTargetSize, bool ordinaryMonsters, unsigned short* neutralTarget)
+{
+    const auto& mob = g_pObjectManager->m_stMobData;
+    const bool huntress = mob.Class == 3;
+    bool twoTargets = huntress && mob.LearnedSkill[0] & 0x200000;
+    if (huntress && mob.LearnedSkill[0] & 0x40)
+    {
+        singleTargetSize = sizeof(MSG_AttackOne);
+        if (const auto* second = FindPierceTarget(scene, target, ordinaryMonsters, neutralTarget))
+        {
+            attack.Dam[1].TargetID = second->m_dwID;
+            attack.Dam[1].Damage = -2;
+            twoTargets = true;
+        }
+    }
+    attack.Header.Type = twoTargets ? MSG_Attack_Two_Opcode : MSG_Attack_One_Opcode;
+    return twoTargets ? sizeof(MSG_AttackTwo) : singleTargetSize;
+}
+
+// Sends one weapon attack and plays its local prediction. Pursuit and C.C. share it.
+bool TMHuman::SendPhysicalAttack(TMFieldScene& scene, TMHuman& target, int motionIndex, int singleTargetSize)
+{
+    auto* pMobData = &g_pObjectManager->m_stMobData;
+    MSG_Attack attack{};
+    attack.Header.ID = m_dwID;
+    attack.AttackerID = m_dwID;
+    const bool stopping = scene.m_stMoveStop.NextX != 0;
+    attack.PosX = stopping ? scene.m_stMoveStop.NextX : (int)m_vecPosition.x;
+    attack.PosY = stopping ? scene.m_stMoveStop.NextY : (int)m_vecPosition.y;
+    attack.CurrentMp = -1;
+    attack.SkillIndex = -1;
+    attack.Motion = motionIndex + 4;
+    ranged_weapon::Apply(BASE_GetItemAbility(&pMobData->Equip[6], EF_WTYPE),
+        g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh, attack);
+
+    attack.Dam[0].TargetID = target.m_dwID;
+    auto* pTarget = g_pObjectManager->GetHumanByID(attack.Dam[0].TargetID);
+    if (!pTarget)
+        return false;
+    attack.Dam[0].Damage = -2;
+    attack.TargetX = (int)pTarget->m_vecPosition.x;
+    attack.TargetY = (int)pTarget->m_vecPosition.y;
+    attack.Progress = TMFieldScene::m_usProgress;
+    auto nextProgress = attack.Progress;
+    BASE_GetDoubleCritical(pMobData, nullptr, &nextProgress, &attack.DoubleCritical);
+
+    unsigned short neutralTarget = 0;
+    const int size = SelectPhysicalRequest(scene, *pTarget, attack, singleTargetSize, false, &neutralTarget);
+    if (!SendOneMessage(reinterpret_cast<char*>(&attack), size))
+        return false;
+    TMFieldScene::m_usProgress = nextProgress;
+
+    MSG_Attack local{};
+    memcpy(&local, &attack, size);
+    CompleteLocalPhysicalPrediction(local, (pMobData->LearnedSkill[0] & 0x20000000) != 0, neutralTarget);
+    scene.OnPacketEvent(local.Header.Type, reinterpret_cast<char*>(&local));
+    return true;
+}
+
 void TMHuman::MoveAttack(TMHuman* pTarget)
 {
     if (m_dwDelayDel)
@@ -118,14 +217,14 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
     // same cape (mantua) is always protected.
     if (!TMFieldScene::m_bPK && pTarget->m_cSummons == 1 && g_pObjectManager->m_usWarGuild != pTarget->m_usGuild && pTarget->m_usGuild)
     {
-        const bool outsideCastle = (int)m_vecPosition.x >> 7 <= 16 || (int)m_vecPosition.x >> 7 >= 20 || (int)m_vecPosition.y >> 7 <= 29;
+        const bool outsideCastle = !map_region::IsKefraCastle(map_region::CellOf(m_vecPosition));
         if ((!g_bCastleWar && outsideCastle) || (m_cMantua > 0 && pTarget->m_cMantua == m_cMantua))
             return;
     }
 
     if (!TMFieldScene::m_bPK)
     {
-        if (!g_bCastleWar && ((int)m_vecPosition.x >> 7 <= 16 || (int)m_vecPosition.x >> 7 >= 20 || (int)m_vecPosition.y >> 7 <= 29))
+        if (!g_bCastleWar && !map_region::IsKefraCastle(map_region::CellOf(m_vecPosition)))
         {
             if (pTarget->m_usGuild && g_pObjectManager->m_usWarGuild != pTarget->m_usGuild)
                 return;
@@ -175,190 +274,15 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
         nTY = (int)pTarget->m_vecPosition.y;
     }
 
-    auto pMobData = &g_pObjectManager->m_stMobData;
     static int nMotionIndex = 0;
     ++nMotionIndex;
     nMotionIndex %= 3;
 
     if (nDistance <= nMobAttackRange && nTX == (int)pTarget->m_vecPosition.x && nTY == (int)pTarget->m_vecPosition.y)
     {
-        MSG_Attack stAttack{};
-        stAttack.Header.Type = MSG_Attack_One_Opcode;
-        stAttack.Header.ID = m_dwID;
-        stAttack.AttackerID = m_dwID;
-        stAttack.PosX = (int)m_vecPosition.x;
-        stAttack.PosY = (int)m_vecPosition.y;
-
-        if (pScene->m_stMoveStop.NextX)
-        {
-            stAttack.PosX = pScene->m_stMoveStop.NextX;
-            stAttack.PosY = pScene->m_stMoveStop.NextY;
-        }
-
-        stAttack.CurrentMp = -1;
-        stAttack.SkillIndex = -1;
-        stAttack.SkillParm = 0;
-        stAttack.Motion = nMotionIndex + 4;
-
-        if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 101)
-            stAttack.SkillIndex = 151;
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 102)
-        {
-            stAttack.SkillIndex = 152;
-            if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 871)
-                stAttack.SkillParm = 0;
-            else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 872)
-                stAttack.SkillParm = 1;
-        }
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 103)
-        {
-            stAttack.SkillIndex = 153;
-            switch (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh)
-            {
-            case 873:
-                stAttack.SkillParm = 0;
-                break;
-            case 874:
-                stAttack.SkillParm = 1;
-                break;
-            case 875:
-                stAttack.SkillParm = 2;
-                break;
-            case 876:
-                stAttack.SkillParm = 3;
-                break;
-            case 877:
-                stAttack.SkillParm = 4;
-                break;
-            case 892:
-                stAttack.SkillParm = 5;
-                break;
-            case 907:
-                stAttack.SkillParm = 6;
-                break;
-            case 908:
-                stAttack.SkillParm = 7;
-                break;
-            case 909:
-                stAttack.SkillParm = 8;
-                break;
-            case 37:
-                stAttack.SkillParm = 9;
-                break;
-            case 767:
-                stAttack.SkillParm = 10;
-                break;
-            case 2814:
-                stAttack.SkillParm = 11;
-                break;
-            }
-        }
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 104)
-        {
-            stAttack.SkillIndex = 104;
-            if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 878)
-                stAttack.SkillParm = 0;
-            else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 879)
-                stAttack.SkillParm = 1;
-        }
-
-        stAttack.Dam[0].TargetID = pTarget->m_dwID;
-
-        auto pHumanTarget = g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-        if (pHumanTarget)
-        {
-            stAttack.Dam[0].Damage = -2;
-            stAttack.Progress = TMFieldScene::m_usProgress;
-
-            auto nextProgress = stAttack.Progress;
-            BASE_GetDoubleCritical(pMobData, nullptr, &nextProgress, &stAttack.DoubleCritical);
-
-            stAttack.TargetX = (int)pHumanTarget->m_vecPosition.x;
-            stAttack.TargetY = (int)pHumanTarget->m_vecPosition.y;
-
-            int nSize = sizeof(MSG_Attack);
-            unsigned short neutralTarget = 0;
-            if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x200000)
-            {
-                stAttack.Header.Type = MSG_Attack_Two_Opcode;
-                nSize = sizeof(MSG_AttackTwo);
-            }
-            if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x40)
-            {
-                int nDX = (int)(pHumanTarget->m_vecPosition.x - pScene->m_pMyHuman->m_vecPosition.x);
-                int nDY = (int)(pHumanTarget->m_vecPosition.y - pScene->m_pMyHuman->m_vecPosition.y);
-                if (nDX > 0)
-                    nDX = 1;
-                else if (nDX < 0)
-                    nDX = -1;
-                if (nDY > 0)
-                    nDY = 1;
-                else if (nDY < 0)
-                    nDY = -1;
-
-                int TX = nDX + (int)pHumanTarget->m_vecPosition.x;
-                int TY = nDY + (int)pHumanTarget->m_vecPosition.y;
-
-                auto pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown;
-
-                while (pNode)
-                {
-                    if (pNode == pScene->m_pMyHuman || pNode == pHumanTarget || !human_combat::IsLivingActor(*pNode) ||
-                        (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
-                    {
-                        pNode = (TMHuman*)pNode->m_pNextLink;
-                        continue;
-                    }
-
-                    if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-                    {
-                        if (!pScene->m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                    }
-                    else
-                    {
-                        if (!neutralTarget && IsNeutralPierceTarget(*pNode))
-                            neutralTarget = static_cast<unsigned short>(pNode->m_dwID);
-                        if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 && (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild)
-                            || !pNode->m_usGuild)
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                    }
-
-                    stAttack.Dam[1].TargetID = pNode->m_dwID;
-                    stAttack.Dam[1].Damage = -2;
-                    break;
-                }
-
-                if (pMobData->LearnedSkill[0] & 0x200000 || stAttack.Dam[1].Damage == -2)
-                {
-                    stAttack.Header.Type = MSG_Attack_Two_Opcode;
-                    nSize = sizeof(MSG_AttackTwo);
-                }
-                else
-                {
-                    stAttack.Header.Type = MSG_Attack_One_Opcode;
-                    nSize = sizeof(MSG_AttackOne);
-                }
-            }
-
-            if (!SendOneMessage((char*)&stAttack, nSize))
-                return;
-            TMFieldScene::m_usProgress = nextProgress;
-
-            MSG_Attack stAttackLocal{};
-            memcpy((char*)&stAttackLocal, (char*)&stAttack, nSize);
-            stAttackLocal.Header.ID = m_dwID;
-            CompleteLocalPhysicalPrediction(stAttackLocal, nSpecForce != 0, neutralTarget);
-            pScene->OnPacketEvent(stAttackLocal.Header.Type, (char*)&stAttackLocal);
+        // A single-target request of this path keeps the frame size of the native client.
+        if (SendPhysicalAttack(*pScene, *pTarget, nMotionIndex, sizeof(MSG_Attack)))
             pScene->m_dwOldAttackTime = dwServerTime;
-            return;
-        }
     }
     else if (pScene->m_cAutoAttack == 1 &&
         (m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 || m_eMotion == ECHAR_MOTION::ECMOTION_STAND02) && !m_cCantMove &&
@@ -631,47 +555,10 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
         if (inField)
         {
             auto* pFScene = static_cast<TMFieldScene*>(scene);
-            if (pFScene->m_pMainCharName)
-                pFScene->m_pMainCharName->SetText(m_szName, 0);
-            if (pFScene->m_pCurrentHPText)
-            {
-                char szHP[32]{};
-                sprintf(szHP, "%u", m_stScore.CurHP);
-                pFScene->m_pCurrentHPText->SetText(szHP, 0);
-            }
-            if (pFScene->m_pMaxHPText)
-            {
-                char szHP[32]{};
-                // 7.48 writes the bare maximum (FUN_004fff0b "%d"); the "/ " prefix
-                // is the later 7.59 layout and overlapped the orb label.
-                sprintf(szHP, "%u", m_stScore.MaxHP);
-                pFScene->m_pMaxHPText->SetText(szHP, 0);
-            }
-            if (pFScene->m_pCurrentMPText)
-            {
-                char szMP[32]{};
-                sprintf(szMP, "%u", m_stScore.CurMP);
-                pFScene->m_pCurrentMPText->SetText(szMP, 0);
-            }
-            if (pFScene->m_pMaxMPText)
-            {
-                char szMP[32]{};
-                sprintf(szMP, "%u", m_stScore.MaxMP);
-                pFScene->m_pMaxMPText->SetText(szMP, 0);
-            }
+            pFScene->ShowVitalTexts(m_szName, m_stScore);
             if (!pFScene->m_bAirMove)
-            {
-                resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
-                if (pFScene->m_pControlContainer)
-                    resource_ui::ProjectNativeHpVisual(
-                        static_cast<SProgressBar*>(pFScene->m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
-                        m_stScore.CurHP, m_stScore.MaxHP);
-            }
-            if (pFScene->m_pMPBar)
-            {
-                pFScene->m_pMPBar->SetMaxProgress(m_stScore.MaxMP);
-                pFScene->m_pMPBar->SetCurrentProgress(m_stScore.CurMP);
-            }
+                pFScene->ProjectHpBars(m_stScore);
+            resource_ui::Project(pFScene->m_pMPBar, m_stScore.CurMP, m_stScore.MaxMP);
         }
         return;
     }
@@ -785,8 +672,6 @@ void TMHuman::Die()
             auto pBill = new TMEffectBillBoard(59, 2500, 0.2f, 0.2f, 0.2f, 0.003f, 1, 80);
             pBill->m_vecStartPos = pBill->m_vecPosition = vecPos;
             pBill->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
-            if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-                pBill->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             pBill->SetColor(0xFFFFFFFF);
             effectContainer->AddChild(pBill);
         }
@@ -1096,175 +981,8 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
         if (pTarget->m_cShadow == 1 && pTarget->m_nClass == 66 && !pFocused->m_JewelGlasses)
             return 0;
 
-        MSG_Attack stAttack{};
-        stAttack.Header.Type = MSG_Attack_One_Opcode;
-        stAttack.Header.ID = m_dwID;
-        stAttack.AttackerID = m_dwID;
-        stAttack.PosX = (int)m_vecPosition.x;
-        stAttack.PosY = (int)m_vecPosition.y;
-        if (pScene->m_stMoveStop.NextX)
-        {
-            stAttack.PosX = pScene->m_stMoveStop.NextX;
-            stAttack.PosY = pScene->m_stMoveStop.NextY;
-        }
-        stAttack.CurrentMp = -1;
-        stAttack.SkillIndex = -1;
-        stAttack.SkillParm = 0;
-        stAttack.Motion = nMotionIndex + 4;
-
-        if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 101)
-            stAttack.SkillIndex = 151;
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 102)
-        {
-            stAttack.SkillIndex = 152;
-            if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 871)
-                stAttack.SkillParm = 0;
-            else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 872)
-                stAttack.SkillParm = 1;
-        }
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 103)
-        {
-            stAttack.SkillIndex = 153;
-            switch (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh)
-            {
-            case 873:
-                stAttack.SkillParm = 0;
-                break;
-            case 874:
-                stAttack.SkillParm = 1;
-                break;
-            case 875:
-                stAttack.SkillParm = 2;
-                break;
-            case 876:
-                stAttack.SkillParm = 3;
-                break;
-            case 877:
-                stAttack.SkillParm = 4;
-                break;
-            case 892:
-                stAttack.SkillParm = 5;
-                break;
-            case 907:
-                stAttack.SkillParm = 6;
-                break;
-            case 908:
-                stAttack.SkillParm = 7;
-                break;
-            case 909:
-                stAttack.SkillParm = 8;
-                break;
-            case 37:
-                stAttack.SkillParm = 9;
-                break;
-            case 767:
-                stAttack.SkillParm = 10;
-                break;
-            case 2814:
-                stAttack.SkillParm = 11;
-                break;
-            }
-        }
-        else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 104)
-        {
-            stAttack.SkillIndex = 104;
-            if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 878)
-                stAttack.SkillParm = 0;
-            else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 879)
-                stAttack.SkillParm = 1;
-        }
-        stAttack.Dam[0].TargetID = pTarget->m_dwID;
-
-        auto pTargetHuman = (TMHuman*)g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-        if (!pTargetHuman)
+        if (!SendPhysicalAttack(*pScene, *pTarget, nMotionIndex, sizeof(MSG_AttackOne)))
             return 0;
-
-        stAttack.Dam[0].Damage = -2;
-        stAttack.Progress = TMFieldScene::m_usProgress;
-        auto nextProgress = stAttack.Progress;
-        BASE_GetDoubleCritical(pMobData, nullptr, &nextProgress, &stAttack.DoubleCritical);
-        stAttack.TargetX = (int)pTargetHuman->m_vecPosition.x;
-        stAttack.TargetY = (int)pTargetHuman->m_vecPosition.y;
-
-        int nSize = sizeof(MSG_AttackOne);
-        unsigned short neutralTarget = 0;
-        if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x200000)
-        {
-            stAttack.Header.Type = MSG_Attack_Two_Opcode;
-            nSize = sizeof(MSG_AttackTwo);
-        }
-
-        if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x40)
-        {
-            int nDX = (int)(pTargetHuman->m_vecPosition.x - pScene->m_pMyHuman->m_vecPosition.x);
-            int nDY = (int)(pTargetHuman->m_vecPosition.y - pScene->m_pMyHuman->m_vecPosition.y);
-            if (nDX > 0)
-                nDX = 1;
-            else if (nDX < 0)
-                nDX = -1;
-            if (nDY > 0)
-                nDY = 1;
-            else if (nDY < 0)
-                nDY = -1;
-
-            int TX = nDX + (int)pTargetHuman->m_vecPosition.x;
-            int TY = nDY + (int)pTargetHuman->m_vecPosition.y;
-            auto pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown;
-
-            while (pNode)
-            {
-                if (pNode == pScene->m_pMyHuman || pNode == pTargetHuman || !human_combat::IsLivingActor(*pNode) ||
-                    (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
-                {
-                    pNode = (TMHuman*)pNode->m_pNextLink;
-                    continue;
-                }
-
-                if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-                {
-                    if (!CanOfferIronSpearSecondaryPlayer(*pNode))
-                    {
-                        pNode = (TMHuman*)pNode->m_pNextLink;
-                        continue;
-                    }
-                }
-                else
-                {
-                    if (!neutralTarget && IsNeutralPierceTarget(*pNode))
-                        neutralTarget = static_cast<unsigned short>(pNode->m_dwID);
-                    if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 && (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild) || !pNode->m_usGuild)
-                    {
-                        pNode = (TMHuman*)pNode->m_pNextLink;
-                        continue;
-                    }
-                }
-
-                stAttack.Dam[1].TargetID = pNode->m_dwID;
-                stAttack.Dam[1].Damage = -2;
-                break;
-            }
-
-            if (!(pMobData->LearnedSkill[0] & 0x200000) && stAttack.Dam[1].Damage != -2)
-            {
-                stAttack.Header.Type = MSG_Attack_One_Opcode;
-                nSize = sizeof(MSG_AttackOne);
-            }
-            else
-            {
-                stAttack.Header.Type = MSG_Attack_Two_Opcode;
-                nSize = sizeof(MSG_AttackTwo);
-            }
-        }
-
-        if (!SendOneMessage((char*)&stAttack, nSize))
-            return 0;
-        TMFieldScene::m_usProgress = nextProgress;
-
-        MSG_Attack stAttackLocal{};
-        memcpy((char*)&stAttackLocal, (char*)&stAttack, nSize);
-        stAttackLocal.Header.ID = pScene->m_dwID;
-        CompleteLocalPhysicalPrediction(stAttackLocal, nSpecForce != 0, neutralTarget);
-        pScene->OnPacketEvent(stAttackLocal.Header.Type, (char*)&stAttackLocal);
         pScene->m_dwOldAttackTime = dwServerTime;
         return cc_mode::AttackSent;
     }

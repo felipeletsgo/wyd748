@@ -40,7 +40,6 @@ func (s *PostgresStore) SaveCriticalInstanceRows(state *model.InstanceStateSnaps
 			return errors.New("store: critical instance write has a nil participant")
 		}
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -52,7 +51,7 @@ func (s *PostgresStore) SaveCriticalInstanceRows(state *model.InstanceStateSnaps
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
 	writeStarted = true
 	if err := s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {

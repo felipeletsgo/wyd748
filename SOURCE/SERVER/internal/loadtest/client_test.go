@@ -140,7 +140,7 @@ func TestLoadtestClientRouteAvoidsBlockedTerrain(t *testing.T) {
 	}
 	terrain.Height[100*model.TerrainWidth+101] = model.TerrainBlockedByte
 
-	route, endX, endY, ok := loadtestClientRoute(terrain, 100, 100, 105, 100, 24)
+	route, endX, endY, ok := loadtestClientRouteAvoidingGround(terrain, 100, 100, 105, 100, 24, nil, nil, false)
 	if !ok || len(route) == 0 || len(route) > 24 || endX != 105 || endY != 100 {
 		t.Fatalf("rota nao alcançou destino: ok=%v steps=%d end=(%d,%d)",
 			ok, len(route), endX, endY)
@@ -149,7 +149,7 @@ func TestLoadtestClientRouteAvoidsBlockedTerrain(t *testing.T) {
 	for index, code := range route {
 		dx, dy := loadtestRouteStepDelta(code)
 		nextX, nextY := uint16(int(x)+dx), uint16(int(y)+dy)
-		if !loadtestRouteEdgeAllowed(terrain, x, y, nextX, nextY) {
+		if !terrain.RouteStepAllowedWithHeights(x, y, nextX, nextY, nil) {
 			t.Fatalf("passo %d atravessou terreno bloqueado: (%d,%d)->(%d,%d)",
 				index, x, y, nextX, nextY)
 		}
@@ -252,8 +252,8 @@ func BenchmarkLoadtestClientRoute(b *testing.B) {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				route, _, _, ok := loadtestClientRoute(model.TerrainMap{},
-					tc.startX, tc.startY, tc.targetX, tc.targetY, 24)
+				route, _, _, ok := loadtestClientRouteAvoidingGround(model.TerrainMap{},
+					tc.startX, tc.startY, tc.targetX, tc.targetY, 24, nil, nil, false)
 				if !ok {
 					b.Fatal("route was not found")
 				}
@@ -292,19 +292,10 @@ func TestRunBotsClampsMovementPercent(t *testing.T) {
 	}
 }
 
-func TestMovementAndAttackAreIndependent(t *testing.T) {
-	// O contrato do loop é que movimento não substitui ataque. A configuração
-	// de movimento pode ser zero para uma rodada estacionária, mas quando o
-	// movimento é habilitado o ataque continua sendo agendado no mesmo ciclo.
-	if got := clampMovePercent(50); got != 50 {
-		t.Fatalf("percentual de movimento=%d", got)
-	}
-}
-
 func TestOrderedMoveCandidatesStartsAtTargetAndHasNoDuplicates(t *testing.T) {
-	candidates := orderedMoveCandidates(1, -1)
-	if len(candidates) != 8 {
-		t.Fatalf("candidatos=%d, esperado=8", len(candidates))
+	candidates, count := orderedMoveCandidates(1, -1)
+	if count != 8 {
+		t.Fatalf("candidatos=%d, esperado=8", count)
 	}
 	if candidates[0] != [2]int{1, -1} {
 		t.Fatalf("direcao do alvo nao foi priorizada: %v", candidates[0])

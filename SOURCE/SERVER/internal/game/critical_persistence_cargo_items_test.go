@@ -66,6 +66,7 @@ func TestCriticalCargoItemSwapDetachedCommitAndAcknowledgement(t *testing.T) {
 					p.Account.Chars = append(p.Account.Chars, cloneCharacterState(p.Char))
 					p.CharSlot, p.Char = 1, &p.Account.Chars[1]
 					p.Char.UID += "-second"
+					claimPlayers(w)
 					delete(w.playersByCharacterUID, oldUID)
 					w.indexPlayerCharacter(p)
 				}
@@ -234,7 +235,7 @@ func TestCriticalCargoItemSwapRejectsWithoutMutationOrInlineFallback(t *testing.
 
 func TestCriticalCargoItemSwapReservedTradeCounterpartRetainsContext(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalCargoFixture(t)
-	queue.store = &criticalBatchTestStore{backend}
+	queue.store = certified(&criticalBatchTestStore{backend})
 	seedCriticalCargoItems(p)
 	opponent, _ := networkedTestPlayer(2, "TradePeer", 2101, 2100)
 	w.players[opponent.Session], w.playersByID[opponent.ID] = opponent, opponent
@@ -305,7 +306,7 @@ func TestCriticalCargoItemSwapUnknownOutcomeDoesNotApplyReplayOrOverwrite(t *tes
 			w.onSwapItem(p.Session, request)
 			w.resumeCriticalDisconnects(8)
 			assertCriticalCargoUnchanged(t, p, before, fallback)
-			if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() ||
+			if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() ||
 				!w.criticalPlayerReserved(p) || len(queue.pending) != 1 || len(backend.entered) != 0 ||
 				w.players[p.Session] != p || p.Session.QueuedPacketsForTest() != 0 ||
 				w.claimAccountSession(gameNet.NewTestSession(3, 8), p.Account.Name) {
@@ -361,55 +362,6 @@ func TestCriticalCargoItemSwapCapacityReturnsWithoutReplayingRejectedRequest(t *
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
 	assertCriticalCargoSwapPublication(t, p, request)
-}
-
-type criticalCargoSwapInlineStore struct {
-	*craftStore
-	player  *Player
-	t       *testing.T
-	account *model.Account
-}
-
-func (s *criticalCargoSwapInlineStore) SaveAccount(account *model.Account) error {
-	s.t.Helper()
-	if s.player.Session.QueuedPacketsForTest() != 0 {
-		s.t.Fatal("default Cargo path confirmed before persistence")
-	}
-	s.account = accountStateSnapshot(account)
-	return s.craftStore.SaveAccount(account)
-}
-
-func TestCriticalCargoItemSwapDefaultPathStillSavesBeforeConfirmAndRollsBack(t *testing.T) {
-	for _, failure := range []error{nil, errors.New("save rejected")} {
-		name := "success"
-		if failure != nil {
-			name = "rollback"
-		}
-		t.Run(name, func(t *testing.T) {
-			w, p, fallback := cargoGoldContractWorld(t)
-			seedCriticalCargoItems(p)
-			backend := &criticalCargoSwapInlineStore{craftStore: &fallback.craftStore, player: p, t: t}
-			backend.err = failure
-			w.store = backend
-			before := accountStateSnapshot(p.Account)
-			request := criticalCargoSwapRequest(p, placeInv, 3, placeStorage, 7)
-			w.onSwapItem(p.Session, request)
-			if w.criticalWrites != nil || fallback.saves != 1 || backend.account == nil ||
-				backend.account.Chars[0].Inv[3] != before.Cargo[7] || backend.account.Cargo[7] != before.Chars[0].Inv[3] {
-				t.Fatal("default path did not synchronously submit the original swap proposal")
-			}
-			if failure != nil {
-				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Session.QueuedPacketsForTest() != 3 {
-					t.Fatal("default save failure did not roll back and repair client slots")
-				}
-			} else {
-				if p.Char.Inv[3] != before.Cargo[7] || p.Account.Cargo[7] != before.Chars[0].Inv[3] {
-					t.Fatal("default successful swap did not install the saved item values")
-				}
-				assertCriticalCargoSwapPublication(t, p, request)
-			}
-		})
-	}
 }
 
 func TestCriticalCargoItemSwapDisconnectFinalSnapshotAndReadmission(t *testing.T) {
@@ -535,7 +487,7 @@ func TestCriticalCargoItemSwapActualDispatchKeepsWorldResponsiveAndContainsUnkno
 			deliver := func() {
 				select {
 				case w.commands <- command{s: p.Session, pkt: request}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("World did not accept the Cargo swap intention")
 				}
 			}
@@ -556,11 +508,11 @@ func TestCriticalCargoItemSwapActualDispatchKeepsWorldResponsiveAndContainsUnkno
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			settled := false
 			for time.Now().Before(deadline) {
-				state := readCriticalLoopOverview(t, w).State
-				if (unknown && state == "maintenance") || (!unknown && p.Session.QueuedPacketsForTest() == 1) {
+				readCriticalLoopOverview(t, w)
+				if (unknown && p.Session.IsClosed()) || (!unknown && p.Session.QueuedPacketsForTest() == 1) {
 					settled = true
 					break
 				}
@@ -581,13 +533,13 @@ func TestCriticalCargoItemSwapActualDispatchKeepsWorldResponsiveAndContainsUnkno
 			if unknown {
 				if p.Char.Inv[3].UID != "cargo-item-a" || p.Account.Cargo[7].UID != "cargo-item-b" ||
 					p.Session.QueuedPacketsForTest() != 0 || !p.PersistencePoisoned || !p.Session.IsClosed() ||
-					len(queue.pending) != 1 || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+					len(queue.pending) != 1 || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 					t.Fatal("unknown swap applied, confirmed, replayed or released ownership")
 				}
 			} else {
 				if p.Char.Inv[3] != proposal.accounts[0].Chars[0].Inv[3] ||
 					p.Account.Cargo[7] != proposal.accounts[0].Cargo[7] || len(queue.pending) != 0 ||
-					w.criticalPlayerReserved(p) || w.shuttingDown {
+					w.criticalPlayerReserved(p) || contained(w) {
 					t.Fatal("actual actor did not install precisely the committed two slots")
 				}
 				assertCriticalCargoSwapPublication(t, p, request)

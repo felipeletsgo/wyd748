@@ -43,9 +43,6 @@ func (w *World) queuePlayerTeleportWithCounters(p *Player, proposed *model.Accou
 	if p == nil || p.Char == nil || p.Char.UID == "" || w.criticalWrites == nil {
 		return errCriticalPersistenceIdentity
 	}
-	if !w.criticalStoreHasSidecars() {
-		return errCriticalPersistenceUnsupported
-	}
 	state := buildCharState(p, w.now())
 	state.SpecialCoins = maps.Clone(counters)
 	return w.queuePlayerTeleportSnapshot(p, proposed, x, y, operation, publish, nil, nil, false,
@@ -254,17 +251,8 @@ func (w *World) admitTeleportConsumable(p *Player, slot byte, rule model.Volatil
 }
 
 // requestPlayerTeleport reports admission, never durable success. Callers put
-// dependent effects in afterAck; legacy fixtures complete that callback inline.
+// dependent effects in afterAck.
 func (w *World) requestPlayerTeleport(p *Player, x, y uint16, afterAck func(), reject func()) bool {
-	if w.criticalWrites == nil {
-		if !w.teleportPlayer(p, x, y) {
-			return false
-		}
-		if afterAck != nil {
-			afterAck()
-		}
-		return true
-	}
 	if p == nil || p.Account == nil {
 		return false
 	}

@@ -85,6 +85,7 @@ func TestCriticalWarriorSealScoreSurvivesDisconnect(t *testing.T) {
 				t.Fatal(err)
 			}
 			next.Account = &saved
+			claimPlayers(nextWorld)
 			nextWorld.items = catalog.Items
 			nextWorld.store = &charStateMemoryStore{state: final.character.state}
 			nextWorld.onEnterWorld(nextSession, enterWorldPacket(0))
@@ -155,6 +156,7 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 	case "save_position":
 		p.X, p.Y, p.Char.X, p.Char.Y = 2300, 2301, 2300, 2301
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 		p.Char.SavedX, p.Char.SavedY = 1, 2
 	case "buff":
 		rule.AffectType, rule.DurationUnits = 39, 900
@@ -163,6 +165,7 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 		rule.FaceMesh, rule.DurationUnits = 202, 10
 		if operation == "face_restore" {
 			setFaceAffectAt(p.Char, 202, 10, w.now())
+			settleWrites(w)
 		}
 	case "grant_counter", "grant_counter_once":
 		rule.Counters = map[string]uint32{"settlement-reward": 2}
@@ -239,6 +242,7 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 	}
 	w.volatiles.Items[900] = rule
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	if operation == "restore" {
 		setPlayerCurHP(p.Char, playerMaxHP(p.Char)/2)
 		setPlayerCurMP(p.Char, playerMaxMP(p.Char)/2)
@@ -407,6 +411,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 				}
 				if outcome == "stale-uid" {
 					p.Char.UID = "replacement-character"
+					claimPlayers(w)
 					before = accountStateSnapshot(p.Account)
 				}
 				w.processCriticalCompletions(1)
@@ -414,7 +419,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 					if operation == "recall" && (p.X != homeCityZones[0].guildReturnX || p.Y != homeCityZones[0].guildReturnY) {
 						t.Fatal("recall did not use the guild territory")
 					}
-					if w.shuttingDown || len(q.pending) != 0 || p.Account != account || p.Char != character || p.Char.Score != score ||
+					if contained(w) || len(q.pending) != 0 || p.Account != account || p.Char != character || p.Char.Score != score ||
 						!reflect.DeepEqual(accountPersistenceSnapshot(p.Account), proposal.accounts[0]) || p.Trade != nil || peer.Trade != nil ||
 						p.Session.QueuedPacketsForTest() == 0 || peer.Session.QueuedPacketsForTest() == 0 {
 						t.Fatal("consumable did not install exactly its acknowledged proposal preserving actor identity")
@@ -432,16 +437,15 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 					}
 				} else {
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
-						!maps.Equal(p.SpecialCoins, coins) || !maps.Equal(peer.SpecialCoins, peerCoins) || p.Trade != trade || peer.Trade != peerTrade ||
+						!maps.Equal(p.SpecialCoins, coins) || !maps.Equal(peer.SpecialCoins, peerCoins) || outcome != "stale-uid" && (p.Trade != trade || peer.Trade != peerTrade) ||
 						!p.PotionReadyAt.IsZero() || p.EggIncubationUID != eggUID || p.NextEggIncubationTick != eggTick {
 						t.Fatal("failed consumable installed an unverified effect or released trade state")
 					}
 					if outcome == "rejection" {
-						if w.shuttingDown || len(q.pending) != 0 || w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() == 0 || peer.Session.QueuedPacketsForTest() != 0 {
+						if contained(w) || len(q.pending) != 0 || w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() == 0 || peer.Session.QueuedPacketsForTest() != 0 {
 							t.Fatal("certified rejection did not settle failure without cancelling the trade")
 						}
-					} else if !w.shuttingDown || len(q.pending) != 1 || !w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) ||
-						p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+					} else if !failedClosed(w, outcome != "stale-uid", p, peer) {
 						t.Fatal("unverified outcome released fences or published success")
 					}
 				}

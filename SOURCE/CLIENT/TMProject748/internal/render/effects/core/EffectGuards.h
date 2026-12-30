@@ -13,6 +13,13 @@ namespace effect_spark
 {
 constexpr int kMaxSparks = 5;
 
+// Size of the random bend of a joint. The bend is smaller near the end.
+constexpr float BendGrade(int remaining)
+{
+    const float grade = static_cast<float>(remaining) * 0.15f;
+    return grade > 0.3f ? 0.5f : grade;
+}
+
 // Clamps the requested spark count to the fixed child arrays.
 constexpr int ClampCount(int requested)
 {

@@ -14,35 +14,6 @@ import (
 	"time"
 )
 
-func TestSystemdListenerRequiresTheExpectedActivationEnvironment(t *testing.T) {
-	oldPID, hadPID := os.LookupEnv("LISTEN_PID")
-	oldFDs, hadFDs := os.LookupEnv("LISTEN_FDS")
-	t.Cleanup(func() {
-		if hadPID {
-			_ = os.Setenv("LISTEN_PID", oldPID)
-		} else {
-			_ = os.Unsetenv("LISTEN_PID")
-		}
-		if hadFDs {
-			_ = os.Setenv("LISTEN_FDS", oldFDs)
-		} else {
-			_ = os.Unsetenv("LISTEN_FDS")
-		}
-	})
-	for _, tc := range []struct{ pid, fds string }{
-		{pid: "0", fds: "1"},
-		{pid: strconv.Itoa(os.Getpid()), fds: "0"},
-		{pid: strconv.Itoa(os.Getpid()), fds: "2"},
-	} {
-		_ = os.Setenv("LISTEN_PID", tc.pid)
-		_ = os.Setenv("LISTEN_FDS", tc.fds)
-		listener, err := systemdListener()
-		if listener != nil || err != nil {
-			t.Fatalf("LISTEN_PID=%s LISTEN_FDS=%s: listener=%v err=%v", tc.pid, tc.fds, listener, err)
-		}
-	}
-}
-
 func TestLogReaderMainRejectsUnknownAllowedUser(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestLogReaderMainHelperProcess$")
 	cmd.Env = append(os.Environ(), "WYD_LOG_READER_HELPER=1")

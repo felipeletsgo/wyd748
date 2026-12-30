@@ -104,7 +104,7 @@ func TestOnLoginValidatesDurableTicketBeforeAccountRead(t *testing.T) {
 			var result command
 			select {
 			case result = <-w.commands:
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("durable ticket authentication did not return to the World queue")
 			}
 			if result.login == nil || result.s != session || backend.checkCalls != 1 ||

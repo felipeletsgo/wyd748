@@ -15,10 +15,10 @@ import (
 
 func TestDropListBossUsesOwnTableAndSharedAreaReward(t *testing.T) {
 	level := uint32(4)
-	w := &World{items: map[uint16]model.ItemDef{412: {Index: 412}, 413: {Index: 413}, 414: {Index: 414}},
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{412: {Index: 412}, 413: {Index: 413}, 414: {Index: 414}},
 		npcs: []model.NPCDef{{Name: "Base", DisplayName: "Visible", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 412}}}},
 		bossCatalog: model.BossCatalog{Bosses: []model.BossConfig{{Name: "Boss_Config", NPC: "Base", Stats: model.BossStats{Level: &level},
-			Drops: []model.BossDrop{{Item: 412, ChancePercent: 20}, {Item: 413, ChancePercent: 25}}, AreaReward: model.BossAreaReward{Item: 414, Amount: 3}}}}}
+			Drops: []model.BossDrop{{Item: 412, ChancePercent: 20}, {Item: 413, ChancePercent: 25}}, AreaReward: model.BossAreaReward{Item: 414, Amount: 3}}}}})
 	w.dropRates[0] = 1000
 	var foundBoss, foundArea bool
 	relations := w.buildDropListIndex()
@@ -300,10 +300,10 @@ func TestDropListSearchPagingLocalizedMaskAndReadOnly(t *testing.T) {
 }
 
 func TestDropListEventExpiryAndCacheIsolation(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{419: {Index: 419, Name: "Scrap"}, 413: {Index: 413, Name: "Event reward"}},
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{419: {Index: 419, Name: "Scrap"}, 413: {Index: 413, Name: "Event reward"}},
 		npcs: []model.NPCDef{{Name: "Skeleton", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 419}}},
 			{Name: "RemovedFromNPCGener", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}}},
-		npcDefinitionState: &npcDefinitionRuntime{spawned: map[string]bool{"Skeleton": true}}}
+		npcDefinitionState: &npcDefinitionRuntime{spawned: map[string]bool{"Skeleton": true}}})
 	w.dropRates[0] = 100
 	now := time.Unix(100, 0)
 	end := now.Add(time.Second)

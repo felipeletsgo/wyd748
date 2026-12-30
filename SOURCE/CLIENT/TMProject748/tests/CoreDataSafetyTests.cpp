@@ -10,7 +10,6 @@
 #include "../internal/application/CatalogItemSlots.h"
 #include "../internal/application/FieldCoinInputPolicy.h"
 #include "../internal/application/ImeContextBinding.h"
-#include "../internal/application/ItemPriceOverride.h"
 #include "../internal/application/OwnedSoundBuffers.h"
 #include "../internal/application/RetiredScenes.h"
 #include "../internal/application/SkillDamagePreview.h"
@@ -136,6 +135,21 @@ int RunCoreDataSafetyTests(int& checks)
     firework.stEffect[0].cValue = 250;
     check(native_item_volatile::GetAbility(firework.sIndex, fireworkDefinition.stEffect, firework.stEffect) == 13,
         "an effect on the same firework can select the alternative sound");
+    fireworkDefinition = {};
+    fireworkDefinition.stEffect[0] = {EF_VOLATILE, 185};
+    fireworkDefinition.stEffect[11] = {EF_VOLATILE, 10};
+    firework = {};
+    firework.stEffect[2] = {EF_VOLATILE, 246};
+    // {item, ability}: mounts keep packed state in the item effects, and the
+    // ground item range has no ability.
+    const int abilityCases[][2] = {
+        {INT_MIN, 0}, {0, 0}, {1, 185}, {2329, 185}, {2330, 195}, {2389, 195}, {2390, 185}, {3199, 185},
+        {3200, 0}, {3300, 0}, {3301, 185}, {3979, 185}, {3980, 195}, {3999, 195}, {4000, 185}, {6499, 185},
+        {6500, 0}, {INT_MAX, 0},
+    };
+    for (const auto& fixture : abilityCases)
+        check(native_item_volatile::GetAbility(fixture[0], fireworkDefinition.stEffect, firework.stEffect) == fixture[1],
+            "type 38 sums signed item effects outside the mount and ground ranges");
 
     // A08-01: currency prompts bound amounts to the 32-bit wire domain.
     {
@@ -231,43 +245,6 @@ int RunCoreDataSafetyTests(int& checks)
             "A08-03: absent slots and packets are not heals");
         check(attack_visual::ReadHeal(heal3.data(), 60, MSG_Attack_One_Opcode, 0, -3) == -3,
             "A08-03: ReadHeal keeps sentinel values unchanged");
-    }
-
-    // A09-02: ItemPrice.bin is validated as a whole before any catalog write.
-    {
-        const auto file = [](std::initializer_list<std::int32_t> words) {
-            std::vector<unsigned char> bytes(words.size() * 4);
-            std::size_t offset = 0;
-            for (std::int32_t word : words) {
-                std::memcpy(bytes.data() + offset, &word, 4);
-                offset += 4;
-            }
-            return bytes;
-        };
-        item_price_override::Entry entries[MAX_ITEM_PRICE_REPLACE]{};
-        const auto parse = [&](const std::vector<unsigned char>& bytes) {
-            return item_price_override::Parse(bytes.data(), bytes.size(), MAX_ITEM_PRICE_REPLACE,
-                MAX_ITEMLIST, entries);
-        };
-        check(item_price_override::Parse(nullptr, 0, MAX_ITEM_PRICE_REPLACE, MAX_ITEMLIST, entries) == 0,
-            "A09-02: empty file has no overrides");
-        check(parse(file({412, 100, 6499, 7, 0, 0, -1, 5})) == 2 &&
-            entries[0].index == 412 && entries[0].price == 100 && entries[1].index == 6499,
-            "A09-02: rows up to the zero terminator are applied; later rows are ignored");
-        check(parse(file({412, 100, -1, 5})) == -1, "A09-02: negative index rejects the file");
-        check(parse(file({412, 100, MAX_ITEMLIST, 5})) == -1, "A09-02: index 6500 rejects the file");
-        std::vector<unsigned char> partial = file({412, 100, 413});
-        check(parse(partial) == -1, "A09-02: a truncated row rejects the file");
-        std::vector<std::int32_t> many;
-        for (int i = 0; i <= MAX_ITEM_PRICE_REPLACE; ++i) {
-            many.push_back(1 + i);
-            many.push_back(10);
-        }
-        std::vector<unsigned char> oversize(many.size() * 4);
-        std::memcpy(oversize.data(), many.data(), oversize.size());
-        check(parse(oversize) == -1, "A09-02: more than 100 rows rejects the file");
-        oversize.resize(MAX_ITEM_PRICE_REPLACE * item_price_override::kRowBytes);
-        check(parse(oversize) == MAX_ITEM_PRICE_REPLACE, "A09-02: exactly 100 rows are accepted");
     }
 
     // CS-122: Celestial progression uses the server's final milestones.

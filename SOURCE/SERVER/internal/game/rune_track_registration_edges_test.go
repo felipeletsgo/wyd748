@@ -14,8 +14,11 @@ func runeTrackRegistrationWorld(t *testing.T) (*World, *Player, *Player, *fakeCl
 	w.uxmal.Uxmal.Version = 759
 	leader.Char.UID = "00000000-0000-0000-0000-000000000101"
 	member.Char.UID = "00000000-0000-0000-0000-000000000102"
+	claimPlayers(w)
 	w.indexPlayerCharacter(leader)
+	settleWrites(w)
 	w.indexPlayerCharacter(member)
+	settleWrites(w)
 	return w, leader, member, clock
 }
 

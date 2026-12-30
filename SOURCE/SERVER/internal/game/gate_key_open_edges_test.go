@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/net"
 )
 
 func TestOpenGateWithKeyRejectsInvalidContextAndCatalog(t *testing.T) {
@@ -139,12 +140,15 @@ func TestOpenGateWithKeyRetainsConfiguredKeyAndNotifiesVisiblePlayers(t *testing
 	owner, ownerSession := networkedTestPlayer(1, "GateOwner", 2100, 2100)
 	owner.Char.Inv[0] = model.Item{Index: 451, UID: "persistent-gate-key"}
 	observer, observerSession := networkedTestPlayer(2, "GateObserver", 2101, 2100)
+	setPlayerCurHP(owner.Char, 1)
 	observer.show(gate.ID)
 	w := testSpatialWorld(nil, owner, observer)
 	w.items, w.groundItems, w.store = base.items, base.groundItems, &craftStore{}
+	w.players = map[*net.Session]*Player{ownerSession: owner, observerSession: observer}
+	claimPlayers(w)
 	ownerBefore, observerBefore := ownerSession.QueuedPacketsForTest(), observerSession.QueuedPacketsForTest()
 
-	if !w.openGateWithKey(ownerSession, owner, gate, 0, false, 0) {
+	if !settled(w, w.openGateWithKey(ownerSession, owner, gate, 0, false, 0)) {
 		t.Fatal("valid non-consuming gate opening failed")
 	}
 	if gate.State != gateOpen || owner.Char.Inv[0] != (model.Item{Index: 451, UID: "persistent-gate-key"}) {

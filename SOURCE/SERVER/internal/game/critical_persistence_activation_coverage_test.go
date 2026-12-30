@@ -8,7 +8,7 @@ import (
 func TestStartCriticalPersistenceReusesClusterOwner(t *testing.T) {
 	owner := &criticalPersistenceOwner{}
 	cluster := &ChannelCluster{owner: owner}
-	w := &World{cluster: cluster, channel: 2}
+	w := inlineWorld(&World{cluster: cluster, channel: 2})
 
 	if err := w.startCriticalPersistence(); err != nil {
 		t.Fatal(err)
@@ -36,13 +36,13 @@ func TestStartCriticalPersistenceRejectsInvalidQueueBounds(t *testing.T) {
 
 func TestStartCriticalPersistenceInstallsOwnerIntoEmptyCluster(t *testing.T) {
 	cluster := &ChannelCluster{}
-	w := &World{
+	w := inlineWorld(&World{
 		store:                       &activatedTestStore{},
 		cluster:                     cluster,
 		channel:                     3,
 		criticalPersistenceWorkers:  1,
 		criticalPersistenceCapacity: 1,
-	}
+	})
 
 	if err := w.startCriticalPersistence(); err != nil {
 		t.Fatal(err)

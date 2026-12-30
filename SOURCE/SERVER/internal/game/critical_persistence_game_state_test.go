@@ -123,30 +123,20 @@ func TestCriticalGameStateDetachedFormsAndReservations(t *testing.T) {
 	}
 }
 
-func TestCriticalGameStateUnsupportedAndInvalidAdmission(t *testing.T) {
-	for _, form := range []string{"unsupported-guild", "unsupported-combined", "missing-owner", "missing-uid", "foreign-sidecar", "duplicate-account"} {
+func TestCriticalGameStateRejectsInvalidAdmission(t *testing.T) {
+	for _, form := range []string{"missing-owner", "missing-uid", "foreign-sidecar", "duplicate-account"} {
 		t.Run(form, func(t *testing.T) {
 			base := &criticalTestStore{entered: make(chan criticalWrite, 1)}
 			var backend store.Store = &criticalGameStateTestStore{base}
 			write := criticalWrite{guilds: &model.GuildRegistry{Version: model.GuildRegistryVersion}}
-			if form == "unsupported-guild" {
-				backend = base
-			} else if form == "unsupported-combined" {
-				backend = &criticalPreferredStateTestStore{&criticalBatchOnlyStateTestStore{base}}
-				write.guilds = nil
-				write.instances = &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
-				write.accounts = []*model.Account{{Name: "owner"}}
-				write.character = &criticalCharacterState{uid: "uid"}
-			} else {
-				write.character = &criticalCharacterState{uid: "uid"}
-				if form != "missing-owner" {
-					write.accounts = []*model.Account{{Name: "owner"}, {Name: "peer", Chars: []model.Char{{UID: "uid"}}}}
-				}
-				if form == "missing-uid" {
-					write.character.uid = ""
-				} else if form == "duplicate-account" {
-					write.accounts[1].Name = " OWNER "
-				}
+			write.character = &criticalCharacterState{uid: "uid"}
+			if form != "missing-owner" {
+				write.accounts = []*model.Account{{Name: "owner"}, {Name: "peer", Chars: []model.Char{{UID: "uid"}}}}
+			}
+			if form == "missing-uid" {
+				write.character.uid = ""
+			} else if form == "duplicate-account" {
+				write.accounts[1].Name = " OWNER "
 			}
 			q := newCriticalTestQueue(t, backend, 1, 2)
 			if id, err := q.submit(write); id != 0 || err == nil || q.guilds != 0 || q.instances != 0 ||

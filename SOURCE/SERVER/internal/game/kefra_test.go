@@ -18,6 +18,7 @@ func kefraTestWorld(t *testing.T) (*World, *guildFlowStore, *Player, *Player, *f
 		Def: &model.NPCDef{Name: kefraBossName, Tipo: model.TipoMonstro,
 			Score: &model.Score{MaxHP: 28000, Level: 390}}}
 	w.registerMobSpatial(kefra)
+	settleWrites(w)
 	w.teleports = []model.Teleport{{SourceX: 2366, SourceY: 3925, DestX: 3250, DestY: 1703,
 		Price: 700, Name: "Kefra Hall to Kefra City"}}
 	return w, st, alpha, beta, clock, kefra
@@ -52,13 +53,14 @@ func TestKefraDeathCreditsGuildAndOpensThePassageToUxmal(t *testing.T) {
 	beta.Char.Gold = 10_000
 
 	w.onReqTeleport(beta.Session, make([]byte, 16))
+	settleWrites(w)
 	if beta.X != 2366 || beta.Y != 3925 || beta.Char.Gold != 10_000 {
 		t.Fatalf("closed passage moved or charged the player: (%d,%d) gold=%d", beta.X, beta.Y, beta.Char.Gold)
 	}
 	drainPlayerPackets(beta)
 
 	fame, saves := w.guilds.FindByID(1).Fame, st.gameSaves
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	state := w.guilds.Wars.Kefra
 	if !state.Defeated || state.Guild != 1 || state.DefeatedAt.IsZero() {
 		t.Fatalf("defeat not recorded: %+v", state)
@@ -71,12 +73,13 @@ func TestKefraDeathCreditsGuildAndOpensThePassageToUxmal(t *testing.T) {
 	}
 	drainPlayerPackets(beta)
 
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	if w.guilds.FindByID(1).Fame != fame+kefraGuildFame || st.gameSaves != saves+1 {
 		t.Fatal("a second death while defeated credited the guild again")
 	}
 
 	w.onReqTeleport(beta.Session, make([]byte, 16))
+	settleWrites(w)
 	if chebyshev(beta.X, beta.Y, 3250, 1703) > 3 || beta.Char.Gold != 9_300 {
 		t.Fatalf("open passage did not lead to Uxmal: (%d,%d) gold=%d", beta.X, beta.Y, beta.Char.Gold)
 	}
@@ -86,7 +89,7 @@ func TestKefraKilledWithoutGuildIsDefeatedWithoutFame(t *testing.T) {
 	w, st, alpha, _, _, kefra := kefraTestWorld(t)
 	w.guilds.Guilds[0].Members = nil // alpha no longer belongs to a guild
 	fame := w.guilds.FindByID(1).Fame
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	if s := w.guilds.Wars.Kefra; !s.Defeated || s.Guild != 0 || w.guilds.FindByID(1).Fame != fame {
 		t.Fatalf("guild-less defeat = %+v fame=%d", s, w.guilds.FindByID(1).Fame)
 	}
@@ -133,7 +136,8 @@ func TestKefraKillCommitFailureRollsBackAndRecoversAfterRestart(t *testing.T) {
 		t.Fatal("an undurable defeat blocked Kefra's generator")
 	}
 
-	restartGuilds(t, w, st) // a restart loads the same undefeated state
+	restartGuilds(t, w, st)
+	settleWrites(w) // a restart loads the same undefeated state
 	if w.kefraDefeated() {
 		t.Fatal("restart loaded a defeat that was never persisted")
 	}
@@ -148,7 +152,8 @@ func TestKefraKillCommitFailureRollsBackAndRecoversAfterRestart(t *testing.T) {
 		t.Fatalf("fame=%d; want exactly one grant (+%d)", got, kefraGuildFame)
 	}
 	saves := st.gameSaves
-	w.onKefraKilled(alpha, kefra) // repeated death notifications
+	killKefra(w, alpha, kefra)
+	settleWrites(w) // repeated death notifications
 	w.killMobWithoutPlayer(kefra)
 	if st.gameSaves != saves || w.guilds.FindByID(1).Fame != fame+kefraGuildFame {
 		t.Fatal("a repeated death credited or saved again")
@@ -165,21 +170,23 @@ func TestKefraDeathWithoutKillerIsDefeatedOnlyWhenPersisted(t *testing.T) {
 	w, st, _, beta, clock, kefra := kefraTestWorld(t)
 	st.err = errors.New("disk full")
 	drainPlayerPackets(beta)
-	w.onKefraKilled(nil, kefra)
+	killKefra(w, nil, kefra)
 	if w.kefraDefeated() || beta.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("an unpersisted defeat was kept or announced")
 	}
-	w.tickKefra(clock.Now()) // the weekly reset has nothing to undo
+	w.tickKefra(clock.Now())
+	settleWrites(w) // the weekly reset has nothing to undo
 	if w.kefraDefeated() {
 		t.Fatal("reset tick invented a defeat")
 	}
 	st.err = nil
-	w.onKefraKilled(nil, kefra)
+	killKefra(w, nil, kefra)
 	if !w.kefraDefeated() || st.durable == nil || !st.durable.Wars.Kefra.Defeated {
 		t.Fatal("the defeat was not persisted once storage recovered")
 	}
 	clock.Advance(15 * time.Hour) // past Tuesday noon
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	if w.kefraDefeated() {
 		t.Fatal("weekly reset did not restore Kefra after recovery")
 	}
@@ -188,7 +195,7 @@ func TestKefraDeathWithoutKillerIsDefeatedOnlyWhenPersisted(t *testing.T) {
 func TestKefraDefeatAtTheFameLimitKeepsTheGuildWithoutOverflow(t *testing.T) {
 	w, _, alpha, _, _, kefra := kefraTestWorld(t)
 	w.guilds.FindByID(1).Fame = math.MaxUint32 - 1
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	if s := w.guilds.Wars.Kefra; !s.Defeated || s.Guild != 1 || w.guilds.FindByID(1).Fame != math.MaxUint32-1 {
 		t.Fatalf("state=%+v fame=%d", s, w.guilds.FindByID(1).Fame)
 	}
@@ -209,26 +216,31 @@ func TestKefraGeneratorWaitsForTheWeeklyReset(t *testing.T) {
 		t.Fatalf("got %d public Kefra generators, want 1", len(w.generators))
 	}
 	g := &w.generators[0]
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	w.removeMobInstance(kefra)
 	w.scheduleGenerator(g, clock.Now())
 
 	clock.Advance(time.Duration(g.def.MinuteGenerate) * npcGenerMinute)
 	w.tick()
+	settleWrites(w)
 	if g.current != 0 {
 		t.Fatal("defeated Kefra respawned through his generator")
 	}
 	reset := kefraResetAt(w.guilds.Wars.Kefra.DefeatedAt, w.kefraLocation())
 	clock.Advance(reset.Add(-time.Minute).Sub(clock.Now()))
 	w.tick()
+	settleWrites(w)
 	if !w.kefraDefeated() || g.current != 0 {
 		t.Fatal("Kefra returned before Tuesday noon")
 	}
 	clock.Advance(time.Minute)
 	w.tick()
+	settleWrites(w)
 	if w.kefraDefeated() || w.guilds.Wars.Kefra != (model.KefraState{}) {
 		t.Fatalf("weekly reset did not restore Kefra: %+v", w.guilds.Wars.Kefra)
 	}
+	clock.Advance(npcGenerMinute)
+	w.tick()
 	if g.current != 1 {
 		t.Fatalf("got %d live Kefras after the reset, want 1", g.current)
 	}
@@ -281,11 +293,13 @@ func TestKefraDeathLowersItsOwnGeneratorDespiteADuplicateIndex(t *testing.T) {
 		t.Fatal("generators did not spawn")
 	}
 	w.killMobWithoutPlayer(spawned)
+	settleWrites(w)
 	if w.generators[0].current != 0 || w.generators[1].current != 1 {
 		t.Fatalf("counters kefra=%d grim=%d; want 0 and 1", w.generators[0].current, w.generators[1].current)
 	}
 	clock.Advance(7 * 24 * time.Hour)
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	w.spawnGroup(&w.generators[0])
 	if w.generators[0].current != 1 {
 		t.Fatal("Kefra did not return after the reset")
@@ -304,6 +318,7 @@ func kefraGuardGenerators(w *World) []*generState {
 	gens := []*generState{&w.generators[0], &w.generators[1]}
 	for _, g := range gens {
 		w.spawnGroup(g)
+		settleWrites(w)
 	}
 	return gens
 }
@@ -352,7 +367,7 @@ func TestKefraMagosRespawnAtOnceWhileKefraLives(t *testing.T) {
 func TestKefraMagosLeaveWithKefraAndReturnWithHim(t *testing.T) {
 	w, _, alpha, _, clock, kefra := kefraTestWorld(t)
 	gens := kefraGuardGenerators(w)
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	if len(liveKefraGuards(w)) != 0 || gens[0].current != 0 || gens[1].current != 0 {
 		t.Fatalf("guards stayed after Kefra died: live=%d", len(liveKefraGuards(w)))
 	}
@@ -364,6 +379,7 @@ func TestKefraMagosLeaveWithKefraAndReturnWithHim(t *testing.T) {
 	}
 	clock.Advance(15 * time.Hour) // past Tuesday 12:00
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	for _, g := range gens {
 		w.spawnGroup(g)
 	}
@@ -375,14 +391,15 @@ func TestKefraMagosLeaveWithKefraAndReturnWithHim(t *testing.T) {
 func TestKefraDeathWithoutKillerIsRecorded(t *testing.T) {
 	w, _, _, _, _, kefra := kefraTestWorld(t)
 	w.killMobWithoutPlayer(kefra)
+	settleWrites(w)
 	if s := w.guilds.Wars.Kefra; !s.Defeated || s.Guild != 0 {
 		t.Fatalf("death without killer = %+v", s)
 	}
 	other := &Mob{ID: 4001, GenerIndex: -1, Def: &model.NPCDef{Name: "Gold_Spider", Score: &model.Score{}}}
 	w.guilds.Wars.Kefra = model.KefraState{}
-	w.onKefraKilled(nil, other)
+	killKefra(w, nil, other)
 	instanced := &Mob{ID: 4002, InstanceID: "room", Def: kefra.Def}
-	w.onKefraKilled(nil, instanced)
+	killKefra(w, nil, instanced)
 	if w.kefraDefeated() {
 		t.Fatal("another mob or an instance copy defeated the world Kefra")
 	}
@@ -406,4 +423,14 @@ func TestKefraStateValidation(t *testing.T) {
 			t.Fatalf("valid state %+v rejected: %v", state, err)
 		}
 	}
+}
+
+// killKefra kills a live boss through the reward commit, or without a killer.
+func killKefra(w *World, killer *Player, boss *Mob) {
+	boss.Dead, boss.HP = false, 1
+	if w.mobsByID[boss.ID] != boss {
+		w.registerMobSpatial(boss)
+	}
+	w.killMobStateAt(killer, boss, 1, 1, w.now())
+	settleWrites(w)
 }

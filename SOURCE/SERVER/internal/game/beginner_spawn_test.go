@@ -55,6 +55,7 @@ func TestMortalBeginnerSpawnOnLoginAndRestart(t *testing.T) {
 			setPlayerCurHP(player.Char, 0)
 			player.DeadAt = time.Now().Add(-5 * time.Second)
 			world.onRestart(player.Session)
+			settleWrites(world)
 			inReturnArea := recallArea(boundCity).contains(player.X, player.Y)
 			if tc.beginner {
 				inReturnArea = player.X == wantX && player.Y == wantY
@@ -78,7 +79,7 @@ func TestLivingBeginnerRecallUsesBoundCity(t *testing.T) {
 	if !newbieZoneEligible(player.Char) || playerCurHP(player.Char) == 0 {
 		t.Fatal("expected a living training-field character")
 	}
-	if !w.recallPlayer(player, "test city recall") || !recallArea(boundCity).contains(player.X, player.Y) {
+	if !settled(w, w.recallPlayer(player, "test city recall")) || !recallArea(boundCity).contains(player.X, player.Y) {
 		t.Fatalf("living beginner recall moved to (%d,%d), expected bound city", player.X, player.Y)
 	}
 }

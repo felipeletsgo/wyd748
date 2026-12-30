@@ -60,6 +60,7 @@ func kefraAccessFixture(t *testing.T) (*World, *Player, *kefraAccessStore) {
 	w.store = st
 	p.Char.Gold = 50_000
 	setKefraAccessPosition(w, p, 2366, 3893)
+	settleWrites(w)
 	portal, ok := model.TeleportAt(w.teleports, p.X, p.Y)
 	if !ok || !isKefraHallEntrance(portal) || portal.DestX != 2366 || portal.DestY != 3910 {
 		t.Fatal("installed data does not contain the expected Kefra hall entrance")
@@ -70,6 +71,7 @@ func kefraAccessFixture(t *testing.T) (*World, *Player, *kefraAccessStore) {
 func setKefraAccessPosition(w *World, p *Player, x, y uint16) {
 	p.X, p.Y, p.Char.X, p.Char.Y = x, y, x, y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 }
 
 func survivorAccessQuest(t *testing.T) *model.QuestDef {
@@ -118,6 +120,7 @@ func TestKefraHallPortalConsumesOneEntryAndPersistsByCharacter(t *testing.T) {
 		p.Char.Inv[0] = model.Item{Index: 4127}
 		beforeItem := p.Char.Inv[0]
 		w.onReqTeleport(p.Session, make([]byte, 16))
+		settleWrites(w)
 		saved := st.accounts[p.Account.Name]
 		if st.writes != 1 || st.saves != 0 || saved == nil || p.Char.Gold != 49_300 ||
 			p.X != 2366 || p.Y != 3910 || p.Char.X != p.X || p.Char.Y != p.Y ||
@@ -126,14 +129,14 @@ func TestKefraHallPortalConsumesOneEntryAndPersistsByCharacter(t *testing.T) {
 			t.Fatalf("entry, gold and position were not committed together: balance=%d", balance)
 		}
 		fresh, _ := networkedTestPlayer(1, p.Char.Name, 2100, 2100)
-		if err := w.loadCharStateInto(fresh); err != nil {
+		if err := loadSidecar(w, fresh); err != nil {
 			t.Fatal(err)
 		}
 		if counterBalance(fresh, kefraTicketCounter) != balance-1 || counterBalance(fresh, "fame") != 7 {
 			t.Fatal("relogin restored a spent entry or lost another currency")
 		}
 		fresh.Char.UID = "another-character-on-the-same-account"
-		if err := w.loadCharStateInto(fresh); err != nil {
+		if err := loadSidecar(w, fresh); err != nil {
 			t.Fatal(err)
 		}
 		if counterBalance(fresh, kefraTicketCounter) != 0 {
@@ -153,6 +156,7 @@ func TestSurvivorLockedSealGrantsExactlyFiftyVisits(t *testing.T) {
 	npc := &Mob{Def: &model.NPCDef{Name: "Survivor"}}
 	p.Char.Inv[0] = model.Item{Index: 4127, Eff: [6]byte{effectAmount, 2}}
 	w.executeQuest(p.Session, p, npc, quest)
+	settleWrites(w)
 	if counterBalance(p, kefraTicketCounter) != 49 || itemStackAmount(p.Char.Inv[0]) != 1 ||
 		p.Char.Inv[0].Index != 4127 || p.X != 2365 || p.Y != 3907 || st.writes != 1 {
 		t.Fatal("Survivor must consume one seal, grant 50 entries and spend the first visit")
@@ -161,6 +165,7 @@ func TestSurvivorLockedSealGrantsExactlyFiftyVisits(t *testing.T) {
 		drainPlayerPackets(p)
 		setKefraAccessPosition(w, p, 2366, 3893)
 		w.onReqTeleport(p.Session, make([]byte, 16))
+		settleWrites(w)
 		if counterBalance(p, kefraTicketCounter) != remaining-1 || p.Y != 3910 || p.Char.Inv[0].Index != 4127 {
 			t.Fatalf("visit with %d entries did not consume exactly one existing entry", remaining)
 		}
@@ -172,13 +177,14 @@ func TestSurvivorLockedSealGrantsExactlyFiftyVisits(t *testing.T) {
 		t.Fatal("the 51st portal visit bypassed Survivor or consumed a spare seal")
 	}
 	w.executeQuest(p.Session, p, npc, quest)
+	settleWrites(w)
 	if st.writes != 51 || p.Char.Inv[0].Index != 0 || counterBalance(p, kefraTicketCounter) != 49 {
 		t.Fatal("only returning to Survivor should exchange the next Locked Seal")
 	}
 }
 
 func TestKefraAccessFailureNeverConsumesEntrySealGoldOrPosition(t *testing.T) {
-	for _, mode := range []string{"gold", "blocked-destination", "missing-uid", "non-atomic-store", "save", "Survivor-save"} {
+	for _, mode := range []string{"gold", "blocked-destination", "missing-uid", "save", "Survivor-save"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, st := kefraAccessFixture(t)
 			p.Char.Inv[0] = model.Item{Index: 4127}
@@ -191,8 +197,6 @@ func TestKefraAccessFailureNeverConsumesEntrySealGoldOrPosition(t *testing.T) {
 				w.terrain.Attribute[(3910/4)*model.AttributeWidth+2366/4] = 0x02
 			case "missing-uid":
 				p.Char.UID = ""
-			case "non-atomic-store":
-				w.store = &craftStore{}
 			case "save", "Survivor-save":
 				st.failure = errors.New("injected Kefra access save failure")
 				if mode == "Survivor-save" {
@@ -202,8 +206,10 @@ func TestKefraAccessFailureNeverConsumesEntrySealGoldOrPosition(t *testing.T) {
 			before, coins := accountStateSnapshot(p.Account), copyCounters(p)
 			if mode == "Survivor-save" {
 				w.executeQuest(p.Session, p, &Mob{Def: &model.NPCDef{Name: "Survivor"}}, survivorAccessQuest(t))
+				settleWrites(w)
 			} else {
 				w.onReqTeleport(p.Session, make([]byte, 16))
+				settleWrites(w)
 			}
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !maps.Equal(p.SpecialCoins, coins) ||
 				p.X != 2366 || p.Y != 3893 || len(st.states) != 0 || len(st.accounts) != 0 {
@@ -258,12 +264,12 @@ func TestCriticalKefraHallEntryWaitsForAtomicAcknowledgement(t *testing.T) {
 			switch outcome {
 			case "commit":
 				if p.X != 2366 || p.Y != 3910 || p.Char.Gold != 49_300 || counterBalance(p, kefraTicketCounter) != 1 ||
-					w.criticalPlayerReserved(p) || len(w.criticalTeleportTiles) != 0 || w.shuttingDown {
+					w.criticalPlayerReserved(p) || len(w.criticalTeleportTiles) != 0 || contained(w) {
 					t.Fatal("committed Kefra entry was not installed exactly once")
 				}
 			case "rejection", "unknown":
 				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !maps.Equal(p.SpecialCoins, coins) ||
-					p.X != 2366 || p.Y != 3893 || w.shuttingDown != (outcome == "unknown") ||
+					p.X != 2366 || p.Y != 3893 || contained(w) != (outcome == "unknown") ||
 					w.criticalPlayerReserved(p) != (outcome == "unknown") {
 					t.Fatal("uncommitted Kefra entry changed state or lost the required failure fence")
 				}
@@ -275,23 +281,6 @@ func TestCriticalKefraHallEntryWaitsForAtomicAcknowledgement(t *testing.T) {
 	}
 }
 
-func TestCriticalKefraHallEntryRejectsAccountOnlyPersistence(t *testing.T) {
-	w, p, fallback := kefraAccessFixture(t)
-	p.SpecialCoins = map[string]uint32{kefraTicketCounter: 1}
-	if !w.claimAccountSession(p.Session, p.Account.Name) {
-		t.Fatal("Kefra fixture could not claim the account")
-	}
-	base := &criticalTestStore{entered: make(chan criticalWrite, 1)}
-	q := newCriticalTestQueue(t, base, 1, 1)
-	w.criticalWrites = newCriticalPersistenceOwner(q)
-	before := accountStateSnapshot(p.Account)
-	w.onReqTeleport(p.Session, make([]byte, 16))
-	if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || counterBalance(p, kefraTicketCounter) != 1 ||
-		p.Y != 3893 || len(base.entered) != 0 || w.criticalPlayerReserved(p) || fallback.writes != 0 {
-		t.Fatal("account-only persistence granted a non-durable Kefra entry")
-	}
-}
-
 func TestL6PublicPortalEdgesAndDungeonReturn(t *testing.T) {
 	for _, x := range []uint16{2360, 2363, 2368, 2371} {
 		for _, y := range []uint16{3892, 3895} {
@@ -300,6 +289,7 @@ func TestL6PublicPortalEdgesAndDungeonReturn(t *testing.T) {
 				setKefraAccessPosition(w, p, x, y)
 				p.SpecialCoins = map[string]uint32{kefraTicketCounter: entry}
 				w.onReqTeleport(p.Session, make([]byte, 16))
+				settleWrites(w)
 				if entry == 0 && (p.Char.Gold != 50000 || p.X != x || p.Y != y || st.writes != 0) ||
 					entry == 1 && (p.Char.Gold != 49300 || p.X != 2366 || p.Y != 3910 || st.writes != 1 || counterBalance(p, kefraTicketCounter) != 0) {
 					t.Fatalf("ticket edge %d %d %d", x, y, entry)
@@ -314,6 +304,7 @@ func TestL6PublicPortalEdgesAndDungeonReturn(t *testing.T) {
 		w.store = &craftStore{}
 		setKefraAccessPosition(w, p, 2367, 3927)
 		w.onReqTeleport(p.Session, make([]byte, 16))
+		settleWrites(w)
 		if open && (p.X != 3250 || p.Y != 1703 || p.Char.Gold != 49300) || !open && (p.X != 2367 || p.Y != 3927 || p.Char.Gold != 50000) {
 			t.Fatal("mirror gate", open)
 		}
@@ -324,6 +315,7 @@ func TestL6PublicPortalEdgesAndDungeonReturn(t *testing.T) {
 	for i, pos := range [][4]uint16{{1006, 3993, 747, 3817}, {747, 3817, 1006, 3994}, {744, 3816, 1006, 3994}} {
 		setKefraAccessPosition(w, p, pos[0], pos[1])
 		w.onReqTeleport(p.Session, make([]byte, 16))
+		settleWrites(w)
 		if p.X != pos[2] || p.Y != pos[3] || p.Char.Gold != 50000-uint32(i+1)*700 || st.saves != i+1 {
 			t.Fatalf("dungeon %d %d %d %d", i, p.X, p.Y, p.Char.Gold)
 		}

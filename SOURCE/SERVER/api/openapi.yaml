@@ -3,6 +3,125 @@ info:
   title: WYD website and administrative APIs
   version: 0.15.0
 paths:
+  /api/v1/channel-status:
+    get:
+      summary: Read the channel counts for the 7.48 client
+      description: Text for the channel selection screen of the game client, not JSON.
+      responses:
+        '200':
+          description: No-store channel list
+          content:
+            text/plain:
+              schema: { type: string }
+        default: { description: Channel state is not available }
+  /api/player/v1/session:
+    get:
+      summary: Read or start this browser's website session
+      description: A browser without a session receives an anonymous session cookie and its CSRF token.
+      responses:
+        '200':
+          description: No-store session state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerSession' }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/login:
+    post:
+      summary: Sign in to a game account
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, turnstileToken]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+                turnstileToken: { type: string }
+      responses:
+        '200':
+          description: Signed in with a new session cookie and CSRF token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerSession' }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/logout:
+    post:
+      summary: Close this website session
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      responses:
+        '200':
+          description: Session closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status]
+                properties:
+                  version: { type: integer, const: 1 }
+                  status: { type: string, const: signed-out }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/accounts:
+    post:
+      summary: Create a game account
+      security: [{ playerSession: [] }]
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, turnstileToken]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+                passwordConfirmation: { type: string, format: password }
+                email: { type: string, format: email }
+                turnstileToken: { type: string }
+      responses:
+        '201':
+          description: Account created. It does not sign in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, status, username]
+                properties:
+                  version: { type: integer, const: 1 }
+                  status: { type: string, const: created }
+                  username: { type: string }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/player/v1/ranking:
+    get:
+      summary: Read the public character ranking
+      responses:
+        '200':
+          description: Ranking from the last persisted snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerRanking' }
+        default: { $ref: '#/components/responses/PlayerError' }
+  /api/payment/v1/stripe:
+    post:
+      summary: Receive a signed payment event
+      description: Only the payment provider calls this route. The signature of the unchanged body is the only credential.
+      parameters:
+        - { name: Stripe-Signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Event recorded or already known }
+        default: { description: "Webhook not configured (404), invalid event (400) or unavailable service (503)" }
   /api/player/v1/characters/{slot}/inventory:
     get:
       summary: Read this account's saved inventory, never live game state
@@ -466,6 +585,8 @@ paths:
     get:
       summary: Inspect configured boss lifecycle (game.boss.summon capability)
       security: [{ staffSession: [] }]
+      parameters:
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       responses:
         '200':
           description: Authoritative World snapshot of configured bosses
@@ -478,6 +599,7 @@ paths:
       security: [{ staffSession: [] }]
       parameters:
         - $ref: '#/components/parameters/CSRF'
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       requestBody:
         required: true
         content:
@@ -550,6 +672,8 @@ paths:
     get:
       summary: Inspect the OX quiz arena (game.event.ox capability)
       security: [{ staffSession: [] }]
+      parameters:
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       responses:
         '200':
           description: Authoritative World state of the OX arena
@@ -562,6 +686,7 @@ paths:
       security: [{ staffSession: [] }]
       parameters:
         - $ref: '#/components/parameters/CSRF'
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       requestBody:
         required: true
         content:
@@ -578,6 +703,8 @@ paths:
     get:
       summary: Inspect today's Colosseum schedule (game.event.colosseum capability)
       security: [{ staffSession: [] }]
+      parameters:
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       responses:
         '200':
           description: Authoritative World state and schedule in the guild-war timezone
@@ -590,6 +717,7 @@ paths:
       security: [{ staffSession: [] }]
       parameters:
         - $ref: '#/components/parameters/CSRF'
+        - { name: channel, in: query, required: false, description: Channel that owns the event. The default is the channel that hosts the panel., schema: { type: integer, minimum: 1, maximum: 255 } }
       requestBody:
         required: true
         content:
@@ -1357,6 +1485,31 @@ components:
             properties:
               error: { type: string }
   schemas:
+    PlayerSession:
+      type: object
+      required: [version, authenticated, username, csrf]
+      properties:
+        version: { type: integer, const: 1 }
+        authenticated: { type: boolean }
+        username: { type: string }
+        csrf: { type: string }
+    PlayerRanking:
+      type: object
+      required: [version, characters, asOf, source]
+      properties:
+        version: { type: integer, const: 1 }
+        asOf: { type: string, format: date-time }
+        source: { type: string }
+        characters:
+          type: array
+          items:
+            type: object
+            required: [name, class, level, evolution]
+            properties:
+              name: { type: string }
+              class: { type: integer }
+              level: { type: integer }
+              evolution: { type: string }
     PlayerGuildMark:
       type: [object, 'null']
       additionalProperties: false
@@ -1587,14 +1740,14 @@ components:
         requiredMortalLevel: { type: integer, minimum: 1, maximum: 4294967296, description: Displayed source Mortal level }
         checks:
           type: array
-          minItems: 4
-          maxItems: 4
+          minItems: 5
+          maxItems: 5
           items:
             type: object
             additionalProperties: false
             required: [id, met]
             properties:
-              id: { type: string, enum: [arch, level, mortalLevel, idealStone] }
+              id: { type: string, enum: [arch, level, mortalLevel, idealStone, helmetSlot] }
               met: { type: boolean }
     PlayerSubCelestialAscension:
       type: object
@@ -1771,12 +1924,15 @@ components:
         endsAt: { type: [string, 'null'], format: date-time }
         endedBy: { type: string, enum: ['', time, quantity, manual] }
         actor: { type: string }
+        operationId: { type: string, description: Operation that started the event }
+        channels: { type: array, items: { type: integer }, description: Channels where the event is active }
+        missingChannels: { type: array, items: { type: integer }, description: Channels that did not reply }
     GlobalDropResult:
       type: object
       required: [operationId, code, replayed, status]
       properties:
         operationId: { type: string }
-        code: { type: string, enum: [ok, invalid_command, capability_required, server_maintenance, stale_event, operation_conflict, operation_capacity, event_active, event_inactive, unknown_item, event_id_unavailable] }
+        code: { type: string, enum: [ok, invalid_command, capability_required, server_maintenance, stale_event, operation_conflict, operation_capacity, event_active, event_inactive, unknown_item, event_id_unavailable, channel_unavailable] }
         replayed: { type: boolean }
         status: { $ref: '#/components/schemas/GlobalDropStatus' }
     PremiumCatalogItem:
@@ -2005,12 +2161,15 @@ components:
         roundClosesAt: { type: [string, 'null'], format: date-time }
         endedBy: { type: string, enum: ['', time, manual] }
         actor: { type: string }
+        operationId: { type: string, description: Operation that started the event }
+        channels: { type: array, items: { type: integer }, description: Channels where the event is active }
+        missingChannels: { type: array, items: { type: integer }, description: Channels that did not reply }
     QuizResult:
       type: object
       required: [operationId, code, replayed, status]
       properties:
         operationId: { type: string }
-        code: { type: string, enum: [ok, invalid_command, capability_required, server_maintenance, stale_event, operation_conflict, operation_capacity, event_active, event_inactive, unknown_item, event_id_unavailable] }
+        code: { type: string, enum: [ok, invalid_command, capability_required, server_maintenance, stale_event, operation_conflict, operation_capacity, event_active, event_inactive, event_busy, unknown_item, event_id_unavailable, channel_unavailable] }
         replayed: { type: boolean }
         status: { $ref: '#/components/schemas/QuizStatus' }
     BossesCommand:

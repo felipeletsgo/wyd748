@@ -38,7 +38,7 @@ func (b *memoryBackend) CharacterDetail(_ context.Context, name string, slot int
 	}
 	detail.Ascension = archAdvice(detail, c.Evolution, free)
 	ideal, space := model.SavedIdealInventoryRequirements(c.Inv[:])
-	detail.CelestialAscension = celestialAdvice(c.Evolution, c.Score.Level, c.ArchMortalLevel, ideal)
+	detail.CelestialAscension = celestialAdvice(c.Evolution, c.Score.Level, c.ArchMortalLevel, ideal, detail.Equipment)
 	var fame uint32
 	if state := b.charStates[c.UID]; state != nil {
 		if state.Version != model.CharStateVersion {
@@ -71,7 +71,7 @@ func TestSavedCelestialAdviceUsesOriginLevelAndUsableInventory(t *testing.T) {
 		}
 		return body.Character.CelestialAscension
 	}
-	if r := read(); !r.Applicable || !r.RequirementsMet || r.RequiredLevel != 356 || r.RequiredMortalLevel != 400 || len(r.Checks) != 4 {
+	if r := read(); !r.Applicable || !r.RequirementsMet || r.RequiredLevel != 356 || r.RequiredMortalLevel != 400 || len(r.Checks) != 5 {
 		t.Fatalf("valid Arch rejected: %+v", r)
 	}
 	ch := &b.accounts["player1"].Chars[0]
@@ -79,6 +79,11 @@ func TestSavedCelestialAdviceUsesOriginLevelAndUsableInventory(t *testing.T) {
 	if r := read(); r.RequirementsMet || r.Checks[3].Met {
 		t.Fatal("reserved inventory slot counted")
 	}
+	ch.Inv[0], ch.Inv[63], ch.Equip[1] = ch.Inv[63], model.Item{}, model.Item{Index: 1101}
+	if r := read(); r.RequirementsMet || !r.Checks[3].Met || r.Checks[4].Met {
+		t.Fatal("a helmet in the Cythera slot did not stop the ascension advice")
+	}
+	ch.Inv[63], ch.Inv[0], ch.Equip[1] = ch.Inv[0], model.Item{}, model.Item{}
 	ch.Equip[10], ch.Inv[63] = ch.Inv[63], model.Item{}
 	if read().RequirementsMet {
 		t.Fatal("equipped Ideal Stone counted as usable inventory")

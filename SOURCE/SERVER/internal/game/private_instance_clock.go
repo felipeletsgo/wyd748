@@ -20,7 +20,6 @@ func (w *World) preparePrivateClock(inst *ItemInstance, duration, hardDuration i
 	}
 	if exit {
 		inst.ExitAt = time.Time{}
-		inst.ExitDeadline = time.Time{}
 	} else if isMagicChamberInstance(inst) {
 		runes := w.magicChamberRunes[inst.RuntimeID].Runes
 		if stage := inst.CurrentStage; stage >= 0 && stage < len(runes) && runes[stage] == 0 {
@@ -28,7 +27,7 @@ func (w *World) preparePrivateClock(inst *ItemInstance, duration, hardDuration i
 		}
 		inst.PrivateClock.Runes = runes
 	}
-	setInstanceCombatDeadline(inst, time.Time{})
+	inst.CombatDeadline = time.Time{}
 	if hardDuration > 0 {
 		inst.HardDeadline = time.Time{}
 	}
@@ -52,7 +51,7 @@ func (w *World) applyPrivateClock(inst *ItemInstance) {
 	clock := inst.PrivateClock
 	deadline := clock.StartedAt.Add(time.Duration(clock.Seconds) * time.Second)
 	if clock.Exit {
-		inst.ExitAt, inst.ExitDeadline = deadline, deadline
+		inst.ExitAt = deadline
 		return
 	}
 	if clock.HardSeconds > 0 {
@@ -61,7 +60,7 @@ func (w *World) applyPrivateClock(inst *ItemInstance) {
 	if !inst.HardDeadline.IsZero() && inst.HardDeadline.Before(deadline) {
 		deadline = inst.HardDeadline
 	}
-	setInstanceCombatDeadline(inst, deadline)
+	inst.CombatDeadline = deadline
 	if isMagicChamberInstance(inst) {
 		if w.magicChamberRunes == nil {
 			w.magicChamberRunes = make(map[string]magicChamberRun)

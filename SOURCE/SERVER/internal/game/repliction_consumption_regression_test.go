@@ -51,6 +51,7 @@ func TestReplictionRealCatalogConsumesAndPublishesSource(t *testing.T) {
 				packet := useItemPacket(slot, 2)
 				binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 				w.onUseItem(p.Session, packet)
+				settleWrites(w)
 				want := model.Item{}
 				if amount > 1 {
 					want = model.Item{Index: id, Eff: [6]byte{61, amount - 1}}
@@ -81,6 +82,7 @@ func TestReplictionRealCatalogConsumesAndPublishesSource(t *testing.T) {
 				if amount <= 1 {
 					before := p.Char.Equip[2]
 					w.onUseItem(p.Session, packet)
+					settleWrites(w)
 					if st.saves != 1 || p.Char.Equip[2] != before {
 						t.Fatal("replayed use changed equipment after consumption")
 					}

@@ -392,7 +392,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	leveledUp := false
 	if quest.Rewards.Exp != 0 {
 		// The experience chest (affect 39) also doubles quest EXP.
-		levels, _ := grantExp(p.Char, expWithDoubleBuffAt(p.Char, quest.Rewards.Exp, w.now()))
+		levels, _ := grantExp(p.Char, expWithDoubleBuffAt(p.Char, scaledQuestExperience(quest.Rewards.Exp, w.gameplay), w.now()))
 		leveledUp = levels > 0
 		cytheraChanged = levels > 0 && updateCelestialCythera(p.Char)
 	}
@@ -448,57 +448,41 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		if leveledUp || quest.Rewards.Citizenship {
 			w.syncPlayerChaos(p)
 		}
-		if teleporting && w.criticalWrites == nil {
-			w.publishPlayerTeleport(p)
-		}
 		if !s.IsClosed() {
 			s.Send(wire.MessagePanel(w.trFor(p, quest.Messages.Success)))
 		}
 		log.Printf("[#%d] QUEST %d completed by %q", s.ID, quest.ID, p.Char.Name)
 	}
-	if w.criticalWrites != nil {
-		failed := func() {
-			if !s.IsClosed() {
-				s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Quest_Was_Not_Completed")))
-			}
+	failed := func() {
+		if !s.IsClosed() {
+			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Quest_Was_Not_Completed")))
 		}
-		if teleporting {
-			proposed := accountStateSnapshot(p.Account)
-			state := buildCharState(p, w.now())
-			rollback()
-			if p.Char.UID == "" || !w.criticalStoreHasSidecars() {
-				failed()
-				return
-			}
-			exact := func(x, y uint16) bool { return x == teleportX && y == teleportY }
-			install := func(ch *model.Char) {
-				*p.Char = cloneCharacterState(ch)
-				w.recalcPlayer(p.Char)
-			}
-			if err := w.queueTeleportMutation(p, proposed, teleportX, teleportY, "quest", nil, publish, failed, false,
-				&criticalCharacterState{uid: p.Char.UID, state: state}, true, exact, install); err != nil {
-				log.Printf("[#%d] quest %d travel rejected: %v", s.ID, quest.ID, err)
-				failed()
-			}
+	}
+	if teleporting {
+		proposed := accountStateSnapshot(p.Account)
+		state := buildCharState(p, w.now())
+		rollback()
+		if p.Char.UID == "" {
+			failed()
 			return
 		}
-		if err := w.queueCriticalLiveMutation("quest", images, publish,
-			criticalLiveMutationOptions{sidecar: true, reject: failed}); err != nil {
-			log.Printf("[#%d] quest %d admission rejected: %v", s.ID, quest.ID, err)
+		exact := func(x, y uint16) bool { return x == teleportX && y == teleportY }
+		install := func(ch *model.Char) {
+			*p.Char = cloneCharacterState(ch)
+			w.recalcPlayer(p.Char)
+		}
+		if err := w.queueTeleportMutation(p, proposed, teleportX, teleportY, "quest", nil, publish, failed, false,
+			&criticalCharacterState{uid: p.Char.UID, state: state}, true, exact, install); err != nil {
+			log.Printf("[#%d] quest %d travel rejected: %v", s.ID, quest.ID, err)
 			failed()
 		}
 		return
 	}
-
-	// PostgreSQL commits account and charstate in one transaction, including
-	// items, gold, EXP, the completed quest and special counters.
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		rollback()
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Quest_Was_Not_Completed")))
-		log.Printf("[#%d] ERROR quest %d: %v", s.ID, quest.ID, err)
-		return
+	if err := w.queueCriticalLiveMutation("quest", images, publish,
+		criticalLiveMutationOptions{sidecar: true, reject: failed}); err != nil {
+		log.Printf("[#%d] quest %d admission rejected: %v", s.ID, quest.ID, err)
+		failed()
 	}
-	publish()
 }
 
 // consumeInventoryItem removes `amount` units, honoring stacks.

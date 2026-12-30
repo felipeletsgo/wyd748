@@ -1,42 +1,42 @@
 <section id="premium" class="panel premium-panel" aria-labelledby="premium-title">
-  <div class="panel-heading"><div><span class="eyebrow">ECONOMY</span><h2 id="premium-title">Premium shop and donate</h2></div><button id="premium-refresh" class="button subtle" type="button">Refresh catalog</button></div>
+  <div class="panel-heading"><div><span class="eyebrow">ECONOMIA</span><h2 id="premium-title">Loja premium e donate</h2></div><button id="premium-refresh" class="button subtle" type="button">Atualizar catálogo</button></div>
   <div class="event-body">
-    <p class="muted">The premium NPC (face 57) sells these items for donate in the native shop window. Players receive donate from staff credits and from Wyden coins. Bought items are ordinary, tradeable items.</p>
-    <p id="premium-state" class="muted">Waiting for a query.</p>
-    <div class="table-scroll"><table><thead><tr><th>CELL (0–26)</th><th>ITEM ID</th><th>NAME</th><th id="premium-category-heading">Category</th><th>EFFECTS (6 bytes)</th><th>PRICE (DONATE)</th><th></th></tr></thead><tbody id="premium-rows"><tr><td colspan="7" class="empty">No catalog loaded.</td></tr></tbody></table></div>
+    <p class="muted">O NPC premium (rosto 57) vende estes itens por donate na loja do jogo. O jogador recebe donate por crédito da equipe e por moedas Wyden. Os itens comprados são comuns e podem ser trocados.</p>
+    <p id="premium-state" class="muted">Aguardando consulta.</p>
+    <div class="table-scroll"><table><thead><tr><th>POSIÇÃO (0–26)</th><th>ID DO ITEM</th><th>NOME</th><th id="premium-category-heading">Categoria</th><th>EFEITOS (6 bytes)</th><th>PREÇO (DONATE)</th><th></th></tr></thead><tbody id="premium-rows"><tr><td colspan="7" class="empty">Nenhum catálogo carregado.</td></tr></tbody></table></div>
     <form id="premium-form">
-      <div class="event-actions"><button id="premium-add" class="button subtle" type="button" disabled>Add item</button></div>
-      <label for="premium-reason">Reason for the change</label><input id="premium-reason" minlength="3" maxlength="200" required placeholder="E.g. weekly catalog update" />
-      <div class="event-actions"><button id="premium-save" class="button primary" type="submit" disabled>Save catalog</button></div>
+      <div class="event-actions"><button id="premium-add" class="button subtle" type="button" disabled>Adicionar item</button></div>
+      <label for="premium-reason">Motivo da mudança</label><input id="premium-reason" minlength="3" maxlength="200" required placeholder="Ex.: atualização semanal do catálogo" />
+      <div class="event-actions"><button id="premium-save" class="button primary" type="submit" disabled>Salvar catálogo</button></div>
     </form>
     <p id="premium-message" class="form-message" role="status" aria-live="polite"></p>
   </div>
   <div class="event-body">
-    <h3>Donate balance</h3>
-    <form id="donate-lookup" class="search-form"><label class="sr-only" for="donate-account">Account</label><input id="donate-account" maxlength="12" pattern="[a-z0-9]{1,12}" required placeholder="Account (lowercase)" /><button id="donate-lookup-submit" class="button subtle" type="submit">Look up</button></form>
-    <p id="donate-refresh-status" class="muted" role="status" aria-live="polite">No account selected.</p>
-    <dl class="event-status"><div><dt>Account</dt><dd id="donate-name">—</dd></div><div><dt>Balance</dt><dd id="donate-balance">—</dd></div></dl>
-    <h4 id="donate-pending-label">Pending credits</h4>
+    <h3>Saldo de donate</h3>
+    <form id="donate-lookup" class="search-form"><label class="sr-only" for="donate-account">Conta</label><input id="donate-account" maxlength="12" pattern="[a-z0-9]{1,12}" required placeholder="Conta (minúsculas)" /><button id="donate-lookup-submit" class="button subtle" type="submit">Consultar</button></form>
+    <p id="donate-refresh-status" class="muted" role="status" aria-live="polite">Nenhuma conta escolhida.</p>
+    <dl class="event-status"><div><dt>Conta</dt><dd id="donate-name">—</dd></div><div><dt>Saldo</dt><dd id="donate-balance">—</dd></div></dl>
+    <h4 id="donate-pending-label">Créditos pendentes</h4>
     <div class="event-actions">
       <span id="donate-page-status" role="status"></span>
-      <button id="donate-first" class="button subtle" type="button" hidden>First page</button>
-      <button id="donate-next" class="button subtle" type="button" hidden>Next credits</button>
+      <button id="donate-first" class="button subtle" type="button" hidden>Primeira página</button>
+      <button id="donate-next" class="button subtle" type="button" hidden>Próximos créditos</button>
     </div>
     <p id="donate-pending" aria-labelledby="donate-pending-label">—</p>
-    <div class="table-scroll"><table><thead><tr><th>WHEN</th><th>KIND</th><th>CHANGE</th><th>BALANCE</th><th>ITEM / CHARACTER</th></tr></thead><tbody id="donate-ledger"><tr><td colspan="5" class="empty">No account selected.</td></tr></tbody></table></div>
+    <div class="table-scroll"><table><thead><tr><th>QUANDO</th><th>TIPO</th><th>MUDANÇA</th><th>SALDO</th><th>ITEM / PERSONAGEM</th></tr></thead><tbody id="donate-ledger"><tr><td colspan="5" class="empty">Nenhuma conta escolhida.</td></tr></tbody></table></div>
     <form id="donate-form">
       <fieldset id="donate-fields" disabled>
-        <legend>Credit donate</legend>
+        <legend>Creditar donate</legend>
         <div class="event-fields">
-          <label>Amount<input id="donate-amount" type="number" min="1" max="2000000000" step="1" required placeholder="E.g. 1000" /></label>
+          <label>Quantidade<input id="donate-amount" type="number" min="1" max="2000000000" step="1" required placeholder="Ex.: 1000" /></label>
         </div>
-        <label for="donate-reason">Reason / receipt</label><input id="donate-reason" minlength="3" maxlength="200" required placeholder="E.g. donation receipt 1234" />
+        <label for="donate-reason">Motivo / comprovante</label><input id="donate-reason" minlength="3" maxlength="200" required placeholder="Ex.: comprovante de doação 1234" />
       </fieldset>
-      <div class="event-actions"><button id="donate-submit" class="button primary" type="submit" disabled>Credit account</button><button id="donate-retry" class="button subtle" type="button" hidden>Check result / retry request</button></div>
+      <div class="event-actions"><button id="donate-submit" class="button primary" type="submit" disabled>Creditar conta</button><button id="donate-retry" class="button subtle" type="button" hidden>Conferir resultado / tentar de novo</button></div>
     </form>
     <p id="donate-receipt" class="form-message" role="status" aria-live="polite"></p>
     <p id="donate-message" class="form-message" role="status" aria-live="polite"></p>
-    <p class="muted">A credit is applied once by the game server, immediately when the player is online or at the next entry into the world.</p>
+    <p class="muted">O servidor do jogo aplica o crédito uma única vez: na hora, se o jogador estiver online, ou na próxima entrada no mundo.</p>
   </div>
 </section>
 

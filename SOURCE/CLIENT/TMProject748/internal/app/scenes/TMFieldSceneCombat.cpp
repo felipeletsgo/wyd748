@@ -2,6 +2,7 @@
 #include "TMFieldScene.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMGround.h"
 #include "TMUtil.h"
@@ -25,6 +26,7 @@
 #include "TMSkillPoison.h"
 #include "TMFont3.h"
 #include "../../game/entities/EntitySafetyPolicy.h"
+#include "../../application/RangedWeaponSkill.h"
 
 void TMFieldScene::UpdateFlashOverlay(unsigned int now)
 {
@@ -61,8 +63,7 @@ void TMFieldScene::UpdateKefraDeathEffects(unsigned int now)
 		return;
 
 	if (!m_pMyHuman || !m_pKhepraPortalEff1 || !m_pEffectContainer ||
-		(static_cast<int>(m_pMyHuman->m_vecPosition.x) >> 7) != 18 ||
-		(static_cast<int>(m_pMyHuman->m_vecPosition.y) >> 7) != 30)
+		!map_region::IsKefraHall(map_region::CellOf(m_pMyHuman->m_vecPosition)))
 	{
 		m_nKhepraDieFlag = 0;
 		m_dwKhepraDieTime = 0;
@@ -224,8 +225,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 			if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
 				return MobAttackResult::Unhandled;
 
-			int isInPos = ((int)m_pMyHuman->m_vecPosition.x >> 7 == 8 || (int)m_pMyHuman->m_vecPosition.x >> 7 == 9) &&
-				((int)m_pMyHuman->m_vecPosition.y >> 7 == 15 || (int)m_pMyHuman->m_vecPosition.y >> 7 == 16);
+			const bool isInPos = map_region::IsWarField(map_region::CellOf(m_pMyHuman->m_vecPosition));
 			if (TMFieldScene::m_bPK == 1 && g_bCastleWar > 0 && m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua && !isInPos)
 				return MobAttackResult::Unhandled;
 			if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && m_pMyHuman->m_cMantua == 3)
@@ -298,70 +298,8 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 						stAttack.SkillParm = 2;
 					}
 				}
-				if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 101)
-				{
-					stAttack.SkillIndex = 151;
-					stAttack.SkillParm = 0;
-				}
-				else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 102)
-				{
-					stAttack.SkillIndex = 152;
-					if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 871)
-						stAttack.SkillParm = 0;
-					else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 872)
-						stAttack.SkillParm = 1;
-				}
-				else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 103)
-				{
-					stAttack.SkillIndex = 153;
-					switch (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh)
-					{
-					case 873:
-						stAttack.SkillParm = 0;
-						break;
-					case 874:
-						stAttack.SkillParm = 1;
-						break;
-					case 875:
-						stAttack.SkillParm = 2;
-						break;
-					case 876:
-						stAttack.SkillParm = 3;
-						break;
-					case 877:
-						stAttack.SkillParm = 4;
-						break;
-					case 892:
-						stAttack.SkillParm = 5;
-						break;
-					case 907:
-						stAttack.SkillParm = 6;
-						break;
-					case 908:
-						stAttack.SkillParm = 7;
-						break;
-					case 909:
-						stAttack.SkillParm = 8;
-						break;
-					case 37:
-						stAttack.SkillParm = 9;
-						break;
-					case 767:
-						stAttack.SkillParm = 10;
-						break;
-					case 2814:
-						stAttack.SkillParm = 11;
-						break;
-					}
-				}
-				else if (BASE_GetItemAbility(&pMobData->Equip[6], 21) == 104)
-				{
-					stAttack.SkillIndex = 104;
-					if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 878)
-						stAttack.SkillParm = 0;
-					else if (g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh == 879)
-						stAttack.SkillParm = 1;
-				}
+				ranged_weapon::Apply(BASE_GetItemAbility(&pMobData->Equip[6], EF_WTYPE),
+					g_pItemList[pMobData->Equip[6].sIndex].nIndexMesh, stAttack);
 
 				stAttack.Dam[0].TargetID = pOver->m_dwID;
 				auto pTarget = g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
@@ -377,75 +315,8 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 				if (pShadowCheck->m_nClass == 66 && pShadowCheck->m_cShadow == 1 && !m_pMyHuman->m_JewelGlasses)
 					return MobAttackResult::Unhandled;
 
-				int nSize = sizeof(MSG_AttackOne);
-				if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x200000)
-				{
-					stAttack.Header.Type = MSG_Attack_Two_Opcode;
-					nSize = sizeof(MSG_AttackTwo);
-				}
-				if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x40)
-				{
-					int nDX = (int)pOver->m_vecPosition.x - (int)m_pMyHuman->m_vecPosition.x;
-					int nDY = (int)pOver->m_vecPosition.y - (int)m_pMyHuman->m_vecPosition.y;
-					if (nDX > 0)
-						nDX = 1;
-					else if (nDX < 0)
-						nDX = -1;
-					if (nDY > 0)
-						nDY = 1;
-					else if (nDY < 0)
-						nDY = -1;
-
-					int TX = nDX + (int)pOver->m_vecPosition.x;
-					int TY = nDY + (int)pOver->m_vecPosition.y;
-
-					auto pNode = m_pHumanContainer ? (TMHuman*)m_pHumanContainer->m_pDown : nullptr;
-
-					while (pNode)
-					{
-						if (pNode == m_pMyHuman || pNode == pOver || !human_combat::IsLivingActor(*pNode) ||
-							(int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
-						{
-							pNode = (TMHuman*)pNode->m_pNextLink;
-							continue;
-						}
-
-						if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
-						{
-							if (!m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-						}
-						else
-						{
-							// A03-10: skip only summons outside the war guild, as the
-							// primary-target filter does; ordinary monsters have no guild.
-							if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 &&
-								((g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild) || !pNode->m_usGuild))
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-						}
-
-						stAttack.Dam[1].TargetID = pNode->m_dwID;
-						stAttack.Dam[1].Damage = -2;
-						break;
-					}
-
-					if (pMobData->LearnedSkill[0] & 0x200000 || stAttack.Dam[1].Damage == -2)
-					{
-						stAttack.Header.Type = MSG_Attack_Two_Opcode;
-						nSize = sizeof(MSG_AttackTwo);
-					}
-					else
-					{
-						stAttack.Header.Type = MSG_Attack_One_Opcode;
-						nSize = sizeof(MSG_AttackOne);
-					}
-				}
+				const int nSize = m_pMyHuman->SelectPhysicalRequest(*this, *pOver, stAttack,
+					sizeof(MSG_AttackOne), true, nullptr);
 
 				if (m_pMyHuman->m_bMoveing && (stAttack.SkillIndex == -1 || stAttack.SkillIndex == 104 || stAttack.SkillIndex > 150))
 				{

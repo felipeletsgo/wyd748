@@ -37,6 +37,7 @@ func setupNoatumRehearsal(w *World) {
 		}
 		w.registerGroundItem(&GroundItem{ID: uint16(15042 + i), Permanent: true, State: gateOpen,
 			Item: model.Item{Index: index}, X: pos[0], Y: pos[1]})
+		settleWrites(w)
 	}
 }
 

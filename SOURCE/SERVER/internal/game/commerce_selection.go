@@ -51,8 +51,8 @@ type merchantQuote struct {
 	items      [27][8]byte
 }
 
-func (w *World) offerShop(p *Player, m *Mob, items []model.Item, tax, kind uint32) {
-	list := wire.ShopList(items, tax, kind)
+func (w *World) offerShop(p *Player, m *Mob, items []model.Item, kind uint32) {
+	list := wire.ShopList(items, 0, kind)
 	if p.shopGeneration == 0 {
 		p.Session.Send(list)
 		return
@@ -89,7 +89,7 @@ func (w *World) buildShopQuote(p *Player, m *Mob, items []model.Item, kind uint3
 			continue
 		}
 		if _, ok := w.items[it.Index]; ok && it.Index != 0 && kind != wire.ShopPremium && m.Def.Score.Merchant != skillMasterMerchant {
-			price, _, _, _ := w.cityPriceForNPC(m, w.merchantPurchasePrice(p.Char, it))
+			price := w.merchantPurchasePrice(p.Char, it)
 			q.prices[i] = uint32(min(price, uint64(0xffffffff)))
 			binary.LittleEndian.PutUint32(packet[244+i*4:], q.prices[i])
 		}

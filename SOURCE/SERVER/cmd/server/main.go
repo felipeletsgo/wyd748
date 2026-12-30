@@ -97,7 +97,6 @@ func main() {
 	attributeMapPath := configFlag("attributemap", &cfg.AttributeMapPath, "native map AttributeMap.dat")
 	debugAddr := configFlag("debug_address", &cfg.DebugAddress,
 		"loopback diagnostics address (expvar/pprof); empty disables it")
-	controlAddr := flag.String("control-address", "", "loopback-only Control API; empty disables it")
 	flag.Parse()
 	loadedConfig, err := data.LoadServerConfig(*configPath)
 	if err != nil {
@@ -112,18 +111,8 @@ func main() {
 	if err := cfg.ValidateGroupedLoadtestListeners(); err != nil {
 		log.Fatalf("%s: %v", *configPath, err)
 	}
-	// Bind before loading the World: a bad private listener must fail at boot.
-	var controlListener stdnet.Listener
-	controlToken := os.Getenv("WYD_CONTROL_TOKEN")
-	if *controlAddr != "" {
-		if err := control.LoopbackAddress(*controlAddr); err != nil || len(controlToken) < 32 {
-			log.Fatal("control-address requires literal loopback and WYD_CONTROL_TOKEN with at least 32 characters")
-		}
-		controlListener, err = stdnet.Listen("tcp", *controlAddr)
-		if err != nil {
-			log.Fatal("could not open the private control listener")
-		}
-		defer controlListener.Close()
+	if err := useGameTimezone(cfg.GuildWars.Timezone); err != nil {
+		log.Fatalf("%s: %v", *configPath, err)
 	}
 	// The flag overrides the file, so repeat the loopback check; otherwise
 	// -debug_address 0.0.0.0:6060 would expose pprof publicly.
@@ -408,35 +397,33 @@ func main() {
 	leaseCtx, stopLeaseHeartbeat := context.WithCancel(context.Background())
 	defer stopLeaseHeartbeat()
 	leaseHeartbeatDone := make(chan error, 1)
-	if postgresStore != nil {
-		// W9 phase 1: login claims a process lease in PostgreSQL, so an
-		// account is owned by one game process at a time.
-		leases, err = game.NewAccountLeases(postgresStore)
-		if err != nil {
-			log.Fatalf("register game process for account leases: %v", err)
-		}
-		go func() { leaseHeartbeatDone <- leases.Run(leaseCtx) }()
-		storageOptions = append(storageOptions, game.WithAccountLeases(leases))
-		if len(cfg.ChannelPeers) > 0 {
-			// W9 phase 5: this process serves one channel; the peers serve
-			// the others. Guild rows carry versions, transfers use durable
-			// tickets, and chat and staff messages use the channel outbox.
-			postgresStore.EnableGuildRowSync()
-			postgresStore.EnableSharedGuildExports()
-			outbox = game.NewChannelOutbox(postgresStore, leases.Process(), byte(cfg.ChannelID))
-			storageOptions = append(storageOptions, game.WithRemoteChannels(cfg.ChannelPeers...),
-				game.WithGuildRowVersions(), game.WithChannelOutbox(outbox),
-				game.WithDistributedMaintenance(func(request game.MaintenanceRequest) { distributedMaintenance <- request }))
-			log.Printf("channel process: channel %d, peers %v", cfg.ChannelID, cfg.ChannelPeers)
-		}
-		// Production persistence never blocks the World goroutine: gameplay
-		// writes run on a bounded worker pool, and an unknown account-only
-		// outcome isolates its participants instead of stopping the world.
-		storageOptions = append(storageOptions,
-			game.WithCriticalPersistence(int(cfg.CriticalPersistenceWorkers), int(cfg.CriticalPersistenceCapacity)),
-			game.WithCriticalAccountContainment(), game.WithAsyncEntryReads(),
-			game.WithShutdownSaveWorkers(int(cfg.CriticalPersistenceWorkers)), game.WithPanicRestart())
+	// W9 phase 1: login claims a process lease in PostgreSQL, so an
+	// account is owned by one game process at a time.
+	leases, err = game.NewAccountLeases(postgresStore)
+	if err != nil {
+		log.Fatalf("register game process for account leases: %v", err)
 	}
+	go func() { leaseHeartbeatDone <- leases.Run(leaseCtx) }()
+	storageOptions = append(storageOptions, game.WithAccountLeases(leases))
+	if len(cfg.ChannelPeers) > 0 {
+		// W9 phase 5: this process serves one channel; the peers serve
+		// the others. Guild rows carry versions, transfers use durable
+		// tickets, and chat and staff messages use the channel outbox.
+		postgresStore.EnableGuildRowSync()
+		postgresStore.EnableSharedGuildExports()
+		outbox = game.NewChannelOutbox(postgresStore, leases.Process(), byte(cfg.ChannelID))
+		storageOptions = append(storageOptions, game.WithRemoteChannels(cfg.ChannelPeers...),
+			game.WithGuildRowVersions(), game.WithChannelOutbox(outbox),
+			game.WithDistributedMaintenance(func(request game.MaintenanceRequest) { distributedMaintenance <- request }))
+		log.Printf("channel process: channel %d, peers %v", cfg.ChannelID, cfg.ChannelPeers)
+	}
+	// Production persistence never blocks the World goroutine: gameplay
+	// writes run on a bounded worker pool, and an unknown account-only
+	// outcome isolates its participants instead of stopping the world.
+	storageOptions = append(storageOptions,
+		game.WithCriticalPersistence(int(cfg.CriticalPersistenceWorkers), int(cfg.CriticalPersistenceCapacity)),
+		game.WithAsyncEntryReads(),
+		game.WithShutdownSaveWorkers(int(cfg.CriticalPersistenceWorkers)), game.WithPanicRestart())
 	var cluster *game.ChannelCluster
 	if cfg.Channel2Enabled {
 		cluster, err = game.NewChannelCluster(st)
@@ -499,20 +486,6 @@ func main() {
 		stopWebAdmin = func() {}
 	}
 	defer stopWebAdmin()
-	if controlListener != nil {
-		handler, err := control.NewHandler(world, controlToken)
-		if err != nil {
-			log.Fatal("invalid Control API configuration")
-		}
-		controlServer := &stdhttp.Server{Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 3 * time.Second, WriteTimeout: 4 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
-		go func() {
-			log.Printf("private Control API at %s (read-only)", *controlAddr)
-			if err := controlServer.Serve(controlListener); err != nil && err != stdhttp.ErrServerClosed {
-				log.Print("Control API unavailable")
-			}
-		}()
-	}
-
 	if *debugAddr != "" {
 		go serveDebug(*debugAddr)
 	}
@@ -567,10 +540,8 @@ func main() {
 					exitCode = 1
 				}
 			}
-			if postgresStore != nil {
-				stopPeers()
-				postgresStore.Close()
-			}
+			stopPeers()
+			postgresStore.Close()
 			log.Print("shutdown complete")
 			os.Exit(exitCode)
 		}
@@ -594,7 +565,7 @@ func main() {
 		KeepAliveCount:       int(cfg.TCPKeepAliveCount),
 		TCPUserTimeout:       time.Duration(cfg.TCPUserTimeoutSecs) * time.Second,
 	}
-	listenerErrors := make(chan error, len(worlds))
+	listenerStopped := make(chan struct{}, len(worlds))
 	for i, channelWorld := range worlds {
 		ln := listeners[i]
 		config := listenerConfig
@@ -603,12 +574,11 @@ func main() {
 			go feed.sample(peerCtx, channel, read, postgresStore, len(cfg.ChannelPeers) > 0)
 		}
 		go func() {
-			listenerErrors <- net.ServeListenerWithConfig(ln, config, func(s *net.Session) { s.Serve(channelWorld.Enqueue) })
+			net.ServeListenerWithConfig(ln, config, func(s *net.Session) { s.Serve(channelWorld.Enqueue) })
+			listenerStopped <- struct{}{}
 		}()
 	}
-	if err := <-listenerErrors; err != nil {
-		log.Fatalf("channel listener: %v", err)
-	}
+	<-listenerStopped
 }
 
 func bindGameListeners(cfg data.ServerConfig) ([]stdnet.Listener, error) {

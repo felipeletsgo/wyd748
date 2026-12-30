@@ -48,27 +48,7 @@ func (w *World) removePlayerSummonsExcept(ownerID uint16, retained *Mob) {
 		}
 	}
 	for _, m := range summons {
-		for _, viewer := range w.players {
-			w.hideMob(viewer, m, 0)
-		}
-		m.Dead = true
-		w.removeMobInstance(m)
-	}
-}
-
-func (w *World) removeContractSummons(ownerID uint16) {
-	var found []*Mob
-	for _, m := range w.summons {
-		if m != nil && m.SummonerID == ownerID && m.SummonKind == summonKindContract {
-			found = append(found, m)
-		}
-	}
-	for _, m := range found {
-		for _, viewer := range w.players {
-			w.hideMob(viewer, m, 0)
-		}
-		m.Dead = true
-		w.removeMobInstance(m)
+		w.despawnMob(m)
 	}
 }
 
@@ -180,16 +160,12 @@ func (w *World) commitContractSummon(plan *contractSummonPlan) {
 		if existing == nil || w.mobsByID[existing.ID] != existing {
 			continue
 		}
-		for _, viewer := range w.players {
-			w.hideMob(viewer, existing, 0)
-		}
-		existing.Dead = true
 		if existing.guardKind != guardNone {
 			plan.owner.guardTimers[existing.guardKind-1] = time.Time{}
 			existing.ExpiresAt = time.Time{} // Publish the replacement snapshot once.
 			timersChanged = true
 		}
-		w.removeMobInstance(existing)
+		w.despawnMob(existing)
 	}
 	if m.guardKind != guardNone {
 		m.ExpiresAt = w.now().Add(time.Hour)
@@ -211,7 +187,7 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 	}
 	// MODERNIZACAO_COMPATIVEL: any learned BM summon skill creates one of
 	// each learned type. Mastery changes attributes, not the creature count.
-	mastery = maxInt(0, mastery)
+	mastery = max(0, mastery)
 	space := w.playerRuntimeInstanceID(owner.ID)
 	var existing [len(summonTemplates)]*Mob
 	var duplicates []*Mob
@@ -236,18 +212,15 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 		}
 	}
 	for _, m := range duplicates {
-		for _, viewer := range w.players {
-			w.hideMob(viewer, m, 0)
-		}
-		m.Dead = true
-		w.removeMobInstance(m)
+		w.despawnMob(m)
 	}
-	spawned := 0
+	spawned, refreshed := 0, false
 	for i, template := range summonTemplates {
 		if owner.Char.LearnedSkill&(uint32(1)<<(8+i)) == 0 {
 			continue
 		}
 		if m := existing[i]; m != nil {
+			refreshed = w.refreshBMSummon(m, bmSummonScore(owner.Char, template, mastery)) || refreshed
 			m.TargetID = 0
 			if !m.waitingForTile && m.InstanceID == space && chebyshev(m.X, m.Y, owner.X, owner.Y) <= summonFollowDistance &&
 				(m.X != owner.X || m.Y != owner.Y) && w.followerArea(owner, space, m.X, m.Y) && !w.positionOccupiedInGameplaySpace(m.X, m.Y, space, m, nil, nil) {
@@ -264,28 +237,14 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 		if mobID == 0 {
 			log.Printf("[#%d] summon %q interrupted: mob ID range exhausted", owner.Session.ID, template.name)
 			// Keep the MP charge when part of the group already exists.
-			return spawned > 0
+			return spawned > 0 || refreshed
 		}
-		base := playerInt(owner.Char) + playerCon(owner.Char)
-		attack := template.baseAttack + base*template.minDamage/60 + mastery*template.maxDamage/60
-		defense := template.baseDefense + base*template.minDefense/100 + mastery*template.maxDefense/100
-		hp := template.baseHP + base*template.minHP/70 + mastery*template.maxHP/70
+		score := bmSummonScore(owner.Char, template, mastery)
 		def := &model.NPCDef{
 			Name: template.name + "^", Tipo: model.TipoMonstro,
 			Equip: model.Equip{Rosto: model.Item{Index: template.face}},
-			Score: &model.Score{
-				Version:   model.ScoreVersion,
-				Level:     playerLevel(owner.Char),
-				Defense:   uint32(clampInt(defense, 0, int(maxScoreValue))),
-				Attack:    uint32(clampInt(attack, 0, int(maxScoreValue))),
-				MaxHP:     uint32(clampInt(hp, 1, int(maxScoreValue))),
-				MaxMP:     100,
-				Int:       uint32(playerInt(owner.Char)),
-				Con:       uint32(playerCon(owner.Char)),
-				AttackRun: 0x64,
-			},
+			Score: &score,
 		}
-		def.Score.CurHP, def.Score.CurMP = def.Score.MaxHP, def.Score.MaxMP
 		attackRange := max(mobAttackRange, itemAbility(def.Equip.Rosto, w.items[template.face], "EF_RANGE"))
 		m := &Mob{ID: mobID, Def: def, X: x, Y: y, HP: def.Score.MaxHP,
 			InstanceID: space,
@@ -294,8 +253,48 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 		w.publishMobSpawn(m)
 		spawned++
 	}
-	w.gameplayLogf("skill", "[#%d] summoned learned BM types count=%d", owner.Session.ID, spawned)
-	return spawned > 0
+	w.gameplayLogf("skill", "[#%d] summoned learned BM types count=%d refreshed=%t", owner.Session.ID, spawned, refreshed)
+	return spawned > 0 || refreshed
+}
+
+func bmSummonScore(ch *model.Char, template summonTemplate, mastery int) model.Score {
+	base := playerInt(ch) + playerCon(ch)
+	attack := template.baseAttack + base*template.minDamage/60 + mastery*template.maxDamage/60
+	defense := template.baseDefense + base*template.minDefense/100 + mastery*template.maxDefense/100
+	hp := uint32(clampInt(template.baseHP+base*template.minHP/70+mastery*template.maxHP/70, 1, int(maxScoreValue)))
+	return model.Score{
+		Version:   model.ScoreVersion,
+		Level:     playerLevel(ch),
+		Defense:   uint32(clampInt(defense, 0, int(maxScoreValue))),
+		Attack:    uint32(clampInt(attack, 0, int(maxScoreValue))),
+		MaxHP:     hp,
+		CurHP:     hp,
+		MaxMP:     100,
+		CurMP:     100,
+		Int:       uint32(playerInt(ch)),
+		Con:       uint32(playerCon(ch)),
+		AttackRun: 0x64,
+	}
+}
+
+// refreshBMSummon gives a living summon the present attributes of its owner.
+// It keeps the share of lost HP: a recast must not heal.
+func (w *World) refreshBMSummon(m *Mob, score model.Score) bool {
+	previous := m.Def.Score
+	if previous.Attack == score.Attack && previous.Defense == score.Defense && previous.MaxHP == score.MaxHP &&
+		previous.Level == score.Level && previous.Int == score.Int && previous.Con == score.Con {
+		return false
+	}
+	if previous.MaxHP > 0 && previous.MaxHP != score.MaxHP {
+		m.HP = uint32(max(1, uint64(min(m.HP, previous.MaxHP))*uint64(score.MaxHP)/uint64(previous.MaxHP)))
+	}
+	def := *m.Def
+	def.Score = &score
+	m.Def = &def
+	if !m.waitingForTile {
+		w.sendPhysicalMobVitals(m)
+	}
+	return true
 }
 
 type summonCombatTarget struct {
@@ -307,10 +306,6 @@ type summonCombatTarget struct {
 }
 
 const summonCommandRange = 30
-
-func (w *World) summonTarget(owner *Player, id uint16) summonCombatTarget {
-	return w.summonTargetAt(owner, id, w.now())
-}
 
 func (w *World) summonTargetAt(owner *Player, id uint16, now time.Time) summonCombatTarget {
 	if owner == nil || owner.Char == nil || w.criticalPlayerReserved(owner) || id == 0 || id == owner.ID {
@@ -332,10 +327,6 @@ func (w *World) summonTargetAt(owner *Player, id uint16, now time.Time) summonCo
 		return summonCombatTarget{}
 	}
 	return summonCombatTarget{id: id, x: p.X, y: p.Y, user: p}
-}
-
-func (w *World) ownerSummonTarget(owner *Player) summonCombatTarget {
-	return w.ownerSummonTargetAt(owner, w.now())
 }
 
 func (w *World) ownerSummonTargetAt(owner *Player, now time.Time) summonCombatTarget {

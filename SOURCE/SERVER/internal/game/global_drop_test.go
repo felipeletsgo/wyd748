@@ -17,6 +17,7 @@ import (
 
 func eventCommand(w *World, id string) control.GlobalDropCommand {
 	s := w.globalDropSnapshot()
+	settleWrites(w)
 	return control.GlobalDropCommand{Version: 1, OperationID: id, Epoch: s.Epoch, ExpectedEventID: s.EventID,
 		Action: "start", Reason: "fixture event", ItemID: 500, RatePercent: 100, MaxDrops: 2}
 }
@@ -24,6 +25,7 @@ func executeEvent(w *World, c control.GlobalDropCommand, allowed bool) control.G
 	r := &globalDropRequest{ctx: context.Background(), actor: "operator", command: &c,
 		authorize: func() bool { return allowed }, reply: make(chan control.GlobalDropResult, 1)}
 	w.handleGlobalDrop(r)
+	settleWrites(w)
 	return <-r.reply
 }
 
@@ -68,11 +70,14 @@ func TestGlobalDropBatchReservesCapAndRollback(t *testing.T) {
 			executeEvent(w, c, true)
 			other := *m
 			other.ID++
+			w.mobs = append(w.mobs, &other)
+			w.mobsByID[other.ID] = &other
 			plans := []*killRewardPlan{w.planMobKill(p, m, 500, 100), w.planMobKill(p, &other, 500, 100)}
 			if w.globalDrop.reserved != 1 || len(plans[0].drops) != 1 || len(plans[1].drops) != 0 {
 				t.Fatal("batch exceeded cap")
 			}
 			w.commitKillRewardBatch(p, plans, nil, "global drop test")
+			settleWrites(w)
 			if w.globalDrop.reserved != 0 || st.saves != 1 {
 				t.Fatal("reservation leaked or extra commit")
 			}
@@ -308,7 +313,10 @@ func TestGlobalDropQueueCancellationAndMaintenance(t *testing.T) {
 	c := eventCommand(w, "queued-operation-01")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { _, err := w.GlobalDropCommand(ctx, "operator", c, func() bool { return true }); done <- err }()
+	go func() {
+		_, err := w.GlobalDropCommand(ctx, "operator", c, func() bool { return true })
+		done <- err
+	}()
 	queued := <-w.commands
 	if _, err := w.GlobalDropStatus(context.Background()); !errors.Is(err, control.ErrBusy) {
 		t.Fatal("unbounded admission", err)

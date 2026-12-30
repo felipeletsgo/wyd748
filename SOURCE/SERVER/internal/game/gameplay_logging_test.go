@@ -40,7 +40,7 @@ func TestSummaryModeKeepsRoutineCombatAndPickupLogsOffTheActor(t *testing.T) {
 	sink := &slowLogSink{delay: time.Millisecond}
 	captureLog(t, sink)
 	start := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
-	w := &World{gameplayLogMode: gameplayLogSummary, nextGameplayLog: start.Add(gameplayLogSummaryInterval)}
+	w := inlineWorld(&World{gameplayLogMode: gameplayLogSummary, nextGameplayLog: start.Add(gameplayLogSummaryInterval)})
 
 	began := time.Now()
 	for range 500 {
@@ -60,7 +60,7 @@ func TestSummaryModeKeepsRoutineCombatAndPickupLogsOffTheActor(t *testing.T) {
 	}
 	t.Logf("1500 routine diagnostics took %s with a %s sink; one summary line", elapsed, sink.delay)
 
-	verbose := &World{gameplayLogMode: gameplayLogVerbose}
+	verbose := inlineWorld(&World{gameplayLogMode: gameplayLogVerbose})
 	sink.writes = 0
 	verbose.gameplayLogf("pvp", "[#1] PvP attack against %q", "Target")
 	if sink.writes != 1 {

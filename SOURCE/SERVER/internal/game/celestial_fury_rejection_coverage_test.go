@@ -42,7 +42,7 @@ func TestFuryStoneRejectsInvalidCharacterAndIngredientsWithoutMutation(t *testin
 			beforeInventory, beforeEquip := player.Char.Inv, player.Char.Equip
 			beforeLevel90, beforeArcana := player.Char.CelestialLevel90Unlocked, player.Char.CelestialArcana
 
-			w.useFuryStone(player.Session, player, &player.Char.Inv[0], 0)
+			w.admitCelestialConsumable(player, 0, "celestial_fury")
 
 			if player.Char.Inv != beforeInventory || player.Char.Equip != beforeEquip ||
 				player.Char.CelestialLevel90Unlocked != beforeLevel90 || player.Char.CelestialArcana != beforeArcana ||

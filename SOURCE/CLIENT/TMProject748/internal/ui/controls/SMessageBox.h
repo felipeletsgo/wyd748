@@ -29,6 +29,8 @@ public:
     virtual void SetMessage(unsigned int dwMessageValue);
     void SetWrappedMessage(const char* message, unsigned int messageValue);
     void SetDetail(char* text);
+    // Null restores the default captions. SetMessage also restores them.
+    void SetAnswers(const char* confirm, const char* cancel);
     int OnCharEvent(char iCharCode, int lParam) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;

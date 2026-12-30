@@ -25,6 +25,7 @@ func TestRuneTrackJitterDispatchesFloorAndPortals(t *testing.T) {
 				t.Helper()
 				clock.Advance(start.Add(offset).Sub(clock.Now()))
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 				if rt := inst.RuneTrack; rt.Ticks != ticks || !rt.NextTick.Equal(start.Add(time.Duration(31+ticks)*time.Second)) {
 					t.Fatalf("at %s, ticks=%d, next=%s", offset, rt.Ticks, rt.NextTick.Sub(start))
 				}

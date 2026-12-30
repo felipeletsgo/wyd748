@@ -78,14 +78,14 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 						action = "grant_next_level"
 					}
 					w.volatiles.Items[900] = model.VolatileRule{Action: action, Exp: 10_000, Gold: gold, Consume: true, MaxLevelExclusive: 200}
-					request = func() { w.onUseItem(p.Session, useItemPacket(0, 0)) }
+					request = func() { w.onUseItem(p.Session, useItemPacket(0, 0)); settleWrites(w) }
 				case "arch-crystal":
 					p.Char.Evolution, p.Char.Exp = "arch", 2_600_000_000
 					p.Char.Score.Level = levelForExp(p.Char.Exp)
 					p.Char.Inv[0] = model.Item{Index: firstArchCrystal, UID: "arch-oath"}
 					w.items[firstArchCrystal] = model.ItemDef{Index: firstArchCrystal}
 					w.volatiles.Items[firstArchCrystal] = model.VolatileRule{Action: "arch_crystal", Consume: true}
-					request = func() { w.onUseItem(p.Session, useItemPacket(0, 0)) }
+					request = func() { w.onUseItem(p.Session, useItemPacket(0, 0)); settleWrites(w) }
 				case "reset-premium", "reset-sapphires":
 					for slot := 1; slot <= 3; slot++ {
 						p.Char.Inv[slot] = model.Item{Index: model.SapphirePack}
@@ -114,7 +114,7 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 					p.Char.Equip[1] = model.Item{Index: 1000, UID: "gem-target", Eff: [6]byte{43, 238}}
 					w.items[3387], w.items[1000] = model.ItemDef{Index: 3387}, model.ItemDef{Index: 1000, Pos: 2}
 					w.volatiles.Items[3387] = model.VolatileRule{Action: "equipment_gem", Consume: true, Variant: 1}
-					request = func() { w.onUseItem(p.Session, indexedUsePacket(0, 1, placeEquip)) }
+					request = func() { w.onUseItem(p.Session, indexedUsePacket(0, 1, placeEquip)); settleWrites(w) }
 				case "ore-success", "ore-failure":
 					p.Char.Inv[0] = model.Item{Index: 578, UID: "ore-source"}
 					p.Char.Inv[1] = model.Item{Index: 2000, UID: "ore-target", Eff: [6]byte{43, 7}}
@@ -126,12 +126,14 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 						percent = 100
 					}
 					w.volatiles.Items[578] = model.VolatileRule{Action: "ore_upgrade", Consume: true, Variant: 3, SuccessPercent: percent}
-					request = func() { w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv)) }
+					request = func() { w.onUseItem(p.Session, indexedUsePacket(0, 1, placeInv)); settleWrites(w) }
 				case "premium-firework":
 					p.Char.Inv[0] = model.Item{Index: 3442, UID: "premium-firework", Eff: [6]byte{effectAmount, 2}}
 					w.items[3442] = model.ItemDef{Index: 3442}
 					w.volatiles.Items[3442] = model.VolatileRule{Action: "firework", Consume: true, CustomPattern: true}
-					request = func() { w.onUsePremiumFirework(p.Session, premiumFireworkPacket(0, p.X, p.Y, [16]byte{1})) }
+					request = func() {
+						w.onUsePremiumFirework(p.Session, premiumFireworkPacket(0, p.X, p.Y, [16]byte{1}))
+					}
 				}
 				for id := range w.volatiles.Items {
 					w.volatiles.ItemCodes[id] = 1
@@ -210,11 +212,12 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 				}
 				if outcome == "stale-uid" {
 					p.Char.UID = "replacement-character"
+					claimPlayers(w)
 					before = accountStateSnapshot(p.Account)
 				}
 				w.processCriticalCompletions(1)
 				if outcome == "commit" {
-					if w.shuttingDown || len(q.pending) != 0 || p.Account != account || p.Char != character || p.Char.Score != score ||
+					if contained(w) || len(q.pending) != 0 || p.Account != account || p.Char != character || p.Char.Score != score ||
 						!reflect.DeepEqual(accountPersistenceSnapshot(p.Account), proposal.accounts[0]) || p.Session.QueuedPacketsForTest() == 0 {
 						t.Fatal("account economy did not apply its acknowledged proposal preserving actor identity")
 					}
@@ -227,15 +230,14 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 					}
 				} else {
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
-						p.Trade != trade || peer.Trade != peerTrade || !p.LastPremiumFirework.IsZero() {
+						(outcome != "stale-uid" && (p.Trade != trade || peer.Trade != peerTrade)) || !p.LastPremiumFirework.IsZero() {
 						t.Fatal("failed operation installed an unverified reward, debit or cancellation")
 					}
 					if outcome == "rejection" {
-						if w.shuttingDown || len(q.pending) != 0 || w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() == 0 || peer.Session.QueuedPacketsForTest() != 0 {
+						if contained(w) || len(q.pending) != 0 || w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() == 0 || peer.Session.QueuedPacketsForTest() != 0 {
 							t.Fatal("certified rejection did not resynchronize without cancelling the trade")
 						}
-					} else if !w.shuttingDown || len(q.pending) != 1 || !w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) ||
-						p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+					} else if !failedClosed(w, outcome != "stale-uid", p, peer) {
 						t.Fatal("unknown outcome released retained state or published success")
 					}
 				}

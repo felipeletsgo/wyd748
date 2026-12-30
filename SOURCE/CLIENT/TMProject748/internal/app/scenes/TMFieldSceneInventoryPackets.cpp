@@ -46,51 +46,18 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 	if (pMsg->SourType == 1 && m_nCoinMsgType == 6 && pMsg->SourPos == m_stCapsuleItem.SourPos)
 		SetInVisibleInputCoin();
 
-	SGridControlItem* pGridItem = nullptr;
+	SGridControlItem* pGridItem = PickupFrom(pMsg->SourType, pMsg->SourPos);
 	if (pMsg->SourType == 0)
 	{
-		SGridControl* pGridList[MAX_EQUIPITEM]{};
-		pGridList[0] = nullptr;
-		pGridList[1] = m_pGridHelm;
-		pGridList[2] = m_pGridCoat;
-		pGridList[3] = m_pGridPants;
-		pGridList[4] = m_pGridGloves;
-		pGridList[5] = m_pGridBoots;
-		pGridList[6] = m_pGridLeft;
-		pGridList[7] = m_pGridRight;
-		pGridList[8] = m_pGridRing;
-		pGridList[9] = m_pGridNecklace;
-		pGridList[10] = m_pGridOrb;
-		pGridList[11] = m_pGridCabuncle;
-		pGridList[12] = m_pGridGuild;
-		pGridList[13] = m_pGridEvent;
-		pGridList[14] = m_pGridDRing;
-		pGridList[15] = m_pGridMantua;
-		if (pGridList[pMsg->SourPos])
-			pGridItem = pGridList[pMsg->SourPos]->PickupItem(0, 0);
-
 		memset(&g_pObjectManager->m_stMobData.Equip[pMsg->SourPos], 0, sizeof(STRUCT_ITEM));
 	}
 	else if (pMsg->SourType == 1)
 	{
-		// Resolve Carry through the single 7.48 9x7 mapping so a confirmed drop
-		// removes the exact cell that originated the request.
-		int cellX = 0;
-		int cellY = 0;
-		GetCarryCellForSlot(pMsg->SourPos, cellX, cellY);
-		if (auto pCarryGrid = GetCarryGridForSlot(pMsg->SourPos))
-			pGridItem = pCarryGrid->PickupAtItem(cellX, cellY);
 		m_pendingBargain.InvalidateSlot(pMsg->SourPos);
 		memset(&g_pObjectManager->m_stMobData.Carry[pMsg->SourPos], 0, sizeof(STRUCT_ITEM));
 	}
-	else if (pMsg->SourType == 2)
+	else
 	{
-		// Cargo uses a single nine-column grid in the native 7.48 executable.
-		int cellX = 0;
-		int cellY = 0;
-		GetCargoCellForSlot(pMsg->SourPos, cellX, cellY);
-		if (auto pCargoGrid = GetCargoGridForSlot(pMsg->SourPos))
-			pGridItem = pCargoGrid->PickupAtItem(cellX, cellY);
 		memset(&g_pObjectManager->m_stItemCargo[pMsg->SourPos], 0, sizeof(STRUCT_ITEM));
 	}
 
@@ -99,17 +66,7 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 	// Grid removal transfers ownership here, but its shared interaction aliases
 	// do not own the item and must not survive the confirmed destruction.
 	if (pGridItem)
-	{
-		if (SGridControl::m_pLastMouseOverItem == pGridItem)
-		{
-			SGridControl::m_pLastMouseOverItem = nullptr;
-			SGridControl::m_sLastMouseOverIndex = -1;
-		}
-		if (SGridControl::m_pLastAttachedItem == pGridItem)
-			SGridControl::m_pLastAttachedItem = nullptr;
-		if (SGridControl::m_pSellItem == pGridItem)
-			SGridControl::m_pSellItem = nullptr;
-	}
+		SGridControl::ForgetItem(pGridItem);
 	SAFE_DELETE(pGridItem);
 
 	// Keep the authoritative slot update and ownership cleanup even if the
@@ -289,115 +246,21 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 			m_pendingBargain.InvalidateSlot(pSwapItem->DestPos);
 	}
 
-	SGridControl* pSrcGrid = nullptr;
-	SGridControl* pDestGrid = nullptr;
-	SGridControlItem* pSrcItem = nullptr;
-	SGridControlItem* pDestItem = nullptr;
-
-	SGridControl* pGridSrc[MAX_EQUIPITEM]{};
 	// The packet confirms logical state even when a visual does not fit the
 	// current grid. On failure, ownership remains local until release.
 	auto releaseRejectedVisual = [](SGridControlItem*& item)
 	{
-		if (SGridControl::m_pLastMouseOverItem == item)
-		{
-			SGridControl::m_pLastMouseOverItem = nullptr;
-			SGridControl::m_sLastMouseOverIndex = -1;
-		}
-		if (SGridControl::m_pLastAttachedItem == item)
-			SGridControl::m_pLastAttachedItem = nullptr;
-		if (SGridControl::m_pSellItem == item)
-			SGridControl::m_pSellItem = nullptr;
+		SGridControl::ForgetItem(item);
 		if (g_pCursor && g_pCursor->m_pAttachedItem == item)
 			g_pCursor->m_pAttachedItem = nullptr;
 		SAFE_DELETE(item);
 	};
 
-	if (!pSwapItem->SourType)
-	{
-		pGridSrc[0] = nullptr; // face slot: no grid
-		pGridSrc[1] = m_pGridHelm;
-		pGridSrc[2] = m_pGridCoat;
-		pGridSrc[3] = m_pGridPants;
-		pGridSrc[4] = m_pGridGloves;
-		pGridSrc[5] = m_pGridBoots;
-		pGridSrc[6] = m_pGridLeft;
-		pGridSrc[7] = m_pGridRight;
-		pGridSrc[8] = m_pGridRing;
-		pGridSrc[9] = m_pGridNecklace;
-		pGridSrc[10] = m_pGridOrb;
-		pGridSrc[11] = m_pGridCabuncle;
-		pGridSrc[12] = m_pGridGuild;
-		pGridSrc[13] = m_pGridEvent;
-		pGridSrc[14] = m_pGridDRing;
-		pGridSrc[15] = m_pGridMantua;
-		pSrcGrid = pGridSrc[pSwapItem->SourPos];
-		if (pSrcGrid)
-			pSrcItem = pSrcGrid->PickupItem(0, 0);
-	}
-	else if (pSwapItem->SourType == 1)
-	{
-		// Carry lookup must follow the active resource ABI: one 9x7 grid in 7.48,
-		// paged 5x3 grids only in the newer TMProject UI.
-		int cellX = 0;
-		int cellY = 0;
-		GetCarryCellForSlot(pSwapItem->SourPos, cellX, cellY);
-		pSrcGrid = GetCarryGridForSlot(pSwapItem->SourPos);
-		if (pSrcGrid)
-			pSrcItem = pSrcGrid->PickupAtItem(cellX, cellY);
-	}
-	else if (pSwapItem->SourType == 2)
-	{
-		// Cargo follows the same centralized ABI selection as Carry.
-		int cellX = 0;
-		int cellY = 0;
-		GetCargoCellForSlot(pSwapItem->SourPos, cellX, cellY);
-		pSrcGrid = GetCargoGridForSlot(pSwapItem->SourPos);
-		if (pSrcGrid)
-			pSrcItem = pSrcGrid->PickupAtItem(cellX, cellY);
-	}
-
-	SGridControl* pGridDest[MAX_EQUIPITEM]{};
-	if (!pSwapItem->DestType)
-	{
-		pGridDest[0] = nullptr; // face slot: no grid
-		pGridDest[1] = m_pGridHelm;
-		pGridDest[2] = m_pGridCoat;
-		pGridDest[3] = m_pGridPants;
-		pGridDest[4] = m_pGridGloves;
-		pGridDest[5] = m_pGridBoots;
-		pGridDest[6] = m_pGridLeft;
-		pGridDest[7] = m_pGridRight;
-		pGridDest[8] = m_pGridRing;
-		pGridDest[9] = m_pGridNecklace;
-		pGridDest[10] = m_pGridOrb;
-		pGridDest[11] = m_pGridCabuncle;
-		pGridDest[12] = m_pGridGuild;
-		pGridDest[13] = m_pGridEvent;
-		pGridDest[14] = m_pGridDRing;
-		pGridDest[15] = m_pGridMantua;
-		pDestGrid = pGridDest[pSwapItem->DestPos];
-		if (pDestGrid)
-			pDestItem = pDestGrid->PickupItem(0, 0);
-	}
-	else if (pSwapItem->DestType == 1)
-	{
-		int cellX = 0;
-		int cellY = 0;
-		GetCarryCellForSlot(pSwapItem->DestPos, cellX, cellY);
-		pDestGrid = GetCarryGridForSlot(pSwapItem->DestPos);
-		if (pDestGrid)
-			pDestItem = pDestGrid->PickupAtItem(cellX, cellY);
-	}
-	else if (pSwapItem->DestType == 2)
-	{
-		int cellX = 0;
-		int cellY = 0;
-		GetCargoCellForSlot(pSwapItem->DestPos, cellX, cellY);
-		pDestGrid = GetCargoGridForSlot(pSwapItem->DestPos);
-		if (pDestGrid)
-			pDestItem = pDestGrid->PickupAtItem(cellX, cellY);
-	}
+	int srcX = 0, srcY = 0, destX = 0, destY = 0;
+	SGridControl* pSrcGrid = GridFor(pSwapItem->SourType, pSwapItem->SourPos, srcX, srcY);
+	SGridControl* pDestGrid = GridFor(pSwapItem->DestType, pSwapItem->DestPos, destX, destY);
+	SGridControlItem* pSrcItem = PickupFrom(pSwapItem->SourType, pSwapItem->SourPos);
+	SGridControlItem* pDestItem = PickupFrom(pSwapItem->DestType, pSwapItem->DestPos);
 
 	// Drop detached icons without an item. Restore their visuals from the
 	// confirmed model after the swap commits.
@@ -406,124 +269,26 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 	if (pDestItem && !pDestItem->m_pItem)
 		releaseRejectedVisual(pDestItem);
 
-	if (pDestItem)
+	const auto place = [&](SGridControl* grid, SGridControlItem*& item, int cellX, int cellY)
 	{
-		if (!pSwapItem->SourType)
-		{
-			if (pDestItem->m_pItem->sIndex > 40)
-			{
-				const bool visualAdded = pSrcGrid && pSrcGrid->AddItem(pDestItem, 0, 0) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pDestItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pDestItem);
-			}
-		}
-		else if (pSwapItem->SourType == 1)
-		{
-			if (pDestItem->m_pItem->sIndex > 40)
-			{
-				int cellX = 0;
-				int cellY = 0;
-				GetCarryCellForSlot(pSwapItem->SourPos, cellX, cellY);
-				const bool visualAdded = pSrcGrid && pSrcGrid->AddItem(pDestItem, cellX, cellY) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pDestItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pDestItem);
-			}
-		}
-		else if (pSwapItem->SourType == 2)
-		{
-			if (pDestItem->m_pItem->sIndex > 40)
-			{
-				int cellX = 0;
-				int cellY = 0;
-				GetCargoCellForSlot(pSwapItem->SourPos, cellX, cellY);
-				const bool visualAdded = pSrcGrid && pSrcGrid->AddItem(pDestItem, cellX, cellY) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pDestItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pDestItem);
-			}
-		}
-	}
-	if (pSrcItem)
-	{
-		if (!pSwapItem->DestType)
-		{
-			if (pSrcItem->m_pItem->sIndex > 40)
-			{
-				const bool visualAdded = pDestGrid && pDestGrid->AddItem(pSrcItem, 0, 0) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pSrcItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pSrcItem);
-			}
-		}
-		else if (pSwapItem->DestType == 1)
-		{
-			if (pSrcItem->m_pItem->sIndex > 40)
-			{
-				int cellX = 0;
-				int cellY = 0;
-				GetCarryCellForSlot(pSwapItem->DestPos, cellX, cellY);
-				const bool visualAdded = pDestGrid && pDestGrid->AddItem(pSrcItem, cellX, cellY) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pSrcItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pSrcItem);
-			}
-		}
-		else if (pSwapItem->DestType == 2)
-		{
-			if (pSrcItem->m_pItem->sIndex > 40)
-			{
-				int cellX = 0;
-				int cellY = 0;
-				GetCargoCellForSlot(pSwapItem->DestPos, cellX, cellY);
-				const bool visualAdded = pDestGrid && pDestGrid->AddItem(pSrcItem, cellX, cellY) == 1;
-				if (!visualAdded)
-					releaseRejectedVisual(pSrcItem);
-			}
-			else
-			{
-				releaseRejectedVisual(pSrcItem);
-			}
-		}
-	}
+		if (item && (item->m_pItem->sIndex <= 40 || !grid || grid->AddItem(item, cellX, cellY) != 1))
+			releaseRejectedVisual(item);
+	};
+	place(pSrcGrid, pDestItem, srcX, srcY);
+	place(pDestGrid, pSrcItem, destX, destY);
 	ApplyConfirmedItemSwap(*sourceModel, *destinationModel);
 	// A confirmed swap can outlive a missing source/destination control or an
 	// already absent grid item. Recreate only a missing visible icon from the
 	// committed cache; SetItemOnGrid copies the item and owns failed inserts.
-	auto restoreMissingVisual = [this](SGridControl* grid, unsigned char type,
-		unsigned char position, STRUCT_ITEM* model)
+	const auto restoreMissingVisual = [](SGridControl* grid, int cellX, int cellY, STRUCT_ITEM* model)
 	{
 		if (!grid || !model || model->sIndex <= 40)
 			return;
-		int cellX = 0;
-		int cellY = 0;
-		if (type == kSwapPlaceCarry)
-			GetCarryCellForSlot(position, cellX, cellY);
-		else if (type == kSwapPlaceCargo)
-			GetCargoCellForSlot(position, cellX, cellY);
 		if (!grid->GetAtItem(cellX, cellY))
 			grid->SetItemOnGrid(model, cellX, cellY);
 	};
-	restoreMissingVisual(pSrcGrid, static_cast<unsigned char>(pSwapItem->SourType),
-		static_cast<unsigned char>(pSwapItem->SourPos), sourceModel);
-	restoreMissingVisual(pDestGrid, static_cast<unsigned char>(pSwapItem->DestType),
-		static_cast<unsigned char>(pSwapItem->DestPos), destinationModel);
+	restoreMissingVisual(pSrcGrid, srcX, srcY, sourceModel);
+	restoreMissingVisual(pDestGrid, destX, destY, destinationModel);
 
 	auto pMobData = &g_pObjectManager->m_stMobData;
 	// Native FUN_00486808 republishes Equip[13] as the familiar after a swap and
@@ -548,7 +313,9 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 	g_pCursor->DetachItem();
 	SGridControl::m_pLastAttachedItem = 0;
 	UpdateScoreUI();
-	UpdateMyHuman();
+	// Carry/cargo changes do not invalidate the equipped mesh or its effects.
+	if (pSwapItem->SourType == kSwapPlaceEquip || pSwapItem->DestType == kSwapPlaceEquip)
+		UpdateMyHuman();
 	return 1;
 }
 

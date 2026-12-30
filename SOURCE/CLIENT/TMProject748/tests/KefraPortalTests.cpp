@@ -135,8 +135,8 @@ int RunKefraPortalTests(int& checks)
         "only the Kefra hall instance is gated, not other instances of model 2035");
 
     const auto objects = ReadSource("SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp");
-    check(objects.find("new KefraPortalEffect(423,") != std::string::npos &&
-        objects.find("new KefraPortalEffect(424,") != std::string::npos &&
+    check(objects.find("new KefraPortalEffect(texture,") != std::string::npos &&
+        objects.find("addPortalGlow(423,") != std::string::npos && objects.find("addPortalGlow(424,") != std::string::npos &&
         objects.find("new KefraPortalObject()") != std::string::npos &&
         objects.find("m_kefraPortal.IsOpen()") != std::string::npos,
         "the map loader wires the real model and both effects to the scene snapshot");

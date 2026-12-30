@@ -143,9 +143,18 @@ void SMessageBox::SetDetail(char* text)
 	m_detail->SetVisible(hasDetail);
 }
 
+void SMessageBox::SetAnswers(const char* confirm, const char* cancel)
+{
+	if (m_pOKButton)
+		m_pOKButton->SetText(const_cast<char*>(confirm ? confirm : g_pMessageStringTable[238]));
+	if (m_pCancelButton)
+		m_pCancelButton->SetText(const_cast<char*>(cancel ? cancel : g_pMessageStringTable[239]));
+}
+
 void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)
 {
 	SetDetail(nullptr);
+	SetAnswers(nullptr, nullptr);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 
@@ -189,6 +198,7 @@ void SMessageBox::SetWrappedMessage(const char* message, unsigned int messageVal
 void SMessageBox::SetMessage(unsigned int dwMessageValue)
 {
 	SetDetail(nullptr);
+	SetAnswers(nullptr, nullptr);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 }

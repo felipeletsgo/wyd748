@@ -41,11 +41,9 @@ func saleEconomyCases(t *testing.T) []saleEconomyCase {
 
 type saleEconomyContractStore struct {
 	guildFlowStore
-	t        *testing.T
-	player   *Player
-	account  *model.Account
-	treasury uint64
-	taxed    bool
+	t       *testing.T
+	player  *Player
+	account *model.Account
 }
 
 func (s *saleEconomyContractStore) checkAccount(account *model.Account) {
@@ -60,21 +58,14 @@ func (s *saleEconomyContractStore) checkAccount(account *model.Account) {
 
 func (s *saleEconomyContractStore) SaveAccount(account *model.Account) error {
 	s.t.Helper()
-	if s.taxed {
-		s.t.Fatal("taxed sale bypassed the atomic guild/account transaction")
-	}
 	s.checkAccount(account)
 	return s.craftStore.SaveAccount(account)
 }
 
-func (s *saleEconomyContractStore) SaveGameState(guilds *model.GuildRegistry, accounts ...*model.Account) error {
+func (s *saleEconomyContractStore) SaveGameState(*model.GuildRegistry, ...*model.Account) error {
 	s.t.Helper()
-	if !s.taxed || guilds == nil || len(accounts) != 1 ||
-		guilds.Wars.Cities.Territories[0].Treasury != s.treasury {
-		s.t.Fatal("sale persistence omitted or changed the expected treasury/account pair")
-	}
-	s.checkAccount(accounts[0])
-	return s.guildFlowStore.SaveGameState(guilds, accounts...)
+	s.t.Fatal("a sale wrote the guild registry")
+	return nil
 }
 
 func assertSaleEconomyPublication(t *testing.T, p *Player, slot uint16, gold uint32) {
@@ -108,19 +99,18 @@ func assertSaleEconomyPublication(t *testing.T, p *Player, slot uint16, gold uin
 
 func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 	for _, fixture := range saleEconomyCases(t) {
-		for _, taxed := range []bool{false, true} {
+		for _, owned := range []bool{false, true} {
 			for _, passive := range []bool{false, true} {
-				for _, mode := range []string{"success_replay", "save_failure_retry", "gold_cap", "treasury_cap"} {
-					if mode == "treasury_cap" && (!taxed || fixture.currentBase == 0) ||
-						mode == "gold_cap" && fixture.currentBase == 0 {
+				for _, mode := range []string{"success_replay", "save_failure_retry", "gold_cap"} {
+					if mode == "gold_cap" && fixture.currentBase == 0 {
 						continue
 					}
-					name := fmt.Sprintf("%s/tax_%t/passive_%t/%s", fixture.name, taxed, passive, mode)
+					name := fmt.Sprintf("%s/owned_%t/passive_%t/%s", fixture.name, owned, passive, mode)
 					t.Run(name, func(t *testing.T) {
 						w, _, p, shop := cityEconomyFixture(t, fixture.def)
 						territory := &w.guilds.Wars.Cities.Territories[0]
 						territory.Treasury = 1234
-						if !taxed {
+						if !owned {
 							territory.Owner = 0
 						}
 						p.Char.Gold = 1000
@@ -129,19 +119,12 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 							p.Char.RuntimeScore = testScore(*p.Char.Score)
 							p.Char.RuntimeScore.Mastery[2] = 100
 						}
-						base := uint64(fixture.currentBase)
-						if passive && base > 1000 {
-							base = base * 116 / 100
-						}
-						net, revenue := base, uint64(0)
-						if taxed {
-							tax := base * 10 / 100
-							net, revenue = base-tax, tax/4
+						net := uint64(fixture.currentBase)
+						if passive && net > 1000 {
+							net = net * 116 / 100
 						}
 						if mode == "gold_cap" {
 							p.Char.Gold = maxCharacterGold - uint32(net) + 1
-						} else if mode == "treasury_cap" {
-							territory.Treasury = model.GuildWarTreasuryCap - revenue + 1
 						}
 						const slot = model.PlayerCarrySlots - 1
 						p.Char.Inv[slot] = model.Item{Index: fixture.def.Index,
@@ -153,8 +136,7 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 						want := accountPersistenceSnapshot(p.Account)
 						want.Chars[p.CharSlot].Inv[slot] = model.Item{}
 						want.Chars[p.CharSlot].Gold += uint32(net)
-						st := &saleEconomyContractStore{t: t, player: p, account: want,
-							taxed: revenue != 0, treasury: territory.Treasury + revenue}
+						st := &saleEconomyContractStore{t: t, player: p, account: want}
 						w.store = st
 						if mode == "save_failure_retry" {
 							st.err = errors.New("sale transaction unavailable")
@@ -164,6 +146,7 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 						wire.PutItem(packet, 24, p.Char.Inv[slot])
 						packetBefore := append([]byte(nil), packet...)
 						w.handle(command{s: p.Session, pkt: packet})
+						settleWrites(w)
 						if !reflect.DeepEqual(packet, packetBefore) {
 							t.Fatal("sale modified its borrowed intent")
 						}
@@ -181,37 +164,32 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 								}
 								return
 							}
-							if p.Session.QueuedPacketsForTest() != 0 {
-								t.Fatal("failed sale published a success snapshot")
-							}
-							if mode == "treasury_cap" {
-								if st.saves+st.gameSaves != 0 {
-									t.Fatal("treasury-cap rejection reached persistence")
-								}
-								return
+							if refusalPackets(t, p) == 0 {
+								t.Fatal("failed sale sent no refusal")
 							}
 							if st.saves+st.gameSaves != 1 {
 								t.Fatal("failed sale did not attempt exactly one transaction")
 							}
 							st.err = nil
 							w.handle(command{s: p.Session, pkt: packet})
+							settleWrites(w)
 						}
 						attempts := 1
 						if mode == "save_failure_retry" {
 							attempts = 2
 						}
 						if !reflect.DeepEqual(accountPersistenceSnapshot(p.Account), want) ||
-							w.guilds.Wars.Cities.Territories[0].Treasury != st.treasury || st.saves+st.gameSaves != attempts {
+							!reflect.DeepEqual(w.guilds.Wars, warsBefore) || st.saves+st.gameSaves != attempts {
 							t.Fatal("committed sale differs from the expected payment/account/treasury transition")
 						}
 						assertSaleEconomyPublication(t, p, slot, want.Chars[p.CharSlot].Gold)
 						w.handle(command{s: p.Session, pkt: packet})
 						if st.saves+st.gameSaves != attempts || p.Session.QueuedPacketsForTest() != 0 ||
 							!reflect.DeepEqual(accountPersistenceSnapshot(p.Account), want) ||
-							w.guilds.Wars.Cities.Territories[0].Treasury != st.treasury {
+							!reflect.DeepEqual(w.guilds.Wars, warsBefore) {
 							t.Fatal("replay credited, persisted, or published the already sold slot")
 						}
-						if !passive && !taxed && fixture.currentBase != fixture.quote {
+						if !passive && !owned && fixture.currentBase != fixture.quote {
 							t.Logf("Unresolved native quote/payment gap: quote=%d payment=%d", fixture.quote, fixture.currentBase)
 						}
 					})

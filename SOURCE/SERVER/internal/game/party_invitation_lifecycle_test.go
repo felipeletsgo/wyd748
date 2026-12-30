@@ -14,6 +14,7 @@ func partyInviteForTest(w *World, inviter, member *Player) {
 	request := inboundPacket(wire.OpPartyRequest, 44)
 	binary.LittleEndian.PutUint32(request[40:], uint32(member.ID))
 	w.handle(command{s: inviter.Session, pkt: request})
+	settleWrites(w)
 }
 
 func partyAcceptForTest(w *World, member, inviter *Player, name string) {
@@ -21,6 +22,7 @@ func partyAcceptForTest(w *World, member, inviter *Player, name string) {
 	binary.LittleEndian.PutUint16(accept[12:], inviter.ID)
 	copy(accept[14:30], name)
 	w.handle(command{s: member.Session, pkt: accept})
+	settleWrites(w)
 }
 
 func drainPartyInviteFrames(t *testing.T, player *Player) []uint16 {

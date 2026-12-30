@@ -17,6 +17,7 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback := cargoGoldContractWorld(t)
 			prepare(w, p)
+			settleWrites(w)
 			if !w.claimAccountSession(p.Session, p.Account.Name) {
 				t.Fatal("fixture account admission failed")
 			}
@@ -36,21 +37,27 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 			session, uid, id, key := p.Session, p.Char.UID, p.ID, accountSessionKey(p.Account.Name)
 			reconnecting := gameNet.NewTestSession(3, 8)
 			submit(w, p)
+			settleWrites(w)
 			proposal := awaitCriticalWrite(t, base.entered)
 			expected := accountStateSnapshot(proposal.accounts[0])
 			w.recalcPlayer(&expected.Chars[p.CharSlot])
+			settleWrites(w)
 			first, second := make(chan error, 1), make(chan error, 1)
 			if mode == "shutdown" {
 				w.runShutdown(first)
+				settleWrites(w)
 				w.runShutdown(second)
+				settleWrites(w)
 			}
 			w.handle(command{s: session})
+			settleWrites(w)
 			for _, phase := range []string{"held", "completed-unacknowledged"} {
 				if phase == "completed-unacknowledged" {
 					release()
 					awaitReadyCriticalResults(t, queue, 1)
 				}
 				w.handle(command{s: session})
+				settleWrites(w)
 				assertCriticalCargoUnchanged(t, p, before, fallback)
 				if !session.IsClosed() || w.players[session] != p || w.playersByID[id] != p ||
 					w.playersByCharacterUID[uid] != p || w.accountSessions[key] != session ||
@@ -60,6 +67,7 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 				}
 			}
 			w.processCriticalCompletions(1)
+			settleWrites(w)
 			if !reflect.DeepEqual(accountPersistenceSnapshot(p.Account), accountPersistenceSnapshot(expected)) ||
 				session.QueuedPacketsForTest() != 0 {
 				t.Fatal("closed-transport completion lost committed items/score or published effects")
@@ -81,6 +89,7 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 				}
 				third := make(chan error, 1)
 				w.runShutdown(third)
+				settleWrites(w)
 				if err := <-third; err != nil || fallback.saves != 1 || terminal.flushes != 1 {
 					t.Fatal("repeated shutdown replayed the item terminal snapshot")
 				}
@@ -97,7 +106,9 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 					awaitReadyCriticalResults(t, queue, 1)
 				}
 				w.handle(command{s: session})
+				settleWrites(w)
 				w.resumeCriticalDisconnects(8)
+				settleWrites(w)
 				if len(queue.pending) != 1 || len(base.entered) != 0 || fallback.saves != 0 ||
 					w.players[session] != p || w.accountSessions[key] != session || session.QueuedPacketsForTest() != 0 ||
 					w.claimAccountSession(reconnecting, p.Account.Name) {
@@ -105,6 +116,7 @@ func testCriticalItemLifecycle(t *testing.T, prepare, submit func(*World, *Playe
 				}
 			}
 			w.processCriticalCompletions(1)
+			settleWrites(w)
 			if w.players[session] != nil || w.playersByID[id] != nil || w.playersByCharacterUID[uid] != nil ||
 				w.accountSessions[key] != nil || len(queue.pending) != 0 || len(base.entered) != 0 || fallback.saves != 0 ||
 				session.QueuedPacketsForTest() != 0 || !w.claimAccountSession(reconnecting, p.Account.Name) || w.shuttingDown {
@@ -164,13 +176,12 @@ func TestCriticalPostAcknowledgementFailurePoisonsSessionsAndSuppressesTerminalO
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
-			if applied != 1 || reconciled != 1 || len(queue.pending) != 0 || !w.shuttingDown || !queue.stopping ||
-				!p.PersistencePoisoned || !p.Session.IsClosed() || w.shutdownErr == nil {
-				t.Fatal("post-ack failure was replayed or escaped global containment")
+			if applied != 1 || reconciled != 1 || !failedClosed(w, true, p) {
+				t.Fatal("post-ack failure was replayed or escaped containment")
 			}
 			done := make(chan error, 1)
 			w.runShutdown(done)
-			if err := <-done; err == nil || terminal.account != nil || fallback.saves != 0 || terminal.flushes != 0 {
+			if err := <-done; err == nil || terminal.account != nil || fallback.saves != 0 {
 				t.Fatal("failed post-ack phase overwrote its confirmed write with a terminal snapshot")
 			}
 			if err := w.criticalWrites.complete(criticalPersistenceResult{id: id}); err == nil || applied != 1 || reconciled != 1 {

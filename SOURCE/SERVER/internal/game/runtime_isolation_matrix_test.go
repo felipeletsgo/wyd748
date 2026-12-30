@@ -1,10 +1,12 @@
 package game
 
 import (
+	"maps"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	gameNet "wydgo/internal/net"
 )
 
 func TestRuntimeIsolationMatrixMobsAndLoot(t *testing.T) {
@@ -55,10 +57,12 @@ func TestOwnedAffectUsesCharacterUIDAndClearsOnIDReuse(t *testing.T) {
 	target.Char.Affects[0] = model.Affect{Type: 3, OwnerID: owner.ID,
 		OwnerCharacterUID: owner.Char.UID, ExpiresAt: now.Add(time.Minute), NextTick: now}
 	delete(w.playersByID, owner.ID)
+	maps.DeleteFunc(w.players, func(_ *gameNet.Session, p *Player) bool { return p == owner })
 	reused, _ := networkedTestPlayer(owner.ID, "Reused", 2200, 2200)
 	reused.Char.UID = "different-uid"
 	w.playersByID[reused.ID] = reused
 	w.players[reused.Session] = reused
+	claimPlayers(w)
 	w.tickPlayerAffects(now)
 	if target.Char.Affects[0].Type != 0 {
 		t.Fatal("affect antigo sobreviveu a reutilizacao do ClientID")
@@ -207,6 +211,7 @@ func TestLethalMobDotCannotCreditReusedClientID(t *testing.T) {
 	reused, _ := networkedTestPlayer(owner.ID, "Reused", 2200, 2200)
 	w.playersByID[reused.ID] = reused
 	w.players[reused.Session] = reused
+	claimPlayers(w)
 	w.tickMobAffects(now, 0, 1)
 	if targetMob.Affects[0].Type != 0 || targetMob.Dead || reused.Char.Exp != 0 {
 		t.Fatalf("DoT letal transferiu kill credit ao ID reciclado: affect=%+v dead=%v exp=%d",
@@ -230,6 +235,7 @@ func TestOwnerIDOnlyPlayerAffectCannotRebind(t *testing.T) {
 	reused, _ := networkedTestPlayer(owner.ID, "Reused", 2200, 2200)
 	w.playersByID[reused.ID] = reused
 	w.players[reused.Session] = reused
+	claimPlayers(w)
 	before := playerCurHP(target.Char)
 	w.tickPlayerAffects(now)
 	if target.Char.Affects[0].Type != 0 || playerCurHP(target.Char) != before || reused.Char.Exp != 0 {
@@ -310,7 +316,7 @@ func TestPendingInstanceMembersReserveCapacityAndReconnectInPlace(t *testing.T) 
 	w.pendingInstanceMembers = map[string]map[string]struct{}{
 		inst.RuntimeID: {offline.Char.UID: {}},
 	}
-	if got := w.instanceReservedParticipantCount(inst); got != 2 {
+	if got := w.instanceReservedParticipantCountWith(inst, nil); got != 2 {
 		t.Fatalf("membro pendente nao reservou vaga: got=%d", got)
 	}
 	candidate, _ := networkedTestPlayer(3, "Candidate", 2200, 2200)
@@ -320,10 +326,11 @@ func TestPendingInstanceMembersReserveCapacityAndReconnectInPlace(t *testing.T) 
 	offline.InWorld = true
 	w.playersByID[offline.ID] = offline
 	w.players[offline.Session] = offline
+	claimPlayers(w)
 	enterRestoredInstanceForTest(t, w, offline)
 	if !itemInstanceHasMember(inst, offline.ID) || len(w.pendingInstanceMembers[inst.RuntimeID]) != 0 ||
-		w.instanceReservedParticipantCount(inst) != 2 {
+		w.instanceReservedParticipantCountWith(inst, nil) != 2 {
 		t.Fatalf("reconexao abriu nova vaga em vez de converter a pendente: members=%v pending=%v count=%d",
-			inst.MemberIDs, w.pendingInstanceMembers[inst.RuntimeID], w.instanceReservedParticipantCount(inst))
+			inst.MemberIDs, w.pendingInstanceMembers[inst.RuntimeID], w.instanceReservedParticipantCountWith(inst, nil))
 	}
 }

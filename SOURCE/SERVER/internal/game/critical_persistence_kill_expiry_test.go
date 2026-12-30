@@ -173,16 +173,16 @@ func TestCriticalInstanceExpiryRetiresEntitiesOnlyAfterAcknowledgement(t *testin
 			if outcome != "commit" {
 				assertUnpublished()
 				if outcome == "unknown" {
-					if !w.shuttingDown || !w.criticalInstanceReserved() || len(queue.pending) != 1 {
+					if !contained(w) || !w.criticalInstanceReserved() || len(queue.pending) != 1 {
 						t.Fatal("unknown exit escaped fail-closed containment")
 					}
-				} else if w.shuttingDown || w.criticalInstanceReserved() || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
+				} else if contained(w) || w.criticalInstanceReserved() || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
 					t.Fatal("certified exit rejection prevented safe retry")
 				}
 				return
 			}
 			if w.itemInstances[inst.RuntimeID] != nil || w.mobsByID[mob.ID] != nil ||
-				w.mobsByID[npc.ID] != nil || w.shuttingDown || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
+				w.mobsByID[npc.ID] != nil || contained(w) || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
 				t.Fatal("committed exit did not retire its entities and release reservations")
 			}
 			if leader.X == member.X && leader.Y == member.Y {

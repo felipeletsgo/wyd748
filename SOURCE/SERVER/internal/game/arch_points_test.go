@@ -134,6 +134,7 @@ func TestArchSelectionUsesMortalLevelAcknowledgedInSameSessionPostgres(t *testin
 		t.Fatal("same-session Arch selection did not use the new Mortal level for its point budget")
 	}
 	w.onUseItem(s, useItemPacket(0, 0))
+	settleWrites(w)
 	settle()
 	if p.InWorld || p.Account.Chars[1].Evolution != "celestial" || p.Account.Chars[1].Inv[0].Index != 0 {
 		t.Fatal("the new linked level did not unlock evolution in the same session")

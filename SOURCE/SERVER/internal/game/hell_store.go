@@ -50,7 +50,7 @@ func (w *World) hellStoreAvailable(p *Player, m *Mob) bool {
 		return true // Preserve the previously published public merchant contract.
 	}
 	inst := w.instanceForMob(m)
-	if !hellGateVersion2(inst) || inst.State != "protection" || m.Dead || m.HP == 0 ||
+	if !isHellGate(inst) || inst.State != "protection" || m.Dead || m.HP == 0 ||
 		!w.now().Before(inst.HardDeadline) || !itemInstanceHasMember(inst, p.ID) {
 		return false
 	}
@@ -264,20 +264,10 @@ func (w *World) onHellStoreBuy(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Completed")))
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueHellStorePurchase(p, item, dst, price, option); err != nil {
-			log.Printf("[#%d] submit Hell Gate store purchase of item %d: %v", s.ID, item.Index, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Submitted_Please_Try")))
-		}
-		return
+	if err := w.queueHellStorePurchase(p, item, dst, price, option); err != nil {
+		log.Printf("[#%d] submit Hell Gate store purchase of item %d: %v", s.ID, item.Index, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Submitted_Please_Try")))
 	}
-	if err := w.commitTicketPurchase(p, item, dst, price, 0, 0); err != nil {
-		log.Printf("[#%d] Hell Gate store purchase of item %d failed: %v", s.ID, item.Index, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Completed")))
-		return
-	}
-	w.cancelTrade(p, "Hell Gate store purchase")
-	publishHellStorePurchase(p, option, item, price, dst)
 }
 
 func publishHellStorePurchase(p *Player, option int, item model.Item, price uint64, dst int) {

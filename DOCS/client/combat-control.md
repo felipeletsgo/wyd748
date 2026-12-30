@@ -49,6 +49,17 @@ selects the target and validates the battle, party, and gameplay space.
 The field uses its existing coordinate and cape checks for castle targeting.
 Noatum receives its phase through `0x3AC`, which updates `g_bCastleWar2`.
 
+### One rule for area targets
+
+`MODERNIZACAO_COMPATIVEL`. All area skills use one target rule. The cone skill
+94 also uses it: it skips the own guild, allied guilds, the party, merchants,
+towns, and closed targets. The Iron Spear computes its second cell the same way
+in a click, a pursuit, and an automatic attack.
+Automatic Heal All sends nothing without a member in range, and the skill bar
+continues. Automatic Backpack sends no packet without an effect. Rapid Hit
+centers on its target. The server still validates each target.
+[Corrections](../bug-register.md#bug-129--full-audit-corrections)
+
 ### C.C. ground interactions
 
 A rejected automatic attack, buff, or summon leaves ground interactions

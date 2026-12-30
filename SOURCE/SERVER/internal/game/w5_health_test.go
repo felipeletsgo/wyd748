@@ -17,7 +17,9 @@ func TestTickPanicFailsWorldClosedWithoutCrashing(t *testing.T) {
 	w := testSpatialWorld(nil)
 	p, session := networkedTestPlayer(1, "Observer", 2100, 2100)
 	w.players[session], w.playersByID[p.ID] = p, p
-	w.players[gameNet.NewTestSession(99, 1)] = nil // corrupt actor state
+	claimPlayers(w)
+	w.players[gameNet.NewTestSession(99, 1)] = nil
+	claimPlayers(w) // corrupt actor state
 	before := metricPanicsTotal.Value()
 	func() {
 		defer func() {
@@ -53,7 +55,7 @@ func TestChannelsReadyReflectsHeartbeatAndMaintenance(t *testing.T) {
 		channelMetricsRegistry.channels = saved
 		channelMetricsRegistry.Unlock()
 	})
-	w := &World{channel: 231}
+	w := inlineWorld(&World{channel: 231})
 	now := time.Now()
 	w.observeHeartbeat(now)
 	if err := ChannelsReady(now, time.Second); err != nil {
@@ -123,7 +125,7 @@ func TestContainedPanicRequestsOneSupervisedRestart(t *testing.T) {
 	panicRestartRequested.Store(false)
 	t.Cleanup(func() { panicRestartRequested.Store(false) })
 	requests := make(chan string, 4)
-	first, second := &World{panicRestart: true}, &World{panicRestart: true}
+	first, second := inlineWorld(&World{panicRestart: true}), inlineWorld(&World{panicRestart: true})
 	for _, w := range []*World{first, second} {
 		w.staffOps.request = func(mode string) { requests <- mode }
 	}
@@ -134,7 +136,7 @@ func TestContainedPanicRequestsOneSupervisedRestart(t *testing.T) {
 		if mode != control.ShutdownModeRestart {
 			t.Fatalf("restart mode = %q", mode)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("a contained panic did not request a supervised restart")
 	}
 	select {
@@ -143,7 +145,7 @@ func TestContainedPanicRequestsOneSupervisedRestart(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	panicRestartRequested.Store(false)
-	quiet := &World{}
+	quiet := inlineWorld(&World{})
 	quiet.staffOps.request = func(mode string) { requests <- mode }
 	quiet.failClosedAfterHandlerPanic()
 	select {

@@ -431,9 +431,8 @@ void TMHuman::AnimationFrame(int nWalkSndIndex)
 
     if (m_nClass != 45 && (m_eMotion == ECHAR_MOTION::ECMOTION_WALK || m_eMotion == ECHAR_MOTION::ECMOTION_RUN))
     {
-        const ExtractedFlow extractedFlow = PlayWalkFrame(nWalkSndIndex);
-        if (extractedFlow == ExtractedFlow::Return)
-            return;
+        PlayWalkFrame(nWalkSndIndex);
+        return;
     }
 
     if ((int)m_eMotion < 4 || (int)m_eMotion > 9)
@@ -446,8 +445,7 @@ void TMHuman::AnimationFrame(int nWalkSndIndex)
     }
 }
 
-// Extracted from TMHuman::AnimationFrame; behavior is unchanged.
-ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
+void TMHuman::PlayWalkFrame(int& nWalkSndIndex)
 {
         float fWaterHeight = 0.0f;
 
@@ -497,12 +495,12 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
                     if (dwOffset >= 7 && dwOffset < 9)
                     {
                         if (g_pSoundManager == nullptr)
-                            return ExtractedFlow::Return;
+                            return;
 
                         auto pSoundData = g_pSoundManager->GetSoundData(2 * nWalkSndIndex + 183);
 
                         if (pSoundData == nullptr || pSoundData->IsSoundPlaying())
-                            return ExtractedFlow::Return;
+                            return;
 
                         if (nSkinMeshType == 20 && (!nHeadMesh || nHeadMesh == 2) && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
                         {
@@ -534,7 +532,7 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
                     auto pSoundData = g_pSoundManager->GetSoundData(2 * nWalkSndIndex + 182);
 
                     if (pSoundData == nullptr || pSoundData->IsSoundPlaying())
-                        return ExtractedFlow::Return;
+                        return;
 
                     if (nSkinMeshType == 20 && (!nHeadMesh || nHeadMesh == 2) && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
                     {
@@ -648,11 +646,8 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
                 GetSoundAndPlayIfNot(nSoundIndex, 0, 0);
             }
         }
-        return ExtractedFlow::Return;
-
 }
 
-// Extracted from TMHuman::AnimationFrame; behavior is unchanged.
 void TMHuman::PlayNonAttackFrame()
 {
         if (m_eMotion == ECHAR_MOTION::ECMOTION_STRIKE)
@@ -727,7 +722,6 @@ void TMHuman::PlayNonAttackFrame()
 
 }
 
-// Extracted from TMHuman::AnimationFrame; behavior is unchanged.
 void TMHuman::PlayAttackFrame()
 {
     const auto now = g_pTimerManager->GetServerTime();

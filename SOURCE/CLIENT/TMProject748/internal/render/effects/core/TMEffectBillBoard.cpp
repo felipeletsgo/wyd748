@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include "TMEffectBillBoard.h"
 #include "TMGlobal.h"
 #include "TMObject.h"
@@ -101,11 +102,7 @@ int TMEffectBillBoard::Render()
 		return 0;
 
 
-	if (m_dwKey != -1 &&
-		m_dwKey != TreeNode::m_VisualKey1 &&
-		m_dwKey != TreeNode::m_VisualKey2 &&
-		m_dwKey != TreeNode::m_VisualKey3 &&
-		m_dwKey != TreeNode::m_VisualKey4)
+	if (!InCameraSector())
 	{
 		return 0;
 	}
@@ -135,10 +132,7 @@ void TMEffectBillBoard::SetColor(unsigned int dwColor)
 	for (int i = 0; i < 4; ++i)
 		m_vertex[i].diffuse = dwColor;
 
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = (dwColor & 0xFF0000) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = static_cast<unsigned char>(dwColor);
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
@@ -206,59 +200,32 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 	if (m_fProgress > 1.0f)
 		m_fProgress = 1.0f;
 
+	float colorFade = 1.0f, alphaFade = 1.0f;
 	switch (m_nFade)
 	{
 	case 1:
-	{
-		float fAlpha = sinf(m_fProgress * 3.1415927f);
-
-		DWORD dwA = (unsigned int)((float)m_dwA * fAlpha);
-		DWORD dwR = (unsigned int)((float)m_dwR * fAlpha);
-		DWORD dwG = (unsigned int)((float)m_dwG * fAlpha);
-		DWORD dwB = (unsigned int)((float)m_dwB * fAlpha);
-
-		for (int i = 0; i < 4; ++i)
-			m_vertex[i].diffuse = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
-	}
-	break;
+		colorFade = alphaFade = sinf(m_fProgress * 3.1415927f);
+		break;
 	case 2:
 	{
-		DWORD dwThis = (unsigned int)this % 100;
-		float fOther = 1.0f - m_fBaseAlpha;
-		float fVel = (float)((dwServerTime + 200 * dwThis) % 3000) / 3000.0f;
-
-		DWORD dwA = (unsigned int)(((fOther * fabsf(sinf((fVel * 3.1415927f) * 2.0f))) + m_fBaseAlpha) * (float)m_dwA);
-		DWORD dwR = (unsigned int)(((fOther * fabsf(sinf((fVel * 3.1415927f) * 2.0f))) + m_fBaseAlpha) * (float)m_dwR);
-		DWORD dwG = (unsigned int)(((fOther * fabsf(sinf((fVel * 3.1415927f) * 2.0f))) + m_fBaseAlpha) * (float)m_dwG);
-		DWORD dwB = (unsigned int)(((fOther * fabsf(sinf((fVel * 3.1415927f) * 2.0f))) + m_fBaseAlpha) * (float)m_dwB);
-
-		for (int j = 0; j < 4; ++j)
-			m_vertex[j].diffuse = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
+		const DWORD dwThis = (unsigned int)this % 100;
+		const float fVel = (float)((dwServerTime + 200 * dwThis) % 3000) / 3000.0f;
+		colorFade = alphaFade = ((1.0f - m_fBaseAlpha) * fabsf(sinf((fVel * 3.1415927f) * 2.0f))) + m_fBaseAlpha;
 	}
 	break;
 	case 3:
-	{
-		DWORD dwA = (unsigned int)((float)m_dwA * sinf(m_fProgress * 3.1415927f));
-
-		for (int k = 0; k < 4; ++k)
-			m_vertex[k].diffuse = m_dwB | (m_dwG << 8) | (m_dwR << 16) | (dwA << 24);
-	}
-	break;
+		alphaFade = sinf(m_fProgress * 3.1415927f);
+		break;
 	case 4:
-	{
-		float fProgress{};
-
-		if (m_fProgress >= 0.30000001f)
-			fProgress = 1.0f - ((m_fProgress - 0.30000001f) * 1.428f);
-		else
-			fProgress = m_fProgress * 3.3299999f;
-
-		DWORD dwA = (unsigned int)((float)m_dwA * fProgress);
-
-		for (int l = 0; l < 4; ++l)
-			m_vertex[l].diffuse = m_dwB | (m_dwG << 8) | (m_dwR << 16) | (dwA << 24);
+		alphaFade = m_fProgress >= 0.3f ? 1.0f - ((m_fProgress - 0.3f) * 1.428f) : m_fProgress * 3.33f;
+		break;
 	}
-	break;
+	if (m_nFade >= 1 && m_nFade <= 4)
+	{
+		const unsigned int faded = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, colorFade) & 0xFFFFFF |
+			effect_visual::FadeArgb(m_dwA, 0, 0, 0, alphaFade);
+		for (auto& vertex : m_vertex)
+			vertex.diffuse = faded;
 	}
 
 	switch ((m_nParticleType - 1))
@@ -280,22 +247,6 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 		m_vecPosition.y = (m_fProgress * m_fParticleV) + m_vecStartPos.y;
 		m_vecPosition.x = (fSin * m_fParticleH) + m_vecStartPos.x;
 		m_vecPosition.z = (fCos * m_fParticleH) + m_vecStartPos.z;
-	}
-	break;
-	case 3:
-	{
-		float fSin = sinf((m_fProgress * 3.1415927f) * m_fCircleSpeed);
-		m_vecPosition.y = (m_fProgress * m_fParticleV) + m_vecStartPos.y;
-		m_vecPosition.x = (fSin * m_fParticleH) + m_vecStartPos.x;
-		m_vecPosition.z = (m_fProgress * m_fParticleH) + m_vecStartPos.z;
-	}
-	break;
-	case 4:
-	{
-		float fSin = sinf((m_fProgress * 3.1415927f) * m_fCircleSpeed);
-		m_vecPosition.y = (m_fProgress * m_fParticleV) + m_vecStartPos.y;
-		m_vecPosition.x = (m_fProgress * m_fParticleH) + m_vecStartPos.x;
-		m_vecPosition.z = (fSin * m_fParticleH) + m_vecStartPos.z;
 	}
 	break;
 	case 5:

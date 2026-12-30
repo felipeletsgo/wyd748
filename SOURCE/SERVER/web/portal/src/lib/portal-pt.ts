@@ -263,6 +263,7 @@ export default {
   "Arch level {level}": "Nível {level} do Arch",
   "Source Mortal level {level}": "Nível {level} do Mortal de origem",
   "Ideal Stone · Inventory": "Pedra Ideal · Inventário",
+  "Helmet removed": "Sem elmo equipado",
   "Saved requirements met. Use the Ideal Stone in-game.": "Os dados salvos atendem aos requisitos. Use a Pedra Ideal no jogo.",
   "Celestial level {level}": "Nível {level} do Celestial",
   "{count} Fame": "{count} de Fama",

@@ -17,6 +17,7 @@ func TestCriticalStaffTeleportRetainsPendingAndTerminalReceipts(t *testing.T) {
 			// Staff commands accept 1..12 lowercase account characters.
 			w.releaseAccountSession(p.Session, p.Account)
 			p.Account.Name = "staffacct"
+			claimPlayers(w)
 			if !w.claimAccountSession(p.Session, p.Account.Name) {
 				t.Fatal("staff fixture account admission failed")
 			}
@@ -62,6 +63,7 @@ func TestCriticalStaffTeleportRetainsPendingAndTerminalReceipts(t *testing.T) {
 				p.Session.Close()
 			} else if outcome == "stale-uid" {
 				p.Char.UID = "replacement-staff-target"
+				claimPlayers(w)
 				before = accountStateSnapshot(p.Account)
 			}
 			w.processCriticalCompletions(1)
@@ -76,13 +78,13 @@ func TestCriticalStaffTeleportRetainsPendingAndTerminalReceipts(t *testing.T) {
 					t.Fatal("staff teleport did not settle the committed receipt")
 				}
 			case "rejection":
-				if result.Code != "persistence_failed" || !result.Replayed || len(req.reply) != 1 || w.shuttingDown ||
+				if result.Code != "persistence_failed" || !result.Replayed || len(req.reply) != 1 || contained(w) ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || w.criticalPlayerReserved(p) {
 					t.Fatal("staff teleport did not retain its certified rejection receipt")
 				}
 			default:
-				if result.Code != "operation_pending" || !result.Replayed || len(req.reply) != 0 || !w.shuttingDown ||
-					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !w.criticalPlayerReserved(p) {
+				if result.Code != "operation_pending" || !result.Replayed || len(req.reply) != 0 || !failedClosed(w, outcome != "stale-uid", p) ||
+					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
 					t.Fatal("unverified staff teleport reported a terminal outcome")
 				}
 			}

@@ -2,10 +2,7 @@
 package data
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -53,21 +50,9 @@ func loadNPCDir(dir string) ([]model.NPCDef, error) {
 
 // parseNPCFile decodes exactly one NPC per file.
 func parseNPCFile(path string) ([]model.NPCDef, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
 	var one model.NPCDef
-	decoder := json.NewDecoder(bytes.NewReader(b))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&one); err != nil {
-		return nil, fmt.Errorf("data: parse %s: %w", path, err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			err = fmt.Errorf("additional JSON content")
-		}
-		return nil, fmt.Errorf("data: parse %s: %w", path, err)
+	if err := readStrict(path, &one); err != nil {
+		return nil, err
 	}
 	npcs := []model.NPCDef{one}
 	return npcs, validateNPCs(path, npcs)

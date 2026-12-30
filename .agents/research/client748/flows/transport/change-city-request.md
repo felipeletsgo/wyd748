@@ -90,7 +90,7 @@ At the September extraction, both legacy `TMFieldScene.cpp` senders used
 Commit `83a94da7` removed them with the legacy frame branch. The packet type
 remains declared, but the current client has no sender. The restored
 zone music selector uses the actor's position and the existing BGM manager.
-See the [October 7 field audit](../../../../../DOCS/client/port-748.md#october-7-field-compatibility-follow-up).
+See the [October 7 field audit](../../../../../DOCS/client/port-748-history.md#october-7-field-compatibility-follow-up).
 
 Go still accepts the 16-byte request and validates the authoritative position
 in `onChangeCity`. Confirmed movement binds the hometown directly in

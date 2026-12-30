@@ -38,6 +38,7 @@ func TestCostumesFairiesAndMasterCapesRejectPowderRefinement(t *testing.T) {
 			binary.LittleEndian.PutUint32(pkt[20:24], placeEquip)
 
 			w.onUseItem(p.Session, pkt)
+			settleWrites(w)
 
 			if p.Char.Inv[0].Index != 100 || itemSanc(p.Char.Equip[tc.slot]) != 0 || st.saves != 0 {
 				t.Fatalf("%s accepted refinement: powder=%+v target=%+v saves=%d",
@@ -74,6 +75,30 @@ func TestCriticalRefinementRejectsCostumesFairiesAndMasterCapes(t *testing.T) {
 			}
 			if p.Char.Inv[0].Index != 900 || itemSanc(p.Char.Equip[tc.slot]) != 0 {
 				t.Fatalf("%s refinement changed state: powder=%+v target=%+v", tc.name, p.Char.Inv[0], p.Char.Equip[tc.slot])
+			}
+		})
+	}
+}
+
+// A powder works on equipped items only, so the bag needs its own explanation.
+func TestCriticalRefinementExplainsUnequippedTarget(t *testing.T) {
+	w, p, _, _, _, _, _ := criticalTreasuryFixture(t, 100)
+	w.warConfig.Enabled = false
+	rule, _ := configureCriticalConsumableSettlement(w, p, "refine")
+	p.Char.Inv[1] = model.Item{Index: 200, UID: "bag-weapon"}
+	for _, tc := range []struct {
+		name string
+		req  useItemRequest
+		want string
+	}{
+		{"bag item", useItemRequest{dstType: placeInv, dstPos: 1}, "Equip the item to refine it."},
+		{"empty bag slot", useItemRequest{dstType: placeInv, dstPos: 5}, "Drag the item onto a valid target."},
+		{"empty equipment slot", useItemRequest{dstType: placeEquip, dstPos: 10}, "Drag the item onto a valid target."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var rejection *nativeConsumableRejection
+			if err := w.queueEquipmentConsumable(p, 0, tc.req, rule); !errors.As(err, &rejection) || rejection.message != tc.want {
+				t.Fatalf("rejection=%v, want %q", err, tc.want)
 			}
 		})
 	}

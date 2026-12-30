@@ -36,7 +36,7 @@ func TestMysticLandRewardNativeBandsAndAdditionEndpoints(t *testing.T) {
 			for choice, expected := range [][3]byte{{4, 20, 60}, {2, 5, 25}, {26, 5, 15}, {5, 20, 70}, {60, 2, 8}, {7, 5, 20}, {8, 5, 20}, {9, 5, 20}} {
 				rng := &mysticLandRNG{t: t, values: []int{variant, choice, 0, choice, int(expected[2] - expected[1])},
 					limits: []int{4, 8, int(expected[2]-expected[1]) + 1, 8, int(expected[2]-expected[1]) + 1}}
-				w := &World{rng: rng}
+				w := inlineWorld(&World{rng: rng})
 				item := w.rollMysticLandAmulet(band.level)
 				if item.Index != uint16(band.first)+uint16(variant) || item.Eff != [6]byte{43, 0, expected[0], expected[1], expected[0], expected[2]} || rng.next != 5 {
 					t.Fatalf("level %d variant %d choice %d: %+v", band.level, variant, choice, item)
@@ -54,6 +54,7 @@ func TestMysticLandStartsOnlyAfterConfirmationAndPersists(t *testing.T) {
 	}
 	binary.LittleEndian.PutUint32(packet[16:20], 1)
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	w.onUseNPC(p.Session, packet)
 	if !p.Char.MysticLandStarted || p.Char.MysticLandEligible || p.Char.MysticLandRewardClaimed || st.saves != 1 {
 		t.Fatal("start was not a single durable transition")
@@ -108,7 +109,8 @@ func TestMysticLandRewardRequiresEligibilityAndIsOneTime(t *testing.T) {
 	}
 	p.Char.MysticLandEligible = true
 	beforeGold, beforeEXP := p.Char.Gold, p.Char.Exp
-	w.onUseNPC(p.Session, packet) // Native reward branch accepts ClickOk=0.
+	w.onUseNPC(p.Session, packet)
+	settleWrites(w) // Native reward branch accepts ClickOk=0.
 	item := p.Char.Inv[0]
 	if !p.Char.MysticLandRewardClaimed || item.Index != 559 || item.UID == "" || st.saves != 1 || p.Char.Gold != beforeGold || p.Char.Exp != beforeEXP {
 		t.Fatalf("invalid amulet reward: %+v saves=%d", item, st.saves)
@@ -153,6 +155,7 @@ func TestMysticLandRewardAdmissionAndSaveFailures(t *testing.T) {
 			}
 			before := cloneCharacterState(p.Char)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if !reflect.DeepEqual(before, cloneCharacterState(p.Char)) {
 				t.Fatal("rejected claim changed quest state or inventory")
 			}
@@ -165,6 +168,7 @@ func TestMysticLandRewardAdmissionAndSaveFailures(t *testing.T) {
 	st.err = errors.New("start unavailable")
 	binary.LittleEndian.PutUint32(packet[16:20], 1)
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	if p.Char.MysticLandStarted {
 		t.Fatal("failed start was not restored")
 	}
@@ -280,6 +284,7 @@ func TestMysticLandImportedNPCQuestLifecycle(t *testing.T) {
 	w.rng = fixedRNG{}
 	binary.LittleEndian.PutUint32(packet[16:20], 1)
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	npcs, geners := officialNPCDataset(t)
 	monster := &Mob{ID: 1400, X: p.X + 1, Y: p.Y, GenerIndex: -1, Def: npcs["Basilisk"]}
 	if monster.Def == nil || monster.Def.Equip.Rosto.Index != 241 {
@@ -302,6 +307,7 @@ func TestMysticLandImportedNPCQuestLifecycle(t *testing.T) {
 		w.updatePlayerSpatial(p)
 		p.show(reward.ID)
 		w.onUseNPC(p.Session, useNPCPacket(reward.ID))
+		settleWrites(w)
 		w.onUseNPC(p.Session, useNPCPacket(reward.ID))
 		var amulets int
 		for _, item := range p.Char.Inv {

@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"wydgo/internal/authlimit"
 )
 
 // Order is a donation of the signed-in account
@@ -111,7 +113,7 @@ func (h *Handler) requestOrder(w http.ResponseWriter, r *http.Request) {
 		failure(w, 503, "Payments unavailable")
 		return
 	}
-	if !h.allow("order:"+limitNetwork(h.peer(r)), 6) || !h.allow("order:global", 60) {
+	if !h.allow("order:"+authlimit.Network(h.peer(r)), 6) || !h.allow("order:global", 60) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}

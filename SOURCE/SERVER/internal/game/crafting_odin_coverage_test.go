@@ -26,6 +26,7 @@ func TestOdinCrystalRecipeAndCapeUpgradeCommit(t *testing.T) {
 		w, p, session, items, positions := prepareOdinRecipe(t,
 			[]uint16{421, 422, 423, 424, 425, 426, 427}, map[uint16]model.ItemDef{4032: {Index: 4032}})
 		w.onCombineOdin(session, buildCombinePacket(items, positions))
+		settleWrites(w)
 		if p.Char.Inv[0].Index != 4032 || w.store.(*craftStore).saves != 1 {
 			t.Fatalf("crystal output=%d saves=%d", p.Char.Inv[0].Index, w.store.(*craftStore).saves)
 		}
@@ -43,6 +44,7 @@ func TestOdinCrystalRecipeAndCapeUpgradeCommit(t *testing.T) {
 		p.Char.Score = testScore(model.Score{Level: 120, MaxHP: 100, CurHP: 100, MaxMP: 100, CurMP: 100})
 		p.Char.Equip[15] = model.Item{Index: 3197, Eff: [6]byte{43, 0}}
 		w.onCombineOdin(session, buildCombinePacket(items, positions))
+		settleWrites(w)
 		if itemSanc(p.Char.Equip[15]) != 1 || w.store.(*craftStore).saves != 1 {
 			t.Fatalf("cape refinement=%d saves=%d", itemSanc(p.Char.Equip[15]), w.store.(*craftStore).saves)
 		}
@@ -54,21 +56,6 @@ func TestOdinCrystalRecipeAndCapeUpgradeCommit(t *testing.T) {
 	})
 }
 
-func TestOdinDeterministicResultFailureRestoresIngredients(t *testing.T) {
-	recipe := []uint16{421, 422, 423, 424, 425, 426, 427}
-	w, p, _, items, positions := prepareOdinRecipe(t, recipe, nil)
-	beforeInventory, beforeEquipment, beforeGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-	req := combineRequest{Items: items, Pos: positions}
-
-	w.deterministicOdin(p, req, 4032)
-	if p.Char.Inv != beforeInventory || p.Char.Equip != beforeEquipment || p.Char.Gold != beforeGold {
-		t.Fatal("missing deterministic Odin output did not restore the full character inventory")
-	}
-	if got := w.store.(*craftStore).saves; got != 0 {
-		t.Fatalf("failed output placement persisted %d saves, want none", got)
-	}
-}
-
 func TestOdinCelestialLevel40RecipeRollsBackOnSaveFailure(t *testing.T) {
 	recipe := []uint16{4127, 4127, 5135, 5113, 5129, 5112, 5110}
 	w, p, session, items, positions := prepareOdinRecipe(t, recipe, nil)
@@ -78,6 +65,7 @@ func TestOdinCelestialLevel40RecipeRollsBackOnSaveFailure(t *testing.T) {
 	st.err = errors.New("database unavailable")
 
 	w.onCombineOdin(session, buildCombinePacket(items, positions))
+	settleWrites(w)
 
 	if p.Char.CelestialLevel40Unlocked || st.saves != 1 {
 		t.Fatalf("failed unlock changed flag or save count: unlocked=%v saves=%d", p.Char.CelestialLevel40Unlocked, st.saves)
@@ -114,6 +102,7 @@ func TestOdinBlessedRefinementSuccessFailureAndInvalidCatalyst(t *testing.T) {
 			p.Char.Inv[3] = items[3]
 			packet := buildCombinePacket(items, positions)
 			w.onCombineOdin(session, packet)
+			settleWrites(w)
 			if got := itemSanc(p.Char.Inv[2]); got != tc.wantLevel || w.store.(*craftStore).saves != tc.wantSaves {
 				t.Fatalf("refine level=%d saves=%d, want level=%d saves=%d", got, w.store.(*craftStore).saves, tc.wantLevel, tc.wantSaves)
 			}

@@ -2,8 +2,6 @@ package game
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log"
 	"strings"
 	"time"
@@ -12,21 +10,8 @@ import (
 	"wydgo/internal/model"
 )
 
-type colosseumReceipt struct {
-	command control.ColosseumCommand
-	result  control.ColosseumResult
-	at      time.Time
-}
-
-const colosseumReceiptLimit = 1024
-
-type colosseumRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.ColosseumCommand
-	authorize func() bool
-	reply     chan control.ColosseumResult
-}
+type colosseumReceipt = commandReceipt[control.ColosseumCommand, control.ColosseumResult]
+type colosseumRequest = actorRequest[control.ColosseumCommand, control.ColosseumResult]
 
 func (w *World) ColosseumStatus(ctx context.Context) (control.ColosseumStatus, error) {
 	r, err := w.enqueueColosseum(&colosseumRequest{ctx: ctx})
@@ -41,41 +26,18 @@ func (w *World) ColosseumCommand(ctx context.Context, actor string, cmd control.
 }
 
 func (w *World) enqueueColosseum(req *colosseumRequest) (control.ColosseumResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.ColosseumResult{}, err
-	}
-	if !w.colosseumPending.CompareAndSwap(false, true) {
-		return control.ColosseumResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.ColosseumResult, 1)
-	select {
-	case w.commands <- command{colosseum: req, queuedAt: time.Now()}:
-	default:
-		w.colosseumPending.Store(false)
-		return control.ColosseumResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.ColosseumResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.colosseumPending, command{colosseum: req}, req.reply)
 }
 
 func (c *colosseumRuntime) ensureEpoch() string {
 	if c == nil {
 		return ""
 	}
-	if c.epoch == "" {
-		var b [16]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			panic(err)
-		}
-		c.epoch = hex.EncodeToString(b[:])
-		if c.revision == 0 {
-			c.revision = 1
-		}
+	if ensureEpoch(&c.epoch); c.revision == 0 {
+		c.revision = 1
 	}
+
 	return c.epoch
 }
 
@@ -122,12 +84,8 @@ func (w *World) handleColosseum(req *colosseumRequest) {
 	cmd := *req.command
 	r.OperationID = cmd.OperationID
 	finish := func(code string) { r.Code = code; r.Status = w.colosseumSnapshot(); req.reply <- r }
-	if cmd.Validate() != nil {
-		finish("invalid_command")
-		return
-	}
-	if req.actor == "" || req.authorize == nil || !req.authorize() {
-		finish("capability_required")
+	if refusal := staffCommandRefusal(cmd, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	if req.ctx.Err() != nil {
@@ -148,34 +106,23 @@ func (w *World) handleColosseum(req *colosseumRequest) {
 	}
 	key := req.actor + ":" + cmd.OperationID
 	now := w.now()
-	if receipt, ok := c.receipts[key]; ok {
-		if now.Sub(receipt.at) < staffReceiptTTL {
-			if receipt.command != cmd {
-				finish("operation_conflict")
-				return
-			}
-			r = receipt.result
-			r.Replayed = true
-			r.Status = w.colosseumSnapshot()
-			req.reply <- r
-			return
-		}
-		delete(c.receipts, key)
+	previous, repeated, conflict := repeatedCommand(c.receipts, key, cmd, now)
+	if conflict {
+		finish("operation_conflict")
+		return
+	}
+	if repeated {
+		previous.Replayed, previous.Status = true, w.colosseumSnapshot()
+		req.reply <- previous
+		return
 	}
 	if cmd.ExpectedRevision != c.revision {
 		finish("stale_event")
 		return
 	}
-	if len(c.receipts) >= colosseumReceiptLimit {
-		for key, receipt := range c.receipts {
-			if now.Sub(receipt.at) >= staffReceiptTTL {
-				delete(c.receipts, key)
-			}
-		}
-		if len(c.receipts) >= colosseumReceiptLimit {
-			finish("operation_capacity")
-			return
-		}
+	if !receiptRoom(c.receipts, now) {
+		finish("operation_capacity")
+		return
 	}
 	tier := strings.Index("NMA", cmd.Tier)
 	code := "ok"
@@ -194,10 +141,7 @@ func (w *World) handleColosseum(req *colosseumRequest) {
 		w.startColosseum(tier, now.In(loc))
 	}
 	r.Code, r.Status = code, w.colosseumSnapshot()
-	if c.receipts == nil {
-		c.receipts = make(map[string]colosseumReceipt)
-	}
-	c.receipts[key] = colosseumReceipt{command: cmd, result: r, at: now}
+	keepReceipt(&c.receipts, key, cmd, r, now)
 	log.Printf("[web-admin] colosseum actor=%q operation=%q tier=%q reason=%q result=%q", req.actor, cmd.OperationID, cmd.Tier, cmd.Reason, code)
 	req.reply <- r
 }

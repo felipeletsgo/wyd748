@@ -161,6 +161,7 @@ func TestColosseumManualStartAndWaveAnnouncements(t *testing.T) {
 	delete(w.players, inside.Session)
 	inside.Session = net.NewTestSession(1, 4096)
 	w.players[inside.Session] = inside
+	claimPlayers(w)
 	outside := addZonePlayer(w, 2, 100, 100, 500)
 	cmd := colosseumStartCommand(w, "N")
 	if result := runColosseumCommand(w, cmd, true); result.Code != "ok" {

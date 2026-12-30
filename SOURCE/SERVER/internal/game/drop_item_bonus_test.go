@@ -153,7 +153,7 @@ func (r *itemBonusSequenceRNG) Intn(n int) int {
 }
 
 func itemBonusWorld(rng RNG, defs ...model.ItemDef) *World {
-	w := &World{rng: rng, items: make(map[uint16]model.ItemDef, len(defs))}
+	w := inlineWorld(&World{rng: rng, items: make(map[uint16]model.ItemDef, len(defs))})
 	for _, def := range defs {
 		w.items[def.Index] = def
 	}

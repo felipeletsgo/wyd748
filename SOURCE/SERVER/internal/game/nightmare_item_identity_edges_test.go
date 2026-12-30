@@ -94,7 +94,7 @@ func TestNightmarePartyRunKeySkipsInvalidAndExpiredWindows(t *testing.T) {
 	if key := nightmarePartyRunKey(cfg, now); key != "" {
 		t.Fatalf("expired or invalid windows produced key %q", key)
 	}
-	if key, allowed := (&World{}).nightmarePartyRunAllowed(cfg, "party", now); key != "" || !allowed {
+	if key, allowed := (inlineWorld(&World{})).nightmarePartyRunAllowed(cfg, "party", now); key != "" || !allowed {
 		t.Fatalf("inactive party window=(%q, %v), want empty and allowed", key, allowed)
 	}
 }

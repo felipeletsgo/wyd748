@@ -6,7 +6,7 @@ func TestSetPlayerInstanceIndexHandlesNilIDsAndMembershipRemoval(t *testing.T) {
 	var nilWorld *World
 	nilWorld.setPlayerInstanceIndex(1, "room")
 
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.setPlayerInstanceIndex(0, "room")
 	if w.playerInstance != nil {
 		t.Fatalf("zero player ID allocated membership state: %v", w.playerInstance)

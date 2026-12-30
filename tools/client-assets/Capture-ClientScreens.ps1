@@ -56,7 +56,9 @@ try {
         $text = [System.Text.Encoding]::Latin1.GetString($original) -replace '\[RES\] \d+', "[RES] $r"
         [System.IO.File]::WriteAllBytes($configPath, [System.Text.Encoding]::Latin1.GetBytes($text))
         $log = Join-Path $client 'client-debug.log'
+        # The client moves a log of 1 MB or more aside and starts a new one.
         $offset = if (Test-Path -LiteralPath $log) { (Get-Item -LiteralPath $log).Length } else { 0 }
+        if ($offset -ge 1MB) { $offset = 0 }
         $process = Start-Process -FilePath $executable -WorkingDirectory $client -PassThru -Environment @{ WYD748_LAYOUT_PROBE = '1' }
         try {
             $hwnd = [IntPtr]::Zero

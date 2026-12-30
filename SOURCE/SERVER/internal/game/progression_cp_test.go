@@ -72,6 +72,7 @@ func TestProgressionCPPersistsAndPublishesOnlyAfterAcknowledgement(t *testing.T)
 			p.Char.Inv[0] = model.Item{Index: 412, UID: "cp-reward"}
 			observer, _ := networkedTestPlayer(2, "Observer", p.X+1, p.Y)
 			w.players[observer.Session], w.playersByID[observer.ID] = observer, observer
+			claimPlayers(w)
 			w.indexPlayerCharacter(observer)
 			w.updatePlayerSpatial(observer)
 			observer.show(p.ID)

@@ -112,11 +112,11 @@ class DataMatrixTests(unittest.TestCase):
         disk = data.client_items()
         with tempfile.TemporaryDirectory() as directory:
             wide = Path(directory) / 'ItemListWide.csv'
-            wide.write_text('6015,7,100000\n', encoding='utf-8')
+            wide.write_text('6016,7,100000\n', encoding='utf-8')
             with patch.object(data, 'WIDE', wide):
                 loaded, _ = data.effective_items(disk)
-        self.assertEqual(loaded[6015]['effects'][7], 100000)
-        self.assertNotIn(7, disk[6015]['effects'])
+        self.assertEqual(loaded[6016]['effects'][7], 100000)
+        self.assertNotIn(7, disk[6016]['effects'])
         self.assertEqual(loaded[2103]['mesh'], disk[870]['mesh'])
         self.assertEqual(disk[2103]['mesh'], 0)
 

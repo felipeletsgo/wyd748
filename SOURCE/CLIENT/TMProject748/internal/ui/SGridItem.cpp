@@ -119,7 +119,7 @@ SGridControlItem::SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, fl
 
 		// Native FUN_0040d13e stores the refinement texture in the 3D control's
 		// nTextureIndex. RenderForUI consumes that field for refinement and dye
-		// overlays; sSanc alone only preserves the source-side label state.
+		// overlays.
 		if (itemDef.nIndexMesh >= 0)
 			m_GCObj.nTextureIndex = sMultiTexture;
 
@@ -129,45 +129,8 @@ SGridControlItem::SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, fl
 				m_GCObj.sLegend = static_cast<unsigned char>(color + 4);
 		}
 
-		if (sMultiTexture > 9)
-			sMultiTexture = 9;
-
-		if (BASE_GetItemAbility(pItem, 17) > 0)
-			m_GCObj.sSanc = sMultiTexture;
-
-		switch (BASE_GetItemColorEffect(pItem))
-		{
-		case 116:
-			m_GCObj.sLegend = 116;
-			break;
-		case 117:
-			m_GCObj.sLegend = 117;
-			break;
-		case 118:
-			m_GCObj.sLegend = 118;
-			break;
-		case 119:
-			m_GCObj.sLegend = 119;
-			break;
-		case 120:
-			m_GCObj.sLegend = 120;
-			break;
-		case 121:
-			m_GCObj.sLegend = 121;
-			break;
-		case 122:
-			m_GCObj.sLegend = 122;
-			break;
-		case 123:
-			m_GCObj.sLegend = 123;
-			break;
-		case 124:
-			m_GCObj.sLegend = 124;
-			break;
-		case 125:
-			m_GCObj.sLegend = 125;
-			break;
-		}
+		if (const int dye = BASE_GetItemColorEffect(pItem); dye >= 116 && dye <= 125)
+			m_GCObj.sLegend = static_cast<short>(dye);
 		if (pItem->sIndex >= 2330 && pItem->sIndex < 2390)
 			m_GCObj.sLegend = 0;
 	}

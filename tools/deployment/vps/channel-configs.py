@@ -5,8 +5,6 @@ server.txt stays the single source. Channel 1 keeps its listener, language and
 staff panel; channel 2 takes channel2_address and channel2_language, has no
 staff panel, and exports Guilds.txt to a private path. Each file names the
 other channel in channel_peers. Usage: channel-configs.py SERVER_TXT OUT_DIR
-Use --channel2-enabled SERVER_TXT to read the effective channel setting.
-Use --native-topology SERVER_TXT to also validate the native second listener.
 """
 import os
 import sys
@@ -68,16 +66,7 @@ def derive(lines, values, channel):
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
-    mode = sys.argv[1]
-    if mode in ('--channel2-enabled', '--native-topology'):
-        _, values = parse(sys.argv[2])
-        enabled = channel2_enabled(values.get('channel2_enabled', 'false'))
-        if mode == '--native-topology' and enabled:
-            if values.get('channel2_address', DEFAULT_CHANNEL2_ADDRESS) != DEFAULT_CHANNEL2_ADDRESS:
-                raise SystemExit('Native release requires channel2_address=0.0.0.0:8282')
-        print('true' if enabled else 'false')
-        return
-    lines, values = parse(mode)
+    lines, values = parse(sys.argv[1])
     if not channel2_enabled(values.get('channel2_enabled', 'false')):
         raise SystemExit('server.txt must enable channel 2 before the channel processes')
     for channel in (1, 2):

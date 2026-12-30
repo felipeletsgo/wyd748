@@ -113,24 +113,10 @@ void SText::SetText(char* istrText, int bCheckZero)
 
 void SText::SetTextColor(unsigned int dwFontColor)
 {
-	if (RenderDevice::m_nBright > 58)
-	{
-		int nR = WYDCOLOR_RED(dwFontColor) - (RenderDevice::m_nBright - 40);
-		int nG = WYDCOLOR_GREEN(dwFontColor) - (RenderDevice::m_nBright - 40);
-		int nB = WYDCOLOR_BLUE(dwFontColor) - (RenderDevice::m_nBright - 40);
-
-		if (nR < 0)
-			nR = 0;
-		if (nG < 0)
-			nG = 0;
-		if (nB < 0)
-			nB = 0;
-
-		dwFontColor = nB | (nG << 8) | dwFontColor & 0xFF000000 | (nR << 16);
-	}
-
+	// Keep the requested color: the font applies the brightness again when the
+	// text changes.
 	m_GCText.dwColor = dwFontColor;
-	m_GCText.pFont->m_dwColor = dwFontColor;
+	m_GCText.pFont->m_dwColor = TMFont2::DimForBrightness(dwFontColor);
 }
 
 char* SText::GetText()

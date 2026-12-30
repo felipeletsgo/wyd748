@@ -326,7 +326,7 @@ assignment evidence for this transition.
   populations; restored emission rates need runtime observation.
 - Launcher/VPS publication is verified as patch 10005; actual launcher
   extraction and local runtime installation remain unverified. See the
-  [publication receipt](../../../../../DOCS/client/launcher.md#published-patch-10005-2026-10-13).
+  [publication receipt](../../../../../DOCS/client/launcher-history.md#published-patch-10005-2026-10-13).
 
 ## Validation
 

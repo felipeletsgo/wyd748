@@ -1,5 +1,6 @@
 #include "SourceMethod.h"
 #include "../internal/wire/ShoutMessagePacket.h"
+#include "TestFixturePath.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -13,22 +14,7 @@
 namespace {
 std::string ReadFieldUnit(const char* filename)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / "SOURCE/CLIENT/TMProject748/internal/app/scenes" / filename;
-        std::ifstream input(candidate, std::ios::binary);
-        if (input) {
-            std::string source{std::istreambuf_iterator<char>(input), {}};
-            source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
-            return source;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource(std::string("internal/app/scenes/") + filename);
 }
 }
 
@@ -96,7 +82,7 @@ int RunFieldSceneChatContractTests(int& checks)
         "TMScene keeps showing parameterized messages");
     const auto whisper = source_contract::Method(chat, "int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)");
     const auto shoutBody = source_contract::Method(scene,
-        "ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)");
+        "int TMScene::OnShoutMessage(MSG_STANDARD* pStd)");
     check(MSG_MessageShout_Opcode == 0xD1D && sizeof(MSG_MessageShout) == 108 &&
         kNativeShoutARGB == 0xFF00CD00, "native shout uses its own green chat envelope");
     check(shoutBody.find("sizeof(MSG_MessageShout)") != std::string::npos &&
@@ -105,7 +91,7 @@ int RunFieldSceneChatContractTests(int& checks)
         shoutBody.find("m_pMessagePanel") == std::string::npos,
         "native shout displays the literal named body only in chat, never the top panel");
     const auto noticeBody = source_contract::Method(scene,
-        "int TMScene::OnMessagePanelPacket(MSG_STANDARD*& pStd)");
+        "int TMScene::OnMessagePanelPacket(MSG_STANDARD* pStd)");
     check(noticeBody.find("m_pMessagePanel->SetVisible(1, 1)") != std::string::npos,
         "server message panels retain the top notice route");
     check(source_contract::InOrder(whisper.find("if (!m_pPartyList)\n\t\t\treturn 1;"),
@@ -144,7 +130,7 @@ int RunFieldSceneChatContractTests(int& checks)
     for (const auto transition : {"m_pPGTOver = nullptr", "m_pPGTPanel->SetVisible(0)",
         "FindControl(292)", "menu->SetVisible(0)", "m_pSystemPanel->SetVisible(0)"})
         check(closeMenus.find(transition) != std::string::npos, "Escape clears transient menus and their target");
-    const auto previousDomain = controls.find("if (extractedFlow == ExtractedFlow::Return)");
+    const auto previousDomain = controls.find("if (const auto result = OnCompatFieldControl(");
     const auto chatDomain = controls.find("field_chat::Handle(idwControlID,");
     const auto consumption = controls.find("if (chatOutcome != field_chat::Outcome::Unhandled)", chatDomain);
     const auto nextDomain = controls.find("if (idwControlID == TMB_MINIMAP)", consumption);

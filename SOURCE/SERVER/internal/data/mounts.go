@@ -1,9 +1,7 @@
 package data
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 
 	"wydgo/internal/model"
@@ -11,22 +9,19 @@ import (
 
 // LoadMounts reads data/content/mounts.json: base attributes per mount TYPE (0..29),
 // mirrored in the TMProject g_pMountBonus[30][6] table, and the timed premium
-// horses keyed by item index. A missing file is not an error: it yields an
-// empty catalog and mounts simply add no bonus.
+// horses keyed by item index. An empty path
+// disables the bonuses; a missing file is an error.
 func LoadMounts(path string) (model.MountCatalog, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return model.MountCatalog{Types: map[int]model.MountStats{}}, nil
-		}
-		return model.MountCatalog{}, err
+	if path == "" {
+		return model.MountCatalog{Types: map[int]model.MountStats{}}, nil
 	}
 	var file struct {
+		Comment string                             `json:"_comment"`
 		Types   map[int]model.MountStats           `json:"types"`
 		Premium map[string]model.PremiumMountStats `json:"premium"`
 	}
-	if err := json.Unmarshal(b, &file); err != nil {
-		return model.MountCatalog{}, fmt.Errorf("data: parse %s: %w", path, err)
+	if err := readStrict(path, &file); err != nil {
+		return model.MountCatalog{}, err
 	}
 	if file.Types == nil {
 		file.Types = map[int]model.MountStats{}
@@ -43,8 +38,9 @@ func LoadMounts(path string) (model.MountCatalog, error) {
 			return model.MountCatalog{}, fmt.Errorf("data: %s invalid premium horse %q (3980..3999)", path, key)
 		}
 		if stats.Speed < 1 || stats.Speed > 6 || stats.DurationDays <= 0 || stats.Attack < 0 ||
-			stats.MagicPercent < 0 || stats.Evasion < 0 || stats.Resist < 0 {
-			return model.MountCatalog{}, fmt.Errorf("data: %s premium horse %d needs speed 1..6, a positive lifetime and non-negative stats", path, index)
+			stats.MagicPercent < 0 || stats.Evasion < 0 || stats.Resist < 0 ||
+			stats.RiderDamagePct < 0 || stats.RiderDamagePct > 100 {
+			return model.MountCatalog{}, fmt.Errorf("data: %s premium horse %d needs speed 1..6, a positive lifetime, non-negative stats and riderDamagePct 0..100", path, index)
 		}
 		premium[uint16(index)] = stats
 	}

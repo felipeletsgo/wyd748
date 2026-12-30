@@ -16,13 +16,15 @@ func containedCriticalWorld(t *testing.T, failure error) (*World, *Player, *Play
 	queue := newCriticalTestQueue(t, backend, 1, 4)
 	t.Cleanup(release)
 	world, held, _ := criticalLifecycleTestWorld(t, queue)
-	world.criticalAccountContainment = true
 	clock := newFakeClock(time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC))
 	world.clock = clock
 	account := newShutdownAccount("bystander")
 	account.Chars[0].UID = "bystander-character"
+	claimPlayers(world)
 	bystander := addShutdownPlayer(world, 2, account)
+	settleWrites(world)
 	claimCriticalTestPlayers(t, world, bystander)
+	settleWrites(world)
 	return world, held, bystander, queue, backend, clock, release
 }
 
@@ -91,7 +93,7 @@ func TestCriticalAccountContainmentIsolatesOnlyUnknownParticipants(t *testing.T)
 func TestCriticalAccountContainmentKeepsSharedAggregatesFenced(t *testing.T) {
 	world, held, bystander, queue, backend, _, release := containedCriticalWorld(t,
 		errors.New("instance commit acknowledgement lost"))
-	world.criticalWrites.queue.store = &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}}
+	world.criticalWrites.queue.store = certified(&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}})
 	snapshot := world.instanceStateSnapshot()
 	if _, err := world.submitCriticalWrite(criticalWrite{accounts: []*model.Account{accountStateSnapshot(held.Account)},
 		instances: snapshot}, []*Player{held}, func(criticalPersistenceResult) error { return nil }); err != nil {

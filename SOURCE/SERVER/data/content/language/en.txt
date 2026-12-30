@@ -205,7 +205,6 @@ _WG_Joined_Guild_S	You joined the guild %s.
 _WG_S_Joined_Guild	%s joined the guild.
 
 # critical_persistence_guild_economy.go
-_WG_City_Treasury_Collection_Could_Not_Completed	The city treasury collection could not be completed.
 
 # critical_persistence_guild_membership.go
 _WG_Guild_Persistence_Unavailable_Try_Again_Later	Guild persistence is unavailable. Try again later.
@@ -261,8 +260,8 @@ _WG_Auto_Trade_Opened_Armia_Free_Play	Auto Trade opened in Armia. You are free t
 _WG_Cannot_Buy_From_Own_Shop	You cannot buy from your own shop.
 _WG_Purchase_Could_Not_Saved_No_Items	The purchase could not be saved. No items or gold were transferred.
 _WG_Save_Failed_Purchase_Was_Not_Applied	Save failed. The purchase was not applied.
-_WG_Item_D_Purchased_D_Gold	Item %d purchased for %d gold.
-_WG_Item_D_Sold_D_Gold	Item %d sold for %d gold.
+_WG_Item_Purchased_Gold	%s purchased for %d gold.
+_WG_Item_Sold_Gold	%s sold for %d gold.
 _WG_Auto_Trade_Closed_Stock_Sold_Out	Auto Trade closed: stock sold out.
 
 # guild.go
@@ -272,15 +271,15 @@ _WG_Invalid_Guild_Name	Invalid guild name.
 _WG_Already_Belong_Guild	You already belong to a guild.
 _WG_Guild_Name_Already_Exists	A guild with that name already exists.
 _WG_Guild_Limit_Reached	Guild limit reached.
-_WG_Usage_Invite_Name	Usage: /invite <name>
-_WG_Already_Guild	You are already in the guild.
 _WG_Player_Already_Belongs_Guild	That player already belongs to a guild.
 _WG_Player_Belongs_Another_Kingdom	That player belongs to another kingdom.
-_WG_S_Invited_Guild_S_Type_Accept	%s invited you to the guild %s. Type /accept.
 _WG_Invitation_Sent_S	Invitation sent to %s.
+_WG_Player_Is_Answering_Another_Guild	That player is answering another guild invitation.
+_WG_S_Refused_Guild_Invitation	%s refused the guild invitation.
+_WG_S_Is_Busy_Now	%s is busy now. Try again later.
+_WG_Guild_Requires_Citizenship	You need a citizenship to create a guild. Speak to Kibita.
 _WG_Have_No_Valid_Guild_Invitation	You have no valid guild invitation.
 _WG_Guild_No_Longer_Exists	That guild no longer exists.
-_WG_Do_Not_Belong_Guilds_Kingdom	You do not belong to this guild's kingdom.
 _WG_Save_Failed_Did_Not_Join_Guild	Save failed. You did not join the guild.
 _WG_Save_Failed_Still_Guild	Save failed. You are still in the guild.
 _WG_Usage_Expel_Name	Usage: /expel <name>
@@ -305,8 +304,6 @@ _WG_Save_Failed_War_Declaration_Was_Not	Save failed. The war declaration was not
 _WG_Save_Failed_War_Declaration_Was_Not_2	Save failed. The war declaration was not canceled.
 
 # guild_economy.go
-_WG_Collected_D_Gold_From_City_Treasury	Collected %d gold from the city treasury.
-_WG_Collected_D_Billion_Gold_Cheque_S	Collected %d billion-gold cheque(s) from the city treasury.
 
 # guild_protocol.go
 _WG_Wait_Before_Trying_Another_Recruitment	Wait before trying another recruitment.
@@ -362,14 +359,7 @@ _WG_Item_Unavailable_Server	That item is unavailable on this server.
 _WG_Inventory_Full_3	Your inventory is full.
 _WG_Purchase_Could_Not_Submitted_Please_Try	The purchase could not be submitted. Please try again.
 _WG_Purchase_Could_Not_Completed	The purchase could not be completed.
-_WG_Open_Merchant_Before_Buying_TOTO_Ticket	Open a merchant before buying a TOTO ticket.
-_WG_Shop_Item_Not_TOTO_Ticket	That shop item is not a TOTO ticket.
 _WG_Choose_Empty_Inventory_Slot	Choose an empty inventory slot.
-_WG_Invalid_TOTO_Match_Or_Score	Invalid TOTO match or score.
-_WG_TOTO_Tickets_Unavailable_Server	TOTO tickets are unavailable on this server.
-_WG_TOTO_Ticket_Could_Not_Created	The TOTO ticket could not be created.
-_WG_TOTO_Purchase_Could_Not_Submitted_Please	The TOTO purchase could not be submitted. Please try again.
-_WG_TOTO_Purchase_Could_Not_Completed	The TOTO purchase could not be completed.
 _WG_Filled_Spirits_Seal_Cannot_Sold	A filled Spirit's Seal cannot be sold.
 _WG_Account_Bound_Cannot_Sell	This account-bound item cannot be sold.
 _WG_Account_Bound_Cannot_Drop	This account-bound item cannot be dropped.
@@ -428,8 +418,6 @@ _WG_Not_Enough_Gold_Teleport	Not enough gold for the teleport.
 # kibita.go
 _WG_Speak_Kibita_Citizenship_Channel	Speak to Kibita in your citizenship channel.
 _WG_Soul_Exchange_Only_Available_Mortal_Characters	This Soul exchange is only available to Mortal characters.
-_WG_Lac_Soul_Exchange_Opens_Monday_Through	The Lac Soul exchange opens Monday through Friday at 21:00 server time, until 22:00.
-_WG_Soul_Effect_Already_Active	Your Soul effect is already active.
 _WG_Learning_Soul_Requires_Mortal_Level_Without	Learning Soul requires a Mortal at level 371 without the Soul skill.
 _WG_There_No_Room_Another_Effect	There is no room for another effect.
 _WG_Save_Failed_Soul_Exchange_Was_Not	Save failed. The Soul exchange was not completed.
@@ -612,7 +600,7 @@ _NN_KINGDOM_BLUE	Akelonia
 _WG_Kingdom_Neutral	Neutral
 _WG_Exchange_Stones_Swapped	The Exchange Stones swapped %s and %s.
 _WG_Sanction_Permanent	permanently
-_WG_Sanction_Until	until %s UTC
+_WG_Sanction_Until	until %s (Brasilia time)
 _NN_No_Speak	You are muted %s.
 _SN_Blocked_Account	This account is suspended %s.
 _NN_Chat_Prohibition	You have been muted %s.
@@ -735,8 +723,8 @@ _WG_Only_Leader_Can_Declare_War	Only the leader can declare war.
 _WG_Legacy_City_Applications_Refunded_Submit_Explicit	Legacy city applications refunded. Submit an explicit guild-fame bid.
 _WG_Saturday_Bidding_Closed_Unspent_Guild_Fame	Saturday bidding closed. Unspent guild fame reset; accepted city bids retained.
 _WG_Tower_War_Over_Without_Winning_Kingdom	Tower war over without a winning kingdom.
-_WG_Tower_War_Over_Kingdom_Won_Guild	Tower war over! Kingdom %d won; guild %s receives 100 fame. Eligible players receive a random medal.
-_WG_Tower_War_Over_Kingdom_Defended_No	Tower war over! Kingdom %d defended; no guild fame awarded. Eligible players receive a random medal.
+_WG_Tower_War_Over_Kingdom_Won_Guild	Tower war over! %s won; guild %s receives 100 fame. Eligible players receive a random medal.
+_WG_Tower_War_Over_Kingdom_Defended_No	Tower war over! %s defended; no guild fame awarded. Eligible players receive a random medal.
 _WG_Medal_Delivery_Could_Not_Saved_Reward	Medal delivery could not be saved. Your reward remains pending.
 _WG_Winner_Points_Defense_X_Attack_Ownership	%s: winner %s. Points defense %d x attack %d. Ownership saved; defenses: %d.
 _WG_City_War_Application_Could_Not_Saved	The city-war application could not be saved.
@@ -777,9 +765,7 @@ _WG_Kefra_Has_Been_Defeated_Way_Uxmal	Kefra has been defeated. The way to Uxmal 
 _WG_Guild_Has_Defeated_Kefra_Way_Uxmal	Guild %s has defeated Kefra. The way to Uxmal is open.
 _WG_Have_No_Kefra_Entries_Left_Bring	You have no Kefra entries left. Bring a Locked Seal to Survivor.
 _WG_Bring_One_Secret_Stone_Class_Learn	Bring one Secret Stone for your class to learn Soul.
-_WG_Bring_One_Lac_Scrap_One_Hour	Bring one Lac scrap for the one-hour Soul effect.
 _WG_Soul_Learned_Can_Now_Use_Soul	Soul learned. You can now use Soul Limit.
-_WG_Soul_Granted_One_Hour_STR_INT	Soul granted for one hour: 2,000 STR, 2,000 INT and 10,000 maximum HP.
 _WG_Sapphires	%d Sapphires
 _WG_WYD_Lottery_Not_Available_Server	The WYD Lottery is not available on this server.
 _WG_Essence_Does_Not_Match_Mount	This essence does not match the mount.
@@ -1185,7 +1171,7 @@ _WG_Nightmare_Protected_NPC_Not_Configured	A Nightmare protected NPC is not conf
 _WG_Nightmare_Protected_NPC_Position_Blocked	A Nightmare protected NPC position is blocked.
 _WG_No_Nightmare_Protected_NPC_ID	No Nightmare protected NPC ID is available.
 _WG_Nightmare_Protected_NPC_ID_Twice	A Nightmare protected NPC ID was allocated twice.
-_WG_City_War_Status	%d %s: owner=%d challenger=%d bid=%d victories=%d
+_WG_City_War_Status	%d %s: owner=%s challenger=%s bid=%d victories=%d
 _WG_Roll_Success	Success: %d/%d
 _WG_Roll_Fail	Fail: %d/%d
 _WG_Arch_Stone_Conversion_Success	Conversion succeeded. Roll %d. Chance %d%%.
@@ -1237,3 +1223,9 @@ _WG_Channel_Transfer_Shop	Close your shop before changing channels.
 _WG_Channel_Transfer_Instance	Leave the instance before changing channels.
 _WG_Channel_Transfer_Battle	Leave the battle before changing channels.
 _WG_Channel_Transfer_Save	Wait for the current save to finish.
+_WG_Mount_Has_No_Life_Points	This mount has no life points left. I cannot revive it.
+_WG_Mount_Can_Be_Lost_In_Treatment	Warning: this mount can be lost forever in the treatment.
+_WG_Clear_Inventory_Confirm	Click the trash can of the inventory and confirm to delete every item.
+_WG_Colosseum_Entry_Late	Your Colosseum entry was not confirmed in time. Your elixir or entry credit is preserved.
+_WG_No_War_Guild	none
+_WG_Request_Expired_Talk_Again	The request expired or your items changed. Talk to the NPC again.

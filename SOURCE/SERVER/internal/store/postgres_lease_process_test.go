@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
@@ -70,24 +71,10 @@ func TestLeaseWriterProcess(t *testing.T) {
 }
 
 func TestAccountSnapshotLeaseCannotSurviveProcessTakeover(t *testing.T) {
-	db := leaseProcessFixtureURL(t)
+	leaseProcessFixtureURL(t)
+	db := dbtest.Schema(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	control, err := pgx.Connect(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer control.Close(context.Background())
-	schema := fmt.Sprintf("wyd_lease_%x", time.Now().UnixNano())
-	if _, err := control.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	defer control.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-	fixtureURL, _ := url.Parse(db)
-	options := fixtureURL.Query()
-	options.Set("search_path", schema)
-	fixtureURL.RawQuery = options.Encode()
-	db = fixtureURL.String()
 	st, err := NewPostgresStore(ctx, PostgresConfig{URL: db, MaxConns: 2})
 	if err != nil {
 		t.Fatal(err)

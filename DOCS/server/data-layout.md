@@ -205,7 +205,7 @@ six of `catalog/itemlist.csv` and offset 128 of each client item record.
 Apply the same price to the base, EN and PT catalogs.
 
 The shop uses the item ID, so the price applies to every copy of the item.
-City taxes and merchant skills still modify purchase prices.
+Merchant skills still modify purchase prices.
 `Smith__`, `Rapein_`, `Arnod_` and `Lainy_` sell the grade C armor of TransKnight, Foema, BeastMaster and Huntress.
 Exclude test shops, nonmerchant inventories and items available only as rewards.
 
@@ -398,11 +398,6 @@ A character state from an older release has no instant and keeps its absolute ex
 Use a full release for the first migration to this layout. Update the game,
 player API, and operational profile together. Preserve private settings explicitly.
 
-Packages include `game/data-layout.version`. Game-only activation requires the
-installed and incoming markers to match. It also checks configured data paths
-against the incoming archive before backup, replacement, or restart. Missing
-markers, obsolete keys, or missing configured inputs require a full release.
-
 Build a reviewed source commit with `Build-VpsRelease.ps1 -SourceCommit <commit>`.
 The builder checks extracted files against the selected Git blobs. The default source is HEAD. Uncommitted files
 and prebuilt portal output are outside the build. Use `AdditionalRuntimeData`
@@ -411,7 +406,6 @@ only for allowed content present in the selected commit.
 Each package keeps `source.tar` and `release-manifest.json` beside the release archive.
 The manifest records the commit, tree, source archive digest, both client
 admission contracts, tool versions, payload and deployment configuration hashes.
-Version 3 also records the database test executable in full releases.
 Python writes the archive in a fixed path order, with fixed modes and timestamps.
 Upload the complete staging bundle for the first layout migration.
 

@@ -179,6 +179,7 @@ def main():
             unit.write_bytes(original)
         if removed:
             final = encode([l for i, l in enumerate(lines) if i not in removed], eol, bom)
+            verified = False
             try:
                 unit.write_bytes(final)
                 ok, _ = compile_unit(env, commands[key], unit, obj, pch)

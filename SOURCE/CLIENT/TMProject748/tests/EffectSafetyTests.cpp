@@ -1,7 +1,10 @@
+#include "../internal/core/MapRegion.h"
 #include "../internal/render/effects/core/EffectGuards.h"
 #include "../internal/render/effects/core/EffectTiming.h"
 #include "../internal/render/effects/core/EffectVisibility.h"
+#include "../internal/render/mesh/TMSkinMeshCostumes.h"
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 
 #include <windows.h>
 
@@ -64,35 +67,7 @@ void TestFieldEffectRange(int& checks, int& failures)
 
 std::filesystem::path ClientRoot()
 {
-    const auto marker = std::filesystem::path("internal") / "render" / "effects";
-    std::error_code error;
-    auto current = std::filesystem::current_path(error);
-    for (int depth = 0; depth < 10 && !current.empty(); ++depth) {
-        if (std::filesystem::exists(current / marker, error))
-            return current;
-        const auto nested = current / "SOURCE/CLIENT" / "TMProject748";
-        if (std::filesystem::exists(nested / marker, error))
-            return nested;
-        const auto parent = current.parent_path();
-        if (parent == current)
-            break;
-        current = parent;
-    }
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 10 && !current.empty(); ++depth) {
-        const auto nested = current / "SOURCE/CLIENT" / "TMProject748";
-        if (std::filesystem::exists(nested / marker, error))
-            return nested;
-        const auto parent = current.parent_path();
-        if (parent == current)
-            break;
-        current = parent;
-    }
-    return {};
+    return test_fixture::FindFromExecutable("SOURCE/CLIENT/TMProject748/TMProject748.vcxproj").parent_path();
 }
 
 std::string ReadFile(const std::filesystem::path& path)
@@ -283,6 +258,49 @@ void TestBounds(int& checks, int& failures)
         ++checks;
         if (!ok) { ++failures; std::fprintf(stderr, "FAIL EffectSafety bounds: %s\n", name); }
     };
+    {
+        using namespace map_region;
+        struct Position { float x, y; };
+        check(IsSnowField(CellOf(Position{ 27 * 128.0f, 21 * 128.0f })) && IsSnowField(CellOf(Position{ 31 * 128.0f - 1.0f, 25 * 128.0f - 1.0f })) &&
+            !IsSnowField({ 26, 22 }) && !IsSnowField({ 31, 22 }) && !IsSnowField({ 28, 20 }) && !IsSnowField({ 28, 25 }),
+            "the snow field covers cells 27..30 by 21..24");
+        check(IsKefraCastle({ 17, 30 }) && IsKefraCastle({ 19, 31 }) && !IsKefraCastle({ 16, 30 }) && !IsKefraCastle({ 20, 30 }) &&
+            !IsKefraCastle({ 18, 29 }) && IsKefraHall({ 18, 30 }) && !IsKefraHall({ 18, 31 }) &&
+            IsWarField({ 8, 15 }) && IsWarField({ 9, 16 }) && !IsWarField({ 8, 14 }) && !IsWarField({ 10, 16 }),
+            "the Kefra castle and the war field keep their cells");
+    }
+    {
+        const auto names = [](int skeleton, const char* prefix, int part, skin_part::Look look, const char* mesh, const char* texture) {
+            auto chosen = skin_part::Choose(skeleton, prefix, part, look);
+            skin_part::ReplaceTexture(chosen.texture);
+            return !std::strcmp(chosen.mesh, mesh) && !std::strcmp(chosen.texture, texture);
+        };
+        check(names(0, "mesh\\ch01", 2, { 4, 1, 0 }, "mesh\\ch010305.msh", "mesh\\ch010306.wyt") &&
+            names(0, "mesh\\ch01", 2, { 4, 1, 1 }, "mesh\\ch010325.msh", "mesh\\ch010326.wyt") &&
+            names(53, "mesh\\zz01", 3, { 4, 1, 0 }, "mesh\\zz010401.msh", "mesh\\zz010401.wyt"),
+            "a part name has the part, the mesh and the texture numbers");
+        check(names(9, "mesh\\mi01", 3, { 2, 1, 0 }, "mesh\\mi010403.msh", "mesh\\mi010104.wyt") &&
+            names(9, "mesh\\bd01", 0, { 2, 1, 0 }, "mesh\\bd010103.msh", "mesh\\bd010104.wyt") &&
+            names(9, "mesh\\bd01", 1, { 2, 1, 0 }, "mesh\\bd010203.msh", "mesh\\bd010104.wyt"),
+            "one-texture skeletons use the texture of the first part");
+        check(names(85, "mesh\\mt01", 0, { 0, 169, 0 }, "mesh\\mt010131.msh", "mesh\\mt0101170.wyt") &&
+            names(85, "mesh\\mt01", 0, { 0, 23, 0 }, "mesh\\mt010124.msh", "mesh\\mt010124.wyt") &&
+            names(85, "mesh\\mt01", 0, { 0, 200, 0 }, "mesh\\mt010101.msh", "mesh\\mt0101201.wyt"),
+            "mantles without a mesh of their own share the reviewed meshes");
+        check(names(1, "mesh\\ch02", 3, { 12, 0, 0 }, "mesh\\ch020413.msh", "mesh\\ch010430.wyt") &&
+            names(0, "mesh\\ch01", 1, { 17, 1, 0 }, "mesh\\ch010218.msh", "mesh\\ch010214.wyt") &&
+            names(1, "mesh\\ch02", 2, { 14, 0, 0 }, "mesh\\ch020315.msh", "mesh\\ch020314.wyt"),
+            "missing body textures use the reviewed replacements");
+        int step = 6;
+        skin_part::Names spider;
+        skin_part::BaseCostume(3, step, spider);
+        skin_part::Names shared = skin_part::Choose(0, "mesh\\ch01", 1, { 4, 1, 0 });
+        skin_part::BaseCostume(4, step, shared);
+        check(step == 1 && !std::strcmp(spider.mesh, "mesh\\ch020690.msh") && !std::strcmp(spider.texture, "mesh\\SpiderCos.wyt") &&
+            !std::strcmp(shared.mesh, "mesh\\ch010237.msh") && !std::strcmp(shared.texture, "mesh\\ch010137.wyt") &&
+            skin_part::FixedTexture("mesh\\LK010301.wyt") == 1843 && skin_part::FixedTexture("mesh\\ch010101.wyt") == 0,
+            "base costumes count the parts and share the reviewed texture");
+    }
     // A21-08: TMEffectSpark.
     check(effect_spark::ClampCount(-3) == 0 && effect_spark::ClampCount(0) == 0 &&
         effect_spark::ClampCount(3) == 3 && effect_spark::ClampCount(5) == 5 &&
@@ -578,12 +596,7 @@ void TestSourceContracts(int& checks, int& failures)
         "int TMEffectMesh::FrameMove(unsigned int dwServerTime)"));
     const auto effectMeshSector = Squeeze(source_contract::Method(effectMeshSource,
         "bool TMEffectMesh::IsInVisibleSector() const"));
-    bool checksNineSectors = true;
-    for (int slot = 1; slot <= 9; ++slot) {
-        const auto key = "m_dwKey==TreeNode::m_VisualKey" + std::to_string(slot);
-        checksNineSectors &= effectMeshSector.find(key) != std::string::npos;
-    }
-    check(checksNineSectors && effectMeshSector.find("m_dwKey==-1") != std::string::npos &&
+    check(effectMeshSector.find("InCameraSector(kAllSectors)") != std::string::npos &&
         effectMeshSector.find("m_nMeshIndex==506&&g_pCurrentScene&&g_pCurrentScene->m_eSceneType==ESCENE_TYPE::ESCENE_SELCHAR") != std::string::npos &&
         effectMeshFrame.find("if(!IsInVisibleSector())return0;") != std::string::npos &&
         effectMesh.find("if(!IsInVisibleSector())return0;") != std::string::npos,
@@ -761,7 +774,7 @@ void TestSourceContracts(int& checks, int& failures)
     const auto billboardVisibility = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::IsVisible()"));
     const auto billboardDraw = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::Render()"));
     check(billboardVisibility.find("InFieldView({world._41,world._42,world._43},radius)") != std::string::npos &&
-        source_contract::InOrder(billboardDraw.find("m_dwKey!=TreeNode::m_VisualKey4"), billboardDraw.find("->DrawEffectQuad(")) &&
+        source_contract::InOrder(billboardDraw.find("if(!InCameraSector()){return0;}"), billboardDraw.find("->DrawEffectQuad(")) &&
         source_contract::InOrder(billboardDraw.find("if(IsVisible()==1)"), billboardDraw.find("->DrawEffectQuad(")),
         "billboard draw uses the current view and retains the sector gate");
     const auto updateSkin = Squeeze(source_contract::Method(

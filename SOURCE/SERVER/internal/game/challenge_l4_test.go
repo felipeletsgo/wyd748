@@ -37,6 +37,7 @@ func TestL4ArenaIdentityAndPersistence(t *testing.T) {
 	a.show(b.ID)
 	w.onPlayerChallenge(sa, wire.StandardParm2(wire.OpPlayerChallenge, a.ID, uint32(b.ID), 3))
 	previous := challengeFrame(b.ID, a.ID, 3, b.ChallengeID)
+	clock.Advance(playerInviteCooldown)
 	w.onPlayerChallenge(sa, wire.StandardParm2(wire.OpPlayerChallenge, a.ID, uint32(b.ID), 0))
 	current := challengeFrame(b.ID, a.ID, 0, b.ChallengeID)
 	w.onChallengeDecision(sb, previous)

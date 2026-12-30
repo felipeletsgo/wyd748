@@ -36,7 +36,7 @@ func TestL20ConflictActorVersions(t *testing.T) {
 		stop := make(chan struct{})
 		stopped := make(chan struct{}, 2)
 		for _, w := range []*World{first, second} {
-			go func() { defer func() { stopped <- struct{}{} }(); runStaffQueue(w, stop) }()
+			go func() { defer func() { stopped <- struct{}{} }(); runStaffQueue(w, stop); settleWrites(w) }()
 		}
 
 		result, err := first.SaveNPCDefinition(ctx, "editor", cmd, func() bool { return true })
@@ -64,7 +64,7 @@ func TestL20StockRejectionBeforeWrite(t *testing.T) {
 	defer cancel()
 	stop := make(chan struct{})
 	done := make(chan struct{})
-	go func() { defer close(done); runStaffQueue(first, stop) }()
+	go func() { defer close(done); runStaffQueue(first, stop); settleWrites(first) }()
 	defer func() { close(stop); <-done }()
 	for _, slot := range []int{1, 3, 64} {
 		next.Vende = make([]model.Item, slot)
@@ -145,7 +145,7 @@ func TestL20ConflictWithoutObservation(t *testing.T) {
 	defer cancel()
 	stop, done := make(chan struct{}), make(chan struct{}, 2)
 	for _, w := range []*World{first, second} {
-		go func() { runStaffQueue(w, stop); done <- struct{}{} }()
+		go func() { runStaffQueue(w, stop); settleWrites(w); done <- struct{}{} }()
 	}
 	defer func() { close(stop); <-done; <-done }()
 	cmd := control.NPCDefinitionCommand{Version: 1, Channel: 2, ExpectedVersion: 3, Name: "Aki", Reason: "Restore shop", RestoreSource: true, Targets: []control.NPCDefinitionTarget{{Channel: 2, ExpectedVersion: 3}, {Channel: 1, ExpectedVersion: 1}}}

@@ -35,7 +35,7 @@ func TestColosseumInterruptedOpeningPostgres(t *testing.T) {
 		claimCriticalTestPlayers(t, w, p)
 		c.paid = map[*Player]*model.Char{p: p.Char}
 		started := false
-		w.startColosseumCreditSettlement(p, p.Char, colosseumCharacterKey(p, p.Char), c.runID, c.runToken, &started)
+		w.submitColosseumSettlement(sortedColosseumPaid(c.paid), c.runID, c.runToken, &started)
 		awaitReadyCriticalResults(t, q, 1)
 		w.processCriticalCompletions(1)
 		if p.Char.ColosseumElixirCredit || p.Char.ColosseumPendingCredit != c.runToken || !w.decideColosseumCombat(c) || c.decisionID == 0 {
@@ -108,7 +108,6 @@ func TestColosseumPublishedRosterCleanup(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			st := newRemL3RefundStore()
 			w, _, q := remL3RefundWorld(t, st, time.Unix(1700000000, 0), 1, 8)
-			w.criticalAccountContainment = true
 			c := &colosseumRuntime{stage: 2, runID: 80, runToken: "used:80", paid: make(map[*Player]*model.Char)}
 			w.colosseum = c
 			for i, name := range []string{"alphaa", "betab"} {

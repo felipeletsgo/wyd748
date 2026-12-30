@@ -100,10 +100,10 @@ func TestSkillFinalDamageWithRNGBoundaries(t *testing.T) {
 // Owner rule: Enchant Frost (74) cannot be cast with a claw; Hide in Shadow
 // (75) and Another Soul (79) carry no weapon restriction.
 func TestEnchantFrostRejectsClaw(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		729: {Index: 729, StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 101}}},
 		832: {Index: 832, StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 41}}},
-	}}
+	}})
 	ch := &model.Char{}
 	for _, tc := range []struct {
 		weapon uint16
@@ -142,6 +142,7 @@ func TestHunter79And86Use748CatalogBuffs(t *testing.T) {
 		hp := playerCurHP(p.Char)
 		mp := playerCurMP(p.Char)
 		w.onSkillAttack(p, skillCastRequest{Skill: index, Motion: 5})
+		settleWrites(w)
 		if !hasActiveAffectAt(p.Char, byte(skill.AffectType), w.now()) || playerCurHP(p.Char) != hp {
 			t.Fatalf("ID %d: hp %d -> %d, affects=%+v", index, hp, playerCurHP(p.Char), p.Char.Affects)
 		}
@@ -421,7 +422,7 @@ func TestTKCriticalArmorAndHTCoinArmorUseDistinctClientTypes(t *testing.T) {
 	ch := &model.Char{Score: testScore(
 		model.Score{MaxHP: 100, MaxMP: 100, CurHP: 100, CurMP: 100})}
 	p := &Player{ID: 1, Char: ch, Session: &net.Session{ID: 1}}
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.applySupportSkill(p, skillCastRequest{}, model.SkillDef{
 		// O catalogo 7.48 entrega 50; a camada de gameplay deve normalizar para a
 		// semantica 31 sem perder o slot visual 24 do executavel.
@@ -535,7 +536,7 @@ func TestSkillPvPAOEDoesNotHitSecondaryAcrossBlockedLineOfSight(t *testing.T) {
 }
 
 func TestTKMagicDamageMatches759Formula(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := &model.Char{Class: 0, LearnedSkill: 1 << 7, Score: testScore(model.Score{
 		Level: 41, Int: 79,
 	})}
@@ -555,7 +556,7 @@ func TestTKMagicDamageMatches759Formula(t *testing.T) {
 }
 
 func TestTKTransformationUsesStrengthAndNotIntelligence(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{
 		Level: 41, Str: 79, Int: 30_000,
 	})}
@@ -670,7 +671,7 @@ func TestSoulLimitRefreshesExistingSlotWithoutEviction(t *testing.T) {
 	unrelated := model.Affect{Type: 18, ClientType: 18, Value: 99, Level: 999, ExpiresAt: now.Add(time.Hour)}
 	ch.Affects[15] = unrelated
 	p := &Player{ID: 7, Char: ch, Session: &net.Session{ID: 7}}
-	w := &World{clock: clock}
+	w := inlineWorld(&World{clock: clock})
 	skill := model.SkillDef{Index: 102, AffectType: 29, AffectValue: 0, AffectTime: 0, MaxTarget: 1}
 
 	results := w.applySupportSkill(p, skillCastRequest{}, skill, 25)
@@ -699,7 +700,7 @@ func TestFoemaHealMatches759AndDoesNotRecalculateStats(t *testing.T) {
 	}}
 	applyScore(ch)
 	p := &Player{ID: 2, Char: ch, Session: &net.Session{ID: 2}}
-	w := &World{}
+	w := inlineWorld(&World{})
 	results := w.applySupportSkill(p, skillCastRequest{}, model.SkillDef{
 		Index: 27, InstanceValue: 100, MaxTarget: 1,
 	}, 0)

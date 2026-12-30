@@ -8,7 +8,7 @@ import (
 
 func TestPendingCommandQueueDrainKeepsCapacityAndDropsReferences(t *testing.T) {
 	session := &netpkg.Session{ID: 1}
-	w := &World{pendingCommands: make([]command, 0, 8)}
+	w := inlineWorld(&World{pendingCommands: make([]command, 0, 8)})
 	for i := 0; i < 4; i++ {
 		w.pendingCommands = append(w.pendingCommands, command{s: session, pkt: []byte{byte(i + 1)}})
 	}
@@ -36,7 +36,7 @@ func TestPendingCommandQueueDrainKeepsCapacityAndDropsReferences(t *testing.T) {
 
 func TestPendingCommandPrependCompactsLiveTailInOrder(t *testing.T) {
 	session := &netpkg.Session{ID: 1}
-	w := &World{pendingCommands: make([]command, 0, 8)}
+	w := inlineWorld(&World{pendingCommands: make([]command, 0, 8)})
 	for seq := byte(1); seq <= 3; seq++ {
 		w.pendingCommands = append(w.pendingCommands, command{s: session, pkt: []byte{seq}})
 	}
@@ -68,7 +68,7 @@ func TestPendingCommandPrependCompactsLiveTailInOrder(t *testing.T) {
 
 func TestPendingCommandDrainReusesBackingWithoutAllocations(t *testing.T) {
 	session := &netpkg.Session{ID: 1}
-	w := &World{pendingCommands: make([]command, 0, 32)}
+	w := inlineWorld(&World{pendingCommands: make([]command, 0, 32)})
 
 	run := func() {
 		for i := 0; i < 16; i++ {
@@ -89,7 +89,7 @@ func TestPendingCommandDrainReusesBackingWithoutAllocations(t *testing.T) {
 
 func BenchmarkPendingCommandDrainReuse(b *testing.B) {
 	session := &netpkg.Session{ID: 1}
-	w := &World{pendingCommands: make([]command, 0, worldCommandBatchLimit)}
+	w := inlineWorld(&World{pendingCommands: make([]command, 0, worldCommandBatchLimit)})
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -98,6 +98,7 @@ func BenchmarkPendingCommandDrainReuse(b *testing.B) {
 		}
 		for j := 0; j < worldCommandBatchLimit; j++ {
 			_, _ = w.popPendingCommand()
+			settleWrites(w)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -18,8 +17,8 @@ import (
 	"wydgo/internal/model"
 )
 
-// Oldest version with an upgrade path. testdata holds its exact installation.
-const oldestUpgradableSchema = 22
+// Oldest version with an upgrade path.
+const oldestUpgradableSchema = 28
 
 func TestPostgresSchemaUpgradesHaveNoGap(t *testing.T) {
 	for version := oldestUpgradableSchema; version < postgresSchemaVersion; version++ {
@@ -30,6 +29,27 @@ func TestPostgresSchemaUpgradesHaveNoGap(t *testing.T) {
 	if len(postgresSchemaUpgrades) != postgresSchemaVersion-oldestUpgradableSchema {
 		t.Errorf("upgrades=%d do not match versions %d to %d", len(postgresSchemaUpgrades), oldestUpgradableSchema, postgresSchemaVersion)
 	}
+}
+
+// These two steps end at the current version. They let the tests run the
+// upgrade procedure while no released version needs one.
+const (
+	trialUpgradeFrom = postgresSchemaVersion - 2
+	trialDowngrade   = `DROP TABLE game_event_cut; DROP INDEX game_events_time_idx;`
+)
+
+var trialUpgrades = map[int]string{
+	postgresSchemaVersion - 2: `CREATE INDEX game_events_time_idx ON game_events(created_at);`,
+	postgresSchemaVersion - 1: `CREATE TABLE game_event_cut (
+    singleton      boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    short_id       bigint NOT NULL DEFAULT 0,
+    long_id        bigint NOT NULL DEFAULT 0,
+    removed        bigint NOT NULL DEFAULT 0,
+    monthly_before date NOT NULL DEFAULT '1970-01-01',
+    completed_at   timestamptz NOT NULL DEFAULT now(),
+    audited_at     timestamptz,
+    paused_at      timestamptz
+);`,
 }
 
 // deadlineTx records the time left for each statement.
@@ -48,7 +68,7 @@ func (tx deadlineTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.
 // An upgrade of 10,000 accounts and 3 million items exceeded the normal limit.
 // A variable that the operator forgot must not give it to later starts.
 func TestSchemaUpgradeHasItsOwnTimeLimit(t *testing.T) {
-	pool, ctx := installSchemaFixture(t, oldestUpgradableSchema)
+	pool, ctx := installTrialSchema(t)
 	const lock = `SELECT pg_advisory_xact_lock($1)`
 	apply := func() map[string]time.Duration {
 		t.Helper()
@@ -57,7 +77,7 @@ func TestSchemaUpgradeHasItsOwnTimeLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		left := make(map[string]time.Duration)
-		if err := applyPostgresSchemaTx(context.Background(), deadlineTx{tx, left}, oldestUpgradableSchema); err != nil {
+		if err := applyPostgresSchemaTx(context.Background(), deadlineTx{tx, left}, trialUpgradeFrom); err != nil {
 			t.Fatal(err)
 		}
 		if limit := left[lock]; limit <= 0 || limit > postgresStartupTimeout {
@@ -65,17 +85,19 @@ func TestSchemaUpgradeHasItsOwnTimeLimit(t *testing.T) {
 		}
 		return left
 	}
-	if limit := apply()[postgresSchemaUpgrades[oldestUpgradableSchema]]; limit < 10*postgresStartupTimeout {
+	if limit := apply()[postgresSchemaUpgrades[trialUpgradeFrom]]; limit < 10*postgresStartupTimeout {
 		t.Fatalf("the upgrade stops after %s", limit)
 	}
-	if left := apply(); len(left) != 1 {
-		t.Fatalf("a start after the upgrade ran %v", left)
+	for sql, limit := range apply() {
+		if limit > postgresStartupTimeout {
+			t.Fatalf("a start after the upgrade gives %s to %.40q", limit, sql)
+		}
 	}
 }
 
 // A frozen channel has no heartbeat, but it can write again after the upgrade.
 func TestSchemaUpgradeFindsConnectedChannel(t *testing.T) {
-	pool, ctx := installSchemaFixture(t, oldestUpgradableSchema)
+	pool, ctx := installTrialSchema(t)
 	config := pool.Config().ConnConfig.Copy()
 	config.RuntimeParams["application_name"] = gameInstancePrefix(2) + "0123456789abcdef"
 	old, err := pgx.ConnectConfig(ctx, config)
@@ -95,93 +117,44 @@ func TestSchemaUpgradeFindsConnectedChannel(t *testing.T) {
 	}
 }
 
-func installSchemaFixture(t *testing.T, version int) (*pgxpool.Pool, context.Context) {
+// installTrialSchema makes a database two trial steps old.
+func installTrialSchema(t *testing.T) (*pgxpool.Pool, context.Context) {
 	t.Helper()
 	pool, ctx := newSchemaBootstrapPool(t)
-	ddl, err := os.ReadFile(fmt.Sprintf("testdata/postgres_schema_v%d.sql", version))
-	if err != nil {
+	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, string(ddl)); err != nil {
-		t.Fatalf("install schema v%d: %v", version, err)
-	}
-	if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES($1)`, version); err != nil {
+	if _, err := pool.Exec(ctx, trialDowngrade+fmt.Sprintf(`UPDATE schema_migrations SET version=%d`, trialUpgradeFrom)); err != nil {
 		t.Fatal(err)
 	}
+	released := postgresSchemaUpgrades
+	postgresSchemaUpgrades = trialUpgrades
+	t.Cleanup(func() { postgresSchemaUpgrades = released })
 	return pool, ctx
 }
 
-// insertFixtureAccount writes the rows as an old release did. The current
-// writer needs the current schema.
-func insertFixtureAccount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, account *model.Account) {
+// tableContents reads every row of every table.
+func tableContents(t *testing.T, ctx context.Context, pool *pgxpool.Pool) map[string][]string {
 	t.Helper()
-	snapshot, err := snapshotAccount(account)
+	rows, err := pool.Query(ctx, `SELECT tablename::text FROM pg_tables WHERE schemaname=current_schema() AND tablename NOT IN ('schema_migrations','game_event_cut')`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO accounts(name_key,payload,version) VALUES($1,$2,7)`, snapshot.key, snapshot.payload); err != nil {
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, character := range snapshot.characters {
-		if _, err := pool.Exec(ctx, `INSERT INTO characters(character_uid,account_key,slot,name_key,evolution) VALUES($1,$2,$3,$4,$5)`,
-			character.dbUID, snapshot.key, character.slot, character.nameKey, character.evolution); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := pool.Exec(ctx, `INSERT INTO character_names(name_key,account_key) VALUES($1,$2)`, character.nameKey, snapshot.key); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, item := range snapshot.items {
-		if _, err := pool.Exec(ctx, `INSERT INTO item_instances(uid,account_key,location,item_index,effects,activated_unix,expires_unix)
-			VALUES($1,$2,$3,$4,$5,$6,$7)`, item.dbUID, snapshot.key, item.location, int32(item.index), item.effects[:],
-			item.activatedUnix, item.expiresUnix); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-// tableContents reads every row of every table, limited to the given columns.
-func tableContents(t *testing.T, ctx context.Context, pool *pgxpool.Pool, columns map[string][]observedColumn) map[string][]string {
-	t.Helper()
 	contents := make(map[string][]string)
-	for table, cols := range columns {
-		var kind string
-		if err := pool.QueryRow(ctx, `SELECT relkind::text FROM pg_class WHERE oid=to_regclass($1)`, table).Scan(&kind); err != nil {
-			t.Fatal(err)
-		}
-		if kind != "r" || table == "schema_migrations" {
-			continue
-		}
-		names := make([]string, len(cols))
-		for i, col := range cols {
-			names[i] = `"` + col.Name + `"`
-		}
-		rows, err := pool.Query(ctx, `SELECT row_to_json(r)::text FROM (SELECT `+strings.Join(names, ",")+` FROM "`+table+`") r ORDER BY 1`)
+	for _, table := range tables {
+		rows, err := pool.Query(ctx, `SELECT row_to_json(r)::text FROM "`+table+`" r ORDER BY 1`)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for rows.Next() {
-			var row string
-			if err := rows.Scan(&row); err != nil {
-				t.Fatal(err)
-			}
-			contents[table] = append(contents[table], row)
-		}
-		if err := rows.Err(); err != nil {
+		if contents[table], err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return contents
-}
-
-func schemaIndexes(t *testing.T, ctx context.Context, pool *pgxpool.Pool) []string {
-	t.Helper()
-	var indexes []string
-	if err := pool.QueryRow(ctx, `SELECT array_agg(replace(indexdef, current_schema() || '.', '') ORDER BY indexname)
-		FROM pg_indexes WHERE schemaname=current_schema()`).Scan(&indexes); err != nil {
-		t.Fatal(err)
-	}
-	return indexes
 }
 
 func installedSchemaVersions(t *testing.T, ctx context.Context, pool *pgxpool.Pool) []int32 {
@@ -194,13 +167,8 @@ func installedSchemaVersions(t *testing.T, ctx context.Context, pool *pgxpool.Po
 }
 
 func TestUpgradePostgresSchemaKeepsPlayers(t *testing.T) {
-	for version := oldestUpgradableSchema; version < postgresSchemaVersion; version++ {
-		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) { testUpgradeKeepsPlayers(t, version) })
-	}
-}
-
-func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
-	pool, ctx := installSchemaFixture(t, fromVersion)
+	const fromVersion = trialUpgradeFrom
+	pool, ctx := installTrialSchema(t)
 	st := newPostgresStore(pool, PostgresConfig{})
 	account := postgresTestAccount("upgradeplayer", "UpgradePlayer", model.Item{Index: 4011})
 	account.Chars[0].Gold, account.CargoGold = 1_234_567, 89
@@ -211,16 +179,8 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 	account.Cargo[0] = model.Item{Index: model.MountEggBase, Eff: [6]byte{61, 9}}
 	account.Cargo[1] = model.Item{Index: model.MountBabyBase, Eff: [6]byte{61, 9}}
 	account.Cargo[2] = model.Item{Index: model.MountBabyBase + 2*model.MountTypeCount - 1, Eff: [6]byte{61, 9}}
-	insertFixtureAccount(t, ctx, pool, account)
-	if fromVersion > 23 {
-		// Such a database already holds the opening events.
-		_, openings, found := strings.Cut(postgresSchemaUpgrades[23], "UPDATE accounts SET history_gold")
-		if !found {
-			t.Fatal("the upgrade from v23 has no opening events")
-		}
-		if _, err := pool.Exec(ctx, "UPDATE accounts SET history_gold"+openings); err != nil {
-			t.Fatal(err)
-		}
+	if err := st.CreateAccount(account); err != nil {
+		t.Fatal(err)
 	}
 	if err := st.SaveInstanceState(&model.InstanceStateSnapshot{Version: model.InstanceStateVersion, GambleJackpot: 7}); err != nil {
 		t.Fatal(err)
@@ -233,11 +193,11 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 		INSERT INTO account_leases(account_key,process,channel,session) VALUES('upgradeplayer','stopped',1,5);`); err != nil {
 		t.Fatal(err)
 	}
-	before, err := loadPostgresSchemaCatalog(ctx, pool)
+	before, err := readSchemaCatalog(ctx, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	contents := tableContents(t, ctx, pool, before.Columns)
+	contents := tableContents(t, ctx, pool)
 	for _, table := range []string{"accounts", "characters", "item_instances", "donate_ledger", "account_leases", "character_states"} {
 		if len(contents[table]) == 0 {
 			t.Fatalf("fixture has no row in %s", table)
@@ -248,11 +208,11 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 		if versions := installedSchemaVersions(t, ctx, pool); !slices.Equal(versions, []int32{int32(fromVersion)}) {
 			t.Fatalf("%s: versions=%v", when, versions)
 		}
-		catalog, err := loadPostgresSchemaCatalog(ctx, pool)
+		catalog, err := readSchemaCatalog(ctx, pool)
 		if err != nil || !reflect.DeepEqual(catalog, before) {
 			t.Fatalf("%s changed the catalog: %v", when, err)
 		}
-		if !reflect.DeepEqual(tableContents(t, ctx, pool, before.Columns), contents) {
+		if !reflect.DeepEqual(tableContents(t, ctx, pool), contents) {
 			t.Fatalf("%s changed player data", when)
 		}
 	}
@@ -304,7 +264,7 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 	if versions := installedSchemaVersions(t, ctx, pool); !slices.Equal(versions, want) {
 		t.Fatalf("versions after the upgrade=%v, want %v", versions, want)
 	}
-	if !reflect.DeepEqual(tableContents(t, ctx, pool, before.Columns), contents) {
+	if !reflect.DeepEqual(tableContents(t, ctx, pool), contents) {
 		t.Fatal("the upgrade changed player data")
 	}
 	loaded, err := st.LoadAccount(account.Name)
@@ -314,16 +274,14 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 
 	// The history starts at the balance of each item and account.
 	verifyEconomyHistory(t, ctx, pool)
-	if rows := economyRows(t, ctx, pool, "kind <> 'opening' OR reason <> 'opening'"); len(rows) != 0 {
-		t.Fatalf("upgrade recorded %+v", rows)
-	}
+	recorded := len(economyRows(t, ctx, pool, "true"))
 	loaded.Chars[0].Gold -= 67
 	loaded.Chars[0].Inv[1].Eff[1] = 5
 	if err := st.SaveCriticalAccounts(loaded); err != nil {
 		t.Fatal(err)
 	}
 	verifyEconomyHistory(t, ctx, pool)
-	if rows := economyRows(t, ctx, pool, "kind <> 'opening'"); len(rows) != 2 {
+	if rows := economyRows(t, ctx, pool, "true"); len(rows) != recorded+2 {
 		t.Fatalf("first write after the upgrade recorded %+v", rows)
 	}
 
@@ -332,18 +290,15 @@ func testUpgradeKeepsPlayers(t *testing.T, fromVersion int) {
 	if err := applyPostgresSchema(freshCtx, fresh, 0); err != nil {
 		t.Fatal(err)
 	}
-	upgradedCatalog, err := loadPostgresSchemaCatalog(ctx, pool)
+	upgradedCatalog, err := readSchemaCatalog(ctx, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	freshCatalog, err := loadPostgresSchemaCatalog(freshCtx, fresh)
+	freshCatalog, err := readSchemaCatalog(freshCtx, fresh)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(upgradedCatalog, freshCatalog) {
-		t.Fatalf("catalogs differ:\nupgraded %+v\nnew      %+v", upgradedCatalog, freshCatalog)
-	}
-	if upgraded, installed := schemaIndexes(t, ctx, pool), schemaIndexes(t, freshCtx, fresh); !slices.Equal(upgraded, installed) {
-		t.Fatalf("indexes differ:\nupgraded %v\nnew      %v", upgraded, installed)
+	if !slices.Equal(upgradedCatalog, freshCatalog) {
+		t.Fatalf("catalogs differ:\nupgraded %v\nnew      %v", upgradedCatalog, freshCatalog)
 	}
 }

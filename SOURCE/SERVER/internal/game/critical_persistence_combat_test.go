@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -21,6 +20,7 @@ func holdCriticalCombatParticipant(t *testing.T, w *World, p *Player) (func(), *
 	queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 1)
 	t.Cleanup(release)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("fixture account admission failed")
 	}
@@ -41,8 +41,10 @@ func claimCriticalTestPlayers(t *testing.T, w *World, players ...*Player) {
 	for _, p := range players {
 		if p.Char != nil && p.Char.UID == "" {
 			p.Char.UID = "critical-test-" + p.Char.Name
+			claimPlayers(w)
 		}
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 		if !w.claimAccountSession(p.Session, p.Account.Name) {
 			t.Fatalf("fixture account %q admission failed", p.Account.Name)
 		}
@@ -218,9 +220,6 @@ func TestCriticalTimedItemsRetainAllAccountLocationsUntilAcknowledgement(t *test
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 		}
-		if err := w.prepareTimedEquipmentForEnter(p, w.now()); !errors.Is(err, errCriticalPersistenceBusy) {
-			t.Fatalf("%s entry preparation error = %v", phase, err)
-		}
 		w.nextTimedItemSweep = time.Time{}
 		w.tickTimedItems(w.now())
 		if !reflect.DeepEqual(snapshotTimedAccountItems(p.Account), snapshot) || st.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
@@ -239,45 +238,6 @@ func TestCriticalTimedItemsRetainAllAccountLocationsUntilAcknowledgement(t *test
 	}
 	if p.Session.QueuedPacketsForTest() == 0 {
 		t.Fatal("successful expiry did not publish removals")
-	}
-}
-
-func TestCriticalTimedEntryRejectsBeforeMetadataProcessing(t *testing.T) {
-	for _, scenario := range []string{"empty-account", "valid-live-item", "invalid-live-metadata"} {
-		t.Run(scenario, func(t *testing.T) {
-			w, _, p, _ := manaControlCombatFixture(t, false)
-			w.items = map[uint16]model.ItemDef{4300: premiumTestDef(4300, fairySlot)}
-			if scenario != "empty-account" {
-				p.Char.Equip[fairySlot] = model.Item{Index: 4300, UID: "live-timed-item",
-					ActivatedUnix: w.now().Add(-time.Hour).Unix(), ExpiresUnix: w.now().Add(time.Hour).Unix()}
-				if scenario == "invalid-live-metadata" {
-					p.Char.Equip[fairySlot].ActivatedUnix = 0
-				}
-			}
-			snapshot := snapshotTimedAccountItems(p.Account)
-			release, queue := holdCriticalCombatParticipant(t, w, p)
-			for _, phase := range []string{"worker-held", "completed-unacknowledged"} {
-				if phase == "completed-unacknowledged" {
-					release()
-					awaitReadyCriticalResults(t, queue, 1)
-				}
-				if err := w.prepareTimedEquipmentForEnter(p, w.now()); !errors.Is(err, errCriticalPersistenceBusy) {
-					t.Fatalf("%s reservation did not precede metadata processing: %v", phase, err)
-				}
-				if !reflect.DeepEqual(snapshotTimedAccountItems(p.Account), snapshot) {
-					t.Fatal("entry preparation changed reserved metadata")
-				}
-			}
-			w.processCriticalCompletions(1)
-			err := w.prepareTimedEquipmentForEnter(p, w.now())
-			if scenario == "invalid-live-metadata" {
-				if err == nil || err.Error() != "invalid timed item metadata" {
-					t.Fatalf("metadata validation did not resume: %v", err)
-				}
-			} else if err != nil {
-				t.Fatalf("unchanged entry did not resume: %v", err)
-			}
-		})
 	}
 }
 
@@ -416,6 +376,7 @@ func TestPlayerSkillDeathNotificationUsesEnglishKillerKind(t *testing.T) {
 	w.store = &guildFlowStore{}
 	setPlayerCurHP(target.Char, 1)
 	w.executePlayerSkill(caster, []*Player{target}, model.SkillDef{Index: 24, InstanceType: 2, InstanceValue: 100}, 1, 0)
+	settleWrites(w)
 	if playerCurHP(target.Char) != 0 {
 		t.Fatal("fixture did not exercise the lethal PvP skill path")
 	}

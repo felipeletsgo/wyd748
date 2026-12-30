@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMObject.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMSkinMesh.h"
 #include "Basedef.h"
@@ -9,6 +10,37 @@
 #include "TMGround.h"
 #include "TMSky.h"
 #include "../../render/d3d11/FrameRenderer11.h"
+
+namespace
+{
+// Entry 0 is the object position. Entries 1..8 are the corners: X alternates,
+// Z changes every two entries and Y after four.
+void BoxCorners(WydVECTOR3 (&corners)[9], const WydVECTOR3& center, const WydVECTOR3& nearLow, const WydVECTOR3& farHigh)
+{
+	corners[0] = center;
+	for (int i = 0; i < 8; ++i)
+		corners[i + 1] = { center.x + (i & 1 ? farHigh.x : nearLow.x), center.y + (i & 4 ? farHigh.y : nearLow.y),
+			center.z + (i & 2 ? farHigh.z : nearLow.z) };
+}
+
+// Corners of the mesh box after the rotation and the scale of the object.
+void MeshCorners(WydVECTOR3 (&corners)[9], const WydVECTOR3& center, float angle, const TMMesh& mesh, float scale)
+{
+	BoxCorners(corners, center, { mesh.m_fMinX, mesh.m_fMinZ, -mesh.m_fMinY }, { mesh.m_fMaxX, mesh.m_fMaxZ, -mesh.m_fMaxY });
+	WydMATRIX matScale, matPosition, mat;
+	WydMatrixScaling(&matScale, mesh.m_fScaleH * scale, mesh.m_fScaleV * scale, mesh.m_fScaleH * scale);
+	WydMatrixRotationYawPitchRoll(&mat, angle, -WydToRadian(90), 0);
+	WydMatrixMultiply(&mat, &g_pDevice->m_matWorld, &mat);
+	WydMatrixMultiply(&mat, &mat, &matScale);
+	for (auto& corner : corners)
+	{
+		WydMATRIX placed;
+		WydMatrixTranslation(&matPosition, corner.x, corner.y, corner.z);
+		WydMatrixMultiply(&placed, &mat, &matPosition);
+		corner = { placed._41, placed._42, placed._43 };
+	}
+}
+}
 
 TMObject::TMObject()
 	: TreeNode(0)
@@ -63,22 +95,12 @@ int TMObject::FrameMove(unsigned int dwServerTime)
 
 	dwServerTime = g_pTimerManager->GetServerTime();
 
-	if (m_dwObjType == 443 && (int)m_vecPosition.x == 2540 && (int)m_vecPosition.y == 2086)
-	{
-		m_fHeight = 0.0f;
-	}
-	if (m_dwObjType == 454 && (int)m_vecPosition.x == 2542 && (int)m_vecPosition.y == 2090)
-	{
-		m_fHeight = 0.0f;
-	}
-	if (m_dwObjType == 454 && (int)m_vecPosition.x == 2540 && (int)m_vecPosition.y == 2082)
-	{
-		m_fHeight = 0.0f;
-	}
-	if (m_dwObjType == 449 && (int)m_vecPosition.x == 2540 && (int)m_vecPosition.y == 2094)
-	{
-		m_fHeight = 0.0f;
-	}
+	// Four objects of the map stand on the ground level, not on the terrain.
+	struct Fixed { unsigned int type; int x, y; };
+	static constexpr Fixed kGroundLevel[]{ { 443, 2540, 2086 }, { 454, 2542, 2090 }, { 454, 2540, 2082 }, { 449, 2540, 2094 } };
+	for (const auto& fixed : kGroundLevel)
+		if (m_dwObjType == fixed.type && (int)m_vecPosition.x == fixed.x && (int)m_vecPosition.y == fixed.y)
+			m_fHeight = 0.0f;
 
 	return 1;
 }
@@ -135,19 +157,11 @@ int TMObject::Render()
 	else
 	{
 		WydColorValue result = g_pCurrentScene->GroundGetColor(m_vecPosition);
-		result.r = (float)(result.r * 0.5f) + (float)(g_pDevice->m_colorLight.r * 0.5f);
-		result.g = (float)(result.g * 0.5f) + (float)(g_pDevice->m_colorLight.g * 0.5f);
-		result.b = (float)(result.b * 0.5f) + (float)(g_pDevice->m_colorLight.b * 0.5f);
+		MixRgb(result, result, 0.5f, g_pDevice->m_colorLight, 0.5f);
 		result.a = 1.0f;
-		materials.Specular.a = 1.0f;
+		materials.Diffuse = result;
+		materials.Specular = { 1.0f, 1.0f, 1.0f, 1.0f };
 		materials.Emissive.a = 1.0f;
-		materials.Diffuse.r = result.r;
-		materials.Diffuse.g = result.g;
-		materials.Diffuse.b = result.b;
-		materials.Diffuse.a = 1.0f;
-		materials.Specular.r = 1.0f;
-		materials.Specular.g = 1.0f;
-		materials.Specular.b = 1.0f;
 		// The native material uses the blended red intensity in all emissive channels.
 		materials.Emissive.r = (float)(g_pDevice->m_colorBackLight.r * 0.3f) + (float)(result.r * 0.4f);
 		materials.Emissive.g = (float)(g_pDevice->m_colorBackLight.g * 0.3f) + (float)(result.r * 0.4f);
@@ -158,11 +172,10 @@ int TMObject::Render()
 	int nAlpha = 0;
 	if (fieldScene)
 	{
-		const int sectorX = static_cast<int>(m_vecPosition.x) >> 7;
-		const int sectorY = static_cast<int>(m_vecPosition.y) >> 7;
-		if (m_bAlphaObj == 1 || (sectorX == 31 && sectorY == 31) ||
-			(sectorX >= 17 && sectorX <= 19 && sectorY >= 30) ||
-			((sectorX == 13 || sectorX == 14) && sectorY == 28))
+		const auto cell = map_region::CellOf(m_vecPosition);
+		if (m_bAlphaObj == 1 || (cell.x == 31 && cell.y == 31) ||
+			map_region::IsKefraCastle(cell) ||
+			((cell.x == 13 || cell.x == 14) && cell.y == 28))
 		{
 			nAlpha = isCamPos();
 			if (nAlpha)
@@ -371,87 +384,17 @@ int TMObject::IsInView()
 	if (WydVec3Length(&vTemp) > g_pDevice->m_fFogEnd + pMesh->m_fRadius)
 		return 0;
 
-	for (int i = 0; i < 9; ++i)
-	{
-		vecPos[i].x = m_vecPosition.x;
-		vecPos[i].z = m_vecPosition.y;
-		vecPos[i].y = m_fHeight;
-	}
-
 	if (m_dwObjType == 3)
 	{
-		float fRadius = pMesh->m_fRadius;
-		vecPos[7].x = vecPos[7].x - ((fRadius * pMesh->m_fScaleH) * m_fScale);
-		vecPos[5].x = vecPos[7].x;
-		vecPos[3].x = vecPos[7].x;
-		vecPos[1].x = vecPos[7].x;
-		vecPos[6].z = vecPos[6].z + ((fRadius * pMesh->m_fScaleH) * m_fScale);
-		vecPos[5].z = vecPos[6].z;
-		vecPos[2].z = vecPos[6].z;
-		vecPos[1].z = vecPos[6].z;
-		vecPos[4].y = vecPos[4].y - ((fRadius * pMesh->m_fScaleV) * m_fScale);
-		vecPos[3].y = vecPos[4].y;
-		vecPos[2].y = vecPos[4].y;
-		vecPos[1].y = vecPos[4].y;
-		vecPos[8].x = vecPos[8].x + ((fRadius * pMesh->m_fScaleH) * m_fScale);
-		vecPos[6].x = vecPos[8].x;
-		vecPos[4].x = vecPos[8].x;
-		vecPos[2].x = vecPos[8].x;
-		vecPos[8].z = vecPos[8].z - ((fRadius * pMesh->m_fScaleH) * m_fScale);
-		vecPos[7].z = vecPos[8].z;
-		vecPos[4].z = vecPos[8].z;
-		vecPos[3].z = vecPos[8].z;
-		vecPos[8].y = vecPos[8].y + ((fRadius * pMesh->m_fScaleV) * m_fScale);
-		vecPos[7].y = vecPos[8].y;
-		vecPos[6].y = vecPos[8].y;
-		vecPos[5].y = vecPos[8].y;
+		const float side = (pMesh->m_fRadius * pMesh->m_fScaleH) * m_fScale;
+		const float up = (pMesh->m_fRadius * pMesh->m_fScaleV) * m_fScale;
+		BoxCorners(vecPos, { m_vecPosition.x, m_fHeight, m_vecPosition.y }, { -side, -up, side }, { side, up, -side });
 	}
 	else
 	{
-		vecPos[7].x = vecPos[7].x + pMesh->m_fMinX;
-		vecPos[5].x = vecPos[7].x;
-		vecPos[3].x = vecPos[7].x;
-		vecPos[1].x = vecPos[7].x;
-		vecPos[6].z = vecPos[6].z + -pMesh->m_fMinY;
-		vecPos[5].z = vecPos[6].z;
-		vecPos[2].z = vecPos[6].z;
-		vecPos[1].z = vecPos[6].z;
-		vecPos[4].y = vecPos[4].y + pMesh->m_fMinZ;
-		vecPos[3].y = vecPos[4].y;
-		vecPos[2].y = vecPos[4].y;
-		vecPos[1].y = vecPos[4].y;
-		vecPos[8].x = vecPos[8].x + pMesh->m_fMaxX;
-		vecPos[6].x = vecPos[8].x;
-		vecPos[4].x = vecPos[8].x;
-		vecPos[2].x = vecPos[8].x;
-		vecPos[8].z = vecPos[8].z + -pMesh->m_fMaxY;
-		vecPos[7].z = vecPos[8].z;
-		vecPos[4].z = vecPos[8].z;
-		vecPos[3].z = vecPos[8].z;
-		vecPos[8].y = vecPos[8].y + pMesh->m_fMaxZ;
-		vecPos[7].y = vecPos[8].y;
-		vecPos[6].y = vecPos[8].y;
-		vecPos[5].y = vecPos[8].y;
-
-		WydMATRIX matScale;
-		WydMATRIX matPosition;
-		WydMATRIX mat;
-		WydMATRIX mat2;
-		WydMatrixScaling(&matScale, pMesh->m_fScaleH * m_fScale, pMesh->m_fScaleV * m_fScale, pMesh->m_fScaleH * m_fScale);
-		WydMatrixRotationYawPitchRoll(&mat, m_fAngle, -WydToRadian(90), 0);
-		WydMatrixMultiply(&mat, &g_pDevice->m_matWorld, &mat);
-		WydMatrixMultiply(&mat, &mat, &matScale);
-
-		for (int i = 0; i < 9; ++i)
-		{
-			WydMatrixTranslation(&matPosition,	vecPos[i].x, vecPos[i].y, vecPos[i].z);
-			WydMatrixMultiply(&mat2, &mat, &matPosition);
-			vecPos[i].x = mat2._41;
-			vecPos[i].y = mat2._42;
-			vecPos[i].z = mat2._43;
-		}
+		MeshCorners(vecPos, { m_vecPosition.x, m_fHeight, m_vecPosition.y }, m_fAngle, *pMesh, m_fScale);
 	}
-	
+
 	int bFront = 0;
 	for (int i = 0; i < 9; ++i)
 	{
@@ -562,16 +505,7 @@ int TMObject::IsMouseOver()
 int TMObject::isVisualKey()
 {
 	return m_bCheckKey != 1 || 
-		m_dwKey == -1 ||
-		m_dwKey == TreeNode::m_VisualKey1 || 
-		m_dwKey == TreeNode::m_VisualKey2 || 
-		m_dwKey == TreeNode::m_VisualKey3 || 
-		m_dwKey == TreeNode::m_VisualKey4 || 
-		m_dwKey == TreeNode::m_VisualKey5 || 
-		m_dwKey == TreeNode::m_VisualKey6 || 
-		m_dwKey == TreeNode::m_VisualKey7 || 
-		m_dwKey == TreeNode::m_VisualKey8 || 
-		m_dwKey == TreeNode::m_VisualKey9;
+		InCameraSector(kAllSectors);
 }
 
 int TMObject::isCamPos()
@@ -598,56 +532,18 @@ int TMObject::isCamPos()
 	WydVECTOR3 CamDir(pCamera->m_vecCamDir.x, pCamera->m_vecCamDir.y, pCamera->m_vecCamDir.z);
 
 	WydVECTOR3 vecPos[9]{};
-	for (int i = 0; i < 9; ++i)
-	{
-		vecPos[i].x = m_vecPosition.x;
-		vecPos[i].z = m_vecPosition.y;
-		vecPos[i].y = m_fHeight;
-	}
+	MeshCorners(vecPos, { m_vecPosition.x, m_fHeight, m_vecPosition.y }, m_fAngle, *pMesh, 1.0f);
 
-	vecPos[1].x = vecPos[3].x = vecPos[5].x = vecPos[7].x = vecPos[7].x + pMesh->m_fMinX;
-	vecPos[1].z = vecPos[2].z = vecPos[5].z = vecPos[6].z = vecPos[6].z + -pMesh->m_fMinY;
-	vecPos[1].y = vecPos[2].y = vecPos[3].y = vecPos[4].y = vecPos[4].y + pMesh->m_fMinZ;
-
-	vecPos[2].x = vecPos[4].x = vecPos[6].x = vecPos[8].x = vecPos[8].x + pMesh->m_fMaxX;
-	vecPos[3].z = vecPos[4].z = vecPos[7].z = vecPos[8].z = vecPos[8].z + -pMesh->m_fMaxY;
-	vecPos[5].y = vecPos[6].y = vecPos[7].y = vecPos[8].y = vecPos[8].y + pMesh->m_fMaxZ;
-
-	WydMATRIX matScale;
-	WydMATRIX matPosition;
-	WydMATRIX mat;
-	WydMATRIX mat2;
-	WydMatrixScaling(&matScale,pMesh->m_fScaleH, pMesh->m_fScaleV, pMesh->m_fScaleH);
-	WydMatrixRotationYawPitchRoll(&mat, m_fAngle, -WydToRadian(90), 0);
-	WydMatrixMultiply(&mat, &g_pDevice->m_matWorld, &mat);
-	WydMatrixMultiply(&mat, &mat, &matScale);
-
-	for (int i = 0; i < 9; ++i)
-	{
-		WydMatrixTranslation(&matPosition, vecPos[i].x, vecPos[i].y, vecPos[i].z);
-		WydMatrixMultiply(&mat2, &mat, &matPosition);
-		vecPos[i].x = mat2._41;
-		vecPos[i].y = mat2._42;
-		vecPos[i].z = mat2._43;
-	}
-
+	const PickRay view{ CamPos, CamDir };
+	static constexpr unsigned char kTriangles[][3]{ { 1, 2, 5 }, { 5, 6, 1 }, { 1, 4, 6 }, { 6, 8, 4 }, { 3, 4, 7 },
+		{ 7, 8, 4 }, { 1, 3, 5 }, { 5, 7, 3 } };
 	int nAlpha = 0;
-	if (WydIntersectTri(&vecPos[1], &vecPos[2], &vecPos[5], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[5], &vecPos[6], &vecPos[1], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[1], &vecPos[4], &vecPos[6], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[6], &vecPos[8], &vecPos[4], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[3], &vecPos[4], &vecPos[7], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[7], &vecPos[8], &vecPos[4], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if (WydIntersectTri(&vecPos[1], &vecPos[3], &vecPos[5], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
-	else if(WydIntersectTri(&vecPos[5], &vecPos[7], &vecPos[3], &CamPos, &CamDir, 0, 0, 0) == 1)
-		nAlpha = 1;
+	for (const auto& triangle : kTriangles)
+		if (view.Hits(vecPos[triangle[0]], vecPos[triangle[1]], vecPos[triangle[2]]))
+		{
+			nAlpha = 1;
+			break;
+		}
 
 	if (nAlpha == 1)
 	{

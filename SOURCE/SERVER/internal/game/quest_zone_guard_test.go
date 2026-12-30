@@ -10,7 +10,7 @@ import (
 
 func TestQuestZoneExplicitNPCAndLegacyBinding(t *testing.T) {
 	quest := &model.QuestDef{ID: 77, NPC: "Guard__"}
-	w := &World{questsByNPC: map[string]*model.QuestDef{model.NormalizeQuestNPC(quest.NPC): quest}}
+	w := inlineWorld(&World{questsByNPC: map[string]*model.QuestDef{model.NormalizeQuestNPC(quest.NPC): quest}})
 	if got := w.questZoneQuest(&model.QuestZone{Name: "Training area", NPC: quest.NPC}); got != quest {
 		t.Fatal("explicit guard ignored")
 	}
@@ -49,6 +49,7 @@ func TestKnighthoodTrialSharedReset(t *testing.T) {
 	outside := addZonePlayer(w, 4, 2242, 1562, 500)
 	clock.Advance(time.Second)
 	w.tick()
+	settleWrites(w)
 	if !nearRecall(p) || !nearRecall(leader) || !nearRecall(east) || p.QuestZoneEntry != "" || outside.Y != 1562 {
 		t.Fatal("the shared deadline must clear only the trial room and its east passage")
 	}
@@ -95,8 +96,10 @@ func TestMolarConfiguredAreaGuard(t *testing.T) {
 			}
 			if scenario == "reset" {
 				w.tickQuestZoneReset(w.now())
+				settleWrites(w)
 			} else {
 				w.tickQuestZoneGuard(w.now())
+				settleWrites(w)
 			}
 			switch scenario {
 			case "authorized":
@@ -133,6 +136,7 @@ func TestQuestZoneGuardRecallsPlayerWithoutEntry(t *testing.T) {
 	intruder.Char.Score.Level = 50
 
 	w.tickQuestZoneGuard(time.Now())
+	settleWrites(w)
 
 	if questZoneInterior(w.questZones[0], intruder.X, intruder.Y) {
 		t.Fatalf("player inside the zone without the NPC entry stayed at (%d,%d)", intruder.X, intruder.Y)
@@ -165,6 +169,7 @@ func TestQuestZoneGuardRecallsPlayerPastLevelLimit(t *testing.T) {
 
 	p.Char.Score.Level = 116
 	w.tickQuestZoneGuard(time.Now())
+	settleWrites(w)
 	if questZoneInterior(w.questZones[0], p.X, p.Y) || p.QuestZoneEntry != "" {
 		t.Fatalf("player past the cap stayed at (%d,%d), entry %q", p.X, p.Y, p.QuestZoneEntry)
 	}
@@ -193,6 +198,7 @@ func TestQuestZoneResetClearsEntries(t *testing.T) {
 	far.QuestZoneEntry = "Gravedigger"
 
 	w.tickQuestZoneReset(time.Now())
+	settleWrites(w)
 
 	if p.QuestZoneEntry != "" || far.QuestZoneEntry != "" {
 		t.Fatalf("reset kept entries: %q %q", p.QuestZoneEntry, far.QuestZoneEntry)

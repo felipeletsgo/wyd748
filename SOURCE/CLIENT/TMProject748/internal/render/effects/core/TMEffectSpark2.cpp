@@ -6,6 +6,7 @@
 #include "TMGlobal.h"
 #include "CFrame.h"
 #include "EffectTiming.h"
+#include "EffectGuards.h"
 
 TMEffectSpark2::TMEffectSpark2(TMHuman* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth)
 {
@@ -82,9 +83,7 @@ int TMEffectSpark2::FrameMove(unsigned int dwServerTime)
                     WydVec3Lerp((WydVECTOR3*)&vecTemp2, (WydVECTOR3*)&vecStart, (WydVECTOR3*)&vecEnd, (float)(i + 1) / 5.0f);
                     if (i < 4)
                     {
-                        float fGrade = (float)(5 - i) * 0.15000001f;
-                        if (fGrade > 0.30000001f)
-                            fGrade = 0.5f;
+                        const float fGrade = effect_spark::BendGrade(5 - i);
                         float fRand1 = ((float)(rand() % 9 - 5) * fGrade) * m_fRange;
                         float fRand2 = ((float)(rand() % 9 - 5) * fGrade) * m_fRange;
                         float fRand3 = ((float)(rand() % 9 - 5) * fGrade) * m_fRange;

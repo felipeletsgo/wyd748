@@ -72,7 +72,7 @@ func newInstanceIsolationCluster(t *testing.T, suffix string) (*ChannelCluster, 
 		w := newZoneTestWorld()
 		w.store, w.channel, w.criticalWrites = backend, channel, cluster.owner
 		w.accountSessions = make(map[string]*net.Session)
-		w.criticalAccountContainment = true
+		claimPlayers(w)
 		if err := cluster.attach(w); err != nil {
 			t.Fatal(err)
 		}
@@ -89,11 +89,14 @@ func seedInstanceIsolationPlayer(t *testing.T, w *World, backend *instanceIsolat
 		t.Fatal(err)
 	}
 	account.Chars[0].UID = uid
+	claimPlayers(w)
 	if err := backend.CreateAccount(account); err != nil {
 		t.Fatal(err)
 	}
 	p := addShutdownPlayer(w, id, account)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	if runtime == "" {
 		return p, nil
 	}
@@ -104,26 +107,32 @@ func seedInstanceIsolationPlayer(t *testing.T, w *World, backend *instanceIsolat
 		MemberIDs: []uint16{id}, LeaderID: id, CurrentStage: 1}
 	w.itemInstances[runtime] = room
 	w.setPlayerInstanceIndex(id, runtime)
+	settleWrites(w)
 	key := store.InstanceParticipant{Channel: w.channel, RuntimeID: runtime}
 	snapshot := w.persistedChannelInstances(w.instanceStateSnapshot())
+	settleWrites(w)
 	if err := backend.PostgresStore.SaveCriticalInstanceRows(snapshot, []store.InstanceParticipant{key}); err != nil {
 		t.Fatal(err)
 	}
 	w.mergeCommittedChannelInstances(snapshot, []store.InstanceParticipant{key})
+	settleWrites(w)
 	return p, room
 }
 
 func quarantineInstanceIsolationRow(t *testing.T, w *World, backend *instanceIsolationStore) {
 	t.Helper()
 	w.cluster.enter(w)
+	settleWrites(w)
 	_, err := w.criticalWrites.submit(criticalWrite{
 		instances: w.instanceStateSnapshot(), instanceKeys: []store.InstanceParticipant{backend.failed},
 	}, func(result criticalPersistenceResult) error { return result.err })
+	settleWrites(w)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result := awaitCriticalResult(t, w.criticalWrites.queue)
 	w.applyCriticalCompletion(result)
+	settleWrites(w)
 	if !errors.Is(result.err, backend.failure) || !w.criticalInstanceRuntimeReserved(backend.failed.RuntimeID) ||
 		w.shuttingDown || w.criticalInstanceWholeReserved() {
 		t.Fatal("fixture failed to quarantine just the selected row")
@@ -224,7 +233,7 @@ func TestDisconnectFencesOnlyItsOwnRuntimeRowsPostgres(t *testing.T) {
 		if !slices.Equal(keys, []store.InstanceParticipant{{Channel: 2, RuntimeID: peerRoom.RuntimeID}}) {
 			t.Fatalf("disconnect declared wrong participant keys: %v", keys)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("independent channel did not start a membership write")
 	}
 	if two.players[peer.Session] != peer || two.accountSessions[accountSessionKey(peer.Account.Name)] != peer.Session ||

@@ -12,21 +12,15 @@ installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
 
-class DeploymentContractTests(unittest.TestCase):
-    def test_initial_install_configures_verification_before_starting_api(self):
-        script = (Path(__file__).parent / "vps" / "first-install.sh").read_text(encoding="utf-8")
-        self.assertLess(script.index('python3 "$stage/config/set-turnstile-secret.py"'), script.index("systemctl enable --now wyd-player"))
-
-
 @unittest.skipUnless(os.name == "posix", "Permission checks require a POSIX host")
 class SecretInstallerTests(unittest.TestCase):
     def test_rotation_updates_both_authentication_services(self):
         with tempfile.TemporaryDirectory() as directory:
             game, player = Path(directory) / 'game.env', Path(directory) / 'player.env'
             game.write_text('WYD_DATABASE_URL=unchanged\n')
-            player.write_text('WYD_TURNSTILE_SECRET=test-value-with-no-real-secret\nOTHER=unchanged\n')
+            player.write_text('WYD_TURNSTILE_SECRET=old\nOTHER=unchanged\n')
             output = io.StringIO()
-            with patch.object(installer, 'Path', side_effect=[game, player]), patch.object(installer.os, 'geteuid', return_value=0), patch.object(installer.sys, 'argv', ['installer', '--from-player-env']), patch.object(installer.sys, 'stdout', output):
+            with patch.object(installer, 'Path', side_effect=[game, player]), patch.object(installer.os, 'geteuid', return_value=0), patch.object(installer.sys, 'argv', ['installer']), patch.object(installer.sys, 'stdin', io.StringIO('test-value-with-no-real-secret\n')), patch.object(installer.sys, 'stdout', output):
                 installer.main()
             for path in (game, player):
                 self.assertIn('WYD_TURNSTILE_SECRET=test-value-with-no-real-secret\n', path.read_text())
@@ -38,7 +32,7 @@ class SecretInstallerTests(unittest.TestCase):
             game, player = Path(directory) / 'missing.env', Path(directory) / 'player.env'
             original = 'WYD_TURNSTILE_SECRET=test-value-with-no-real-secret\n'
             player.write_text(original)
-            with patch.object(installer, 'Path', side_effect=[game, player]), patch.object(installer.os, 'geteuid', return_value=0), patch.object(installer.sys, 'argv', ['installer', '--from-player-env']):
+            with patch.object(installer, 'Path', side_effect=[game, player]), patch.object(installer.os, 'geteuid', return_value=0), patch.object(installer.sys, 'argv', ['installer']), patch.object(installer.sys, 'stdin', io.StringIO('test-value-with-no-real-secret\n')):
                 with self.assertRaises(ValueError):
                     installer.main()
             self.assertEqual(player.read_text(), original)

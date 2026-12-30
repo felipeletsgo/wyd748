@@ -341,7 +341,7 @@ func TestReadLoopMovementCorrectionBlocksRejectedDestination(t *testing.T) {
 		targets: make(map[uint16]targetPosition),
 	}
 	b.id.Store(77)
-	b.setPendingMove(101, 100)
+	b.lastMoveTarget = targetPosition{x: 101, y: 100}
 	readDone := make(chan error, 1)
 	go func() { readDone <- b.readLoop(context.Background()) }()
 
@@ -359,9 +359,9 @@ func TestReadLoopMovementCorrectionBlocksRejectedDestination(t *testing.T) {
 		t.Fatalf("correction position confirmed=(%d,%d) predicted=(%d,%d)",
 			b.confirmedX.Load(), b.confirmedY.Load(), b.predictedX.Load(), b.predictedY.Load())
 	}
-	if !b.moveDestinationRejected(101, 100) || b.counters.moveCorrections.Load() != 1 {
+	if !b.moveDestinationRejectedLocked(101, 100) || b.counters.moveCorrections.Load() != 1 {
 		t.Fatalf("rejected destination=%t corrections=%d",
-			b.moveDestinationRejected(101, 100), b.counters.moveCorrections.Load())
+			b.moveDestinationRejectedLocked(101, 100), b.counters.moveCorrections.Load())
 	}
 }
 

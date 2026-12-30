@@ -54,6 +54,7 @@ func TestPerfectLactoleriumNeverFailsOrBreaksTheEarring(t *testing.T) {
 	packet := useItemPacket(0, 8)
 	binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 	w.onUseItem(p.Session, packet)
+	settleWrites(w)
 	if after := p.Char.Equip[8]; after.Index != 591 || itemSanc(after) != 10 || p.Char.Inv[0].Index != 0 || st.saves != 1 {
 		t.Fatalf("earring=%+v powder=%+v saves=%d, want +10 and the stone consumed", after, p.Char.Inv[0], st.saves)
 	}

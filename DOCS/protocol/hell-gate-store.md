@@ -147,14 +147,8 @@ economic state unchanged. A purchase reserves both participants of a reciprocal
 trade. A successful commit closes both offers before publishing the purchase.
 Validation failure and certified rejection preserve the offers.
 
-The bare `NewWorld` constructor without persistence options retains the
-synchronous save/rollback path for legacy fixtures. The production server
-configures `WithCriticalPersistence` and `WithCriticalAccountContainment`:
-an unknown account-only outcome isolates its participants behind a quarantine,
-without success publication or a stale final save. Shared guild/instance
-failures enter global maintenance. Neither policy certifies an unknown outcome
-as rollback. The October 7 audit identifies other shared-object containment
-gaps; production activation does not imply that all S2 failure paths are closed.
+An unknown outcome isolates its participants behind a quarantine, without a
+success publication or a stale final save. It is never certified as a rollback.
 See the [critical persistence plan](../server/critical-persistence-plan.md).
 
 ## Validation

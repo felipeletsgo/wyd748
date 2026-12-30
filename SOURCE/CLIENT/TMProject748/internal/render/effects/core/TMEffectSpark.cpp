@@ -122,9 +122,7 @@ int TMEffectSpark::FrameMove(unsigned int dwServerTime)
 
 			if (i < m_nSparkCount - 1)
 			{
-				float fGrade = (float)(m_nSparkCount - i) * 0.15000001f;
-				if (fGrade > 0.30000001f)
-					fGrade = 0.5f;
+				const float fGrade = effect_spark::BendGrade(m_nSparkCount - i);
 
 				float fRand1 = ((float)(rand() % 9 - 5) * fGrade) * m_fRange;
 				float fRand2 = ((float)(rand() % 9 - 5) * fGrade) * m_fRange;

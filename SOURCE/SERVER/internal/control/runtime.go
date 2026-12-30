@@ -139,67 +139,24 @@ type MetricsPoint struct {
 	Channels           []ChannelPoint `json:"channels"`
 	commands           int64
 	elapsed            time.Duration
-	hasCommandRaw      bool
 }
 
 // SetCommandInterval records exact interval command counts and elapsed time for
 // time-weighted aggregation without exposing internal fields in JSON.
 func (p *MetricsPoint) SetCommandInterval(commands int64, elapsed time.Duration) {
-	if elapsed <= 0 {
-		return
-	}
-	p.commands = max(commands, 0)
-	p.elapsed = elapsed
-	p.hasCommandRaw = true
+	p.commands, p.elapsed = max(commands, 0), max(elapsed, 0)
 }
 
-// MergeCommands aggregates CommandsPerSecond using elapsed duration as weight
-// when raw interval deltas are present, preserving legacy precomputed points.
+// MergeCommands aggregates CommandsPerSecond with the elapsed time as weight.
 func (p *MetricsPoint) MergeCommands(points []MetricsPoint) {
-	if len(points) == 0 {
-		p.CommandsPerSecond = 0
-		p.commands, p.elapsed, p.hasCommandRaw = 0, 0, false
-		return
-	}
-	allRaw := true
-	var totalCommands int64
-	var totalElapsed time.Duration
+	p.commands, p.elapsed, p.CommandsPerSecond = 0, 0, 0
 	for _, item := range points {
-		if !item.hasCommandRaw || item.elapsed <= 0 {
-			allRaw = false
-			break
-		}
-		totalCommands += item.commands
-		totalElapsed += item.elapsed
+		p.commands += item.commands
+		p.elapsed += item.elapsed
 	}
-	if allRaw {
-		p.commands = totalCommands
-		p.elapsed = totalElapsed
-		p.hasCommandRaw = true
-		p.CommandsPerSecond = float64(totalCommands) / totalElapsed.Seconds()
-		return
+	if p.elapsed > 0 {
+		p.CommandsPerSecond = float64(p.commands) / p.elapsed.Seconds()
 	}
-	p.commands, p.elapsed, p.hasCommandRaw = 0, 0, false
-	allSpan := true
-	var weightedSum float64
-	var totalSpan int64
-	for _, item := range points {
-		if item.SpanSeconds <= 0 {
-			allSpan = false
-			break
-		}
-		weightedSum += item.CommandsPerSecond * float64(item.SpanSeconds)
-		totalSpan += int64(item.SpanSeconds)
-	}
-	if allSpan && totalSpan > 0 {
-		p.CommandsPerSecond = weightedSum / float64(totalSpan)
-		return
-	}
-	var sum float64
-	for _, item := range points {
-		sum += item.CommandsPerSecond
-	}
-	p.CommandsPerSecond = sum / float64(len(points))
 }
 
 type BreakerState struct {
@@ -234,24 +191,7 @@ type MetricsHistory struct {
 // BucketP99 returns the upper bound of the bucket containing the 99th
 // percentile of the observations between two cumulative readings.
 func BucketP99(previous, current [len(DurationBucketLabels)]int64) int64 {
-	var deltas [len(DurationBucketLabels)]int64
-	var total int64
-	for i := range deltas {
-		deltas[i] = max(current[i]-previous[i], 0)
-		total += deltas[i]
-	}
-	if total == 0 {
-		return 0
-	}
-	threshold := (total*99 + 99) / 100
-	var seen int64
-	for i, delta := range deltas {
-		seen += delta
-		if seen >= threshold {
-			return DurationBucketMicros[i]
-		}
-	}
-	return OverflowMicros
+	return bucketQuantile(previous[:], current[:], DurationBucketMicros[:])
 }
 
 // Optional reports whether the query asks for more than the default first

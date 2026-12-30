@@ -13,13 +13,14 @@ current working tree.
 
 Classification: `MODERNIZACAO_COMPATIVEL`. Casting any learned BM summon skill
 (56-63) creates one creature for each learned summon type, up to eight types.
-Mastery changes creature attributes, not quantity. Existing living creatures
-retain their HP, affects, and attributes; recasting brings them beside the owner.
+Mastery changes creature attributes, not quantity. Recasting brings living creatures
+beside the owner and gives them the present INT, CON, mastery and level of the owner.
+It keeps their affects and their share of lost HP, so it does not heal.
 Only missing types are created. Recasting also removes duplicate BM creatures
 of the same type and owner, retaining the creature with the lowest entity ID.
 
 The selected skill retains its MP cost and cooldown. One cast pays once for
-the group. No new creature means MP is restored; the cooldown still applies.
+the group. No new creature and no attribute change means MP is restored; the cooldown still applies.
 Partial creation retains the MP charge. A later cast can create missing types.
 Other owners, mounts, contract summons, and Thorn Wall remain unchanged.
 Summons keep the owner's RuntimeID and stay outside parties.
@@ -429,7 +430,9 @@ The server has these systems. The server has authority on each system.
   channel. Each near member gets the full experience and a configurable bonus
   for each member.
 - **Guilds** — The server does guild creation, invitation, acceptance, exit,
-  expulsion, and leader succession. It gives a guild chat channel. It keeps the
+  expulsion, and leader succession. A founder needs
+  citizenship. The invited player answers in a [window](../wire-opcode-catalog.md#guild-invitation-window-v1);
+  no text command recruits. It gives a guild chat channel. It keeps the
   membership and writes the native `Guilds.txt` name list. The native `0x3D5`
   recruit button is server-authoritative, checks kingdom/rank/gold/cooldown,
   and commits both accounts with the guild. `EnterWorld` and `CreateMob` carry
@@ -613,7 +616,7 @@ The server has these systems. The server has authority on each system.
   maximum HP to 1,000,000. Kefra's attacks animate and deal zero damage to
   players and their mounts. His guards keep their own combat rules. Check
   stored NPC overrides in both channels for the effective spawn HP.
-  The 1 HP profile was for QA. See the [historical deployment receipt](public-launch.md#kefra-passage-and-exp-follow-up--2026-10-14).
+  The 1 HP profile was for QA. See the [historical deployment receipt](public-launch-history.md#kefra-passage-and-exp-follow-up--2026-10-14).
   The coordinated [portal visibility v1 contract](../protocol/kefra-portal.md)
   also hides the hall mirror and its two effects while Kefra lives. It sends
   the durable flag at character entry and after acknowledged defeat/reset;
@@ -724,7 +727,7 @@ The server has these systems. The server has authority on each system.
 Classification: `EXTENSAO_COORDENADA`.
 
 `Mestre_de_Honra` stands at (2138, 2106) in Armia. He charges the honor that a ghost shop gives and no gold.
-No city tax and no trade discount apply. An open ghost shop gives one point for each ten minutes, 144 points for each full day.
+No trade discount applies. An open ghost shop gives one point for each ten minutes, 144 points for each full day.
 
 | Item | Honor |
 | --- | --- |
@@ -820,7 +823,6 @@ pwsh -NoProfile -File tools\web-admin\Start-WYDAdmin.ps1 -NoBrowser
 Push-Location SOURCE/SERVER
 try {
     go build -o (Join-Path $serverOutput 'tm.exe') ./cmd/server
-    go build -o (Join-Path $serverOutput 'account-api.exe') ./cmd/account-api
     go build -o (Join-Path $serverOutput 'account-create.exe') ./cmd/account-create
 } finally {
     Pop-Location
@@ -851,9 +853,9 @@ CREATE DATABASE wydgo OWNER wydgo;
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
 the game server installs schema v28 in an empty schema in one transaction.
 An advisory lock serializes startup of the two standalone channels. The server
-opens an installed v28 schema without changing its data. It changes v22 or a later version to v28 only
-through the [authorized upgrade](#upgrade-an-installed-database). Newer versions,
+opens an installed v28 schema without changing its data. Newer versions,
 older versions and unversioned schemas with tables are rejected.
+A later version changes an installed schema only through the [authorized upgrade](#upgrade-an-installed-database).
 
 For the beta reset, provision a separate empty database owned by `wyd_game`.
 Install the new schema before granting the player API its existing privileges.
@@ -866,13 +868,14 @@ and the [Windows prerequisites](../../README.md#1-prerequisites).
 
 ### Upgrade an installed database
 
-Upgrades start at v22. The game server runs all pending upgrades in one transaction and validates the result.
+Upgrades start at v28, and no later version exists. The upgrades from v22 to v27 were removed on 2026-12-29.
+To restore a backup from v22 to v27, use its own release. The game server runs all pending upgrades in one transaction and validates the result.
 A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COORDENADA`.
 
 1. Stop both channels and wait 30 seconds. The server refuses the upgrade while a channel heartbeat is recent.
    It also refuses while an old channel process still holds a database connection. Stop that process first.
 2. Create a backup and verify its restoration. Keep the previous server image with it.
-3. Set `WYD_DATABASE_UPGRADE_FROM` to the installed version in the environment of channel 1. For example, use `22`.
+3. Set `WYD_DATABASE_UPGRADE_FROM` to the installed version in the environment of channel 1. For example, use `28`.
    In the Compose deployment, this file is `private/channel1.env`. Channel 2 starts after channel 1 is healthy.
 4. Start the channels. Confirm the new version:
 
@@ -884,17 +887,20 @@ A failure keeps the previous version and its data. The upgrade is `EXTENSAO_COOR
 6. Apply the current [`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) as the database owner.
    Compose applies it in the `player-grants` service. The script refuses a schema without the password, payment order or recovery functions.
 
-| Version | Change |
-| --- | --- |
-| 23 | Network of each [account lease](../bug-register.md#bug-085--account-limit-applies-to-each-channel) |
-| 24 | [Economy history](staff-operations.md#implementation-plan-wp8--event-outbox-stage-4-measured) |
-| 25 | [Password function](website-feature-status.md#password-change) |
-| 26 | [Donate payments](../protocol/donate-payments.md) |
-| 27 | [Password recovery](website-feature-status.md#password-recovery) and the login address index |
-| 28 | [Economy history sums](staff-operations.md#economy-history-retention) and a new time index |
-
 An older server refuses a newer schema. To return, restore the backup and start the previous image together.
 Player changes after the upgrade are lost in that case.
+
+At each start the server compares the installed schema with the schema that it would create. PostgreSQL builds the reference from temporary objects and removes them.
+A missing table, column, rule, view or function stops the start with its name. Extra objects are valid. A missing ordinary index is only a log line with the command that creates it.
+The check needs the `TEMPORARY` right, which the database owner has.
+
+A database from before 2026-12-29 has two repeated indexes and does not have `characters_mortal_idx`. It works without a change. These commands bring it to the new form while the channels run:
+
+```sql
+CREATE INDEX CONCURRENTLY characters_mortal_idx ON characters(mortal_uid) WHERE mortal_uid IS NOT NULL;
+DROP INDEX CONCURRENTLY item_instances_account_idx;
+DROP INDEX CONCURRENTLY characters_account_idx;
+```
 
 A normal startup must finish its schema work in 30 seconds. An authorized upgrade can take 30 minutes.
 It stops without a change if another program holds a necessary table for 30 seconds.
@@ -905,27 +911,6 @@ The log shows `PostgreSQL schema upgrade` at the start. The health check of chan
 `start-channels.sh` can then report an error while the upgrade continues. Do not stop or recreate channel 1.
 Wait until it is healthy, then run `start-channels.sh` again.
 
-### Check guild mark access on existing v22 databases
-
-Before switching releases, check the target database with a database operator.
-An earlier v22 catalog can lack the mark view. The server checks installed catalogs without repairing them.
-
-```sql
-SELECT v.oid IS NOT NULL AND v.relkind = 'v' AS mark_view,
-       COALESCE(has_table_privilege(r.oid, v.oid, 'SELECT'), false) AS portal_read
-FROM (VALUES (1)) AS probe(n)
-LEFT JOIN pg_roles r ON r.rolname = 'wyd_player'
-LEFT JOIN pg_class v ON v.oid = to_regclass('public.player_guild_mark_targets');
-```
-
-Stop activation if either result is false. The installer checks relation types separately.
-For a missing view, rehearse the [canonical guild views](../../SOURCE/SERVER/internal/store/postgres_guild_public.sql) on a restored copy first.
-Use the database owner and a single transaction with the target schema set to `public`.
-The file also refreshes `player_public_guilds`. Review both definitions before an authorized migration.
-Keep the v22 marker unchanged. Verify server startup against the copy.
-The portal needs only read access to the mark view for this lookup. Keep direct access to `guild_rows` disabled.
-Verify the selected guild and its generation through the portal role. The privilege probe alone cannot verify row contents.
-
 ## Start the server
 
 Set the database URL in the same shell that starts the server:
@@ -935,8 +920,8 @@ $env:WYD_DATABASE_URL="postgres://wydgo:password@127.0.0.1:5432/wydgo?sslmode=di
 ```
 
 The game server reads the variable named by `database_url_env`; its default is
-`WYD_DATABASE_URL`. The standalone `account-create` and `account-api` tools use
-the same default and accept a different name through their `-database-url-env`
+`WYD_DATABASE_URL`. The standalone `account-create` tool uses
+the same default and accepts a different name through its `-database-url-env`
 flag.
 
 Build [the server executable](#build-the-software). From `SOURCE/SERVER/`, run it.
@@ -995,12 +980,12 @@ capability checks. Its current gameplay controls are:
 - boss summon: inspect configured bosses and summon a boss that is currently
   dead;
 - player kick: select **Disconnect** in the online-player list, enter a reason,
-  and confirm. Requires `moderation.player.kick` (included for `felipetr`).
+  and confirm. Requires `moderation.player.kick` in your staff account.
   Changed staff permissions require signing in again. This disconnects the
   selected session without banning; the account may log in again.
 - player teleport: select **Teleport**, choose Armia, Azran, Erion or
   Nippleheim, enter a reason, and confirm. Requires
-  `moderation.player.teleport` (included for `felipetr`; sign in again).
+  `moderation.player.teleport` in your staff account; sign in again after a change.
   No arbitrary coordinates. Dead players, trade, ghost shops, poisoned
   persistence, instances and war arenas/participants are rejected.
 - sanctions, notices, scheduled maintenance and the audit history: see
@@ -1013,14 +998,14 @@ three cells of the city's existing exit point, persists before publishing, and
 reports final X/Y. A failed save restores the old position and returns
 `persistence_failed`. On success, the previous walking route and NPC contexts
 are cleared. An identical retry retrieves the original receipt without moving
-the player again. Use **Check / retry the same operation** after an uncertain
+the player again. Use **Conferir / repetir a mesma operação** after an uncertain
 HTTP result; do not reload the page. The standalone web API cannot teleport.
 Automated tests do not replace a browser/real-player/PostgreSQL acceptance run.
 Building the frontend does not replace or restart `tm.exe` automatically.
 
 Kick binds the selected UID/account/session to the overview's `moderationEpoch`.
 Stale sessions are rejected rather than retargeted after relogin. For an uncertain
-HTTP result, use **Check / retry the same operation** without reloading the
+HTTP result, use **Conferir / repetir a mesma operação** without reloading the
 page: the identical command retrieves its receipt instead of kicking again.
 Refresh the player list after confirmation. `disconnected_persistence_failed`
 means the socket was closed but saving failed; inspect server logs. Receipts are
@@ -1046,7 +1031,8 @@ concurrent PBKDF2 hashes only; account and sanction reads do not hold a slot.
 An attempt that waits two seconds for a slot gets the busy message.
 
 Routine PvP hits and skills, misses, pickups, Illusion and summon lines also
-use the gameplay summary below; verbose mode still writes each line.
+use the gameplay summary below; verbose mode still writes each line. Chat,
+whispers, NPC clicks, bag moves and refused purchases also need verbose mode.
 
 `gameplay_log=summary` is the production-friendly mode: it aggregates combat
 and loot counters once per minute instead of synchronously writing one line per
@@ -1097,23 +1083,7 @@ For recovery or automation, you can also use one of two standalone tools:
   & ../../build/server/account-create.exe -username felipe
   ```
 
-- Or start the HTTP API on loopback:
-
-  ```powershell
-  & ../../build/server/account-api.exe -addr 127.0.0.1:8080
-  ```
-
-  Create an account:
-
-  ```powershell
-  Invoke-RestMethod -Method Post `
-    -Uri http://127.0.0.1:8080/v1/accounts `
-    -ContentType application/json `
-    -Body '{"username":"felipe","password":"123456","passwordConfirmation":"123456"}'
-  ```
-
-  `/healthz` reports process health and `/readyz` verifies the database. Publish
-  this API only through an HTTPS reverse proxy that replaces forwarded headers.
+- Or register on the [public website](website-feature-status.md).
 
 ## Staff in-game commands
 
@@ -1156,14 +1126,13 @@ Increasing capacity or timeout does not resolve an already uncertain outcome.
 
 ### Recognize containment
 
-The startup log reports `critical persistence: ... worker(s), capacity ...,
-account containment=true`. Through the private diagnostic endpoint
+The startup log reports the worker count and the capacity of the queue.
+Through the private diagnostic endpoint
 `/debug/vars` (when `debug_address` is configured on loopback), inspect:
 
 | Signal | Interpretation |
 | --- | --- |
 | `world_critical_deferred_commands` | Current packet backlog across reserved sessions; not the number of database writes |
-| `world_sync_persistence_rejected` | Cumulative refused legacy inline saves; investigate unexpected growth on migrated flows |
 | `world_critical_quarantined` | Cumulative operations isolated since startup, not a current account-count gauge |
 | `world_critical_pending`, `_queued_jobs`, `_running`, `_quarantined_now`, `_oldest_pending_micros` | Current accepted, waiting, executing and quarantined operations, and the oldest unacknowledged age |
 | `world_critical_outcomes_total`, `world_critical_admission_rejected_total` | Worker results (`committed`, `rejected`, `indeterminate`) and refusals before queue admission |
@@ -1440,10 +1409,20 @@ when one of those tiles is in range with a clear line of sight. The tile that
 the client aimed at centers an area skill. Each area target and the Iron Spear
 follow-up are checked on their own walk.
 
+## Game clock
+
+The game process uses the Brasilia time for each rule and each displayed date, on any host. `cmd/server/game_timezone.go` sets it at the start.
+This covers item expiry, account access dates, `/time`, the Sunday guild rules, the Rune Track closure and the log times.
+The guild-war and Colosseum schedules keep their configured timezone. Stored times stay absolute.
+
+## Content files
+
+The server stops at the start when a configured mount, quest, quest zone or boss path does not exist. An empty path disables that content.
+
 ## Channel processes on the VPS
 
 Each channel runs in its own process. Since 2026-12-11 the Compose services are `channel1`
-(port 8281, staff panel) and `channel2` (port 8282). Both read configurations under
+(port 8281, staff panel) and `channel2` (port 8282). The panel controls the events of [both channels](staff-operations.md#event-channels). Both read configurations under
 `/srv/wyd-go/compose/config/`. Run these commands as root from `/srv/wyd-go/deployment/compose`.
 
 | Task | Command |
@@ -1454,9 +1433,6 @@ Each channel runs in its own process. Since 2026-12-11 the Compose services are 
 
 Use [scheduled maintenance](staff-operations.md#scheduled-maintenance) for a planned stop or restart.
 See [channel stop, restart and boot](public-launch.md#channel-stop-restart-and-boot) for the restart policy.
-
-The native units `wyd-game`, `wyd-game@1`, `wyd-game@2` and `wyd-player`, and the
-`wyd-channel-processes` switch, are historical. The Compose cutover disabled them.
 
 A failure or restart of one channel process keeps the other channel's sessions and admission. The
 staff panel of channel 1 lists the players of both channels and routes kick and teleport to the
@@ -1479,7 +1455,7 @@ for shared files referenced directly by configuration or outside these trees.
 Check the [current release](../current-state.md) and its receipt for shared paths first.
 
 Add `--apply` to the reviewed command to remove eligible release directories.
-Retention and `update-release.sh` use the same lock. Retention checks the plan
+Retention takes the release lock. It checks the plan
 again before each removal and stops if a target becomes protected.
 
 Add `--include-recovery` to include verified configuration snapshots in the preview.
@@ -1598,7 +1574,8 @@ go test -race ./...
 ## Run the load test
 
 Use a separate disposable PostgreSQL database. Never provision bots in the
-production database. Define the test database, source database, and bot
+production database. The command refuses a target whose name does not contain
+`test`, `validation` or `fixture`. Define the test database, source database, and bot
 password:
 
 ```powershell

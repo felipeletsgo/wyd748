@@ -21,12 +21,12 @@ func TestOnLoginIgnoresMalformedOrAlreadyHandledSessions(t *testing.T) {
 			s.RejectAdmission(wire.MessagePanel("rejected"))
 		}},
 		{name: "authentication already pending", prepare: func(w *World, s *net.Session) { w.authPending[s] = true }},
-		{name: "session already has player", prepare: func(w *World, s *net.Session) { w.players[s] = &Player{Session: s} }},
+		{name: "session already has player", prepare: func(w *World, s *net.Session) { w.players[s] = &Player{Session: s}; claimPlayers(w) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newLoginTestSession(1, 16)
-			w := &World{authPending: make(map[*net.Session]bool), players: make(map[*net.Session]*Player)}
+			w := inlineWorld(&World{authPending: make(map[*net.Session]bool), players: make(map[*net.Session]*Player)})
 			if tc.prepare != nil {
 				tc.prepare(w, s)
 			}
@@ -39,6 +39,7 @@ func TestOnLoginIgnoresMalformedOrAlreadyHandledSessions(t *testing.T) {
 			beforePackets := s.QueuedPacketsForTest()
 
 			w.onLogin(s, pkt)
+			settleWrites(w)
 
 			if len(w.authPending) != beforePending || len(w.players) != beforePlayers ||
 				s.QueuedPacketsForTest() != beforePackets {
@@ -51,7 +52,7 @@ func TestOnLoginIgnoresMalformedOrAlreadyHandledSessions(t *testing.T) {
 
 func TestOnLoginRejectsAfterShutdownBegins(t *testing.T) {
 	s := newLoginTestSession(2, 16)
-	w := &World{shuttingDown: true, authPending: make(map[*net.Session]bool), players: make(map[*net.Session]*Player)}
+	w := inlineWorld(&World{shuttingDown: true, authPending: make(map[*net.Session]bool), players: make(map[*net.Session]*Player)})
 	w.onLogin(s, clientBuildLoginPacket(wire.ClientProtocolVersion, wire.CurrentClientBuild))
 	if s.QueuedPacketsForTest() != 1 {
 		t.Fatalf("shutdown login queued %d packets, want one rejection", s.QueuedPacketsForTest())
@@ -76,7 +77,7 @@ func TestOnLoginRejectsNetworkRateCapacityAndInvalidTicketBeforeLoadingAccount(t
 			w.operational = DefaultOperationalConfig()
 			w.operational.AuthAttemptsPerMinuteIP = 1
 			w.operational.AuthAttemptsPerMinuteAccount = 1
-			if !w.allowLoginAttempt(s.RemoteIP(), "Felipe", w.now()) {
+			if !w.allowLoginAttempt(s.RemoteIP(), "Felipe", false, w.now()) {
 				t.Fatal("fixture failed to consume first login attempt")
 			}
 		}},

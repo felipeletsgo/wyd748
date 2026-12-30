@@ -679,7 +679,7 @@
     "207": {
       "action": "no_direct_use",
       "consume": false,
-      "description": "WYD TOTO is validated at the matching NPC/event, not by a direct click."
+      "description": "The WYD TOTO ticket is retired and has no direct use."
     },
     "208": {
       "action": "no_direct_use",

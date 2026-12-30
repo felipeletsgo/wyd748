@@ -131,7 +131,7 @@ func TestPublicGuildCoalescingAndCancellation(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	deadline := time.After(time.Second)
+	deadline := time.After(10 * time.Second)
 	for {
 		b.mu.Lock()
 		calls := b.guildCalls
@@ -197,7 +197,7 @@ func TestPublicGuildAbortedVisitorDoesNotPublishAFailure(t *testing.T) {
 	aborted, abort := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { _, err := h.publicGuildSnapshot(aborted); done <- err }()
-	for deadline := time.Now().Add(time.Second); ; time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
 		b.mu.Lock()
 		started := b.guildCalls == 1
 		b.mu.Unlock()

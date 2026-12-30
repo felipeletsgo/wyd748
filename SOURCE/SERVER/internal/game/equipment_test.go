@@ -33,10 +33,10 @@ func TestItemMetadataIsNeverRefined(t *testing.T) {
 }
 
 func TestDualWieldPassivesFollow748Books(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, Unique: 7, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: 100}}},
 		101: {Index: 101, Unique: 7, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: 80}}},
-	}}
+	}})
 	// 7.48 TransKnight bit 9 is Speed Up, not the server's Two-Hand Master,
 	// so the same-type share stays 50%: 100 + 80*50/100.
 	ch := &model.Char{Class: 0, LearnedSkill: 1 << 9}
@@ -56,10 +56,10 @@ func TestDualWieldPassivesFollow748Books(t *testing.T) {
 }
 
 func TestHuntressPassivesUseCorrectSkillBits(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, Unique: 42},
 		101: {Index: 101, Unique: 7},
-	}}
+	}})
 	ch := &model.Char{Class: 3, Score: testScore(model.Score{
 		Attack: 100, Dex: 150, Critical: 2, Range: 1, Mastery: [4]uint32{0, 52, 100, 99},
 	})}
@@ -115,10 +115,10 @@ func TestHuntressPassivesUseCorrectSkillBits(t *testing.T) {
 }
 
 func TestBeastMasterShieldPassiveRaisesDefenseByFivePercent(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, Pos: 128, StaticEffects: []model.StaticEffect{{Name: "EF_AC", Value: 69}}},
 		101: {Index: 101, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_AC", Value: 69}}},
-	}}
+	}})
 	ch := &model.Char{Class: 2, Score: testScore(model.Score{Defense: 200})}
 	ch.RuntimeScore = testScore(*ch.Score)
 	ch.LearnedSkill = 1 << (67 - 48)
@@ -137,9 +137,9 @@ func TestBeastMasterShieldPassiveRaisesDefenseByFivePercent(t *testing.T) {
 }
 
 func TestEquipmentCriticalUsesCurrentScoreScale(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, StaticEffects: []model.StaticEffect{{Name: "EF_CRITICAL", Value: 40}}},
-	}}
+	}})
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{Str: 8, Int: 4, Dex: 7, Con: 6})}
 	ch.Equip[1] = model.Item{Index: 100}
 	w.recalcPlayer(ch)
@@ -151,7 +151,7 @@ func TestEquipmentCriticalUsesCurrentScoreScale(t *testing.T) {
 }
 
 func TestFourthMasteryAddsNoHPOrDefense(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{}})
 	ch := &model.Char{Class: 3, Score: testScore(model.Score{Level: 100, Str: 8, Int: 4, Dex: 7, Con: 6})}
 	w.recalcPlayer(ch)
 	baseHP, baseDefense := effectiveScore(ch).MaxHP, effectiveScore(ch).Defense
@@ -168,7 +168,7 @@ func TestFourthMasteryAddsNoHPOrDefense(t *testing.T) {
 func TestCanEquipIsServerAuthoritative(t *testing.T) {
 	def := model.ItemDef{Index: 100, Pos: 1 << 6, ReqLevel: 10, ReqStr: 20,
 		StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 1}}}
-	w := &World{items: map[uint16]model.ItemDef{100: def}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{100: def}})
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{Level: 10, Str: 20})}
 	item := model.Item{Index: 100}
 	if !w.canEquip(ch, item, 6) {
@@ -194,7 +194,7 @@ func TestCanEquipMountUsesCatalogRequirements(t *testing.T) {
 			Index: index, Pos: 1 << mountSlot, ReqLevel: 80,
 			DynamicEffectNames: map[byte]string{1: "EF_LEVEL"},
 		}
-		w := &World{items: map[uint16]model.ItemDef{index: def}}
+		w := inlineWorld(&World{items: map[uint16]model.ItemDef{index: def}})
 		mount := model.Item{Index: index}
 		mount.SetMountHP(4600)
 		mount.SetMountLevel(1)
@@ -218,7 +218,7 @@ func TestAdvancedEvolutionEquipUsesMortalBodyAndIgnoresRequirements(t *testing.T
 		htArmor  = 101
 		fmWeapon = 102
 	)
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		tkArmor: {
 			Index: tkArmor, Pos: 1 << 2, ReqLevel: 400, ReqStr: 100_000,
 			StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 1 << 0}},
@@ -231,7 +231,7 @@ func TestAdvancedEvolutionEquipUsesMortalBodyAndIgnoresRequirements(t *testing.T
 			Index: fmWeapon, Pos: 1 << 6, ReqLevel: 400, ReqInt: 100_000,
 			StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 1 << 1}},
 		},
-	}}
+	}})
 	for _, evolution := range []string{archEvolution, "celestial", "subcelestial"} {
 		t.Run(evolution, func(t *testing.T) {
 			// TK body (face 9 => 9/10 = 0), HT skill class.
@@ -264,7 +264,7 @@ func TestMortalStillChecksClassAndRequirements(t *testing.T) {
 		Index: 100, Pos: 1 << 6, ReqLevel: 10, ReqStr: 20,
 		StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 1 << 0}},
 	}
-	w := &World{items: map[uint16]model.ItemDef{100: def}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{100: def}})
 	item := model.Item{Index: 100}
 
 	lowTK := &model.Char{Class: 0, Score: testScore(model.Score{Level: 1, Str: 1})}
@@ -280,7 +280,7 @@ func TestMortalStillChecksClassAndRequirements(t *testing.T) {
 func TestPhysicalAttackRangeUsesOnlyMainWeaponRange(t *testing.T) {
 	bow := model.ItemDef{Index: 816, StaticEffects: []model.StaticEffect{{Name: "EF_RANGE", Value: 5}}}
 	accessory := model.ItemDef{Index: 900, StaticEffects: []model.StaticEffect{{Name: "EF_RANGE", Value: 20}}}
-	w := &World{items: map[uint16]model.ItemDef{816: bow, 900: accessory}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{816: bow, 900: accessory}})
 	ch := &model.Char{}
 	ch.Equip[6] = model.Item{Index: 816}
 	ch.Equip[9] = model.Item{Index: 900}
@@ -320,10 +320,10 @@ func TestAttackSkillClassificationKeepsRangedNormalAttackPhysical(t *testing.T) 
 }
 
 func TestSkillPointsUseServerSkillDataCost(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		items:  map[uint16]model.ItemDef{1: {Index: 1}},
 		skills: map[int]model.SkillDef{0: {Index: 0, SkillPoint: 24}},
-	}
+	})
 	ch := &model.Char{Class: 0, LearnedSkill: 1, Score: testScore(model.Score{
 		Level: 10, MaxHP: 100, MaxMP: 100, CurHP: 100, CurMP: 100,
 		Str: 8, Int: 4, Dex: 7, Con: 6,
@@ -361,7 +361,7 @@ func TestSkillManaCostUsesMasteryAndSaveMana(t *testing.T) {
 }
 
 func TestRecalcPlayerCombinesBaseAndEquipmentResistances(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {
 			Index: 100,
 			StaticEffects: []model.StaticEffect{
@@ -372,7 +372,7 @@ func TestRecalcPlayerCombinesBaseAndEquipmentResistances(t *testing.T) {
 				{Name: "EF_RESISTALL", Value: 10},
 			},
 		},
-	}}
+	}})
 	ch := &model.Char{
 		Class: 0,
 		Score: testScore(model.Score{
@@ -399,7 +399,7 @@ func TestRecalcPlayerCombinesBaseAndEquipmentResistances(t *testing.T) {
 }
 
 func TestRecalcPlayerIncludesNativeNecklaceSlot(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		1: {
 			Index: 1,
 			StaticEffects: []model.StaticEffect{
@@ -410,7 +410,7 @@ func TestRecalcPlayerIncludesNativeNecklaceSlot(t *testing.T) {
 		100: {Index: 100, DynamicEffectNames: map[byte]string{
 			47: "EF_REGENHP", 48: "EF_REGENMP",
 		}},
-	}}
+	}})
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{
 		Level: 1, MaxHP: 100, MaxMP: 100, CurHP: 100, CurMP: 100,
 		Str: 8, Int: 4, Dex: 7, Con: 6,
@@ -430,11 +430,11 @@ func TestRecalcPlayerIncludesNativeNecklaceSlot(t *testing.T) {
 }
 
 func TestRecalcPlayerRemovesEquipmentBonuses(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {Index: 100, StaticEffects: []model.StaticEffect{
 			{Name: "EF_AC", Value: 80}, {Name: "EF_STR", Value: 20},
 		}},
-	}}
+	}})
 	ch := &model.Char{Score: testScore(model.Score{
 		Level: 10, Defense: 10, Attack: 10, MaxHP: 100, MaxMP: 100,
 		CurHP: 100, CurMP: 100, Str: 8, Int: 4, Dex: 7, Con: 6,
@@ -451,14 +451,14 @@ func TestRecalcPlayerRemovesEquipmentBonuses(t *testing.T) {
 }
 
 func TestExtendedMagicRecalcUsesRefinedMagicAmplification(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		100: {
 			Index: 100,
 			StaticEffects: []model.StaticEffect{
 				{Name: "EF_MAGIC", Value: 100},
 			},
 		},
-	}}
+	}})
 	ch := &model.Char{Class: 1, Score: &model.Score{
 		Version: model.ScoreVersion, Level: 400,
 		MaxHP: 60, CurHP: 60, MaxMP: 65, CurMP: 65,

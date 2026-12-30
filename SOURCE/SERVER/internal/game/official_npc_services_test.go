@@ -114,6 +114,7 @@ func TestOfficialNPCServicesRouteAndPersist(t *testing.T) {
 				setAffectAt(p.Char, 23, 10, 1, 30, w.now())
 				gold := p.Char.Gold
 				w.onUseNPC(p.Session, packet)
+				settleWrites(w)
 				want := [6]byte{43, 2, 26, 15, 26, 15}
 				if magic {
 					want = [6]byte{43, 2, 60, 12, 60, 12}
@@ -199,6 +200,7 @@ func TestOfficialCrystalAdmissionPreservesEconomy(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || reason != "save" && st.saves != 0 {
 				t.Fatal("rejected conversion changed persistent character state")
 			}
@@ -227,6 +229,7 @@ func TestOfficialTreasureBranchesPreserveIdentityAndDependencies(t *testing.T) {
 			}
 			before := accountStateSnapshot(p.Account)
 			w.onUseNPC(p.Session, packet)
+			settleWrites(w)
 			if scenario == "complete" || scenario == "jewel" || scenario == "save" {
 				if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || scenario != "save" && st.saves != 0 {
 					t.Fatal("unsupported/failed treasure service consumed items")
@@ -325,6 +328,7 @@ func TestOfficialZakumPopulationUsesInclusiveAreaAndLastPlayerID(t *testing.T) {
 	for i, pos := range [][2]uint16{{2180, 1160}, {2296, 1270}, {2297, 1270}, {2180, 1159}, {2180, 1271}} {
 		candidate, _ := networkedTestPlayer(uint16(i+2), "Population"+string(rune('A'+i)), pos[0], pos[1])
 		w.players[candidate.Session] = candidate
+		claimPlayers(w)
 	}
 	// Dead players still occupy the area in the native helper.
 	for _, candidate := range w.players {
@@ -368,7 +372,7 @@ func TestOfficialCrystalRollBoundaries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rng := &sequenceRNG{values: append([]int(nil), tc.draws...)}
-			w := &World{rng: rng}
+			w := inlineWorld(&World{rng: rng})
 			before := circleTestItem(123, 1)
 			got := w.rollOfficialCrystalWeapon(before, model.ItemDef{Unique: tc.unique})
 			if got.Eff != tc.want || got.Index != before.Index || got.UID != before.UID || len(rng.values) != 0 {
@@ -385,11 +389,13 @@ func TestOfficialCrystalPublishesCommittedAppearance(t *testing.T) {
 	p.Char.Equip[6] = officialCrystalWeapon(t, w, false)
 	observer, _ := networkedTestPlayer(2, "Observer", p.X, p.Y)
 	w.players[observer.Session] = observer
+	claimPlayers(w)
 	w.playersByID[observer.ID] = observer
 	w.updatePlayerSpatial(observer)
 	observer.show(p.ID)
 	p.show(observer.ID)
 	w.onUseNPC(p.Session, packet)
+	settleWrites(w)
 	if st.saves != 1 {
 		t.Fatal("conversion did not persist")
 	}

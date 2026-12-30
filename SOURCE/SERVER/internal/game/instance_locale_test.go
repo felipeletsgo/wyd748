@@ -87,7 +87,7 @@ func TestProjectMessagesUseTheChannelLanguage(t *testing.T) {
 		}
 		return string(bytes.TrimRight(p[12:107], "\x00"))
 	}
-	pt, en := &World{language: lang.Portuguese}, &World{}
+	pt, en := inlineWorld(&World{language: lang.Portuguese}), inlineWorld(&World{})
 	for name, want := range map[string]string{
 		"Cube 7": "Cubo da Maldade 7", "Cube Final": "Cubo da Maldade - Final", "Big Cube": "Grande Cubo",
 	} {

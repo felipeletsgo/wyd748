@@ -3,17 +3,11 @@ import type { components } from '../lib/api.generated';
 type Schema = components['schemas'];
 
 export function commandCopy() {
-  const pt = (document.documentElement.lang || globalThis.navigator?.language || 'en').toLowerCase().startsWith('pt');
-  return pt ? {
+  return {
     stale: 'Dados desatualizados. Atualize antes de enviar outro comando.',
     retry: 'Resultado não confirmado. Tente novamente com o mesmo identificador sem recarregar a página.',
     revision: 'Revisão',
     conflict: 'O estado do chefe mudou. Confira a versão exibida.',
-  } : {
-    stale: 'Stale data. Refresh before sending another command.',
-    retry: 'Outcome not confirmed. Use Retry to keep the same identifier without reloading the page.',
-    revision: 'Revision',
-    conflict: 'Boss state changed. Review the displayed revision.',
   };
 }
 

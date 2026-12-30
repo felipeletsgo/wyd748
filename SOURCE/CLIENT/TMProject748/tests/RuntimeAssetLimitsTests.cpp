@@ -18,6 +18,7 @@
 #pragma warning(disable: 4201)
 #include "../internal/core/BasedefStructs.h"
 #include "../internal/core/Structures.h"
+#include "TestFixturePath.h"
 #pragma warning(pop)
 #include <vector>
 #include <memory>
@@ -44,18 +45,7 @@ static_assert(!corrupted_crystal::IsFace(1000, 4096));
 
 std::filesystem::path FindRuntimeFile(const char* relativePath)
 {
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / "SOURCE/CLIENT/client748" / relativePath;
-        if (std::filesystem::is_regular_file(candidate))
-            return candidate;
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable((std::string("SOURCE/CLIENT/client748/") + relativePath).c_str());
 }
 
 std::uintmax_t FileSize(const std::filesystem::path& path)

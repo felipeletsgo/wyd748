@@ -381,10 +381,7 @@ other one was dead code that bound 7.69 controls. Batch 1 removed it:
 Result: X fell from 417 to 73 IDs and the TMProject binds 306 IDs instead of
 639. Validation: Release build, architecture tests (1,145,527 checks) and
 socket tests (221) pass; the source contract tests now describe the single
-lifecycle; the relocation gates accept the change only through the recorded
-reviews in `.agents/research/relocations/tmfieldscene-reviews.json` and
-`tmhuman-reviews.json` (`--review` writes them; any later edit to a reviewed
-body fails the gate). Pending: `CLIENT-TESTED`.
+lifecycle. Pending: `CLIENT-TESTED`.
 
 ### Removal batch 4 (2026-10-03)
 

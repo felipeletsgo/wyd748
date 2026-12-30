@@ -62,7 +62,6 @@ func TestCriticalCommittedDisconnectPostgresRecoversWithFreshLogin(t *testing.T)
 	world.store = st
 	queue := newCriticalTestQueue(t, st, 1, 2)
 	world.criticalWrites = newCriticalPersistenceOwner(queue)
-	world.criticalAccountContainment = true
 	authSnapshot := accountStateSnapshot(held.Account)
 	held.Char.Gold += 12345
 	held.SpecialCoins = map[string]uint32{"water": 7}

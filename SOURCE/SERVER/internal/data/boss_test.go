@@ -69,8 +69,11 @@ func TestLoadBossCatalogReadsFieldsAndExpressions(t *testing.T) {
 	}
 }
 
-func TestLoadBossCatalogMissingDirectoryIsValid(t *testing.T) {
-	catalog, err := LoadBossCatalog(filepath.Join(t.TempDir(), "missing"))
+func TestLoadBossCatalogNeedsTheConfiguredDirectory(t *testing.T) {
+	if _, err := LoadBossCatalog(filepath.Join(t.TempDir(), "missing")); err == nil {
+		t.Fatal("a missing directory did not stop the start")
+	}
+	catalog, err := LoadBossCatalog("")
 	if err != nil {
 		t.Fatalf("a server without bosses is valid: %v", err)
 	}

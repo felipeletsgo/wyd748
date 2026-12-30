@@ -193,6 +193,8 @@ func (w *World) remoteMessagePlayer(ctx context.Context, actor string, c control
 // its moderation epoch; this process checks the session, UID and account.
 func (w *World) onRemoteStaffRequest(kind string, payload outboxPayload) {
 	switch kind {
+	case outboxStaffEvent:
+		w.onRemoteEvent(payload)
 	case outboxStaffOverview:
 		var q control.Query
 		if json.Unmarshal(payload.Body, &q) != nil {

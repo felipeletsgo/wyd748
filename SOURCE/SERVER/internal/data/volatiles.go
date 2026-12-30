@@ -1,9 +1,7 @@
 package data
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"reflect"
 	"strings"
 
@@ -52,6 +50,7 @@ var validMountActions = map[string]bool{
 }
 
 type volatileDataFile struct {
+	Comment       string                                       `json:"_comment"`
 	Default       model.VolatileRule                           `json:"default"`
 	Rules         map[int]model.VolatileRule                   `json:"rules"`
 	Items         map[uint16]model.VolatileRule                `json:"items"`
@@ -61,14 +60,23 @@ type volatileDataFile struct {
 
 func readVolatileDataFile(path string) (volatileDataFile, error) {
 	var file volatileDataFile
-	b, err := os.ReadFile(path)
-	if err != nil {
+	if err := readStrict(path, &file); err != nil {
 		return file, err
 	}
-	if err := json.Unmarshal(b, &file); err != nil {
-		return file, fmt.Errorf("data: parse %s: %w", path, err)
-	}
 	return file, nil
+}
+
+// overrideInstance copies each declared field, so that a new field is inherited
+// without another line here.
+func overrideInstance(base *model.VolatileInstance, raw model.VolatileInstance) {
+	target, source := reflect.ValueOf(base).Elem(), reflect.ValueOf(raw)
+	for i := range source.NumField() {
+		field := source.Field(i)
+		if field.IsZero() || field.Kind() == reflect.Slice && field.Len() == 0 {
+			continue
+		}
+		target.Field(i).Set(field)
+	}
 }
 
 func ruleConfiguresInstance(rule model.VolatileRule) bool {
@@ -167,17 +175,6 @@ func LoadVolatilesWithInstances(volatilesPath, instancesPath, generatorsDir stri
 	return loadVolatileData(file, items, skills)
 }
 
-// LoadVolatiles reads ordinary volatile rules and discovers EF_VOLATILE items
-// directly from the catalog, avoiding a second manually maintained registry.
-func LoadVolatiles(path string, items map[uint16]model.ItemDef,
-	skills map[int]model.SkillDef) (model.VolatileCatalog, error) {
-	file, err := readVolatileDataFile(path)
-	if err != nil {
-		return model.VolatileCatalog{}, err
-	}
-	return loadVolatileData(file, items, skills)
-}
-
 func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 	skills map[int]model.SkillDef) (model.VolatileCatalog, error) {
 	var err error
@@ -201,84 +198,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 		}
 		// Variants override nonzero scalar fields and declared tables.
 		// Zero fields retain their base-template values, as Cube aliases require.
-		if raw.ID != "" {
-			base.ID = raw.ID
-		}
-		if raw.Name != "" {
-			base.Name = raw.Name
-		}
-		if raw.X != 0 {
-			base.X = raw.X
-		}
-		if raw.Y != 0 {
-			base.Y = raw.Y
-		}
-		if raw.SpawnX != 0 {
-			base.SpawnX = raw.SpawnX
-		}
-		if raw.SpawnY != 0 {
-			base.SpawnY = raw.SpawnY
-		}
-		if raw.AreaRadius != 0 {
-			base.AreaRadius = raw.AreaRadius
-		}
-		if raw.MaxPlayers != 0 {
-			base.MaxPlayers = raw.MaxPlayers
-		}
-		if len(raw.Spawns) > 0 {
-			base.Spawns = raw.Spawns
-		}
-		if raw.RewardItem != 0 {
-			base.RewardItem = raw.RewardItem
-		}
-		if raw.ChainNextItem != 0 {
-			base.ChainNextItem = raw.ChainNextItem
-		}
-		if raw.ChainStart {
-			base.ChainStart = true
-		}
-		if len(raw.AllowedEvolutions) > 0 {
-			base.AllowedEvolutions = raw.AllowedEvolutions
-		}
-		if raw.DurationSeconds != 0 {
-			base.DurationSeconds = raw.DurationSeconds
-		}
-		if raw.TotalDurationSeconds != 0 {
-			base.TotalDurationSeconds = raw.TotalDurationSeconds
-		}
-		if raw.ActiveDurationSeconds != 0 {
-			base.ActiveDurationSeconds = raw.ActiveDurationSeconds
-		}
-		if raw.ExitX != 0 {
-			base.ExitX = raw.ExitX
-		}
-		if raw.ExitY != 0 {
-			base.ExitY = raw.ExitY
-		}
-		if raw.TransitionSeconds != 0 {
-			base.TransitionSeconds = raw.TransitionSeconds
-		}
-		if raw.SharedEntry {
-			base.SharedEntry = true
-		}
-		if raw.Mode != "" {
-			base.Mode = raw.Mode
-		}
-		if raw.SharedGroup != "" {
-			base.SharedGroup = raw.SharedGroup
-		}
-		if raw.ExclusiveGroup != "" {
-			base.ExclusiveGroup = raw.ExclusiveGroup
-		}
-		if raw.FinishPolicy != "" {
-			base.FinishPolicy = raw.FinishPolicy
-		}
-		if raw.StateMachine != "" {
-			base.StateMachine = raw.StateMachine
-		}
-		if raw.HellGate != nil {
-			base.HellGate = raw.HellGate
-		}
+		overrideInstance(&base, raw)
 		if raw.Uxmal != nil {
 			uxmal := *raw.Uxmal
 			uxmal.RoomGenerators = append([]string(nil), raw.Uxmal.RoomGenerators...)
@@ -295,27 +215,6 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 			}
 			uxmal.TicketNextSanc = append([]int(nil), raw.Uxmal.TicketNextSanc...)
 			base.Uxmal = &uxmal
-		}
-		if raw.AllowChainDuringExitGrace {
-			base.AllowChainDuringExitGrace = true
-		}
-		if len(raw.EntryAreas) > 0 {
-			base.EntryAreas = raw.EntryAreas
-		}
-		if raw.EntryAreaSet != "" {
-			base.EntryAreaSet = raw.EntryAreaSet
-		}
-		if len(raw.Schedule) > 0 {
-			base.Schedule = raw.Schedule
-		}
-		if raw.PartyRunLimit != 0 {
-			base.PartyRunLimit = raw.PartyRunLimit
-		}
-		if raw.NightmareTier != "" {
-			base.NightmareTier = raw.NightmareTier
-		}
-		if len(raw.Stages) > 0 {
-			base.Stages = raw.Stages
 		}
 		base.BaseRef = ""
 		return base, nil
@@ -645,7 +544,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 				}
 				for room := range i.Stages {
 					limit := 3
-					if i.Uxmal.Version == 759 && room == 4 {
+					if room == 4 {
 						limit = 4
 					}
 					if len(i.Uxmal.RoomPositions[room]) < i.Uxmal.MaxParties[room] || i.Uxmal.MaxParties[room] < 1 || i.Uxmal.MaxParties[room] > limit ||
@@ -722,8 +621,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 						return rule, fmt.Errorf(
 							"data: %s instance_ticket stages[%d] incomplete", where, stageIndex)
 					}
-					if i.StateMachine != "big_cube" &&
-						!(i.StateMachine == "uxmal" && i.Uxmal != nil && i.Uxmal.Version == 759) {
+					if i.StateMachine != "big_cube" && i.StateMachine != "uxmal" {
 						if err := validateSpawns(
 							fmt.Sprintf("instance_ticket stages[%d]", stageIndex), stage.Spawns); err != nil {
 							return rule, err

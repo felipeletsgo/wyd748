@@ -57,7 +57,7 @@ func TestBigCubeShippedEntryRectangleAndTicketAdmission(t *testing.T) {
 		p.X, p.Y, p.Char.X, p.Char.Y = tc.x, tc.y, tc.x, tc.y
 		p.Char.Inv[0] = model.Item{Index: 1737}
 		rule := model.VolatileRule{Action: "instance_ticket", Consume: true, PartyMode: "solo", Instance: &cfg}
-		w.useInstanceTicket(p.Session, p, &p.Char.Inv[0], 0, rule, useItemRequest{})
+		useTicket(w, p, 0, rule)
 		if tc.allowed {
 			if p.Char.Inv[0].Index != 0 || len(w.itemInstances) != 1 || store.gameSaves != 1 {
 				t.Fatalf("valid entry (%d,%d) did not consume and admit once", tc.x, tc.y)
@@ -84,6 +84,7 @@ func TestBigCubeLobbyPortalReturnsToNoatumWithoutUsingTicket(t *testing.T) {
 	p.Char.Gold = 1000
 	p.Char.Inv[0] = model.Item{Index: 1737}
 	w.onReqTeleport(p.Session, make([]byte, 16))
+	settleWrites(w)
 	if p.X != 1058 || p.Y != 1725 || p.Char.Gold != 300 || p.Char.Inv[0].Index != 1737 ||
 		len(w.itemInstances) != 0 || store.saves != 1 {
 		t.Fatalf("return portal changed instance or ticket, or failed to return: (%d,%d) gold=%d",
@@ -96,7 +97,7 @@ func TestBigCubeQuestionIgnoresStalePreCommitTimestamp(t *testing.T) {
 	inst := &ItemInstance{Config: bigCubeTestConfig(), MemberIDs: []uint16{p.ID}}
 	beforeCommit := clock.Now()
 	clock.Advance(20 * time.Second)
-	if !w.startBigCubeQuestion(inst, beforeCommit) || !inst.QuizDeadline.Equal(clock.Now().Add(10*time.Second)) {
+	if !w.startBigCubeQuestion(inst, beforeCommit) || !inst.QuizAt.Equal(clock.Now().Add(10*time.Second)) {
 		t.Fatal("synchronous persistence latency shortened the answer window")
 	}
 }

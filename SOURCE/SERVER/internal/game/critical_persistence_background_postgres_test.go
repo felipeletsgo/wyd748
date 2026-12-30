@@ -113,7 +113,7 @@ func TestCriticalBackgroundAutosaveOrderPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, err := NewWorld(st, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16), WithCriticalAccountContainment())
+		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16))
 	if err != nil {
 		t.Fatal(err)
 	}

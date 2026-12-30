@@ -3,10 +3,11 @@ package store
 import (
 	"context"
 	"testing"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestAccountHistoryListFunctionsReturnClosedPoolErrors(t *testing.T) {
-	st := &PostgresStore{pool: closedPostgresPoolForCoverage(t)}
+	st := &PostgresStore{pool: dbtest.ClosedPool(t)}
 	if _, _, err := st.ListStaffAuditForAccount(context.Background(), "validaccount", 1); err == nil {
 		t.Fatal("ListStaffAuditForAccount accepted a closed pool")
 	}

@@ -36,7 +36,7 @@ func TestSealRetainsTowerClaimAfterGuildDeparture(t *testing.T) {
 
 func TestSealReadsInactiveTowerWithoutSwitchingTheRegistry(t *testing.T) {
 	registry := &model.GuildRegistry{}
-	a, b := &World{channel: 1, guilds: registry}, &World{channel: 2, guilds: registry}
+	a, b := inlineWorld(&World{channel: 1, guilds: registry}), inlineWorld(&World{channel: 2, guilds: registry})
 	a.cluster = &ChannelCluster{worlds: []*World{a, b}, active: a}
 	b.cluster = a.cluster
 	registry.SelectWarChannel(2)
@@ -60,7 +60,7 @@ func TestSealWaitsForCoHostedRewardsAndTowerCutoff(t *testing.T) {
 			p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
 			uid := p.Char.UID
 			w.channel = 1
-			other := &World{channel: 2, guilds: w.guilds}
+			other := inlineWorld(&World{channel: 2, guilds: w.guilds})
 			w.cluster = &ChannelCluster{worlds: []*World{w, other}, active: w}
 			other.cluster = w.cluster
 			before := cloneCharacterState(p.Char)
@@ -168,6 +168,7 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 
 	charID := p.ID
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.InWorld || p.Char != nil || len(p.Account.CelestialCapsules) != 1 ||
 		p.Account.Cargo[0].Index != model.CelestialSealItem ||
 		p.Account.Chars[0].Name != "" {
@@ -197,13 +198,14 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 	p.Account.Cargo[0] = model.Item{}
 	p.Char = &p.Account.Chars[1]
 	p.CharSlot, p.ID, p.InWorld, p.X, p.Y = 1, 2, true, 2100, 2100
+	claimPlayers(w)
 	p.Visible = map[uint16]struct{}{}
 	w.players[p.Session] = p
 	w.playersByID[p.ID] = p
-	w.charNames = map[string]struct{}{"carrier": {}}
 
 	charID = p.ID
 	w.onPutoutSeal(p.Session, putoutSealPacket(placeInv, 0, 2100, 2100, "Restored"))
+	settleWrites(w)
 	if p.InWorld || p.Char != nil || len(p.Account.CelestialCapsules) != 0 ||
 		p.Account.Chars[1].Inv[0].Index != 0 || p.Account.Chars[0].Name != "Restored" {
 		t.Fatalf("extracao incompleta: inWorld=%v char=%v capsules=%d cargo=%+v chars=%+v",
@@ -228,6 +230,7 @@ func TestCelestialCapsuleRejectsNonEmptySealAndBadPutoutName(t *testing.T) {
 		ItemCodes: map[uint16]int{model.CelestialSealItem: 206},
 	}
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if p.Char.Inv[0].Index != model.CelestialSealItem || len(p.Account.CelestialCapsules) != 0 {
 		t.Fatal("selo preenchido foi consumido fora do fluxo de extracao")
 	}
@@ -256,6 +259,7 @@ func TestCelestialSealRollbackOnPersistenceFailure(t *testing.T) {
 	}
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if !p.InWorld || p.Char == nil || p.Char.Inv[0].Index != model.CelestialSealItem ||
 		len(p.Account.CelestialCapsules) != 0 || p.Account.Cargo[0].Index != 0 {
 		t.Fatalf("falha de persistencia nao restaurou o estado: inWorld=%v char=%v inv=%+v capsules=%d cargo=%+v",
@@ -339,7 +343,6 @@ func celestialExtractionFixture(t *testing.T) (*World, *Player, model.Item) {
 	w := worldWithNetworkedPlayers(p)
 	w.store = &craftStore{}
 	w.charSpawn = model.CharacterSpawn{X: 2100, Y: 2100}
-	w.charNames = map[string]struct{}{"carrier": {}}
 	return w, p, seal
 }
 
@@ -359,7 +362,7 @@ func TestCelestialExtractionRollbackRestoresSealSnapshotAndPointer(t *testing.T)
 	w.store = &atomicCharStateMemoryStore{atomicErr: errors.New("database unavailable")}
 	w.onPutoutSeal(p.Session, putoutSealPacket(placeInv, 0, 2100, 2100, "Restored"))
 	if !p.InWorld || p.Char == nil || p.Char != &p.Account.Chars[0] ||
-		len(p.Account.Chars) != 1 || p.Char.Inv[0] != seal ||
+		storedCharacters(p.Account) != 1 || p.Char.Inv[0] != seal ||
 		len(p.Account.CelestialCapsules) != 1 {
 		t.Fatalf("rollback de extracao inconsistente: inWorld=%v char=%p accountChar=%p chars=%d seal=%+v capsules=%d",
 			p.InWorld, p.Char, &p.Account.Chars[0], len(p.Account.Chars), p.Account.Chars[0].Inv[0],
@@ -522,6 +525,7 @@ func TestFilledCelestialSealTradeTransfersSnapshotAtomically(t *testing.T) {
 	confirmedCapsuleTrade(a, b, seal, 0)
 
 	w.commitTrade(a, b)
+	settleWrites(w)
 	if a.Trade != nil || b.Trade != nil || a.Char.Inv[0].Index != 0 || b.Char.Inv[0].UID != seal.UID {
 		t.Fatalf("item nao foi transferido: a=%+v b=%+v", a.Char.Inv[0], b.Char.Inv[0])
 	}
@@ -545,6 +549,7 @@ func TestFilledCelestialSealTradeRemapsDestinationIDCollision(t *testing.T) {
 	confirmedCapsuleTrade(a, b, seal, 0)
 
 	w.commitTrade(a, b)
+	settleWrites(w)
 	receivedID, ok := model.CelestialSealID(b.Char.Inv[0])
 	if !ok || receivedID == 1 {
 		t.Fatalf("ID recebido nao foi remapeado: id=%d ok=%v item=%+v", receivedID, ok, b.Char.Inv[0])
@@ -566,6 +571,7 @@ func TestFilledCelestialSealTradeRollsBackItemAndSnapshot(t *testing.T) {
 	st.err = errors.New("database unavailable")
 
 	w.commitTrade(a, b)
+	settleWrites(w)
 	if a.Char.Inv[0] != seal || b.Char.Inv[0].Index != 0 ||
 		len(a.Account.CelestialCapsules) != 1 || len(b.Account.CelestialCapsules) != 0 {
 		t.Fatalf("rollback separou selo e snapshot: aItem=%+v bItem=%+v aCaps=%+v bCaps=%+v",

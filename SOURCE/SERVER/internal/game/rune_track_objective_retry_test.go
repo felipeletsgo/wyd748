@@ -65,6 +65,7 @@ func TestRuneTrackRetriesBlockedObjectiveSpawns(t *testing.T) {
 			}
 			clock.Advance(time.Second)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			if w.runeGeneratorCount(inst, tc.spawn) != count {
 				t.Fatal("successful retry left a duplicate objective spawn pending")
 			}

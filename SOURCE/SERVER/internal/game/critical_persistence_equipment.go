@@ -14,7 +14,7 @@ var errEquipmentSwapEligibility = errors.New("equipment move rejected")
 // queueEquipmentSwap plans every persisted item value on World. The worker
 // cannot activate deadlines, choose mount state or reconcile live followers.
 func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint16) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+	if !p.holdsCharSlot() ||
 		(st != placeEquip && dt != placeEquip) || st == placeStorage || dt == placeStorage {
 		return errCriticalPersistenceIdentity
 	}

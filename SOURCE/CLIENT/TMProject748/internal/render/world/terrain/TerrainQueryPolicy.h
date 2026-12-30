@@ -79,7 +79,6 @@ constexpr void SetCoordinates(Surface surface, const float (&front)[2], int corn
 namespace terrain_tile_samples
 {
 constexpr int kTilesPerSide = 64;
-constexpr int kTileCount = kTilesPerSide * kTilesPerSide;
 constexpr int kWidth = 2 * kTilesPerSide;
 
 constexpr bool Contains(float x, float y)

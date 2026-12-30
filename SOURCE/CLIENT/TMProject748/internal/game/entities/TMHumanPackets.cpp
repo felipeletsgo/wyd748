@@ -98,16 +98,12 @@ int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
         return OnPacketMessageWhisper(reinterpret_cast<MSG_MessageWhisper*>(buf));
     case MSG_UpdateEtc_Opcode:
         return OnPacketUpdateEtc((MSG_STANDARD*)buf);
-    case 0x3AF:
-        return OnPacketUpdateCoin(reinterpret_cast<MSG_STANDARDPARM*>(buf));
     case MSG_CloseTrade_Opcode:
         return OnPacketQuitTrade((MSG_STANDARD*)buf);
     case MSG_UpdateCarry_Opcode:
         return OnPacketCarry(reinterpret_cast<MSG_Carry*>(buf));
     case MSG_CNFTradeCheck_Opcode:
         return OnPacketCNFCheck((MSG_STANDARD*)buf);
-    case 0x193:
-        return OnPacketSetClan(reinterpret_cast<MSG_STANDARDPARM*>(buf));
     case MSG_PlayerChallenge_Opcode:
         return 1; // Only a versioned scene prompt can authorize acceptance.
     case 0x3AD:
@@ -363,15 +359,6 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
                 pCamera->m_fSightLength = pCamera->m_fMaxCamLen;
             pCamera->m_fWantLength = pCamera->m_fSightLength;
         }
-        if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-        {
-            pScene->m_vecMyNext.x = pAction->TargetX;
-            pScene->m_vecMyNext.y = pAction->TargetY;
-            pScene->m_stMoveStop.NextX = pAction->TargetX;
-            pScene->m_stMoveStop.NextY = pAction->TargetY;
-        }
-        m_LastSendTargetPos.x = pAction->TargetX;
-        m_LastSendTargetPos.y = pAction->TargetY;
     }
 
     TMVector2 vecPosition{ (float)pAction->TargetX + 0.5f, (float)pAction->TargetY + 0.5f };
@@ -382,12 +369,9 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
         InitFieldPosition(*pScene, vecPosition);
     float levelUpHeight = m_fHeight;
 
-    if (pScene->m_pMyHuman != this)
-    {
-        m_LastSendTargetPos.x = pAction->TargetX;
-        m_LastSendTargetPos.y = pAction->TargetY;
-    }
-    else if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+    m_LastSendTargetPos.x = pAction->TargetX;
+    m_LastSendTargetPos.y = pAction->TargetY;
+    if (pScene->m_pMyHuman == this && pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
     {
         pScene->m_vecMyNext.x = pAction->TargetX;
         pScene->m_vecMyNext.y = pAction->TargetY;
@@ -691,12 +675,8 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
                     pScene->m_pEffectContainer->AddChild(pEffect2);
                 }
                 else if (m_nSkinMeshType == 21 || m_nSkinMeshType == 22 || m_nSkinMeshType == 23 ||
-                    m_nSkinMeshType == 24 || m_nSkinMeshType == 2 || m_nSkinMeshType == 3 || m_nSkinMeshType == 4)
-                {
-                    auto pEffect = new TMEffectStart(vecStart, 1, 0);
-                    pScene->m_pEffectContainer->AddChild(pEffect);
-                }
-                else if (m_nSkinMeshType == 20)
+                    m_nSkinMeshType == 24 || m_nSkinMeshType == 2 || m_nSkinMeshType == 3 || m_nSkinMeshType == 4 ||
+                    m_nSkinMeshType == 20)
                 {
                     auto pEffect = new TMEffectStart(vecStart, 1, 0);
                     pScene->m_pEffectContainer->AddChild(pEffect);
@@ -746,6 +726,14 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
         DelayDelete();
 
 	return 1;
+}
+
+// Puts a copy of an item in one cell. The grid owns the copy only after it accepts the cell.
+static void PlaceItemCopy(SGridControl& grid, const STRUCT_ITEM& item, int cellX, int cellY)
+{
+    auto* visual = new SGridControlItem(nullptr, new STRUCT_ITEM(item), 0.0f, 0.0f);
+    if (!grid.AddItem(visual, cellX, cellY))
+        delete visual;
 }
 
 int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
@@ -813,15 +801,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
     const auto updateOverheadMountHP = [&] {
         if (m_cMount != 1)
             return;
-        const int mountIndex = pMobData->Equip[14].sIndex;
-        const int hp = BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP);
-        const int displayMax = mount_health::DisplayMaximum(mountIndex);
-        const int displayHP = mount_health::DisplayCurrent(mountIndex, hp);
-        if (m_pMountHPBar)
-        {
-            m_pMountHPBar->SetMaxProgress(displayMax);
-            m_pMountHPBar->SetCurrentProgress(displayHP);
-        }
+        SetMountHealthBar(pMobData->Equip[14].sIndex, BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP));
     };
 
     if (pFScene && m_cMount == 1 && pSendItem->DestType == 0 && pSendItem->DestPos == 14 &&
@@ -861,53 +841,19 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             if (characterSlot >= 0 && characterSlot < 4)
                 memcpy(&g_pObjectManager->m_stSelCharData.Equip[characterSlot][pSendItem->DestPos], &pSendItem->Item, sizeof(STRUCT_ITEM));
 
-            SGridControl* pGridEquip[MAX_EQUIPITEM]{};
-
-            pGridEquip[1] = pFScene->m_pGridHelm;
-            pGridEquip[2] = pFScene->m_pGridCoat;
-            pGridEquip[3] = pFScene->m_pGridPants;
-            pGridEquip[4] = pFScene->m_pGridGloves;
-            pGridEquip[5] = pFScene->m_pGridBoots;
-            pGridEquip[6] = pFScene->m_pGridLeft;
-            pGridEquip[7] = pFScene->m_pGridRight;
-            pGridEquip[8] = pFScene->m_pGridRing;
-            pGridEquip[9] = pFScene->m_pGridNecklace;
-            pGridEquip[10] = pFScene->m_pGridOrb;
-            pGridEquip[11] = pFScene->m_pGridCabuncle;
-            pGridEquip[12] = pFScene->m_pGridGuild;
-            pGridEquip[13] = pFScene->m_pGridEvent;
-            pGridEquip[14] = pFScene->m_pGridDRing;
-            pGridEquip[15] = pFScene->m_pGridMantua;
+            SGridControl* pGridEquip = pFScene->EquipGrid(pSendItem->DestPos);
             if (pSendItem->DestPos > 0 && pSendItem->DestPos < MAX_EQUIPITEM)
             {
-                if (pGridEquip[pSendItem->DestPos] != nullptr)
+                if (pGridEquip != nullptr)
                 {
-                    SGridControlItem* pItem = pGridEquip[pSendItem->DestPos]->PickupItem(0, 0);
+                    SGridControlItem* pItem = pGridEquip->PickupItem(0, 0);
                     releaseReplacedItem(pItem);
                 }
 
-                if (pSendItem->Item.sIndex > 0 && pGridEquip[pSendItem->DestPos])
+                if (pSendItem->Item.sIndex > 0 && pGridEquip)
                 {
-                    auto pstItem = new STRUCT_ITEM();
-
-                    if (pstItem)
-                    {
-                        memcpy(pstItem, &pMobData->Equip[pSendItem->DestPos], sizeof(STRUCT_ITEM));
-
-                        auto pItem = new SGridControlItem(0, pstItem, 0.0f, 0.0f);
-
-                        if (pItem)
-                        {
-                            if (pGridEquip[pSendItem->DestPos])
-                            {
-                                pGridEquip[pSendItem->DestPos]->Empty();
-                                if (!pGridEquip[pSendItem->DestPos]->AddItem(pItem, 0, 0))
-                                    releaseReplacedItem(pItem);
-                            }
-                        }
-                        else
-                            SAFE_DELETE(pstItem);
-                    }
+                    pGridEquip->Empty();
+                    PlaceItemCopy(*pGridEquip, pSendItem->Item, 0, 0);
                 }
             }
         }
@@ -929,21 +875,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
                 releaseReplacedItem(pOldGridItem);
 
                 if (pSendItem->Item.sIndex > 0)
-                {
-                    auto pstItem = new STRUCT_ITEM();
-
-                    if (pstItem)
-                    {
-                        memcpy(pstItem, &pSendItem->Item, sizeof(STRUCT_ITEM));
-
-                        auto pItem = new SGridControlItem(0, pstItem, 0.0f, 0.0f);
-
-                        if (pItem && !pGrid->AddItem(pItem, CellIndexX, CellIndexY))
-                            releaseReplacedItem(pItem);
-                        else if (!pItem)
-                            SAFE_DELETE(pstItem);
-                    }
-                }
+                    PlaceItemCopy(*pGrid, pSendItem->Item, CellIndexX, CellIndexY);
             }
         }
         else if (pSendItem->DestType == 2)
@@ -964,21 +896,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
                 releaseReplacedItem(pOldGridItem);
 
                 if (pSendItem->Item.sIndex > 0)
-                {
-                    auto pstItem = new STRUCT_ITEM();
-
-                    if (pstItem)
-                    {
-                        memcpy(pstItem, &pSendItem->Item, sizeof(STRUCT_ITEM));
-
-                        auto pItem = new SGridControlItem(0, pstItem, 0.0f, 0.0f);
-
-                        if (pItem && !pGrid->AddItem(pItem, CellIndexX, CellIndexY))
-                            releaseReplacedItem(pItem);
-                        else if (!pItem)
-                            SAFE_DELETE(pstItem);
-                    }
-                }
+                    PlaceItemCopy(*pGrid, pSendItem->Item, CellIndexX, CellIndexY);
             }
         }
     }
@@ -1058,17 +976,7 @@ int TMHuman::OnPacketUpdateEquip(MSG_STANDARD* pStd)
         g_pObjectManager->m_stMobData.Equip[0].sIndex = pEquip->sEquip[0] & 0xFFF;
 
         if (m_cMount == 1)
-        {
-            const int mountIndex = pMobData->Equip[14].sIndex;
-            int nMountHP = BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP);
-            const int displayMax = mount_health::DisplayMaximum(mountIndex);
-            const int displayHP = mount_health::DisplayCurrent(mountIndex, nMountHP);
-            if (m_pMountHPBar)
-            {
-                m_pMountHPBar->SetMaxProgress(displayMax);
-                m_pMountHPBar->SetCurrentProgress(displayHP);
-            }
-        }
+            SetMountHealthBar(pMobData->Equip[14].sIndex, BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP));
     }
 
     SetPacketEquipItem(pEquip->sEquip);
@@ -1304,28 +1212,8 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
         if (!usGuild)
             g_pObjectManager->m_usWarGuild = -1;
 
-        memcpy(&pMobData->CurrentScore, &pUpdateScore->Score, sizeof(pMobData->CurrentScore));
-
         if (m_cMount == 1)
-        {
-            const int mountIndex = pMobData->Equip[14].sIndex;
-            int nMountHP = BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP);
-            const int displayMax = mount_health::DisplayMaximum(mountIndex);
-            const int displayHP = mount_health::DisplayCurrent(mountIndex, nMountHP);
-            if (m_pMountHPBar)
-            {
-                m_pMountHPBar->SetMaxProgress(displayMax);
-                m_pMountHPBar->SetCurrentProgress(displayHP);
-            }
-
-        }
-
-        if (pFScene)
-        {
-            pFScene->SetSanc();
-            pFScene->m_nReqHP = pUpdateScore->ReqHp;
-            pFScene->m_nReqMP = pUpdateScore->ReqMp;
-        }
+            SetMountHealthBar(pMobData->Equip[14].sIndex, BASE_GetItemAbility(&pMobData->Equip[14], EF_MOUNTHP));
 
         if (pFScene)
             pFScene->UpdateScoreUI();
@@ -1439,45 +1327,9 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
     {
         // Zero maxima mean retain the entity maxima; render that resolved
         // snapshot rather than keeping the progress bars' previous scale.
-        pFScene->m_nReqHP = maxHp;
-        pFScene->m_nReqMP = m_stScore.CurMP;
-        resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
-        if (pFScene->m_pControlContainer)
-            resource_ui::ProjectNativeHpVisual(
-                static_cast<SProgressBar*>(pFScene->m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
-                m_stScore.CurHP, m_stScore.MaxHP);
+        pFScene->ProjectHpBars(m_stScore);
         resource_ui::Project(pFScene->m_pMPBar, m_stScore.CurMP, m_stScore.MaxMP);
-
-        if (pFScene->m_pMainCharName)
-            pFScene->m_pMainCharName->SetText(m_szName, 0);
-        if (pFScene->m_pCurrentHPText)
-        {
-            char szHP[32]{};
-            sprintf(szHP, "%u", m_stScore.CurHP);
-            if (pFScene->m_pCurrentHPText)
-                pFScene->m_pCurrentHPText->SetText(szHP, 0);
-        }
-        if (pFScene->m_pMaxHPText)
-        {
-            char szHP[32]{};
-            sprintf(szHP, "%u", m_stScore.MaxHP);
-            if (pFScene->m_pMaxHPText)
-                pFScene->m_pMaxHPText->SetText(szHP, 0);
-        }
-        if (pFScene->m_pCurrentMPText)
-        {
-            char szMP[32]{};
-            sprintf(szMP, "%u", m_stScore.CurMP);
-            if (pFScene->m_pCurrentMPText)
-                pFScene->m_pCurrentMPText->SetText(szMP, 0);
-        }
-        if (pFScene->m_pMaxMPText)
-        {
-            char szMP[32]{};
-            sprintf(szMP, "%u", m_stScore.MaxMP);
-            if (pFScene->m_pMaxMPText)
-                pFScene->m_pMaxMPText->SetText(szMP, 0);
-        }
+        pFScene->ShowVitalTexts(m_szName, m_stScore);
     }
     if (m_stScore.CurHP > 0)
     {
@@ -1595,17 +1447,8 @@ int TMHuman::OnPacketSetHpDam(MSG_STANDARD* pStd)
         // Same native HUD targets as OnPacketSetHpMp; the 7.69 HP bar/text
         // (65621/65614) do not exist in FieldScene2 and dereferenced null.
         auto pFScene = static_cast<TMFieldScene*>(pScene);
-        resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
-        if (pFScene->m_pControlContainer)
-            resource_ui::ProjectNativeHpVisual(
-                static_cast<SProgressBar*>(pFScene->m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
-                m_stScore.CurHP, m_stScore.MaxHP);
-        if (pFScene->m_pCurrentHPText)
-        {
-            char szHP[32]{};
-            sprintf(szHP, "%d", m_stScore.CurHP);
-            pFScene->m_pCurrentHPText->SetText(szHP, 0);
-        }
+        pFScene->ProjectHpBars(m_stScore);
+        TMFieldScene::ShowNumber(pFScene->m_pCurrentHPText, m_stScore.CurHP);
     }
 
     return 1;
@@ -1837,19 +1680,6 @@ int TMHuman::OnPacketUpdateEtc(MSG_STANDARD* pStd)
     return 1;
 }
 
-int TMHuman::OnPacketUpdateCoin(MSG_STANDARDPARM* pStd)
-{
-    auto* scene = g_pCurrentScene;
-    if (!pStd || !g_pObjectManager || !scene || scene->m_pMyHuman != this)
-        return 1;
-
-    g_pObjectManager->m_stMobData.Coin = pStd->Parm;
-    if (scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-        static_cast<TMFieldScene*>(scene)->UpdateScoreUI();
-
-    return 1;
-}
-
 int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 {
 	if (!pStd || !g_pObjectManager || !g_pApp || !g_pApp->m_pTimerManager ||
@@ -1896,21 +1726,7 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 			WYD748_ReleaseAutoTradeItem(pPickedItem);
 
             if (pStd->Item[i].sIndex > 0)
-            {
-                auto pstItem = new STRUCT_ITEM;
-                if (pstItem)
-                {
-                    memcpy(pstItem, &pStd->Item[i], sizeof(STRUCT_ITEM));
-					auto pGridItem = new SGridControlItem(nullptr, pstItem, 0.0f, 0.0f);
-					if (pGridItem)
-					{
-						if (!pGridOp[i]->AddItem(pGridItem, 0, 0))
-							SAFE_DELETE(pGridItem);
-					}
-					else
-						delete pstItem;
-                }
-            }
+                PlaceItemCopy(*pGridOp[i], pStd->Item[i], 0, 0);
         }
 		if (bChanged)
 		{
@@ -2066,17 +1882,8 @@ int TMHuman::OnPacketCarry(MSG_Carry* pStd)
 		if (pStd->Carry[nCarryIndex].sIndex <= 40)
 			continue;
 
-		auto pItemCarry = new STRUCT_ITEM;
-		if (!pItemCarry)
-			continue;
-
-		memcpy(pItemCarry, &pStd->Carry[nCarryIndex], sizeof(STRUCT_ITEM));
-		auto pGridItem = new SGridControlItem(pScene->m_pGridInv, pItemCarry, 0.0f, 0.0f);
-		if (!pGridItem)
-		{
-			delete pItemCarry;
-			continue;
-		}
+		auto pGridItem = new SGridControlItem(pScene->m_pGridInv,
+			new STRUCT_ITEM(pStd->Carry[nCarryIndex]), 0.0f, 0.0f);
 
 		// The 7.48 inventory treats every item as one structural slot and
 		// scales its 3D presentation to the corresponding legacy cell.
@@ -2107,25 +1914,6 @@ int TMHuman::OnPacketCNFCheck(MSG_STANDARD* pStd)
 	if (pMyCheckButton)
 		pMyCheckButton->SetSelected(1);
 	return 1;
-}
-
-int TMHuman::OnPacketSetClan(MSG_STANDARDPARM* pStd)
-{
-    if (pStd->Parm == 4)
-    {
-        if (m_pNameLabel)
-        {
-            m_pNameLabel->m_GCBorder.dwColor = 0x5500AA00;
-            m_pNameLabel->m_cBorder = 1;
-        }
-        m_cSummons = 1;
-    }
-    else
-    {
-        m_cSummons = 0;
-    }
-
-    return 1;
 }
 
 int TMHuman::OnPacketReqRanking(MSG_STANDARDPARM2* pStd)

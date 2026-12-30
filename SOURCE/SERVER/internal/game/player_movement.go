@@ -30,7 +30,7 @@ func movementStepDeadline(p *Player, step int) time.Time {
 	} else if catchup > len(p.MoveAuthorityRoute) {
 		catchup = len(p.MoveAuthorityRoute)
 	}
-	catchupUsed := minInt(step, catchup)
+	catchupUsed := min(step, catchup)
 	normalUsed := step - catchupUsed
 	return p.MoveAuthorityStartedAt.
 		Add(time.Duration(catchupUsed) * movementCatchupStepInterval()).

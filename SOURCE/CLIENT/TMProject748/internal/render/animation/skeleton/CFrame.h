@@ -19,7 +19,6 @@ public:
 	~CFrame();
 
 	CFrame* FindFrame(DWORD dwID);
-	HRESULT InvalidateDeviceObjects();
 	int Render(bool modulateTextureAlpha, const textured_draw11::SkinPassState* skinPass);
 	void AddFrame(CFrame* pframe);
 	void AttachMesh(CMesh* mesh);
@@ -37,13 +36,14 @@ public:
 	CFrame* m_pSibling;
 	CFrame* m_pFirstChild;
 
-	// Recurso pertencente ao frame. O destrutor e InvalidateDeviceObjects
-	// liberam a malha quando ela estiver presente.
+	// The frame owns this mesh. The destructor releases it.
 	CMesh* m_pMesh;
 
 	// Referencia nao proprietaria ao skin que recebe bones e pontos de encaixe.
 	TMSkinMesh* m_pParentSkin;
 
 private:
+	void PublishBone();
+
 	std::unique_ptr<std::vector<std::unique_ptr<CMesh>>> m_extraMeshes;
 };

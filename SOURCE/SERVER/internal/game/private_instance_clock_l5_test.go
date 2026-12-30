@@ -23,7 +23,7 @@ func TestL5PrivateWaterEntryStartsOnInstallation(t *testing.T) {
 	settleCriticalCelestialWrite(t, w, queue, release)
 	inst := w.itemInstances[pending.RuntimeID]
 	if inst == nil || !inst.PrivateClock.StartedAt.Equal(clock.Now()) || inst.PrivateClock.OperationID != pending.PrivateClock.OperationID ||
-		!instanceCombatDeadline(inst).Equal(clock.Now().Add(time.Duration(pending.PrivateClock.Seconds)*time.Second)) ||
+		!inst.CombatDeadline.Equal(clock.Now().Add(time.Duration(pending.PrivateClock.Seconds)*time.Second)) ||
 		leader.Char.Inv[0].Index != 0 || !itemInstanceHasMember(inst, leader.ID) || !itemInstanceHasMember(inst, member.ID) {
 		t.Fatal("ticket delivery shortened the private combat window")
 	}

@@ -85,6 +85,7 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 				w, p, _ := handlerTestWorld(t)
 				w.clock = newFakeClock(time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC))
 				p.Char.UID = "recall-owner"
+				claimPlayers(w)
 				w.playersByCharacterUID[p.Char.UID] = p
 				if !w.claimAccountSession(p.Session, p.Account.Name) {
 					t.Fatal("recall account admission failed")
@@ -160,6 +161,7 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 						w.itemInstances[inst.RuntimeID] = &replacement
 					} else {
 						p.Char.UID = "replacement-recall-owner"
+						claimPlayers(membership)
 					}
 					before = accountStateSnapshot(p.Account)
 				} else if outcome == "closed" {
@@ -171,7 +173,7 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 					if p.X != mortalBeginnerSpawnX || p.Y != mortalBeginnerSpawnY {
 						t.Fatalf("beginner revived at (%d,%d), expected the training field", p.X, p.Y)
 					}
-					if w.shuttingDown || !reflect.DeepEqual(accountPersistenceSnapshot(p.Account), proposal.accounts[0]) ||
+					if contained(w) || !reflect.DeepEqual(accountPersistenceSnapshot(p.Account), proposal.accounts[0]) ||
 						!p.DeadAt.IsZero() || playerCurHP(p.Char) == 0 || len(q.pending) != 0 {
 						t.Fatal("recall did not install its durable proposal")
 					}
@@ -192,10 +194,10 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 						t.Fatal("unverified recall moved the hatchling")
 					}
 					if outcome == "rejection" {
-						if w.shuttingDown || len(q.pending) != 0 || w.criticalPlayerReserved(p) || w.criticalInstanceReserved() {
+						if contained(w) || len(q.pending) != 0 || w.criticalPlayerReserved(p) || w.criticalInstanceReserved() {
 							t.Fatal("certified rejection did not release the recall reservation")
 						}
-					} else if !w.shuttingDown || len(q.pending) != 1 || !w.criticalPlayerReserved(p) {
+					} else if !contained(w) || len(q.pending) != 1 || !w.criticalPlayerReserved(p) {
 						t.Fatal("unverified recall lost containment")
 					}
 				}

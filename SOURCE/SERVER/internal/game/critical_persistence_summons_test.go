@@ -16,7 +16,9 @@ func criticalSummonFixture(w *World, owner *Player) *Mob {
 		Def: testNPCDef(model.Score{MaxHP: 1000, CurHP: 1000, MaxMP: 100,
 			Attack: 1000, Accuracy: 1000})}
 	w.appendMobInstance(summon)
+	settleWrites(w)
 	w.registerMobSpatial(summon)
+	settleWrites(w)
 	return summon
 }
 
@@ -298,6 +300,7 @@ func TestSummonDeathNotificationUsesEnglishKillerKind(t *testing.T) {
 	owner.CombatTargetID = target.ID
 	setPlayerCurHP(target.Char, 1)
 	w.tickSummonCombat(w.now())
+	settleWrites(w)
 	if playerCurHP(target.Char) != 0 {
 		t.Fatal("fixture did not exercise lethal summon PvP")
 	}

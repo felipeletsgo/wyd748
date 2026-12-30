@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"testing"
 
 	"wydgo/internal/model"
@@ -114,28 +113,5 @@ func TestConsumableAdmissionAdaptersShowGameplayRejections(t *testing.T) {
 				t.Fatalf("rejected item use changed source slot: got %d, want 100", p.Char.Inv[0].Index)
 			}
 		})
-	}
-}
-
-func TestSyncPersistenceAllowedTracksAndDeduplicatesCoordinatorRejections(t *testing.T) {
-	w := &World{}
-	if err := w.syncPersistenceAllowed("account"); err != nil {
-		t.Fatalf("legacy synchronous persistence should be allowed without a coordinator: %v", err)
-	}
-	w.criticalWrites = &criticalPersistenceOwner{}
-	first := w.syncPersistenceAllowed("account")
-	second := w.syncPersistenceAllowed("account")
-	other := w.syncPersistenceAllowed("guild state")
-	if !errors.Is(first, errSynchronousPersistenceDisabled) ||
-		!errors.Is(second, errSynchronousPersistenceDisabled) ||
-		!errors.Is(other, errSynchronousPersistenceDisabled) {
-		t.Fatalf("coordinated synchronous writes were not rejected: %v / %v / %v", first, second, other)
-	}
-	if len(w.syncPersistenceRejected) != 2 || !w.syncPersistenceRejected["account"] || !w.syncPersistenceRejected["guild state"] {
-		t.Fatalf("rejected operation tracking=%v", w.syncPersistenceRejected)
-	}
-	w.terminalPersistence = true
-	if err := w.syncPersistenceAllowed("shutdown snapshot"); err != nil {
-		t.Fatalf("terminal persistence should allow synchronous writes: %v", err)
 	}
 }

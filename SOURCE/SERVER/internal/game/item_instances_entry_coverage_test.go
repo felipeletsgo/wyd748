@@ -24,6 +24,7 @@ func sharedTimedEntryCoverageFixture(t *testing.T) (*World, *Player, *Player, *g
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100, UID: "shared-zone-ticket"}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["shared:nightmare-entry-coverage"]
 	if inst == nil {
 		t.Fatal("shared timed instance fixture failed to create its room")
@@ -67,7 +68,7 @@ func TestJoinSharedTimedInstanceRejectionsPreserveTicket(t *testing.T) {
 		}},
 		{name: "already in target instance", mutate: func(w *World, _ *Player, member *Player, _ *fakeClock, _ *model.VolatileRule, inst *ItemInstance) {
 			inst.MemberIDs = append(inst.MemberIDs, member.ID)
-			w.indexInstanceMembers(inst)
+			indexMembers(w, inst)
 		}},
 		{name: "already in another instance", mutate: func(w *World, _ *Player, member *Player, _ *fakeClock, _ *model.VolatileRule, _ *ItemInstance) {
 			other := &ItemInstance{RuntimeID: "other-active-room", MemberIDs: []uint16{member.ID}}
@@ -89,7 +90,7 @@ func TestJoinSharedTimedInstanceRejectionsPreserveTicket(t *testing.T) {
 			oldItem, oldX, oldY := member.Char.Inv[0], member.X, member.Y
 			oldMembers := append([]uint16(nil), inst.MemberIDs...)
 			saves := st.gameSaves
-			w.joinSharedTimedItemInstance(member.Session, member, &member.Char.Inv[0], 0, rule, inst)
+			useTicket(w, member, 0, rule)
 			if member.Char.Inv[0] != oldItem || member.X != oldX || member.Y != oldY ||
 				!reflect.DeepEqual(inst.MemberIDs, oldMembers) || st.gameSaves != saves ||
 				member.Session.QueuedPacketsForTest() < 2 {
@@ -105,7 +106,7 @@ func TestJoinSharedTimedInstanceRestoresPartyAndWindowAfterSaveFailure(t *testin
 	oldItem, oldX, oldY := member.Char.Inv[0], member.X, member.Y
 	oldMembers, oldSchedule := append([]uint16(nil), inst.MemberIDs...), inst.ScheduleEnd
 	st.err = errors.New("instance transaction failed")
-	w.joinSharedTimedItemInstance(member.Session, member, &member.Char.Inv[0], 0, rule, inst)
+	useTicket(w, member, 0, rule)
 	if member.Char.Inv[0] != oldItem || member.X != oldX || member.Y != oldY ||
 		member.Char.X != oldX || member.Char.Y != oldY || !reflect.DeepEqual(inst.MemberIDs, oldMembers) ||
 		!inst.ScheduleEnd.Equal(oldSchedule) || w.itemInstanceForPlayer(member.ID) != nil ||
@@ -125,6 +126,7 @@ func TestJoinSharedCubeRestoresTicketPositionAndMembershipAfterSaveFailure(t *te
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100, UID: "cube-ticket"}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["cube-shared-failure"]
 	if inst == nil {
 		t.Fatal("Cube fixture failed to create the shared instance")
@@ -133,7 +135,7 @@ func TestJoinSharedCubeRestoresTicketPositionAndMembershipAfterSaveFailure(t *te
 	oldMembers := append([]uint16(nil), inst.MemberIDs...)
 	saves := st.gameSaves
 	st.err = errors.New("instance transaction failed")
-	w.joinSharedItemInstance(member.Session, member, &member.Char.Inv[0], 0, rule, inst, useItemRequest{})
+	useTicket(w, member, 0, rule)
 	if member.Char.Inv[0] != oldItem || member.X != oldX || member.Y != oldY ||
 		member.Char.X != oldX || member.Char.Y != oldY || !reflect.DeepEqual(inst.MemberIDs, oldMembers) ||
 		w.itemInstanceForPlayer(member.ID) != nil || st.gameSaves != saves+1 {
@@ -145,7 +147,7 @@ func TestJoinSharedCubeCommitsIndividualEntry(t *testing.T) {
 	w, _, member, st, rule, inst := sharedCubeEntryCoverageFixture(t)
 	oldX, oldY := member.X, member.Y
 	saves := st.gameSaves
-	w.joinSharedItemInstance(member.Session, member, &member.Char.Inv[0], 0, rule, inst, useItemRequest{})
+	useTicket(w, member, 0, rule)
 	if member.Char.Inv[0].Index != 0 || !itemInstanceHasMember(inst, member.ID) ||
 		w.itemInstanceForPlayer(member.ID) != inst || (member.X == oldX && member.Y == oldY) ||
 		st.gameSaves != saves+1 || member.Session.QueuedPacketsForTest() < 4 {
@@ -204,7 +206,7 @@ func TestJoinSharedCubeRejectsInvalidEntryState(t *testing.T) {
 			test.mutate(w, member, &rule, inst)
 			oldItem, oldX, oldY := member.Char.Inv[0], member.X, member.Y
 			oldMembers, saves := append([]uint16(nil), inst.MemberIDs...), st.gameSaves
-			w.joinSharedItemInstance(member.Session, member, &member.Char.Inv[0], 0, rule, inst, useItemRequest{})
+			useTicket(w, member, 0, rule)
 			if member.Char.Inv[0] != oldItem || member.X != oldX || member.Y != oldY ||
 				!reflect.DeepEqual(inst.MemberIDs, oldMembers) || st.gameSaves != saves ||
 				member.Session.QueuedPacketsForTest() < 2 {
@@ -220,12 +222,13 @@ func sharedCubeEntryCoverageFixture(t *testing.T) (*World, *Player, *Player, *gu
 	w, leader, member, st, _ := instanceTestWorld()
 	rule := instanceTestRule()
 	rule.PartyMode = "solo"
-	rule.Instance.SharedEntry = true
+	rule.Instance.ID, rule.Instance.SharedEntry = "cube-test", true
 	rule.Instance.MaxPlayers = 6
 	rule.Instance.RewardItem = 0
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100, UID: "cube-entry-ticket"}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil || !itemInstanceHasMember(inst, leader.ID) || itemInstanceHasMember(inst, member.ID) {
 		t.Fatal("shared Cube entry fixture failed to create a leader-only instance")

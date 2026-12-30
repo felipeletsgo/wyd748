@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
-const sources = Object.fromEntries(['colosseum', 'ox-event'].map(name => [name,
-  ts.transpileModule(readFileSync(new URL(`../src/scripts/${name}.ts`, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText,
-]));
 const asOf = '2026-10-21T15:00:00Z';
 const colosseum = () => ({ version: 1, asOf, epoch: 'a'.repeat(32), revision: 7, enabled: true,
   active: false, tier: '', stage: 0, endsAt: null, pendingExits: 0, timezone: 'America/Sao_Paulo',
@@ -25,12 +18,11 @@ function fixture(name, snapshot) {
       addEventListener(event, fn) { this.handlers[event] = fn; } });
     return elements.get(id);
   };
-  const context = { exports: {}, document: { getElementById: element },
+  const page = { document: { getElementById: element },
     crypto: { randomUUID: () => 'operation-0000001' },
     window: { confirm: message => { confirmations.push(message); return true; } },
   };
-  vm.runInNewContext(sources[name], context);
-  const controller = context.exports[name === 'colosseum' ? 'setupColosseum' : 'setupOXEvent'](
+  const controller = loadPanel(name, page)[name === 'colosseum' ? 'setupColosseum' : 'setupOXEvent'](
     async (path, method, body) => { calls.push({ path, method, body }); return respond(path, method, body); },
     () => 'Request failed.');
   return { controller, element, calls, confirmations, respond: handler => { respond = handler; } };
@@ -47,9 +39,9 @@ test('Colosseum start submits the selected tier and authoritative concurrency en
   const command = f.calls[1].body;
   assert.equal(command.tier, 'M'); assert.equal(command.expectedRevision, 7);
   assert.equal(command.epoch, 'a'.repeat(32)); assert.equal(command.reason, 'Start before the war');
-  assert.match(f.confirmations[0], /replacing today's scheduled session until restart/);
+  assert.match(f.confirmations[0], /no lugar da sessão marcada para hoje/);
   assert.equal(f.element('colosseum-start').disabled, true);
-  assert.match(f.element('colosseum-message').textContent, /server started/);
+  assert.match(f.element('colosseum-message').textContent, /servidor iniciou/);
 });
 
 test('Colosseum controls reject duplicate, claimed, late, busy and disabled starts', async () => {
@@ -59,7 +51,7 @@ test('Colosseum controls reject duplicate, claimed, late, busy and disabled star
   f.element('colosseum-start').handlers.click(); f.element('colosseum-start').handlers.click();
   assert.equal(f.calls.length, 2); assert.equal(f.element('colosseum-tier').disabled, true);
   complete({ operationId: 'operation-0000001', code: 'ok', replayed: true, status: colosseum() }); await flush();
-  assert.match(f.element('colosseum-message').textContent, /no new event/);
+  assert.match(f.element('colosseum-message').textContent, /nenhum evento novo/);
   for (const blocked of [{ ...colosseum(), enabled: false }, { ...colosseum(), pendingExits: 1 },
     { ...colosseum(), asOf: '2026-10-21T21:05:00Z' },
     { ...colosseum(), schedule: colosseum().schedule.map(entry => ({ ...entry, claimed: true })) }]) {
@@ -77,11 +69,17 @@ for (const [name, snapshot] of [['colosseum', colosseum], ['ox-event', ox]]) {
     const pending = f.controller.refresh(); f.controller.reset(); complete(snapshot()); await pending;
     assert.equal(f.element(`${name}-start`).disabled, true);
     f.respond(async () => snapshot()); await f.controller.refresh();
+    assert.equal(f.element(`${name}-channel`).disabled, false);
+    f.respond(() => new Promise(resolve => { complete = resolve; }));
+    const reading = f.controller.refresh();
+    assert.equal(f.element(`${name}-channel`).disabled, true, 'the channel waits for the answer');
+    complete(snapshot()); await reading;
+    assert.equal(f.element(`${name}-channel`).disabled, false);
     f.element(`${name}-reason`).value = 'Start before the war';
     f.respond(async () => { throw new Error('network failure'); });
     f.element(`${name}-start`).handlers.click(); await flush();
     assert.equal(f.element(`${name}-start`).disabled, true);
-    assert.match(f.element(`${name}-message`).textContent, /Outcome not confirmed/);
+    assert.match(f.element(`${name}-message`).textContent, /Resultado não confirmado/);
     assert.equal(f.element(`${name}-refresh`).disabled, false);
   });
 }
@@ -95,22 +93,22 @@ test('OX one-click start opens entry once and cannot reopen a running question',
   f.respond(async () => ({ ...ox(), quizMode: true })); await f.controller.refresh();
   assert.equal(f.element('ox-event-start').disabled, true);
   const count = f.calls.length; f.element('ox-event-start').handlers.click(); await flush();
-  assert.equal(f.calls.length, count); assert.equal(f.element('ox-event-doors').textContent, 'Locked');
+  assert.equal(f.calls.length, count); assert.equal(f.element('ox-event-doors').textContent, 'Trancados');
 });
 
 test('OX side overrides require a question and preserve the full response window', async () => {
   const f = fixture('ox-event', ox()); await f.controller.refresh();
   assert.equal(f.element('ox-event-result-o').disabled, true);
-  assert.match(f.element('ox-event-mode').textContent, /ticket is preserved/);
+  assert.match(f.element('ox-event-mode').textContent, /ticket não é gasto/);
   f.respond(async () => ({ ...ox(), quizMode: true, phase: 'question', round: 2, participants: 3,
     endsAt: '2026-10-21T15:00:10Z' })); await f.controller.refresh();
-  assert.match(f.element('ox-event-cycle').textContent, /question 2\/24; 3 admitted/);
+  assert.match(f.element('ox-event-cycle').textContent, /pergunta 2\/24; 3 participantes/);
   for (const side of ['o', 'x']) {
     f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', moved: 0,
       status: { ...ox(), quizMode: true, phase: 'question' } }));
     f.element(`ox-event-result-${side}`).handlers.click(); await flush();
     assert.equal(f.calls.at(-1).body.action, `result_${side}`);
-    assert.match(f.confirmations.at(-1), /10-second answer window ends/);
-    assert.match(f.element('ox-event-message').textContent, /evaluation waits/);
+    assert.match(f.confirmations.at(-1), /quando acabarem os 10 segundos/);
+    assert.match(f.element('ox-event-message').textContent, /vale no fim dos 10 segundos/);
   }
 });

@@ -12,7 +12,6 @@
 constexpr auto MAX_UI_TEXTURE_SET_LIST = 600;
 constexpr auto MAX_UI_TEXTURE = 512;
 constexpr auto MAX_EFFECT_TEXTURE = 600;
-constexpr auto MAX_DYNAMIC_TEXTURE = 72;
 
 constexpr auto MAX_GUILD_MARK = 64;
 
@@ -88,8 +87,6 @@ public:
 
 	char m_szTGAHeader[19];
 	char m_szDDSHeader[4];
-	int m_nOldShadowX;
-	int m_nOldShadowY;
 	unsigned int m_LastLoadTime;
 	ControlTextureSet m_UITextureSetList[600];
 	stTextureListInfo m_stUITextureList[512];

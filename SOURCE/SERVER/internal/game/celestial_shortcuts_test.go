@@ -77,7 +77,8 @@ func TestMysteriousStoneRestoresBothShortcutPagesAcrossClasses(t *testing.T) {
 				w, p, _ := handlerTestWorld(t)
 				initial, alternate := configureCelestialShortcutForms(p, first, second)
 				for i := 0; i < 4; i++ {
-					w.useMysteriousStone(p.Session, p, &p.Char.Inv[0], 0)
+					w.admitCelestialConsumable(p, 0, "celestial_switch")
+					settleWrites(w)
 					want, class := alternate, second
 					evolution, faceType := "subcelestial", subCelestialFaceType
 					if i%2 == 1 {
@@ -155,7 +156,8 @@ func TestFormClassIndependentOfBody(t *testing.T) {
 				p.Char.AlternateCelestial.Face.Index = 41 + uint16(body)
 				for _, class := range []byte{alt, main} {
 					old := p.formRevision
-					w.useMysteriousStone(p.Session, p, &p.Char.Inv[0], 0)
+					w.admitCelestialConsumable(p, 0, "celestial_switch")
+					settleWrites(w)
 					if p.Char.Class != class || p.formRevision == old || p.formRevision&formSequenceMask == 0 {
 						t.Fatalf("body %d class %d token %x", body, class, p.formRevision)
 					}
@@ -191,10 +193,10 @@ func TestFormShortcutEditsAcrossIdentityWritesPostgres(t *testing.T) {
 			quest.Rewards.Citizenship = true
 			w.executeQuest(p.Session, p, &Mob{}, &quest)
 		}, func(ch *model.Char) bool { return ch.Citizenship == 2 && ch.Gold == 900 }},
-		{"kingdom", 14, 2, func(w *World, p *Player) { w.joinKingdom(p.Session, p, model.KingdomHekalotia) }, func(ch *model.Char) bool {
+		{"kingdom", 14, 2, func(w *World, p *Player) { w.joinKingdom(p.Session, p, model.KingdomHekalotia); settleWrites(w) }, func(ch *model.Char) bool {
 			return characterKingdom(ch) == model.KingdomHekalotia
 		}},
-		{"guild", 15, 2, func(w *World, p *Player) { w.guildCommandCreate(p.Session, p, "FormKeepers") }, func(ch *model.Char) bool {
+		{"guild", 15, 2, func(w *World, p *Player) { w.guildCommandCreate(p.Session, p, "FormKeepers"); settleWrites(w) }, func(ch *model.Char) bool {
 			return ch.GuildID != 0 && ch.GuildRank == model.GuildRankLeader
 		}},
 	} {

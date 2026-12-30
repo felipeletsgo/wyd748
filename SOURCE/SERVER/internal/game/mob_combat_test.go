@@ -65,10 +65,10 @@ func TestCraftMerchantCannotExecuteActiveAttack(t *testing.T) {
 			Score: &model.Score{Merchant: craftingMerchant, Attack: 9999},
 		},
 	}
-	w := &World{
+	w := inlineWorld(&World{
 		playersByID: map[uint16]*Player{target.ID: target},
 		activeMobs:  map[uint16]*Mob{merchant.ID: merchant},
-	}
+	})
 	w.tickActiveMobActions(time.Now())
 	if got := playerCurHP(target.Char); got != 100 {
 		t.Fatalf("mercador causou dano: HP=%d", got)

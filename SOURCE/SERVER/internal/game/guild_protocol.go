@@ -42,9 +42,8 @@ func (w *World) onRecruitFee(s *net.Session, pkt []byte) {
 	s.Send(quote)
 }
 
-// onInviteGuild handles MSG_STANDARDPARM2/0x3D5 from client 7.48. Recruitment
-// is direct: this protocol has no second confirmation. The text invitation
-// command retains pending invitations; this path handles the native UI button.
+// onInviteGuild handles MSG_STANDARDPARM2/0x3D5 from client 7.48. The native
+// server recruits at once. This server asks the invited player first (0xE7C).
 func (w *World) onInviteGuild(s *net.Session, pkt []byte) {
 	p := w.players[s]
 	if p == nil || !p.InWorld || p.Char == nil || p.Account == nil || len(pkt) != 20 {
@@ -64,8 +63,8 @@ func (w *World) onInviteGuild(s *net.Session, pkt []byte) {
 		return
 	}
 	targetIDRaw := binary.LittleEndian.Uint32(pkt[12:16])
-	inviteTypeRaw := binary.LittleEndian.Uint32(pkt[16:20])
-	if targetIDRaw == 0 || targetIDRaw > uint32(^uint16(0)) || inviteTypeRaw > 3 {
+	inviteType := binary.LittleEndian.Uint32(pkt[16:20])
+	if targetIDRaw == 0 || targetIDRaw > uint32(^uint16(0)) || inviteType > model.MaxGuildSubLeaders {
 		w.recordSecurityViolation(s, wire.OpInviteGuild, "invalid recruitment target or type")
 		return
 	}
@@ -74,92 +73,84 @@ func (w *World) onInviteGuild(s *net.Session, pkt []byte) {
 		return
 	}
 	p.NextGuildInvite = now.Add(guildInviteCooldown)
-	if target == nil || !target.InWorld || target.Char == nil || target.Account == nil ||
-		!w.playersShareGameplaySpace(p, target) {
-		s.Send(wire.MessagePanel(w.msg("_NN_Not_Connected")))
+	recruitment, reason := w.checkGuildRecruitment(p, target, inviteType)
+	if reason != "" {
+		s.Send(wire.MessagePanel(reason))
 		return
 	}
+	w.offerGuildInvitation(p, target, recruitment.guild, inviteType)
+}
+
+type guildRecruitment struct {
+	guild      *model.Guild
+	inviteType uint32
+	rank       byte
+	cost       uint32
+}
+
+// checkGuildRecruitment returns the refusal text for the recruiter, or an
+// empty text. The offer and the acceptance use the same rules.
+func (w *World) checkGuildRecruitment(p, target *Player, inviteType uint32) (guildRecruitment, string) {
+	refuse := func(key string, args ...any) (guildRecruitment, string) {
+		return guildRecruitment{}, w.msgFor(p, key, args...)
+	}
+	if target == nil || !target.InWorld || target.Char == nil || target.Account == nil || target.Session == nil ||
+		target.Session.IsClosed() || !w.playersShareGameplaySpace(p, target) {
+		return refuse("_NN_Not_Connected")
+	}
 	if target == p {
-		s.Send(wire.MessagePanel(w.msg("_WG_Cannot_Recruit_Yourself")))
-		return
+		return refuse("_WG_Cannot_Recruit_Yourself")
 	}
 	guild, actorMember := w.guildOf(p.Char)
 	if guild == nil || actorMember == nil || actorMember.Rank == model.GuildRankMember {
-		s.Send(wire.MessagePanel(w.msg("_WG_Only_Guild_Leader_Or_Sub_Leader")))
-		return
+		return refuse("_WG_Only_Guild_Leader_Or_Sub_Leader")
 	}
-	if inviteTypeRaw != 0 && actorMember.Rank != model.GuildRankLeader {
-		s.Send(wire.MessagePanel(w.msg("_WG_Only_Guild_Leader_Can_Use_Recruitment")))
-		return
+	if inviteType != 0 && actorMember.Rank != model.GuildRankLeader {
+		return refuse("_WG_Only_Guild_Leader_Can_Use_Recruitment")
 	}
 	if len(guild.Members) >= guildMaxMembers {
-		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Has_Reached_Its_Member_Limit")))
-		return
+		return refuse("_WG_Guild_Has_Reached_Its_Member_Limit")
 	}
-	rank, rankFree := guildInviteRank(guild, inviteTypeRaw)
+	rank, rankFree := guildInviteRank(guild, inviteType)
 	if !rankFree {
-		s.Send(wire.MessagePanel(w.msg("_WG_Sub_Leader_Slot_D_Already_Taken", inviteTypeRaw)))
-		return
+		return refuse("_WG_Sub_Leader_Slot_D_Already_Taken", inviteType)
 	}
 	if existing, _ := w.guildOf(target.Char); existing != nil || target.Char.GuildID != 0 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Already_Belongs_Guild")))
-		return
+		return refuse("_WG_Player_Already_Belongs_Guild")
 	}
-	if characterKingdom(p.Char) != characterKingdom(target.Char) ||
-		characterKingdom(target.Char) != guild.Kingdom {
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Belongs_Another_Kingdom")))
-		return
+	if characterKingdom(p.Char) != characterKingdom(target.Char) || characterKingdom(target.Char) != guild.Kingdom {
+		return refuse("_WG_Player_Belongs_Another_Kingdom")
 	}
-	if now.Weekday() == time.Sunday {
-		s.Send(wire.MessagePanel(w.msg("_WG_Guild_Recruitment_Unavailable_Sunday")))
-		return
+	if w.now().Weekday() == time.Sunday {
+		return refuse("_WG_Guild_Recruitment_Unavailable_Sunday")
 	}
 	cost := guildInviteCost
-	if inviteTypeRaw != 0 {
+	if inviteType != 0 {
 		cost = guildSubInviteCost
 	}
 	if p.Char.Gold < cost {
-		s.Send(wire.MessagePanel(w.msg("_WG_Need_D_Gold_Recruit", cost)))
-		return
+		return refuse("_WG_Need_D_Gold_Recruit", cost)
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueGuildJoin(p, target, guild, cost, inviteTypeRaw, false); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Guild_Persistence_Unavailable_Try_Again_Later")))
-			log.Printf("[#%d] ERROR 0x3D5 admission: %v", s.ID, err)
+	return guildRecruitment{guild: guild, inviteType: inviteType, rank: rank, cost: cost}, ""
+}
+
+// settleGuildRecruitment charges the recruiter and adds the member in one write.
+func (w *World) settleGuildRecruitment(p, target *Player, r guildRecruitment) {
+	guild := r.guild
+	if err := w.queueGuildJoin(p, target, guild, r.cost, r.inviteType); err != nil {
+		for _, player := range [...]*Player{p, target} {
+			player.Session.Send(wire.MessagePanel(w.msgFor(player, "_WG_Guild_Persistence_Unavailable_Try_Again_Later")))
 		}
-		return
+		log.Printf("[#%d] ERROR guild recruitment admission: %v", p.Session.ID, err)
 	}
+}
 
-	guildSnapshot := w.snapshotGuilds()
-	actorChar, targetChar := cloneCharacterState(p.Char), cloneCharacterState(target.Char)
-	oldGold := p.Char.Gold
-	guild.Members = append(guild.Members, model.GuildMember{
-		Character: target.Char.Name,
-		Account:   target.Account.Name,
-		Rank:      rank,
-		JoinedAt:  now.UTC(),
-	})
-	p.Char.Gold = goldAfterCost(p.Char.Gold, cost)
-	target.Char.GuildID, target.Char.GuildRank = guild.ID, rank
-	if err := w.saveGuildState(p.Account, target.Account); err != nil {
-		w.restoreGuilds(guildSnapshot)
-		*p.Char, *target.Char = actorChar, targetChar
-		p.Char.Gold = oldGold
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Recruitment_Was_Not_Applied")))
-		log.Printf("[#%d] ERROR 0x3D5 recruiting %q: %v", s.ID, target.Char.Name, err)
-		return
-	}
-
-	// GuildID is part of the published player identity. Refresh it only for
-	// this identity change; movement keeps using Action without recreating it.
-	w.syncPlayerChaos(target)
-	target.Session.Send(playerScorePacket(target))
-	target.Session.Send(wire.UpdateEtc(target.ID, *target.Char))
-	target.Session.Send(wire.MessagePanel(w.msgFor(target, "_WG_Joined_Guild_S", guild.Name)))
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	s.Send(wire.MessagePanel(w.msg("_WG_S_Joined_Guild", target.Char.Name)))
-	w.announceToGuild(guild.ID, fmt.Sprintf("%s joined the guild.", target.Char.Name), target)
-	log.Printf("[#%d] 0x3D5 guild=%d recruited %q type=%d cost=%d", s.ID, guild.ID, target.Char.Name, inviteTypeRaw, cost)
+func (w *World) publishGuildRecruitment(p, target *Player, guildID uint16, name string) {
+	w.publishGuildIdentity(target)
+	target.Session.Send(wire.MessagePanel(w.msgFor(target, "_WG_Joined_Guild_S", name)))
+	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+	p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_S_Joined_Guild", target.Char.Name)))
+	w.announceToGuild(guildID, fmt.Sprintf("%s joined the guild.", target.Char.Name), target)
 }
 
 // guildInviteRank maps the 0x3D5 InviteType: 0 recruits a member, 1..3

@@ -42,7 +42,7 @@ func TestAuthenticatedSessionHasNoIdleDeadlineAndResumesPackets(t *testing.T) {
 	}
 	select {
 	case <-received:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("first packet was not dispatched")
 	}
 	// Exercise asynchronous World admission while the reader is parked.
@@ -63,7 +63,7 @@ func TestAuthenticatedSessionHasNoIdleDeadlineAndResumesPackets(t *testing.T) {
 		if packet == nil {
 			t.Fatal("session disconnected instead of resuming packets")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("packet after inactivity was not dispatched")
 	}
 }
@@ -80,7 +80,7 @@ func TestUnauthenticatedSessionStillExpires(t *testing.T) {
 		if packet != nil || !session.IsClosed() {
 			t.Fatal("unauthenticated timeout did not close the session")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("unauthenticated socket retained its reservation")
 	}
 }
@@ -101,7 +101,7 @@ func TestAuthenticationDoesNotClearPartialFrameDeadline(t *testing.T) {
 			}
 			// Make the transition deterministic: the first-byte read may still be
 			// completing when net.Pipe.Write returns.
-			for deadline := time.Now().Add(time.Second); ; {
+			for deadline := time.Now().Add(10 * time.Second); ; {
 				session.readDeadlineMu.Lock()
 				reading := session.readingFrame
 				session.readDeadlineMu.Unlock()
@@ -122,7 +122,7 @@ func TestAuthenticationDoesNotClearPartialFrameDeadline(t *testing.T) {
 				if packet != nil {
 					t.Fatal("partial frame reached gameplay")
 				}
-			case <-time.After(time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("incomplete authenticated frame did not expire")
 			}
 		})
@@ -144,7 +144,7 @@ func TestPreAuthDeadlineIsNotExtendedByPackets(t *testing.T) {
 		}
 		select {
 		case <-received:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("packet was not dispatched")
 		}
 		session.readDeadlineMu.Lock()

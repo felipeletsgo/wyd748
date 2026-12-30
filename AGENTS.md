@@ -116,7 +116,7 @@ Do not turn a one-off failure into a permanent procedure.
 - Keep scratch files in agent temporary storage; keep product crash evidence in ignored `SOURCE/CLIENT/client748/dumps/`.
 - Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1`.
 - Do not commit generated executables or duplicate documentation.
-- Never delete `references/`, `build/temporary/client-build/tools/`, or `build/temporary/client-build/native-research/`.
+- Never delete `references/` or, when they exist, `build/temporary/client-build/tools/` and `build/temporary/client-build/native-research/`.
 - Resolve exact cleanup paths and stop when policy blocks cleanup.
 - Add legitimate output locations to `.gitignore` and the layout validator allowlist.
 

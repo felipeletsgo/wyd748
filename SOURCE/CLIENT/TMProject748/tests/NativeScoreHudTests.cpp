@@ -14,6 +14,7 @@
 #include <climits>
 #include <initializer_list>
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -25,23 +26,8 @@
 namespace {
 std::string ReadNameColorSource(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        std::ifstream input(current / relative, std::ios::binary);
-        if (!input)
-            input.open(current / "SOURCE/CLIENT/TMProject748" / relative, std::ios::binary);
-        if (input) {
-            std::string source{std::istreambuf_iterator<char>(input), {}};
-            source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
-            return source;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    const auto text = test_fixture::ReadText(relative);
+    return text.empty() ? test_fixture::ReadClientSource(relative) : text;
 }
 }
 
@@ -72,7 +58,7 @@ int RunManagedGuildDirectoryTests(int& checks)
         "void TMFieldScene::UpdateCompatScoreUI()");
     const auto selection = source_contract::Method(ReadNameColorSource(
         "internal/app/scenes/TMSelectCharSceneInput.cpp"),
-        "int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)");
+        "int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman* pOver)");
     const auto completeLabel = "pGuild->SetText(name.data(), 0)";
     check(field.find(completeLabel) != std::string::npos, "character panel uses the complete label");
     check(selection.find(completeLabel) != std::string::npos, "character selection uses the complete label");
@@ -355,7 +341,7 @@ int RunNativeScoreHudTests(int& checks)
 
     const auto selectInput = source_contract::Method(ReadNameColorSource(
         "internal/app/scenes/TMSelectCharSceneInput.cpp"),
-        "int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)");
+        "int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman* pOver)");
     check(selectInput.find("m_stSelCharData.Guild[i]") != std::string::npos
         && selectInput.find("guildNames.Refresh(\"Guilds.txt\")") != std::string::npos
         && selectInput.find("stEffect[1].cEffect == 28") == std::string::npos,
@@ -481,12 +467,11 @@ int RunNativeScoreHudTests(int& checks)
     check(score.find("if (m_dwID >= 1000)\n                UpdateNameColor748();") != std::string::npos,
         "caret-prefixed NPC and summon names also receive the white policy");
     const auto labels = ReadNameColorSource("internal/game/entities/TMHumanUI.cpp");
-    for (const char* signature : {"void TMHuman::LabelPosition()", "void TMHuman::LabelPosition2()"}) {
-        const auto body = source_contract::Method(labels, signature);
-        check(body.find("if (m_dwID < 1000 && !m_ucChaosLevel)") != std::string::npos &&
-            body.find("if (!m_ucChaosLevel)") == std::string::npos,
-            "both name projections restrict the native zero-CP red pulse to players");
-    }
+    const auto drawnLabel = source_contract::Method(labels,
+        "void TMHuman::ShowLabel(TMFieldScene& scene, bool commonMesh, int vPosInX, int vPosInY)");
+    check(drawnLabel.find("if (m_dwID < 1000 && !m_ucChaosLevel)") != std::string::npos &&
+        drawnLabel.find("if (!m_ucChaosLevel)") == std::string::npos,
+        "the name projection restricts the native zero-CP red pulse to players");
 
     // Carry classification preserves shortcut families and counts stack units.
     QuickPotionCounts counts;

@@ -33,39 +33,23 @@ it must not be described as a 7.48 server decompilation.
 The inspected official Kibita case does **not** contain a Lac exchange. The
 score routine establishes the fixed effect, not its item recipe, duration,
 schedule, or level window. Those exchange rules below come from the user's
-request and explicitly retained historical policy. This bounded finding does
+request and explicitly retained historical policy. The owner removed the Lac
+exchange on 2026-12-29: Kibita accepts only a Secret Stone. Affect `29` stays for Soul Limit. This bounded finding does
 not establish absence throughout the official binaries.
 
 ## Exchange contract
 
-Both exchanges require a living Mortal with citizenship in the current channel.
+The exchange requires a living Mortal with citizenship in the current channel.
 An initial interaction without citizenship still uses the existing configured
 citizenship purchase. The configured citizenship price is outside this change.
 NPC visibility, distance, gameplay instance, and quest availability are validated
 by the existing NPC handler before the exchange.
 
-### One-hour fixed Soul
-
-- Consume one unit of Lac scrap, item `420`.
-- Eligibility: displayed level below 370, equivalent to stored level below 369,
-  without the learned Soul bit.
-- Opening: Monday through Friday, from 21:00 inclusive to 22:00 exclusive,
-  using the server clock's local timezone. This is the schedule selected by
-  the user, not a recovered official Kibita timer.
-- Grant affect `29` for 450 existing eight-second units, exactly one hour.
-- Effective STR and INT are fixed at 2,000; maximum HP is fixed at 10,000.
-  Base attributes remain unchanged. Other HP effects and the held-experience
-  penalty do not override the fixed HP contract; normal calculation resumes
-  when the effect expires. Current HP remains governed by existing vital logic.
-- An active Soul or a full affect array rejects the exchange before payment.
-  The skill is not permanently learned. No teleport is introduced.
-
 ### Learn Soul Limit with a Secret Stone
 
 The official test is stored level `>= 370` (`0x172`). The current zero-based
-level contract displays this as **level 371**. Displayed level 370 therefore
-qualifies for neither exchange. This preserves the official unlock comparison
-and the separately selected temporary-Soul level window.
+level contract displays this as **level 371**. This preserves the
+official unlock comparison.
 
 | Mortal class | Secret Stone item |
 | --- | --- |
@@ -83,8 +67,7 @@ Compatibility adaptations are explicit: the official code clears the selected
 inventory slot, while the current stack contract consumes one unit. The Go
 kingdom/cape model supplies the cape variant. The current live update packets
 publish the result without adding a forced logout. The existing skill cast
-duration remains 38 eight-second units for Mortals, independently of the
-one-hour Lac effect.
+duration remains 38 eight-second units for Mortals.
 
 Soul Limit refreshes its existing effect. Character restore keeps the valid
 Soul Limit record with the latest expiration. Each form applies the bonus once.

@@ -61,6 +61,7 @@ func TestCharacterTransferUnavailableRejectsMalformedAndWorldReplay(t *testing.T
 	}
 	valid := inboundPacket(wire.OpCharacterTransfer, 52)
 	p.InWorld = true
+	claimPlayers(w)
 	if w.validateInboundCommand(session, valid) {
 		t.Fatal("transfer repeated in the world was accepted")
 	}

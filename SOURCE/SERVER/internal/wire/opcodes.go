@@ -57,7 +57,7 @@ const (
 	OpPremiumFirework    = 0x3CA  // S->C publishes the drawing to the observers (36B, bitmap@20)
 	OpCapsuleInfo        = 0x2CD  // C->S queries a Spirit's Seal (16B)
 	OpPutoutSeal         = 0x3CC  // C->S extracts the character from a Spirit's Seal (52B)
-	OpBuyToto            = 0x3CE  // C->S buys a TOTO ticket (36B: shop/target/match/scores)
+	OpBuyToto            = 0x3CE  // C->S reserved: the 7.48 TOTO ticket purchase has no handler
 	OpDoJackpotBet       = 0x2BE  // C->S 7.48 Gamble bet (20B: type@12, bet@16)
 	OpResultGamble       = 0x1BF  // S->C 7.48 Gamble result (36B)
 	OpCNFCapsuleInfo     = 0xDC3  // S->C compact MSG_CAPSULEINFO of the 7.48 client (52B)
@@ -143,6 +143,5 @@ const InitCode = 0x1F11F311
 // player (the client matches these fixed values).
 const (
 	SceneField    = 0x7530 // CreateMob / WarInfo
-	SceneEnter    = 0x7531 // Unused by EnterWorld. game.onEnterWorld supplies the player ID.
 	SceneCharList = 0x7532 // CharList
 )

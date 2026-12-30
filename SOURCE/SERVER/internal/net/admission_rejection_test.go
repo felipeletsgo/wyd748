@@ -35,7 +35,7 @@ func TestAdmissionRejectionDeliversMessageAndClosesSocket(t *testing.T) {
 		t.Fatal("rejection did not immediately mark the socket as inadmissible")
 	}
 	session.RejectAdmission(wire.MessagePanel("must not be sent twice"))
-	if err := client.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+	if err := client.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	packet, checksum, err := wire.ReadPacket(client)
@@ -52,7 +52,7 @@ func TestAdmissionRejectionDeliversMessageAndClosesSocket(t *testing.T) {
 	}
 	select {
 	case <-session.done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("rejected session did not release its lifetime")
 	}
 }

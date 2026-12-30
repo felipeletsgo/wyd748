@@ -1,4 +1,5 @@
 #include "../internal/core/WYD748Assets.h"
+#include "TestFixturePath.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -9,11 +10,7 @@
 namespace {
 std::filesystem::path FixturePath()
 {
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-    return std::filesystem::path(executable).parent_path() / "config-test.txt";
+    return test_fixture::ExecutableDirectory() / "config-test.txt";
 }
 
 bool WriteFixture(const std::filesystem::path& path, const std::string& text)

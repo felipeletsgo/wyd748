@@ -12,17 +12,23 @@ import (
 
 func replacePvPTestSession(w *World, old *Player, id uint16) *Player {
 	w.unregisterPlayerSpatial(old)
+	settleWrites(w)
 	w.unindexPlayerCharacter(old)
+	settleWrites(w)
 	delete(w.players, old.Session)
 	delete(w.playersByID, old.ID)
 	old.InWorld = false
+	claimPlayers(w)
 	player, _ := networkedTestPlayer(id, old.Char.Name, old.X, old.Y)
 	*player.Char = cloneCharacterState(old.Char)
 	clear(player.Char.Affects[:])
 	player.PKMode = old.PKMode
 	w.players[player.Session], w.playersByID[id] = player, player
+	claimPlayers(w)
 	w.indexPlayerCharacter(player)
+	settleWrites(w)
 	w.updatePlayerSpatial(player)
+	settleWrites(w)
 	return player
 }
 
@@ -138,6 +144,7 @@ func TestPvPCancellationSidecarPreservesPotionBlockDeadline(t *testing.T) {
 	}
 	clock.Advance(3 * time.Second)
 	w.tickPlayerAffects(w.now())
+	settleWrites(w)
 	usePotion()
 	if target.Char.Inv[0].Index != 0 || playerCurHP(target.Char) != 550 || hasActiveAffectAt(target.Char, 32, w.now()) {
 		t.Fatal("restored Cancellation blocked a potion after its original deadline")

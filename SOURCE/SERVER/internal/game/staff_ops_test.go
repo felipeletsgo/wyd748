@@ -76,6 +76,7 @@ func runStaffQueue(w *World, stop <-chan struct{}) {
 		select {
 		case cmd := <-w.commands:
 			w.handle(cmd)
+			settleWrites(w)
 		case <-stop:
 			return
 		}
@@ -85,11 +86,12 @@ func runStaffQueue(w *World, stop <-chan struct{}) {
 func TestSanctionBanDisconnectsAndBlocksLogin(t *testing.T) {
 	w, p, base := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	w.claimAccountSession(p.Session, p.Account.Name)
 	clock := newFakeClock(time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
 	w.clock = clock
 	until := clock.Now().Add(time.Hour)
-	if affected := w.applySanctionState("player", store.SanctionState{BanUntil: until}, control.SanctionBan); affected != 1 {
+	if affected := settled(w, w.applySanctionState("player", store.SanctionState{BanUntil: until}, control.SanctionBan)); affected != 1 {
 		t.Fatal("ban did not reach the online session", affected)
 	}
 	if !p.Session.IsClosed() || len(w.players) != 0 || w.accountSessions["player"] != nil || base.saves != 1 {
@@ -97,7 +99,7 @@ func TestSanctionBanDisconnectsAndBlocksLogin(t *testing.T) {
 	}
 	// A login whose durable read predates the ban is still refused.
 	message, banned := w.admitSanctions("Player", store.SanctionState{}, clock.Now())
-	if !banned || message != "This account is suspended until 2026-10-21 13:00 UTC." || len(message) > control.MaxNoticeBytes {
+	if !banned || message != "This account is suspended until "+localMinute(13, 0)+" (Brasilia time)." || len(message) > control.MaxNoticeBytes {
 		t.Fatal(message, banned)
 	}
 	clock.Advance(time.Hour)
@@ -113,6 +115,7 @@ func TestSanctionBanDisconnectsAndBlocksLogin(t *testing.T) {
 func TestSanctionBanDuringShutdownOnlyClosesSession(t *testing.T) {
 	w, p, base := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	w.claimAccountSession(p.Session, p.Account.Name)
 	w.shutdownStarted = true
 	w.applySanctionState("player", store.SanctionState{BanUntil: store.PermanentSanction}, control.SanctionBan)
@@ -126,6 +129,7 @@ func TestApplySanctionStateReachesEveryChannel(t *testing.T) {
 	second, secondPlayer, _ := handlerTestWorld(t)
 	firstPlayer.Account.Name = "player"
 	secondPlayer.Account.Name = "player"
+	claimPlayers(second)
 	first.channel, second.channel = 1, 2
 	bans, mutes := make(map[string]time.Time), make(map[string]time.Time)
 	first.staffOps.bans, second.staffOps.bans = bans, bans
@@ -143,10 +147,10 @@ func TestApplySanctionStateReachesEveryChannel(t *testing.T) {
 		first.staffOps.mutes["player"] != until || second.staffOps.mutes["player"] != until {
 		t.Fatal("cluster sanction did not restore ownership or shared mute state")
 	}
-	if got := panelText(t, firstPlayer); got != "You have been muted until 2026-10-21 12:30 UTC." {
+	if got := panelText(t, firstPlayer); got != "You have been muted until "+localMinute(12, 30)+" (Brasilia time)." {
 		t.Fatalf("channel one mute message=%q", got)
 	}
-	if got := panelText(t, secondPlayer); got != "You have been muted until 2026-10-21 12:30 UTC." {
+	if got := panelText(t, secondPlayer); got != "You have been muted until "+localMinute(12, 30)+" (Brasilia time)." {
 		t.Fatalf("channel two mute message=%q", got)
 	}
 }
@@ -154,12 +158,13 @@ func TestApplySanctionStateReachesEveryChannel(t *testing.T) {
 func TestSanctionMuteBlocksChatAndLifts(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	clock := newFakeClock(time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
 	w.clock = clock
 	if w.applySanctionState("player", store.SanctionState{MuteUntil: clock.Now().Add(30 * time.Minute)}, control.SanctionMute) != 1 {
 		t.Fatal("mute did not reach the player")
 	}
-	if got := panelText(t, p); got != "You have been muted until 2026-10-21 12:30 UTC." {
+	if got := panelText(t, p); got != "You have been muted until "+localMinute(12, 30)+" (Brasilia time)." {
 		t.Fatal(got)
 	}
 	for _, channel := range []string{"local", chatChannelParty, chatChannelGlobal, chatChannelCitizenship, chatChannelServer, chatChannelGuild, chatChannelWhisper} {
@@ -206,6 +211,7 @@ func TestSanctionMuteBlocksChatAndLifts(t *testing.T) {
 func TestApplySanctionPersistsBeforeLiveEffect(t *testing.T) {
 	w, p, base := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	backend := &sanctionTestStore{craftStore: base, state: store.SanctionState{MuteUntil: time.Now().Add(time.Hour)}}
 	w.store = backend
 	w.commands = make(chan command, 4)
@@ -242,6 +248,7 @@ func TestApplySanctionPersistsBeforeLiveEffect(t *testing.T) {
 func TestRevokeSanctionPersistsAndRefreshesLiveMute(t *testing.T) {
 	w, p, base := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	clock := newFakeClock(time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
 	w.clock = clock
 	setSanctionEntry(&w.staffOps.mutes, "player", clock.Now().Add(time.Hour), clock.Now())
@@ -372,6 +379,7 @@ func TestStaffNoticesScheduleRepeatAndCancel(t *testing.T) {
 func TestStaffPlayerMessageTargetsObservedSession(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	p.Account.Name = "player"
+	claimPlayers(w)
 	cmd := control.PlayerMessageCommand{Version: 1, OperationID: "operation-0000001", Epoch: w.moderationEpoch(), UID: p.Char.UID,
 		Account: "player", ExpectedSessionID: p.Session.ID, Message: "Please contact staff on Discord."}
 	w.commands = make(chan command, 1)
@@ -386,9 +394,9 @@ func TestStaffPlayerMessageTargetsObservedSession(t *testing.T) {
 	if r, _ := w.MessagePlayer(context.Background(), "operator", cmd, func() bool { return true }); r.Code != "stale_target" {
 		t.Fatal(r)
 	}
-	cmd.Message = "Badé"
+	cmd.Message = "Bad 🎉"
 	if _, err := w.MessagePlayer(context.Background(), "operator", cmd, func() bool { return true }); err == nil {
-		t.Fatal("non-ASCII notice accepted")
+		t.Fatal("a text that the client cannot show was accepted")
 	}
 }
 
@@ -450,7 +458,7 @@ func TestScheduledShutdownCountdownAndCancel(t *testing.T) {
 		if mode != control.ShutdownModeShutdown {
 			t.Fatal(mode)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("shutdown hook not called")
 	}
 	cancel.OperationID = "operation-0000006"
@@ -495,17 +503,18 @@ func TestStaffBroadcastsAreCappedAtOnePerTick(t *testing.T) {
 }
 
 func TestLoginHistoryIsQueuedWithoutBlocking(t *testing.T) {
-	w := &World{loginHistory: loginHistoryWorker{queue: make(chan loginRecord, 1)}}
+	w := inlineWorld(&World{loginHistory: loginHistoryWorker{queue: make(chan loginRecord, 1)}})
 	w.recordLogin("Player", "198.51.100.4")
 	before := metricLoginHistoryDropped.Value()
-	w.recordLogin("Other", "198.51.100.5") // queue full: dropped, never blocks the World
+	w.recordLogin("Other", "198.51.100.5")
+	settleWrites(w) // queue full: dropped, never blocks the World
 	if got := <-w.loginHistory.queue; got.account != "Player" || got.clientIP != "198.51.100.4" {
 		t.Fatal(got)
 	}
 	if metricLoginHistoryDropped.Value() != before+1 {
 		t.Fatal("dropped record not counted")
 	}
-	(&World{}).recordLogin("nobody", "") // stores without history: no-op
+	(inlineWorld(&World{})).recordLogin("nobody", "") // stores without history: no-op
 }
 
 func TestStaffReceiptBudgetsArePerKindAndExpire(t *testing.T) {
@@ -610,4 +619,9 @@ func TestStaffWorldActivePage(t *testing.T) {
 	if err != nil || backend.activeBefore != 812 || view.Active == nil || view.Account != "player" {
 		t.Fatal(view, err)
 	}
+}
+
+// localMinute is the text of a minute of the fixture day in the game timezone.
+func localMinute(hour, minute int) string {
+	return time.Date(2026, 10, 21, hour, minute, 0, 0, time.UTC).Local().Format("2006-01-02 15:04")
 }

@@ -43,7 +43,6 @@ func (s *PostgresStore) SavePlayerStateBatch(guilds *model.GuildRegistry,
 			return errors.New("store: sidecar does not belong to the owner account")
 		}
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -73,13 +72,11 @@ func (s *PostgresStore) SavePlayerStateBatch(guilds *model.GuildRegistry,
 	if guilds == nil && s.unchangedBatch(snapshots, stateKey, statePayload) {
 		// The database already holds exactly this content from this process.
 		// Keep ordering against older queued snapshots; skip the transaction.
-		s.orderAccountSnapshots(seq, snapshots)
-		s.orderCharStates(seq, stateKey)
 		metricPostgresUnchangedSkipped.Add(1)
 		return nil
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
-	s.fenceCharStates(seq, stateKey)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
+	s.forgetUnchanged(nil, []string{stateKey})
 	writeStarted = true
 	if err := s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {

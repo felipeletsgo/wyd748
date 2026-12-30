@@ -375,3 +375,39 @@
 376	Neutral
 377	The server did not answer. Refresh the list.
 378	Character
+379	Stop selling in your shop?
+380	Recruit %s?
+381	Cost: %u gold
+382	Party member unavailable or out of range.
+383	Player %s invited you to the guild %s.
+384	Accept
+385	Refuse
+386	Delete every item in the inventory? You cannot recover them.
+387	Confirm
+388	Cancel
+389	Citizenship on channel %u?
+390	%u gold
+391	Recover %u stat points?
+392	Craft %.28s?
+393	%u stones + %u gold
+394	Learn Soul?
+395	Prize: %d
+396	Name: 4-12 letters (A-Z)
+397	Wait for a response, or close and select the seal again.
+398	Go to %s?
+399	%u gold + 1 entry
+400	%u skill points, %u gold
+401	Celestial %s for 1 Ideal?
+402	Reset XP, level and shortcuts
+403	Reset skills (keep Soul), swap cape
+404	Create SubCelestial %s?
+405	+ %u Fame
+406	Unlock level 90? %u%%
+407	1 Fury + %u Fame
+408	Make Arcana Cythera? %u%%
+409	1 Fury + %u Fame + 4 Secrets
+410	Spent even on failure
+411	FULL
+412	Killer[%s]
+413	Unknown
+414	Delete every item

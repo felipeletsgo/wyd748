@@ -1,6 +1,6 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type NPC = components['schemas']['NPCDefinitionView'];
 type Catalog = components['schemas']['NPCDefinitionCatalog'];
 type Result = components['schemas']['NPCDefinitionResult'];
@@ -54,14 +54,9 @@ function selectStock(editor: HTMLTextAreaElement, slot: number) {
   }
 }
 
-export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
-  const portuguese = document.documentElement.lang.toLowerCase().startsWith('pt') || navigator.language.toLowerCase().startsWith('pt');
-  const copy = portuguese ? {
-    title: 'Gerenciamento de NPCs', nav: 'NPCs', refresh: 'Atualizar', channel: 'Canal', loadChannel: 'Carregar canal', select: 'NPC ativo',
-    waiting: 'Aguardando consulta.', help: 'Edite o JSON completo de um NPC ativo. O servidor valida e aplica a mudança somente neste canal.',
-    json: 'JSON do NPC', reason: 'Motivo da alteração', reasonHint: 'Ex.: adicionar item solicitado', save: 'Salvar e aplicar', restore: 'Restaurar JSON de origem',
+export function setupNPCEditor(api: API, explain: Explain) {
+  const copy = {
+    channel: 'Canal', waiting: 'Aguardando consulta.', help: 'Edite o JSON completo de um NPC ativo. O servidor valida e aplica a mudança somente neste canal.',
     unavailable: 'Este canal não está conectado a um servidor com PostgreSQL.', noNPCs: 'Nenhum NPC ativo editável foi encontrado neste canal.',
     selectNPC: 'Selecione um NPC.', source: 'Dados de origem', edited: 'Editado no PostgreSQL', lastSaved: 'Última alteração',
     saved: 'Definição salva e aplicada neste canal.', pending: 'Definição salva. Aguardando aplicação no canal; atualize para consultar.',
@@ -73,31 +68,10 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
     parse: 'O JSON contém erro de sintaxe.', discard: 'Descartar as alterações não salvas?',
     confirmSave: 'Salvar e aplicar esta definição no canal', confirmRestore: 'Restaurar a definição de origem no canal',
     invalidChannel: 'Informe um canal entre 1 e 255.', busy: 'O servidor está ocupado. Tente novamente.', saving: 'Salvando definição…',
-    scope: 'Aplicar em', thisChannel: 'Canal selecionado', bothChannels: 'Ambos os canais (1 e 2)',
     helpBoth: 'Edite um NPC nos canais 1 e 2. O salvamento é conjunto; a aplicação é confirmada em cada canal.',
     confirmBothSave: 'Salvar e aplicar esta definição nos canais 1 e 2?', confirmBothRestore: 'Restaurar a definição de origem nos canais 1 e 2?',
     savedBoth: 'Definição salva e aplicada nos dois canais.', pendingBoth: 'Definição salva nos dois canais. Aguardando aplicação; confira as versões por canal.',
     peerMissing: 'Carregue os canais 1 e 2 com este NPC ativo antes de editar ambos.',
-  } : {
-    title: 'NPC management', nav: 'NPCs', refresh: 'Refresh', channel: 'Channel', loadChannel: 'Load channel', select: 'Active NPC',
-    waiting: 'Waiting for a query.', help: 'Edit the complete JSON for an active NPC. The server validates and applies the change only to this channel.',
-    json: 'NPC JSON', reason: 'Reason for the change', reasonHint: 'E.g. add requested item', save: 'Save and apply', restore: 'Restore source JSON',
-    unavailable: 'This channel is not connected to a server with PostgreSQL.', noNPCs: 'No active editable NPCs were found in this channel.',
-    selectNPC: 'Select an NPC.', source: 'Source definition', edited: 'Edited in PostgreSQL', lastSaved: 'Last changed',
-    saved: 'Definition saved and applied to this channel.', pending: 'Definition saved. Waiting for channel application; refresh to check.',
-    applied: 'Applied', pendingState: 'Application pending', loadFirst: 'Load the selected channel before editing.',
-    stale: 'Another staff member changed this NPC. The current version was loaded; review it before saving.',
-    unknownNPC: 'This NPC is no longer active in this channel.', notEditable: 'This template cannot be edited as an NPC.',
-    invalidSlot: 'Invalid skill list position', invalid: 'Invalid JSON or disallowed fields/values. Check the structure and item references.',
-    permission: 'This session cannot edit NPCs.', unexpected: 'Unexpected result.',
-    parse: 'The JSON contains a syntax error.', discard: 'Discard unsaved changes?',
-    confirmSave: 'Save and apply this definition to channel', confirmRestore: 'Restore the source definition in channel',
-    invalidChannel: 'Enter a channel from 1 to 255.', busy: 'The server is busy. Try again.', saving: 'Saving definition…',
-    scope: 'Apply to', thisChannel: 'Selected channel', bothChannels: 'Both channels (1 and 2)',
-    helpBoth: 'Edit an NPC in channels 1 and 2. Saving is atomic; application is confirmed separately for each channel.',
-    confirmBothSave: 'Save and apply this definition to channels 1 and 2?', confirmBothRestore: 'Restore the source definition in channels 1 and 2?',
-    savedBoth: 'Definition saved and applied to both channels.', pendingBoth: 'Definition saved to both channels. Waiting for application; check each channel version.',
-    peerMissing: 'Load channels 1 and 2 with this NPC active before editing both.',
   };
   let catalog: Catalog | undefined;
   let selected: NPC | undefined;
@@ -125,7 +99,7 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
   const reviewed = el<HTMLInputElement>('npc-review-check');
   const reviewCancel = el<HTMLButtonElement>('npc-review-cancel');
   const conflict = el('npc-conflict');
-  const unknown = portuguese ? 'Aplicação desconhecida' : 'Application unknown';
+  const unknown = 'Aplicação desconhecida';
   function clearConflict() {
     conflict.hidden = true;
     text('npc-current', '');
@@ -146,12 +120,12 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
   function reviewBoth(primary: NPC, peer: NPC, proposed?: NPC['definition']) {
     const changes = changedFields(primary.definition, proposed ?? primary.source);
     const other = changedFields(peer.definition, proposed ?? peer.source);
-    const only = portuguese ? 'SOMENTE NESTE CANAL' : 'ONLY ON THIS CHANNEL';
+    const only = 'SOMENTE NESTE CANAL';
     const section = (npc: NPC, rows: Map<string,string>, opposite: Map<string,string>) => [
       copy.channel + ' ' + npc.channel + ' · v' + npc.version,
       ...(rows.size ? Array.from(rows, ([field, value]) =>
         (opposite.has(field) ? '' : only + ' · ') + field + '  ' + value)
-        : [portuguese ? 'Sem mudanças' : 'No changes']),
+        : ['Sem mudanças']),
     ].join('\n');
     const lines = section(primary, changes, other) + '\n\n' + section(peer, other, changes);
     const key = JSON.stringify([primary.name, primary.channel, peer.channel, primary.version, peer.version, !!proposed, lines]);
@@ -162,29 +136,9 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
       review.hidden = false;
     }
     if (reviewed.checked) return true;
-    text('npc-editor-message', portuguese
-      ? 'Confira os dois canais, marque a confirmação e repita a ação.'
-      : 'Review both channels, check the confirmation box and repeat the action.');
+    text('npc-editor-message', 'Confira os dois canais, marque a confirmação e repita a ação.');
     review.scrollIntoView?.({ block: 'nearest' });
     return false;
-  }
-
-  function localize() {
-    text('npc-conflict-title', portuguese ? 'Valores atuais por canal. Revise o rascunho acima.' : 'Current values by channel. Review your draft above.');
-    text('npc-merge', portuguese ? 'Revisei e combinei as alterações' : 'I reviewed and merged my draft');
-    text('npc-discard', portuguese ? 'Descartar rascunho' : 'Discard draft');
-    text('npc-review-title', portuguese ? 'Alterações por canal' : 'Changes by channel');
-    text('npc-review-label', portuguese ? 'Conferi os valores atuais e propostos nos dois canais.' : 'I reviewed the current and proposed values on both channels.');
-    reviewCancel.textContent = portuguese ? 'Cancelar' : 'Cancel';
-    text('npc-management-title', copy.title);
-    text('npc-editor-eyebrow', portuguese ? 'CONTEÚDO DO JOGO' : 'GAME CONTENT');
-    text('npc-management-nav-label', copy.nav);
-    el<HTMLButtonElement>('npc-editor-refresh').textContent = copy.refresh;
-    text('npc-channel-label', copy.channel); el<HTMLButtonElement>('npc-channel-load').textContent = copy.loadChannel;
-    text('npc-select-label', copy.select); text('npc-editor-help', copy.help); text('npc-definition-label', copy.json);
-    text('npc-reason-label', copy.reason); el<HTMLInputElement>('npc-reason').placeholder = copy.reasonHint;
-    el<HTMLButtonElement>('npc-save').textContent = copy.save; el<HTMLButtonElement>('npc-restore').textContent = copy.restore;
-    text('npc-scope-label', copy.scope); text('npc-scope-channel', copy.thisChannel); text('npc-scope-both', copy.bothChannels);
   }
 
   function dirty() { return !conflict.hidden || editor.value.trim() !== originalJSON; }
@@ -288,7 +242,7 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
     const reason = reasonInput.value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
     const length = [...reason].length;
     if (length < 3 || length > 200 || /[\p{Cc}\p{Cs}]/u.test(reason)) {
-      const error = portuguese ? 'Informe um motivo de 3 a 200 caracteres sem controles.' : 'Enter a reason with 3 to 200 characters and no control characters.';
+      const error = 'Informe um motivo de 3 a 200 caracteres sem controles.';
       text('npc-reason-error', error);
       text('npc-editor-message', '');
       reasonInput.focus?.();
@@ -343,7 +297,7 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
       } else {
         const slot = result.invalidStockSlot ?? 0;
         if (result.code === 'invalid_definition' && Number.isInteger(slot) && slot > 0 && slot <= 64) {
-          text('npc-editor-message', (portuguese ? 'Item inválido na posição ' : 'Invalid stock item at position ') +
+          text('npc-editor-message', 'Item inválido na posição ' +
             slot + ' (vende[' + (slot - 1) + ']).');
           if (!restoreSource) rejectedStock = slot;
           return;
@@ -365,7 +319,6 @@ export function setupNPCEditor(api: API, explain: (error: unknown) => string) {
     }
   }
 
-  localize();
   clearConflict();
   reasonInput.addEventListener('input', () => text('npc-reason-error', ''));
   el('npc-merge').addEventListener('click', () => {

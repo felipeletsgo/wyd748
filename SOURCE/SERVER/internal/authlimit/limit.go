@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"net/netip"
 	"sort"
 	"strings"
 	"time"
@@ -27,15 +26,7 @@ type Limiter interface {
 // Policy hashes identifiers at rest and groups IPv6 addresses by /64.
 // Short in-memory burst limits remain a separate first-line CPU protection.
 func Policy(scope, peer, account string) []Limit {
-	ip, err := netip.ParseAddr(peer)
-	network := "unknown"
-	if err == nil {
-		ip = ip.Unmap()
-		network = ip.String()
-		if ip.Is6() {
-			network = netip.PrefixFrom(ip, 64).Masked().String()
-		}
-	}
+	network := Network(peer)
 	makeLimit := func(kind, value string, window time.Duration, maximum int) Limit {
 		hash := sha256.Sum256([]byte(scope + "\x00" + kind + "\x00" + value))
 		return Limit{Key: scope + ":" + kind + ":" + hex.EncodeToString(hash[:]) + ":" + window.String(), Window: window, Maximum: maximum}

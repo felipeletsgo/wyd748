@@ -381,14 +381,14 @@ class ClientLocalesTests(unittest.TestCase):
         # Row 231 remains reserved.
         self.assertEqual(set(pt), locales.UI_STRING_IDS)
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 379):
+        for index in range(267, 414):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
             self.assertEqual(locales.format_tokens(rows[329]), [b'%s'])
             self.assertEqual(locales.format_tokens(rows[339]), [b'%u'])
             self.assertEqual(locales.format_tokens(rows[351]), [b'%u'])
-            for index in range(352, 379):
+            for index in range(352, 414):
                 self.assertEqual(locales.format_tokens(rows[index]), locales.format_tokens(en[index]))
         self.assertEqual(en[273].decode("cp1252"), "Base chance")
         self.assertEqual(en[274].decode("cp1252"), "With bonus")
@@ -405,7 +405,7 @@ class ClientLocalesTests(unittest.TestCase):
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 379):
+        for index in range(267, 414):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):
@@ -426,6 +426,7 @@ class ClientLocalesTests(unittest.TestCase):
         aliases = source.split('var chatCommandAliases = map[string]string{', 1)[1].split('}', 1)[0]
         required = set(re.findall(r'"([a-z]+)"\s*:', aliases))
         required.update(['tab', *('tab' + str(n) for n in range(2, 10)), 'snd', 'fps', 'help'])
+        required -= {'clearinv', 'limparinv'}  # The trash button of the inventory sends it.
         for language in ('EN', 'PT'):
             commands = self.read(language, 'UI/command.txt')
             documented = set(re.findall(rb'/([a-z][a-z0-9]*)', commands.lower()))

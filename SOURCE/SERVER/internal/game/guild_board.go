@@ -131,18 +131,7 @@ func (w *World) applyGuildBoardRequest(s *net.Session, p *Player, q wire.GuildBo
 }
 
 func (w *World) endGuildAlliance(s *net.Session, p *Player, guild *model.Guild) {
-	if w.criticalWrites != nil {
-		w.guildChangeAdmission(p, w.queueGuildAlliance(p, guild, 0))
-		return
-	}
-	snapshot := w.snapshotGuilds()
-	guild.Ally = 0
-	if err := w.saveGuildState(p.Account); err != nil {
-		w.restoreGuilds(snapshot)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Alliance_Was_Not_Changed")))
-		return
-	}
-	s.Send(wire.MessagePanel(w.msg("_NN_Ally_Stop")))
+	w.guildChangeAdmission(p, w.queueGuildAlliance(p, guild, 0))
 }
 
 func (w *World) setAbsentGuildRank(p *Player, id uint16, character string, rank byte, done, failure string) {
@@ -161,21 +150,9 @@ func (w *World) changeAbsentGuildMember(p *Player, id uint16, character string,
 		w.repairGuildCharacter(character)
 		log.Printf("[#%d] GUILD board guild=%d character=%q change=%s", p.Session.ID, id, character, done)
 	}
-	if w.criticalWrites != nil {
-		proposed := w.criticalGuildSnapshot()
-		change(&World{guilds: proposed}, proposed.FindByID(id))
-		w.guildChangeAdmission(p, w.queueGuildRegistryChange(p, []*Player{p}, proposed, nil, failure, publish))
-		return
-	}
-	snapshot := w.snapshotGuilds()
-	change(w, w.guilds.FindByID(id))
-	if err := w.saveGuildState(p.Account); err != nil {
-		w.restoreGuilds(snapshot)
-		p.Session.Send(wire.MessagePanel(w.trFor(p, failure)))
-		log.Printf("[#%d] ERROR guild board: %v", p.Session.ID, err)
-		return
-	}
-	publish()
+	proposed := w.criticalGuildSnapshot()
+	change(&World{guilds: proposed}, proposed.FindByID(id))
+	w.guildChangeAdmission(p, w.queueGuildRegistryChange(p, []*Player{p}, proposed, nil, failure, publish))
 }
 
 // repairGuildCharacter updates a character of this process after a registry

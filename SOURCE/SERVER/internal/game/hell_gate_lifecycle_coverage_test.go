@@ -15,7 +15,6 @@ func TestTickHellGateKeepsGenericCleanupBoundaries(t *testing.T) {
 		want      bool
 		state     string
 	}{
-		{name: "unsupported version", configure: func(inst *ItemInstance) { inst.Config.HellGate.Version = 1 }, state: "entry"},
 		{name: "already failed", configure: func(inst *ItemInstance) { inst.State = "failed" }, state: "failed"},
 		{name: "exit grace remains open", configure: func(inst *ItemInstance) { inst.ExitAt = now.Add(time.Second) }, want: true, state: "entry"},
 		{name: "expired exit grace closes", configure: func(inst *ItemInstance) { inst.ExitAt = now }, state: "entry"},
@@ -32,7 +31,7 @@ func TestTickHellGateKeepsGenericCleanupBoundaries(t *testing.T) {
 				Config:    model.VolatileInstance{ID: "hell-gate", StateMachine: "hell_gate", HellGate: &model.VolatileHellGate{Version: 2}},
 				RuntimeID: "hell-gate", State: "entry", MemberIDs: []uint16{1},
 			}
-			w := &World{itemInstances: map[string]*ItemInstance{"hell-gate": inst}}
+			w := inlineWorld(&World{itemInstances: map[string]*ItemInstance{"hell-gate": inst}})
 			test.configure(inst)
 
 			if got := w.tickHellGate(inst, now); got != test.want {
@@ -47,7 +46,7 @@ func TestTickHellGateKeepsGenericCleanupBoundaries(t *testing.T) {
 
 func TestTickHellGateTransitionsPreparingInstances(t *testing.T) {
 	t.Run("valid entry wave", func(t *testing.T) {
-		w, inst, clock := hellGateVersion2Test(t)
+		w, inst, clock := hellGateTestRoom(t)
 		now := clock.Now()
 		w.removeHellGateMobs(inst)
 		inst.State, inst.ScheduleEnd = "preparing", now
@@ -59,7 +58,7 @@ func TestTickHellGateTransitionsPreparingInstances(t *testing.T) {
 	})
 
 	t.Run("invalid entry wave fails closed", func(t *testing.T) {
-		w, inst, clock := hellGateVersion2Test(t)
+		w, inst, clock := hellGateTestRoom(t)
 		now := clock.Now()
 		inst.State, inst.ScheduleEnd = "preparing", now
 		inst.HardDeadline = now.Add(time.Minute)
@@ -76,7 +75,7 @@ func TestTickHellGateTransitionsPreparingInstances(t *testing.T) {
 
 func TestTickHellGateCompletesAtDeadlineOnlyWithLivingProtector(t *testing.T) {
 	t.Run("living protector grants configured reward", func(t *testing.T) {
-		w, inst, clock := hellGateVersion2Test(t)
+		w, inst, clock := hellGateTestRoom(t)
 		now := clock.Now()
 		if !w.spawnHellGateFinal(inst, now) {
 			t.Fatal("could not create the protected final phase")
@@ -87,16 +86,14 @@ func TestTickHellGateCompletesAtDeadlineOnlyWithLivingProtector(t *testing.T) {
 		deadline := now.Add(18 * time.Minute)
 		inst.HardDeadline = deadline
 
-		if !w.tickHellGate(inst, deadline) {
-			t.Fatal("deadline transition did not retain the rewardable runtime")
-		}
+		tickHellGateNow(w, inst, deadline)
 		if !inst.RewardGranted || !inst.ExitAt.Equal(deadline.Add(10*time.Second)) {
 			t.Fatalf("reward=%v exit=%v, want granted with ten-second exit grace", inst.RewardGranted, inst.ExitAt)
 		}
 	})
 
 	t.Run("dead protector does not grant reward", func(t *testing.T) {
-		w, inst, clock := hellGateVersion2Test(t)
+		w, inst, clock := hellGateTestRoom(t)
 		now := clock.Now()
 		inst.State, inst.HardDeadline = "protection", now
 

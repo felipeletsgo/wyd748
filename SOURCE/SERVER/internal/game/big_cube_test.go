@@ -37,19 +37,19 @@ func TestBigCubeQuestionIsPrivateAndCorrectPlatformReturnsToArmia(t *testing.T) 
 	if !w.startBigCubeQuestion(inst, clock.Now()) {
 		t.Fatal("Big Cube did not open the question")
 	}
-	if inst.QuizAt.IsZero() || inst.QuizDeadline.IsZero() {
+	if inst.QuizAt.IsZero() {
 		t.Fatalf("question deadline was not recorded: %+v", inst)
 	}
 	leader.X, leader.Y = 1316, 1500 // O = Yes, the correct answer to this question.
 	leader.Char.X, leader.Char.Y = leader.X, leader.Y
 	clock.Advance(10 * time.Second)
-	if !w.resolveBigCubeQuestion(inst, clock.Now()) {
+	if !settled(w, w.resolveBigCubeQuestion(inst, clock.Now())) {
 		t.Fatal("Big Cube correct answer failed")
 	}
 	if len(inst.MemberIDs) != 1 || inst.ExitAt.IsZero() {
 		t.Fatalf("correct player was not marked for return: %+v", inst)
 	}
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if leader.X != 2100 || leader.Y != 2100 || w.itemInstances[inst.RuntimeID] != nil {
 		t.Fatalf("correct player did not return to Armia: pos=(%d,%d) inst=%v",
 			leader.X, leader.Y, w.itemInstances[inst.RuntimeID])
@@ -74,6 +74,7 @@ func TestBigCubeWrongPlatformIsRemoved(t *testing.T) {
 		t.Fatal("wrong answer should be processed")
 	}
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if leader.X != 2100 || leader.Y != 2100 || len(inst.MemberIDs) != 0 {
 		t.Fatalf("player on wrong platform was not removed: pos=(%d,%d) members=%v",
 			leader.X, leader.Y, inst.MemberIDs)
@@ -87,7 +88,7 @@ func TestBigCubeQuestionPrivatePacketAndFullAnswerWindow(t *testing.T) {
 	w.itemInstances[inst.RuntimeID] = inst
 	drainPlayerPackets(leader)
 	drainPlayerPackets(outsider)
-	if !w.startBigCubeQuestion(inst, clock.Now()) || !inst.QuizDeadline.Equal(clock.Now().Add(10*time.Second)) {
+	if !w.startBigCubeQuestion(inst, clock.Now()) || !inst.QuizAt.Equal(clock.Now().Add(10*time.Second)) {
 		t.Fatal("question did not start a full ten-second window")
 	}
 	for _, opcode := range []uint16{wire.OpInstanceTime, wire.OpInstanceQuestion} {
@@ -112,6 +113,7 @@ func TestBigCubeQuestionPrivatePacketAndFullAnswerWindow(t *testing.T) {
 	}
 	clock.Advance(time.Millisecond)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	packet, ok := leader.Session.DequeuePacketForTest()
 	if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpInstanceQuestion ||
 		binary.LittleEndian.Uint32(packet[16:20]) != 0 {

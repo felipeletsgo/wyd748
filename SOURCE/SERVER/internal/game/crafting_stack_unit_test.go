@@ -26,6 +26,7 @@ func stackCraftCases() []stackCraftCase {
 		cases = append(cases, stackCraftCase{name: fmt.Sprintf("Tiny/%t", success), fixed: map[int]bool{0: true, 1: true, 2: true},
 			setup: func(w *World, p *Player) combineRequest {
 				req, _ := configureCriticalTiny(w, p, true, success)
+				settleWrites(w)
 				return req
 			},
 			packet: func(p *Player, req combineRequest) []byte { return criticalTinyRequest(p.ID, req) }})
@@ -37,6 +38,7 @@ func stackCraftCases() []stackCraftCase {
 			cases = append(cases, stackCraftCase{name: fmt.Sprintf("%s/%t", artisan, success), fixed: fixed,
 				setup: func(w *World, p *Player) combineRequest {
 					req, _ := configureCriticalSimpleCraft(w, p, artisan, success)
+					settleWrites(w)
 					return req
 				},
 				packet: func(p *Player, req combineRequest) []byte { return criticalSimpleCraftRequest(p.ID, req, artisan) }})
@@ -47,16 +49,18 @@ func stackCraftCases() []stackCraftCase {
 		}
 		cases = append(cases, stackCraftCase{name: fmt.Sprintf("Alquimia/%t", success), output: output,
 			setup: func(w *World, p *Player) combineRequest {
-				req, _ := configureCriticalSkillCraft(w, p, "Alquimia", roll)
+				req, _ := configureCriticalSkillCraft(w, p, roll)
+				settleWrites(w)
 				w.items[3200] = model.ItemDef{Index: 3200}
 				return req
 			},
-			packet: func(p *Player, req combineRequest) []byte { return criticalSkillCraftRequest(p, req, "Alquimia") }})
+			packet: func(p *Player, req combineRequest) []byte { return criticalSkillCraftRequest(p, req) }})
 	}
 	for _, level := range []uint32{archLockLevel355, archLockLevel370} {
 		cases = append(cases, stackCraftCase{name: fmt.Sprintf("Lindy/%d", level), fixed: map[int]bool{0: true, 1: true},
 			setup: func(w *World, p *Player) combineRequest {
 				req, _ := configureCriticalLindy(w, p, level)
+				settleWrites(w)
 				req.Items[7] = model.Item{}
 				p.Char.Inv[int(req.Pos[7])] = model.Item{}
 				return req
@@ -75,6 +79,7 @@ func stackCraftCases() []stackCraftCase {
 		cases = append(cases, stackCraftCase{name: tc.artisan + "/" + tc.name, fixed: fixed, output: output,
 			setup: func(w *World, p *Player) combineRequest {
 				req, _ := configureCriticalAdvanced(w, p, tc)
+				settleWrites(w)
 				return req
 			},
 			packet: func(p *Player, req combineRequest) []byte { return criticalAdvancedRequest(p, req, tc.artisan) }})
@@ -83,11 +88,12 @@ func stackCraftCases() []stackCraftCase {
 }
 
 // stackCraftFixture stages five units in every material slot.
-func stackCraftFixture(t *testing.T, tc stackCraftCase, critical bool) (*World, *Player, *criticalTestStore, *criticalPersistence, combineRequest, func()) {
+func stackCraftFixture(t *testing.T, tc stackCraftCase) (*World, *Player, *criticalTestStore, *criticalPersistence, combineRequest, func()) {
 	t.Helper()
 	w, p, _, backend, queue, _, _, release := criticalTinyFixture(t, true, true)
-	queue.store = &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}}
+	queue.store = certified(&criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}})
 	req := tc.setup(w, p)
+	settleWrites(w)
 	for i := range req.Items {
 		if req.Items[i].Index == 0 || tc.fixed[i] {
 			continue
@@ -98,67 +104,60 @@ func stackCraftFixture(t *testing.T, tc stackCraftCase, critical bool) (*World, 
 		}
 		p.Char.Inv[int(req.Pos[i])] = req.Items[i]
 	}
-	if !critical {
-		w.criticalWrites = nil
-	}
 	return w, p, backend, queue, req, release
 }
 
 func TestCraftingSpendsOneUnitFromEachStack(t *testing.T) {
 	for _, tc := range stackCraftCases() {
-		for _, critical := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/critical-%t", tc.name, critical), func(t *testing.T) {
-				w, p, backend, queue, req, release := stackCraftFixture(t, tc, critical)
-				before := p.Char.Inv
-				w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
-				if critical {
-					awaitCriticalWrite(t, backend.entered)
-					if p.Char.Inv != before {
-						t.Fatal("the inventory changed before the commit")
-					}
-					release()
-					awaitReadyCriticalResults(t, queue, 1)
-					w.processCriticalCompletions(1)
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, backend, queue, req, release := stackCraftFixture(t, tc)
+			before := p.Char.Inv
+			w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
+			awaitCriticalWrite(t, backend.entered)
+			if p.Char.Inv != before {
+				t.Fatal("the inventory changed before the commit")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			for i, item := range req.Items {
+				if item.Index == 0 || tc.fixed[i] {
+					continue
 				}
-				for i, item := range req.Items {
-					if item.Index == 0 || tc.fixed[i] {
-						continue
-					}
-					want := item
-					setItemStackAmount(&want, stackCraftAmount-1)
-					if got := p.Char.Inv[int(req.Pos[i])]; got != want {
-						t.Fatalf("material %d = %+v, want four units of the same stack %+v", i, got, want)
-					}
+				want := item
+				setItemStackAmount(&want, stackCraftAmount-1)
+				if got := p.Char.Inv[int(req.Pos[i])]; got != want {
+					t.Fatalf("material %d = %+v, want four units of the same stack %+v", i, got, want)
 				}
-				for i, item := range req.Items {
-					// Packages of ten units leave no remainder.
-					if i < 3 && tc.fixed[i] && (item.Index == 3448 || item.Index == 413) && countInventoryItem(p.Char, item.Index) != 0 {
-						if item.Index == 3448 || p.Char.Inv[int(req.Pos[i])].Index == 413 {
-							t.Fatalf("package %d was not spent: %+v", i, p.Char.Inv[int(req.Pos[i])])
-						}
+			}
+			for i, item := range req.Items {
+				// Packages of ten units leave no remainder.
+				if i < 3 && tc.fixed[i] && (item.Index == 3448 || item.Index == 413) && countInventoryItem(p.Char, item.Index) != 0 {
+					if item.Index == 3448 || p.Char.Inv[int(req.Pos[i])].Index == 413 {
+						t.Fatalf("package %d was not spent: %+v", i, p.Char.Inv[int(req.Pos[i])])
 					}
 				}
-				results, seen := 0, map[string]bool{}
-				for _, item := range p.Char.Inv {
-					if item.Index == 0 {
-						continue
-					}
-					if item.UID != "" && seen[item.UID] {
-						t.Fatalf("two items share the identity %q", item.UID)
-					}
-					seen[item.UID] = true
-					if tc.output != 0 && item.Index == tc.output {
-						results++
-						if item.UID == "" {
-							t.Fatal("the result has no identity")
-						}
+			}
+			results, seen := 0, map[string]bool{}
+			for _, item := range p.Char.Inv {
+				if item.Index == 0 {
+					continue
+				}
+				if item.UID != "" && seen[item.UID] {
+					t.Fatalf("two items share the identity %q", item.UID)
+				}
+				seen[item.UID] = true
+				if tc.output != 0 && item.Index == tc.output {
+					results++
+					if item.UID == "" {
+						t.Fatal("the result has no identity")
 					}
 				}
-				if tc.output != 0 && results != 1 {
-					t.Fatalf("found %d results of item %d, want one", results, tc.output)
-				}
-			})
-		}
+			}
+			if tc.output != 0 && results != 1 {
+				t.Fatalf("found %d results of item %d, want one", results, tc.output)
+			}
+		})
 	}
 }
 
@@ -168,27 +167,25 @@ func TestCraftingStackWithoutRoomKeepsEverything(t *testing.T) {
 		if tc.output == 0 {
 			continue
 		}
-		for _, critical := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/critical-%t", tc.name, critical), func(t *testing.T) {
-				w, p, backend, _, req, _ := stackCraftFixture(t, tc, critical)
-				if tc.name == "Ehre/mystery" {
-					// Keep a powder remainder: an exhausted package releases its slot.
-					setItemStackAmount(&req.Items[2], 11)
-					p.Char.Inv[int(req.Pos[2])] = req.Items[2]
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, backend, _, req, _ := stackCraftFixture(t, tc)
+			if tc.name == "Ehre/mystery" {
+				// Keep a powder remainder: an exhausted package releases its slot.
+				setItemStackAmount(&req.Items[2], 11)
+				p.Char.Inv[int(req.Pos[2])] = req.Items[2]
+			}
+			for slot := 0; slot < model.PlayerCarrySlots; slot++ {
+				if p.Char.Inv[slot].Index == 0 {
+					p.Char.Inv[slot] = model.Item{Index: 900, UID: fmt.Sprintf("filler-%d", slot)}
 				}
-				for slot := 0; slot < model.PlayerCarrySlots; slot++ {
-					if p.Char.Inv[slot].Index == 0 {
-						p.Char.Inv[slot] = model.Item{Index: 900, UID: fmt.Sprintf("filler-%d", slot)}
-					}
-				}
-				before, gold := p.Char.Inv, p.Char.Gold
-				w.rng = panicCraftRNG{}
-				w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
-				if p.Char.Inv != before || p.Char.Gold != gold || p.pendingComposition || len(backend.entered) != 0 {
-					t.Fatal("a full inventory changed the materials, the gold or the storage queue")
-				}
-			})
-		}
+			}
+			before, gold := p.Char.Inv, p.Char.Gold
+			w.rng = panicCraftRNG{}
+			w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
+			if p.Char.Inv != before || p.Char.Gold != gold || p.pendingComposition || len(backend.entered) != 0 {
+				t.Fatal("a full inventory changed the materials, the gold or the storage queue")
+			}
+		})
 	}
 }
 
@@ -198,24 +195,20 @@ func (panicCraftRNG) Intn(int) int { panic("the recipe rolled before it reserved
 
 func TestCraftingStackSurvivesRejectedSave(t *testing.T) {
 	for _, tc := range stackCraftCases() {
-		for _, critical := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/critical-%t", tc.name, critical), func(t *testing.T) {
-				w, p, backend, queue, req, release := stackCraftFixture(t, tc, critical)
-				backend.failure = criticalCertifiedRejection(t)
-				w.store = &craftStore{err: errors.New("injected save failure")}
-				before, gold := p.Char.Inv, p.Char.Gold
-				w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
-				if critical {
-					awaitCriticalWrite(t, backend.entered)
-					release()
-					awaitReadyCriticalResults(t, queue, 1)
-					w.processCriticalCompletions(1)
-				}
-				if p.Char.Inv != before || p.Char.Gold != gold {
-					t.Fatal("a rejected save changed the stacks or the gold")
-				}
-			})
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, backend, queue, req, release := stackCraftFixture(t, tc)
+			backend.failure = criticalCertifiedRejection(t)
+			w.store = &craftStore{err: errors.New("injected save failure")}
+			before, gold := p.Char.Inv, p.Char.Gold
+			w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
+			awaitCriticalWrite(t, backend.entered)
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if p.Char.Inv != before || p.Char.Gold != gold {
+				t.Fatal("a rejected save changed the stacks or the gold")
+			}
+		})
 	}
 }
 
@@ -225,15 +218,13 @@ func TestCraftingRefusesStackedTarget(t *testing.T) {
 		if tc.name != "Ehre/purified-190-100" {
 			continue
 		}
-		for _, critical := range []bool{false, true} {
-			w, p, backend, _, req, _ := stackCraftFixture(t, tc, critical)
-			setItemAmount(&req.Items[2], 2)
-			p.Char.Inv[int(req.Pos[2])] = req.Items[2]
-			before := p.Char.Inv
-			w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
-			if p.Char.Inv != before || len(backend.entered) != 0 {
-				t.Fatalf("critical=%t: a stack of targets was refined", critical)
-			}
+		w, p, backend, _, req, _ := stackCraftFixture(t, tc)
+		setItemAmount(&req.Items[2], 2)
+		p.Char.Inv[int(req.Pos[2])] = req.Items[2]
+		before := p.Char.Inv
+		w.handle(command{s: p.Session, pkt: tc.packet(p, req)})
+		if p.Char.Inv != before || len(backend.entered) != 0 {
+			t.Fatal("a stack of targets was refined")
 		}
 		return
 	}
@@ -258,6 +249,7 @@ func TestEhreSpiritStoneSpendsOneUnit(t *testing.T) {
 		w.rng = &advancedCraftRNG{roll: 50}
 		plan, err := w.prepareAdvancedCraft(p, req, "Ehre")
 		w.onCombineEhre(session, buildCombinePacket(req.Items, req.Pos))
+		settleWrites(w)
 		if targets > 1 {
 			if err == nil || st.saves != 0 || p.Char.Inv != before {
 				t.Fatalf("a stack of Spirit Stones was accepted: %v", err)

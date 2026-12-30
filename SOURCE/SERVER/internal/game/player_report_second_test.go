@@ -80,7 +80,7 @@ func TestMasteryTestAmuletWorksForMortals(t *testing.T) {
 	for class := byte(0); class < 4; class++ {
 		ch := &model.Char{Class: class, Evolution: "mortal", Score: testScore(model.Score{MaxHP: 100, CurHP: 100})}
 		ch.Equip[9] = model.Item{Index: 6016}
-		w := &World{items: c.Items}
+		w := inlineWorld(&World{items: c.Items})
 		w.recalcPlayer(ch)
 		for _, mastery := range effectiveScore(ch).Mastery {
 			if mastery != 300 {
@@ -116,6 +116,7 @@ func TestTestCrystal320CommitAndRollback(t *testing.T) {
 			packet := useItemPacket(0, 2)
 			binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 			w.onUseItem(p.Session, packet)
+			settleWrites(w)
 			if fail {
 				if p.Char.Equip[2] != armor || p.Char.Inv[0].Index != source {
 					t.Fatal("crystal rejection changed items")
@@ -135,7 +136,7 @@ func TestTestCrystal320CommitAndRollback(t *testing.T) {
 
 func TestTestCrystalsRejectNonArmorAndPreserveIdentity(t *testing.T) {
 	c := reportTestCatalog(t)
-	w := &World{items: c.Items}
+	w := inlineWorld(&World{items: c.Items})
 	for _, id := range []uint16{6017, 6018} {
 		item := model.Item{Index: 6016, UID: "amulet", Eff: [6]byte{43, 9, 2, 5, 60, 6}}
 		before := item
@@ -225,6 +226,7 @@ func TestAuraOfLifePublishesRecoveryAtFullHP(t *testing.T) {
 
 	setPlayerCurHP(owner.Char, maxHP)
 	w.tickPlayerAffects(now.Add(24 * time.Second))
+	settleWrites(w)
 	for _, packets := range [][][]byte{labelPackets(t, ownerSession), labelPackets(t, observerSession)} {
 		for _, pkt := range packets {
 			if wire.ParseHeader(pkt).Type == wire.OpSetHpDam {
@@ -252,6 +254,7 @@ func TestEighthSkillsCanHitEnemySummon(t *testing.T) {
 			w.skills = catalog.Skills
 			before := summon.HP
 			w.onSkillAttack(attacker, skillCastRequest{Skill: index, TargetID: summon.ID})
+			settleWrites(w)
 			if pk && summon.HP >= before {
 				t.Fatalf("skill %d did not damage authorized summon", index)
 			}

@@ -93,7 +93,7 @@ func TestStackMergeAcceptsUnmarkedSingletons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{items: catalog.Items}
+	w := inlineWorld(&World{items: catalog.Items})
 	for _, id := range []uint16{400, 405, 409, 411, 412, 413, 419, 410, 473, 699, 3210, 3220, 3324, 3325, 3330, 4139, 4141, 4900, 4904, 5110, 5133, 2390, 2441, 3322, 3323, 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025, 4117} {
 		target := model.Item{Index: id, UID: "target"}
 		origin := model.Item{Index: id, UID: "origin"}
@@ -118,7 +118,7 @@ func TestStackMergeAcceptsUnmarkedSingletons(t *testing.T) {
 }
 
 func TestStackMergeRejectsIneligibleSingletons(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	unit := model.Item{Index: 4017, UID: "target"}
 	other := model.Item{Index: 4017, UID: "origin"}
 	equipment := model.Item{Index: 100}
@@ -147,8 +147,8 @@ func TestStackMergeRejectsIneligibleSingletons(t *testing.T) {
 }
 
 func TestStackMergeOutsideListMovesItemsWithoutMerging(t *testing.T) {
-	for _, index := range []uint16{100, 399, 414, 3221, 4015, 4082, 4905, 5109, 5134, 4116, 5752, 6000, 6015} {
-		w := &World{}
+	for _, index := range []uint16{100, 399, 414, 3221, 4015, 4082, 4905, 5109, 5134, 4116, 5752, 6000, 6016} {
+		w := inlineWorld(&World{})
 		for _, amounts := range [][2]byte{{0, 0}, {1, 0}, {0, 2}, {1, 2}} {
 			target := model.Item{Index: index, UID: "target"}
 			origin := model.Item{Index: index, UID: "origin"}
@@ -263,8 +263,8 @@ func TestStackMergeCriticalLifecycleAndNativePublication(t *testing.T) {
 	}
 }
 
-func TestStackMergeFullTargetAndMissingCoordinatorDoNotSwapOrSave(t *testing.T) {
-	for _, mode := range []string{"full", "no-coordinator", "no-warehouse-access", "same-slot"} {
+func TestStackMergeRefusalsDoNotSwapOrSave(t *testing.T) {
+	for _, mode := range []string{"full", "no-warehouse-access", "same-slot"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, fallback, _, queue, _ := criticalCargoFixture(t)
 			p.Char.Inv[3], p.Char.Inv[7] = testMergeStack("target", 20), testMergeStack("origin", 30)
@@ -272,8 +272,6 @@ func TestStackMergeFullTargetAndMissingCoordinatorDoNotSwapOrSave(t *testing.T) 
 			switch mode {
 			case "full":
 				p.Char.Inv[3].Eff[1] = 255
-			case "no-coordinator":
-				w.criticalWrites = nil
 			case "no-warehouse-access":
 				p.Account.Cargo[7] = p.Char.Inv[7]
 				request[14] = placeStorage

@@ -19,8 +19,6 @@ int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 	if (pStd->ID == g_pObjectManager->m_dwCharID)
 	{
 		m_pendingCast = {};
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 
 		// C-40: m_cCharacterSlot is -1 until a selection happens in this
 		// process. Score[-1] lies before the selection cache, so refresh the
@@ -187,7 +185,6 @@ bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int
 		reinterpret_cast<char*>(&stAccountLogin), sizeof(stAccountLogin)}))
 		return false;
 
-	g_bMoveServer = 0;
 	target.generation = g_pSocketManager->ConnectionGeneration();
 	target.startedAt = GetTickCount64();
 	m_channelTransferTarget = target;
@@ -244,8 +241,6 @@ bool TMFieldScene::HandleChannelTransferNotice(const MSG_STANDARD& packet)
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[21], 2000);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		// The next localized notice enters the new selector on this socket.
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
 	}
@@ -262,7 +257,6 @@ void TMFieldScene::PublishChannelTransfer()
 void TMFieldScene::FailChannelTransfer(const char* message)
 {
 	m_channelTransferTarget.reset();
-	g_bMoveServer = 0;
 	g_pSocketManager->CloseSocket();
 	if (message && m_pMessagePanel)
 	{
@@ -293,8 +287,6 @@ int TMFieldScene::OnPacketCNFAccountLogin(MSG_CNFAccountLogin* pStd)
 
 	if (!m_channelTransferTarget)
 	{
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
 		return 1;
 	}

@@ -72,10 +72,12 @@ func TestLoadTeleportsRejectsMalformedInput(t *testing.T) {
 }
 
 func TestLoadMountsHandlesMissingAndInvalidFiles(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "missing-mounts.json")
-	catalog, err := LoadMounts(missing)
+	if _, err := LoadMounts(filepath.Join(t.TempDir(), "missing-mounts.json")); err == nil {
+		t.Fatal("a missing file did not stop the start")
+	}
+	catalog, err := LoadMounts("")
 	if err != nil || catalog.Types == nil || len(catalog.Types) != 0 {
-		t.Fatalf("missing mount file result=%+v err=%v", catalog, err)
+		t.Fatalf("empty path result=%+v err=%v", catalog, err)
 	}
 
 	for _, test := range []struct {

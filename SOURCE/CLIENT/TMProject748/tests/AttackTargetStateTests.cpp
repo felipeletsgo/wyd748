@@ -110,18 +110,16 @@ int RunAttackTargetStateTests(int& checks)
 
     const unsigned int maximumMp = 10107;
     unsigned int currentMp = maximumMp - 414;
-    unsigned int pendingMp = maximumMp;
-    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 0);
+    attack_target::ApplyMonsterManaDrain(currentMp, 0);
     check(currentMp == maximumMp - 414, "a hit without mana cost preserves the confirmed MP");
-    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 450);
-    check(currentMp == maximumMp - 864 && pendingMp == currentMp,
-        "a legacy mana drain starts at current MP, even with a stale request value");
-    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 0);
+    attack_target::ApplyMonsterManaDrain(currentMp, 450);
+    check(currentMp == maximumMp - 864,
+        "a legacy mana drain starts at current MP");
+    attack_target::ApplyMonsterManaDrain(currentMp, 0);
     check(currentMp == maximumMp - 864, "the next hit does not restore MP between pulses");
     currentMp = maximumMp;
-    pendingMp = currentMp;
-    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 11000);
-    check(currentMp == 0 && pendingMp == 0, "drain after a regeneration snapshot saturates at zero");
+    attack_target::ApplyMonsterManaDrain(currentMp, 11000);
+    check(currentMp == 0, "drain after a regeneration snapshot saturates at zero");
 
     for (unsigned int curHp : hps)
         for (unsigned int bigHp : hps)
@@ -226,19 +224,5 @@ int RunAttackTargetStateTests(int& checks)
             check(curHp == 123u && bigHp == 0u, "authoritative snapshots do not activate a legacy big pool");
         }
 
-    unsigned int pendingHp = 100u;
-    attack_target::ApplyPendingHPDelta(pendingHp, -55, 1000u);
-    check(pendingHp == 45u, "pending HP subtracts projected damage");
-    attack_target::ApplyPendingHPDelta(pendingHp, 200, 1000u);
-    check(pendingHp == 245u, "pending HP adds signed healing");
-    attack_target::ApplyPendingHPDelta(pendingHp, 1000, 200u);
-    check(pendingHp == 200u, "pending HP clamps healing to max HP");
-    attack_target::ApplyPendingHPDelta(pendingHp, -500, 200u);
-    check(pendingHp == 0u, "pending HP clamps damage at zero");
-    pendingHp = 100u;
-    attack_target::SubtractPendingHP(pendingHp, 55);
-    check(pendingHp == 45u, "pending HP uses the projected regular-pool damage");
-    attack_target::SubtractPendingHP(pendingHp, 100);
-    check(pendingHp == 0u, "pending HP does not underflow on overkill");
     return failures;
 }

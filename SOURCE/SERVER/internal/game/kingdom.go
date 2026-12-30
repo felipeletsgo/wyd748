@@ -2,7 +2,6 @@ package game
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -291,52 +290,15 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 		w.reportKingdomPayment(s, p.Char, cost)
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueKingdomCape(p, kingdom, change, cost, useEmblem, func() {
-			if current == kingdom {
-				w.panel(s, "_WG_Kingdom_Cape_Promoted", w.kingdomName(kingdom))
-			} else {
-				w.panel(s, "_WG_Now_Belong_To_Kingdom", w.kingdomName(kingdom))
-			}
-		}); err != nil {
-			w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Kingdom_Was_Not_Changed")
+	if err := w.queueKingdomCape(p, kingdom, change, cost, useEmblem, func() {
+		if current == kingdom {
+			w.panel(s, "_WG_Kingdom_Cape_Promoted", w.kingdomName(kingdom))
+		} else {
+			w.panel(s, "_WG_Now_Belong_To_Kingdom", w.kingdomName(kingdom))
 		}
-		return
-	}
-
-	cape, err := change.materialize(p.Char.Equip[model.CapeSlot])
-	if err != nil {
+	}); err != nil {
 		w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Kingdom_Was_Not_Changed")
-		return
 	}
-	snapshot := cloneCharacterState(p.Char)
-	if useEmblem {
-		p.Char.Equip[13] = model.Item{}
-	} else if !consumeSapphires(p.Char, cost) {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Could_Not_Consumed")))
-		return
-	}
-	p.Char.Equip[model.CapeSlot] = cape
-	w.ensureCapeEmblem(p.Char)
-	w.recalcPlayer(p.Char)
-	if err := w.commitKingdomChange(p, snapshot, kingdom); err != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Kingdom_Was_Not_Changed")))
-		log.Printf("[#%d] KINGDOM join save: %v", s.ID, err)
-		return
-	}
-	w.syncKingdomChange(p)
-	if current == kingdom {
-		w.panel(s, "_WG_Kingdom_Cape_Promoted", w.kingdomName(kingdom))
-	} else {
-		w.panel(s, "_WG_Now_Belong_To_Kingdom", w.kingdomName(kingdom))
-	}
-	payment := fmt.Sprintf("%d Sapphires", cost)
-	if useEmblem {
-		payment = "emblem 4081"
-	}
-	log.Printf("[#%d] KINGDOM %q cape=%d tier=%d kingdom=%s payment=%s", s.ID, p.Char.Name,
-		change.Index, change.Tier, model.KingdomName(kingdom), payment)
 }
 
 func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
@@ -370,83 +332,10 @@ func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
 		w.reportKingdomPayment(s, p.Char, kingdomLeaveCost)
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueKingdomCape(p, model.KingdomNeutral, kingdomCapeChange{Index: neutral, Preserve: true},
-			kingdomLeaveCost, false, func() { w.panel(s, "_NN_Leaving_kingdom", w.kingdomName(kingdom)) }); err != nil {
-			w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Still_Kingdom")
-		}
-		return
-	}
-
-	cape, err := (kingdomCapeChange{Index: neutral, Preserve: true}).materialize(p.Char.Equip[model.CapeSlot])
-	if err != nil {
+	if err := w.queueKingdomCape(p, model.KingdomNeutral, kingdomCapeChange{Index: neutral, Preserve: true},
+		kingdomLeaveCost, false, func() { w.panel(s, "_NN_Leaving_kingdom", w.kingdomName(kingdom)) }); err != nil {
 		w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Still_Kingdom")
-		return
 	}
-	snapshot := cloneCharacterState(p.Char)
-	if !consumeSapphires(p.Char, kingdomLeaveCost) {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Could_Not_Consumed")))
-		return
-	}
-	p.Char.Equip[model.CapeSlot] = cape
-	w.recalcPlayer(p.Char)
-	if err := w.commitKingdomChange(p, snapshot, model.KingdomNeutral); err != nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Kingdom")))
-		log.Printf("[#%d] KINGDOM leave save: %v", s.ID, err)
-		return
-	}
-	w.syncKingdomChange(p)
-	w.panel(s, "_NN_Leaving_kingdom", w.kingdomName(kingdom))
-	log.Printf("[#%d] KINGDOM %q left %s for %d Sapphires", s.ID, p.Char.Name,
-		model.KingdomName(kingdom), kingdomLeaveCost)
-}
-
-// setLeaderGuildKingdom updates GuildInfo.Clan for a leader in the same
-// transaction. Ordinary members cannot change kingdom independently.
-func (w *World) setLeaderGuildKingdom(ch *model.Char, kingdom byte) bool {
-	guild, member := w.guildOf(ch)
-	if guild == nil || member == nil || member.Rank != model.GuildRankLeader || guild.Kingdom == kingdom {
-		return false
-	}
-	guild.Kingdom = kingdom
-	return true
-}
-
-// commitKingdomChange is the legacy synchronous cape transaction. Leaders save
-// the guild atomically with the account; rejection restores both snapshots.
-func (w *World) commitKingdomChange(p *Player, snapshot model.Char, kingdom byte) error {
-	var guildSnapshot []model.Guild
-	if w.guilds != nil {
-		guildSnapshot = w.snapshotGuilds()
-	}
-	var err error
-	if w.setLeaderGuildKingdom(p.Char, kingdom) {
-		guild, _ := w.guildOf(p.Char)
-		_, changes, planErr := w.guildKingdomAccounts(p, accountStateSnapshot(p.Account), guild.ID, kingdom)
-		err = planErr
-		if err == nil {
-			accounts := make([]*model.Account, 0, len(changes))
-			for _, account := range changes {
-				accounts = append(accounts, account)
-			}
-			err = w.saveGuildState(accounts...)
-		}
-		if err == nil {
-			// The caller already applied the initiating cape and publishes it after success.
-			recipients := installKingdomAccounts(changes, nil)
-			w.publishGuildKingdomAccounts(recipients)
-		}
-	} else {
-		err = w.saveAccount(p.Account)
-	}
-	if err != nil {
-		*p.Char = snapshot
-		if w.guilds != nil {
-			w.restoreGuilds(guildSnapshot)
-		}
-	}
-	return err
 }
 
 func (w *World) reportKingdomAdmissionError(s *net.Session, err error, fallback string) {
@@ -504,9 +393,7 @@ func (w *World) kingdomCommandTeleport(s *net.Session, p *Player, king bool) {
 			x, y = 1702, 1726
 		}
 	}
-	if w.criticalWrites == nil {
-		w.cancelTrade(p, "kingdom teleport")
-	}
+
 	if !w.requestPlayerTeleport(p, x, y, func() {
 		p.NextKingdomTeleport = w.now().Add(kingdomWarpCooldown)
 		log.Printf("[#%d] KINGDOM command %q -> (%d,%d)", s.ID, p.Char.Name, p.X, p.Y)

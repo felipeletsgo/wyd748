@@ -7,7 +7,7 @@ import (
 
 func TestRemA4Claims(t *testing.T) {
 	inst := &ItemInstance{HellGatePendingRewards: []model.HellGateRewardClaim{{CharacterUID: "other"}}}
-	w := &World{guilds: &model.GuildRegistry{}, hellGateRewards: []model.HellGateRewardClaim{{CharacterUID: "other"}}, itemInstances: map[string]*ItemInstance{"nil": nil, "hg": inst}}
+	w := inlineWorld(&World{guilds: &model.GuildRegistry{}, hellGateRewards: []model.HellGateRewardClaim{{CharacterUID: "other"}}, itemInstances: map[string]*ItemInstance{"nil": nil, "hg": inst}})
 	w.guilds.Wars.Medals = []model.WarMedalClaim{{CharacterUID: "other"}}
 	bad := (*World)(nil).hasPendingCelestialSealRewards("own") || w.hasPendingCelestialSealRewards("own") || w.hasPendingCelestialSealRewards("")
 	w.guilds.Wars.Medals = append(w.guilds.Wars.Medals, model.WarMedalClaim{CharacterUID: "own"})

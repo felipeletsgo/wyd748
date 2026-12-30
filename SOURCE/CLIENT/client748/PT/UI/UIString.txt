@@ -375,3 +375,39 @@
 376	Neutro
 377	O servidor não respondeu. Atualize a lista.
 378	Personagem
+379	Encerrar as vendas da sua loja?
+380	Recrutar %s?
+381	Custo: %u de ouro
+382	Aliado ausente ou fora de alcance.
+383	O jogador %s te convidou para a Guild %s.
+384	Aceitar
+385	Recusar
+386	Excluir todos os itens do inventário? Não há como recuperar.
+387	Confirmar
+388	Cancelar
+389	Cidadania do canal %u?
+390	%u de ouro
+391	Recuperar %u pontos?
+392	Criar %.28s?
+393	%u pedras + %u ouro
+394	Aprender Soul?
+395	Prêmio: %d
+396	Nome: 4-12 letras (A-Z)
+397	Aguarde a resposta ou feche e selecione o selo novamente.
+398	Ir para %s?
+399	%u de ouro + 1 entrada
+400	%u pontos de habilidade, %u de ouro
+401	Celestial %s por 1 Ideal?
+402	Zera XP, nível e atalhos
+403	Refaz skills (fica Soul) e capa
+404	Criar SubCelestial %s?
+405	+ %u de Fama
+406	Liberar nível 90? %u%%
+407	1 Fúria + %u de Fama
+408	Criar Cythera Arcana? %u%%
+409	1 Fúria + %u Fama + 4 Secretas
+410	Gasta mesmo se falhar
+411	LOT.
+412	Morto por [%s]
+413	Desconhecido
+414	Esvaziar inventário

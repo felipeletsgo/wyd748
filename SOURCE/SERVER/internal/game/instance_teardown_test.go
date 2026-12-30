@@ -16,7 +16,7 @@ func TestNightmareTeardownClearsPreviousSessionFromEveryViewer(t *testing.T) {
 				w, leader, member, peer, _, base, queue, _, release := criticalInstanceEntryFixture(t, "water", outcome)
 				leader.Trade, peer.Trade = nil, nil
 				coordinator := w.criticalWrites
-				w.criticalWrites = nil
+				inlineWorld(w)
 				clock := newFakeClock(time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC))
 				w.clock = clock
 				rule := nightmareBossTestRule(w)
@@ -29,12 +29,14 @@ func TestNightmareTeardownClearsPreviousSessionFromEveryViewer(t *testing.T) {
 				}
 				w.volatiles.Items[100] = rule
 				w.onUseItem(leader.Session, useItemPacket(0, 0))
+				settleWrites(w)
 				inst := w.itemInstances[rule.Instance.ID]
 				if inst == nil {
 					t.Fatal("Nightmare admission failed")
 				}
 				clock.Advance(14 * time.Minute)
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 				oldMobs := make(map[uint16]*Mob)
 				for id := range inst.MobIDs {
 					oldMobs[id] = w.mobsByID[id]
@@ -58,6 +60,8 @@ func TestNightmareTeardownClearsPreviousSessionFromEveryViewer(t *testing.T) {
 				}
 				clock.current = inst.HardDeadline
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
+				settleWrites(w)
 				if outcome != "inline" {
 					awaitCriticalWrite(t, base.entered)
 					for _, phase := range []string{"pending", "unacknowledged"} {
@@ -133,6 +137,7 @@ func TestNightmareTeardownClearsPreviousSessionFromEveryViewer(t *testing.T) {
 				clock.current = time.Date(2026, 10, 16, 13, 0, 0, 0, time.UTC)
 				leader.Char.Inv[0] = model.Item{Index: 100}
 				w.onUseItem(leader.Session, useItemPacket(0, 0))
+				settleWrites(w)
 				if outcome != "inline" {
 					awaitCriticalWrite(t, base.entered)
 					awaitReadyCriticalResults(t, queue, 1)

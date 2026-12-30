@@ -115,7 +115,7 @@ func TestGhostShopRecoveryUsesGameplaySpace(t *testing.T) {
 	p, session := networkedTestPlayer(1, "Observer", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)
 	shop := &GhostShop{ID: 25001, Name: "PublicShop", X: p.X, Y: p.Y}
-	w.ghostShops = map[uint16]*GhostShop{shop.ID: shop}
+	w.registerGhostShop(shop)
 	request := wire.Build(wire.OpREQMobByID, p.ID, 16)
 	binary.LittleEndian.PutUint16(request[12:], shop.ID)
 
@@ -185,6 +185,7 @@ func TestPrivateWaterPlayersAreIsolatedByRuntimeID(t *testing.T) {
 	w, leader, member, _, _ := instanceTestWorld()
 	outsider, _ := networkedTestPlayer(3, "Outsider", 2101, 2100)
 	w.players[outsider.Session] = outsider
+	claimPlayers(w)
 	w.playersByID[outsider.ID] = outsider
 	w.updatePlayerSpatial(outsider)
 
@@ -195,6 +196,7 @@ func TestPrivateWaterPlayersAreIsolatedByRuntimeID(t *testing.T) {
 	}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.privateWaterRuntimeIDForPlayer(leader.ID) == "" ||
 		w.privateWaterRuntimeIDForPlayer(member.ID) == "" {
 		t.Fatal("membros da Water nao receberam RuntimeID privado")
@@ -231,9 +233,11 @@ func TestPrivateWaterPlayersAreIsolatedByRuntimeID(t *testing.T) {
 	second.Char.UID = "44444444444444448444444444444444"
 	second.Char.Inv[0] = model.Item{Index: 100}
 	w.players[second.Session] = second
+	claimPlayers(w)
 	w.playersByID[second.ID] = second
 	w.updatePlayerSpatial(second)
 	w.onUseItem(second.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.privateWaterRuntimeIDForPlayer(second.ID) == "" ||
 		w.playersVisibleTogether(leader, second) {
 		t.Fatal("duas instancias Water privadas compartilharam visibilidade")
@@ -248,7 +252,7 @@ func TestPrivateWaterPlayersAreIsolatedByRuntimeID(t *testing.T) {
 func TestPrivateWaterGroundLootIsHiddenUntilRoomCleanup(t *testing.T) {
 	member, _ := networkedTestPlayer(1, "Member", 2200, 2200)
 	outsider, _ := networkedTestPlayer(2, "Outsider", 2200, 2200)
-	w := &World{
+	w := inlineWorld(&World{
 		itemInstances: map[string]*ItemInstance{
 			"water-normal-1:4": {
 				Config:    model.VolatileInstance{ID: "water-normal-1"},
@@ -256,7 +260,7 @@ func TestPrivateWaterGroundLootIsHiddenUntilRoomCleanup(t *testing.T) {
 				MemberIDs: []uint16{member.ID},
 			},
 		},
-	}
+	})
 	private := &GroundItem{ID: 10001, X: 2200, Y: 2200, InstanceID: "water-normal-1:4"}
 	public := &GroundItem{ID: 10002, X: 2200, Y: 2200}
 	if !w.groundItemVisibleToPlayer(member, private) ||

@@ -33,6 +33,7 @@ func TestImmovableQuestRewards(t *testing.T) {
 	w.store = st
 	p := addZonePlayer(w, 1, 2100, 2100, 500)
 	p.Char.UID = "bound-reward-character"
+	claimPlayers(w)
 	quest := simpleQuest(77, "Keeper")
 	quest.Rewards.Items = []model.QuestItem{
 		{Index: 3980, AccountBound: true},
@@ -41,11 +42,13 @@ func TestImmovableQuestRewards(t *testing.T) {
 	}
 	before := p.Char.Inv
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 	if p.Char.Inv != before || questCompleted(p.Char, quest.ID) {
 		t.Fatal("a failed grant kept items or marked the quest complete")
 	}
 	st.atomicErr = nil
 	w.executeQuest(p.Session, p, &Mob{}, &quest)
+	settleWrites(w)
 	horse, chicken, fairy := p.Char.Inv[0], p.Char.Inv[1], p.Char.Inv[2]
 	for _, item := range []model.Item{horse, chicken, fairy} {
 		if item.UID == "" || !w.itemIsAccountBound(item) || w.validateTradableItem(item) == nil {
@@ -68,6 +71,7 @@ func TestImmovableQuestRewards(t *testing.T) {
 		t.Fatal("bound and unbound stacks were merged")
 	}
 	w.onSplitItem(p.Session, splitItemPacket(1, uint32(chicken.Index), 2))
+	settleWrites(w)
 	if itemStackAmount(p.Char.Inv[1]) != 3 || itemStackAmount(p.Char.Inv[3]) != 2 ||
 		!p.Char.Inv[1].HasNoTradeEffect() || !p.Char.Inv[3].HasNoTradeEffect() {
 		t.Fatal("both split stacks must retain the binding")

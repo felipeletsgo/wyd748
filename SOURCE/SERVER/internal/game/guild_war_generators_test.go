@@ -22,7 +22,8 @@ func TestNoatumTowersCannotSpawnThroughOrdinaryGenerators(t *testing.T) {
 			w := newZoneTestWorld()
 			g := &generState{def: def}
 			w.scheduleGenerator(g, time.Date(2026, 10, day, 21, 6, 0, 0, time.UTC))
-			w.spawnGroup(g) // A reserved generator must not even dereference its template.
+			w.spawnGroup(g)
+			settleWrites(w) // A reserved generator must not even dereference its template.
 			if g.current != 0 || !g.nextGenerate.IsZero() || len(w.mobs) != 0 {
 				t.Fatalf("ordinary generator %d created/scheduled a Noatum war tower", def.Index)
 			}

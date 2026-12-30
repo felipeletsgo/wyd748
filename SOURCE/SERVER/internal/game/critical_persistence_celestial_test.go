@@ -29,6 +29,7 @@ func settleCriticalCelestialWrite(t *testing.T, w *World, queue *criticalPersist
 	release()
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
+	settleWrites(w)
 }
 
 func TestCriticalCelestialAdmissionRejectionsResyncWithoutPersistence(t *testing.T) {

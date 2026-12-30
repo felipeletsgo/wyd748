@@ -41,7 +41,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 				cfg := *rule.Instance
 				inst := &ItemInstance{RuntimeID: cfg.ID + "#2", Config: cfg, MemberIDs: []uint16{player.ID}}
 				w.itemInstances[inst.RuntimeID] = inst
-				w.indexInstanceMembers(inst)
+				indexMembers(w, inst)
 				want := map[string]uint32{"normal": 1000, "mystic": 4000, "arcane": 10000}[tier]
 				population := 0
 				for _, spawn := range stage.Spawns {
@@ -101,7 +101,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 					t.Fatal("room spawn failed")
 				}
 				check(population)
-				deadline := instanceCombatDeadline(inst)
+				deadline := inst.CombatDeadline
 				ids := make([]uint16, 0, len(inst.MobIDs))
 				for id := range inst.MobIDs {
 					ids = append(ids, id)
@@ -114,7 +114,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 				}
 				if stageIndex == 3 {
 					if !inst.BossSpawned || inst.Remaining != 1 ||
-						!instanceCombatDeadline(inst).Equal(deadline) || inst.CurrentStage != stageIndex {
+						!inst.CombatDeadline.Equal(deadline) || inst.CurrentStage != stageIndex {
 						t.Fatal("boss spawn failed or reset the fourth-room deadline/stage")
 					}
 					check(1)
@@ -122,6 +122,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 						boss := w.mobsByID[id]
 						boss.Dead, boss.HP = true, 0
 						w.onItemInstanceMobKilled(boss, clock.Now())
+						settleWrites(w)
 						w.removeMobInstance(boss)
 					}
 					if inst.Remaining != 0 || !inst.RewardGranted || inst.ExitAt.IsZero() {

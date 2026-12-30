@@ -1,11 +1,13 @@
 #pragma once
 #include "../../game/entities/AirMoveMotion.h"
-#include "ExtractedFlow.h"
+#include "../../application/AttackVisualTiming.h"
 #include "../../application/SkillCastPolicy.h"
 #include "../../wire/DropListPacket.h"
 #include "../../wire/QuotedSalePacket.h"
+#include "../../wire/QuotePackets.h"
 #include "../../wire/PartyManagerPacket.h"
 #include "../../wire/GuildBoardPacket.h"
+#include "../../wire/GuildInvitationPacket.h"
 #include "../../wire/MessagePanelPacket.h"
 
 #include "Basedef.h"
@@ -35,6 +37,7 @@ class SGridControlItem;
 // here, which avoids pulling the full control implementation into every scene user.
 enum class TMEGRIDTYPE;
 namespace skill_request { enum class Invocation; }
+namespace skill_target { struct Caster; }
 class SButton;
 class SPanel;
 class SProgressBar;
@@ -50,6 +53,7 @@ class TMSnow;
 class TMFieldScene : public TMScene
 {
 public:
+	void InitializeInventoryTrash();
 	TMFieldScene();
 	~TMFieldScene();
 
@@ -204,6 +208,9 @@ public:
 	void SetGridState();
 	void SetEquipGridState(int bDefault);
 	void UpdateScoreUI();
+	void ProjectHpBars(const STRUCT_SCORE& score);
+	void ShowVitalTexts(char* name, const STRUCT_SCORE& score);
+	static void ShowNumber(SText* text, int value);
 	void UpdateMountHealthUI();
 	void RefreshSelectedSkillDamage();
 	void UpdateSkillBelt();
@@ -224,7 +231,6 @@ public:
 	void SetPartyChat(char cOn);
 	void SetGuildChat(char cOn);
 	void SendReqBuy(unsigned int dwControlID);
-	void SetSanc();
 	int GetItemFromGround(unsigned int dwServerTime, bool prioritizePickup = false);
 	int GetWeaponDamage();
 	void SetWeather(int nWeather);
@@ -232,6 +238,10 @@ public:
 	void UpdateBerialAura(unsigned int now);
 	int LoadMsgText(SListBox* pListBox, const char* szFileName);
 	void StartPotionDelay(STRUCT_ITEM* item, unsigned int now);
+	bool CanUseItemAt(unsigned int now) const;
+	int CarryUseSlot(const SGridControlItem* item) const;
+	void SendUseItem(int carrySlot, int equipSlot, unsigned int now);
+	char UsePotion(SGridControlItem* pItem);
 	char UseHPotion();
 	char UseMPotion();
 	void UsePPotion();
@@ -251,9 +261,6 @@ public:
 	void ApplyFireWorkPreset(int preset);
 	void UseFireWork();
 	void SubmitQuizAnswer(unsigned int choice);
-	void TotoSelect();
-	void TotoBuy();
-	void TotoClose();
 	void MobStop(WydVECTOR3 vec);
 	void UpdateAutoRun();
 	void InitializeGroundClickMarker();
@@ -299,10 +306,7 @@ public:
 	int OnPacketMessageChat(MSG_MessageChat* pStd);
 	int OnPacketMessageChat_Index(MSG_MessageChat* pStd);
 	int OnPacketMessageWhisper(MSG_MessageWhisper* pMsg);
-	int OnPacketReqSummon(MSG_ReqSummon* pStd);
-	int OnPacketCancelSummon(MSG_STANDARD* pStd);
 	int OnPacketAction(MSG_STANDARD* pStd);
-	int OnPacketSoundEffect(MSG_STANDARDPARM* pStd);
 	// The 7.48 FieldScene resource has a smaller control set than the source
 	// tree's newer field scene.  This path keeps world/character creation
 	// independent from optional HUD controls until those controls are mapped.
@@ -336,14 +340,11 @@ public:
 	void ProjectPartyMember(unsigned id, TMHuman* actor, PartyUpdate update = PartyUpdate::Vitals);
 	int OnPacketAddParty(MSG_AddParty* pStd);
 	int OnPacketRemoveParty(MSG_RemoveParty* pStd);
-	int OnPacketSetHpMode(const MSG_STANDARD* packet);
 	int OnPacketDeposit(MSG_STANDARD* pStd);
 	int OnPacketWithdraw(MSG_STANDARD* pStd);
 	int OnPacketReqChallange(MSG_STANDARD* pStd);
-	int OnPacketCloseShop(MSG_STANDARD* pStd);
 	unsigned int m_formRevision{};
 	int OnPacketSetShortSkill(MSG_FormBarV1* pStd);
-	int OnPacketClearMenu(MSG_STANDARD* pStd);
 	int OnPacketCombineComplete(MSG_STANDARD* pStd);
 	int OnPacketCastleState(MSG_STANDARDPARM* pStd);
 	int OnPacketStartTime(MSG_STANDARDPARM* pStd);
@@ -351,14 +352,10 @@ public:
 	int OnPacketWarInfo(MSG_STANDARDPARM3* pStd);
 	int OnPacketGuildDisable(MSG_STANDARDPARM* pStd);
 	int OnPacketEnvEffect(MSG_STANDARD* pStd);
-	int OnPacketRemainNPCCount(MSG_STANDARDPARM* pStd);
 	int OnPacketRESULTGAMBLE(MSG_ResultGamble* pStd);
 	int OnPacketREQArray(MSG_STANDARD* pStd);
 	int OnPacketAttack(MSG_STANDARD* pStd);
-	int OnPacketItemPrice(MSG_STANDARDPARM2* pStd);
 	int OnPacketCapsuleInfo(MSG_CAPSULEINFO* pStd);
-	int OnPacketRunQuest12Start(MSG_STANDARDPARM* pStd);
-	int OnPacketRunQuest12Count(MSG_STANDARDPARM2* pStd);
 	int OnPacketDelayQuit(MSG_SysQuit* pStd);
 	int Guildmark_Create(stGuildMarkInfo* pMark);
 	void RefreshGuildMarkLabel(stGuildMarkInfo& mark, bool visible);
@@ -411,42 +408,65 @@ private:
 
 	// Helpers extracted from TMFieldScene::FrameMove.
 	void UpdateMainMenuSelector();
-	// Helpers extracted from TMFieldScene::AutoSkillUse.
-	ExtractedFlow SendAreaAutoSkillRequest(char& cSkillIndex, unsigned int& dwServerTime, int& nSpecForce, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
-	ExtractedFlow ApplyAutoSkillPkRules(char& cSkillIndex, TMHuman*& pOver, int& extractedResult);
-	// Helpers extracted from TMFieldScene::SkillUse.
-	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach, bool manual);
+	// One cast attempt of SkillUse or AutoSkillUse (hunting).
+	struct SkillCast
+	{
+		int skill;
+		unsigned int now;
+		TMHuman* over;
+		WydVECTOR3 pick;
+		int spectral;
+		bool moving, manual, approach, hunting;
+		int cannon;
+	};
+	bool CastBlocked() const;
+	int SelectedCastSkill() const;
+	IVector2 CasterCell(bool useMoveStop) const;
+	bool HasClearPath(IVector2 from, IVector2 to) const;
+	skill_target::Caster SkillCaster() const;
+	int SendAreaSkillRequest(const SkillCast& cast);
+	void AddConeSkillTargets(const SkillCast& cast, MSG_Attack& attack);
+	std::optional<int> AddAreaSkillTargets(const SkillCast& cast, MSG_Attack& attack);
+	void AddPartyBuffTargets(const SkillCast& cast, MSG_Attack& attack);
+	int SendIllusionMove(int skill, const WydVECTOR3& pick, unsigned int now);
+	bool PlaceThornWall(const SkillCast& cast, MSG_Attack& attack) const;
+	MSG_Attack DirectSkillAttack(int skill, const TMHuman& target);
 	void CommitManualSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce, bool awaitResult);
+	void PreviewSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce);
 	int MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now);
-	void AddPartySkillTargets(int targetIndex, const TMHuman* pOver, const TMHuman* pTarget, MSG_Attack& stAttack);
+	void AddPartySkillTargets(int targetIndex, const TMHuman& target, MSG_Attack& stAttack);
 	// Helpers extracted from TMFieldScene::OnControlEvent.
-	ExtractedFlow OnCompatFieldControl(unsigned int& dwServerTime, unsigned int& idwControlID, int& extractedResult);
-	ExtractedFlow OnHellStoreSelect(unsigned int& idwControlID, int& extractedResult);
-	ExtractedFlow OnGambleButton(unsigned int& idwControlID, int& extractedResult);
-	ExtractedFlow OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_MOB*& pMobData, int& extractedResult);
+	std::optional<int> OnCompatFieldControl(unsigned int dwServerTime, unsigned int& idwControlID);
+	int OnHellStoreSelect(unsigned int idwControlID);
+	int OnGambleButton(unsigned int idwControlID);
+	int OnChatEditSubmit(unsigned int dwServerTime, STRUCT_MOB* pMobData);
 	void CloseShortcutChatEditor();
 	bool FinishDelayedChatSubmit(bool accepted, std::string& pendingDraft);
-	ExtractedFlow OnMoneyButton(int& extractedResult);
-	ExtractedFlow OnPgtPartyButton(int& extractedResult);
-	ExtractedFlow OnPgtTradeButton(int& extractedResult);
-	ExtractedFlow OnPgtGuildButton(int& extractedResult);
-	ExtractedFlow OnPgtGuildCommonButton(int& extractedResult);
+	int OnMoneyButton();
+	int OnPgtPartyButton();
+	int OnPgtTradeButton();
+	int OnPgtGuildButton();
+	int OnPgtGuildCommonButton();
 	int OpenNativeServerPanel();
-	ExtractedFlow OnPgtGuildChiefButton(int& extractedResult);
-	ExtractedFlow OnPgtChallengeButton(unsigned int& idwControlID, int& extractedResult);
-	ExtractedFlow OnSpecialMastery1Button(STRUCT_MOB*& pMobData, int& extractedResult);
-	ExtractedFlow OnSpecialMastery2Button(STRUCT_MOB*& pMobData, int& extractedResult);
-	ExtractedFlow OnSpecialMastery3Button(STRUCT_MOB*& pMobData, int& extractedResult);
-	ExtractedFlow OnSpecialMastery4Button(STRUCT_MOB*& pMobData, int& extractedResult);
-	ExtractedFlow OnPartyListSelect(int& cktrans, unsigned int& dwServerTime, unsigned int& idwEvent, int& extractedResult);
-	ExtractedFlow OnTradeMyCheck(int& extractedResult);
-	ExtractedFlow OnAutoTradeRun(int& extractedResult);
-	ExtractedFlow OnPortalButton(int& extractedResult);
+	int OnPgtGuildChiefButton();
+	int OnPgtChallengeButton(unsigned int idwControlID);
+	void SendApplyBonus(int type, int detail);
+	int OnStatusButton(int detail);
+	int OnMasteryButton(const STRUCT_MOB* pMobData, int slot);
+	int OnPartyListSelect(int cktrans, unsigned int dwServerTime, unsigned int idwEvent);
+	int OnTradeMyCheck();
+	int OnAutoTradeRun();
+	int OnPortalButton();
 	// Helpers extracted from TMFieldScene::OnPacketAttack.
-	ExtractedFlow ApplyTargetedAttackHits(MSG_Attack*& pAttack, const int& targetCount, TMHuman*& pAttacker, TMVector2& vecAttackerPos, int& nClass, unsigned int& dwDelay, int& extractedResult);
-	ExtractedFlow ApplyGroundAttackHits(MSG_Attack*& pAttack, const int& targetCount, TMHuman*& pAttacker, bool& bomb, TMVector3& vecStart, TMVector3& vecTarget, unsigned int& dwDelay, int& extractedResult);
+	void ShowMissText(const TMHuman* attacker, const TMHuman* target, unsigned int delay);
+	void ShowHealText(const MSG_Attack* pAttack, int index, const TMHuman* attacker, const TMHuman* target, unsigned int delay);
+	void AddHitNumber(char* text, const attack_visual::HitNumber& number, const MSG_Attack* pAttack, const TMHuman* attacker,
+		const TMHuman* target, unsigned int delay, int half, attack_visual::DoubleHitNumbers& timing);
+	void ShowCriticalArmor(const TMHuman* target);
+	std::optional<int> ApplyTargetedAttackHits(MSG_Attack* pAttack, int targetCount, TMHuman* pAttacker, const TMVector2& vecAttackerPos, int& nClass, unsigned int dwDelay);
+	std::optional<int> ApplyGroundAttackHits(MSG_Attack* pAttack, int targetCount, TMHuman* pAttacker, bool bomb, TMVector3& vecStart, TMVector3& vecTarget, unsigned int dwDelay);
 	// Helpers extracted from TMFieldScene::OnPacketAttack.
-	ExtractedFlow DispatchAttackSkillVisuals(MSG_Attack*& pAttack, const int& targetCount, TMHuman*& pAttacker, TMHuman*& pTarget, float& fHeight, int& extractedResult);
+	std::optional<int> DispatchAttackSkillVisuals(MSG_Attack* pAttack, int targetCount, TMHuman* pAttacker, TMHuman* pTarget, float& fHeight);
 	// Builds the world and binds the native 7.48 FieldScene2 resource without
 	// fabricating serialized control IDs; required runtime controls are explicit.
 	int InitializeCompatFieldScene();
@@ -520,6 +540,9 @@ public:
 	// Centralizes the native 7.48 inventory ABI: one 9x7 Carry grid and one
 	// nine-column Cargo grid. Every packet and UI caller shares this mapping so
 	// later-client page IDs cannot leak into the recompilable 7.48 product.
+	SGridControl* EquipGrid(int slot) const;
+	SGridControl* GridFor(int place, int slot, int& cellX, int& cellY) const;
+	SGridControlItem* PickupFrom(int place, int slot);
 	SGridControl* GetCarryGridForSlot(int slot) const;
 	SGridControl* GetCargoGridForSlot(int slot) const;
 	void GetCarryCellForSlot(int slot, int& cellX, int& cellY) const;
@@ -591,10 +614,7 @@ public:
 	int m_nAirMove_Index{};
 	int m_nAirMove_RouteIndex{};
 	ECHAR_MOTION m_eOldMotion{};
-	int m_nMySanc{};
 	int m_bMountDead{};
-	unsigned int m_nReqHP{};
-	unsigned int m_nReqMP{};
 	TMEffectMesh* m_pTarget1{};
 	TMEffectMesh* m_pTarget2{};
 	TMEffectBillBoard2* m_pTargetBill{};
@@ -654,7 +674,6 @@ public:
 	char m_cLastRelo{};
 	char m_cLastWhisper{};
 	MSG_MessageWhisper m_stLastWhisper{};
-	char m_szSummoner[256]{};
 	char m_szSummoner2[256]{};
 	unsigned int m_dwLastDeadTime{};
 	bool m_bRespawnPromptOffered = false;
@@ -716,9 +735,9 @@ public:
     unsigned short m_tradePeer{};
     unsigned char m_tradePhase{};
     unsigned char m_challengePrompt[32]{};
-    unsigned char m_kibitaDecision[36]{};
+    kibita_quote::Confirm m_kibitaDecision{};
     unsigned int m_stoneSerial{}, m_stoneForm{};
-    unsigned char m_stoneDecision[36]{};
+    celestial_quote::Decision m_stoneDecision{};
     STRUCT_ITEM m_stoneSource{};
     bool RequestStone(int slot, const STRUCT_ITEM& item);
     int ReceiveStone(MSG_STANDARD* packet);
@@ -727,6 +746,11 @@ public:
     void ResetTradeSession();
     int ReceiveTradeState(MSG_STANDARD* packet);
     int ReceiveKibitaQuote(MSG_STANDARD* packet);
+    guild_invitation::Prompt m_guildInvitation{};
+    unsigned int m_guildInvitationTime{};
+    int ReceiveGuildInvitation(MSG_STANDARD* packet);
+    void AnswerGuildInvitation(guild_invitation::Action action);
+    void AskClearInventory();
 	unsigned int m_capsuleHoverId{};
 	bool m_capsuleTooltipDirty{};
 	int m_nYear{};
@@ -953,15 +977,6 @@ public:
 	int m_compositionRequestPanel{};
 	SPanel* m_pFireWorkPanel{};
 	SButton* m_pFireWorkButton[100]{};
-	int m_nTotoNum{};
-	SPanel* m_pTotoPanel{};
-	SText* m_pTotoTime_Txt{};
-	SText* m_pTotoTeamA_Txt{};
-	SText* m_pTotoTeamB_Txt{};
-	SEditableText* m_pTotoScoreA_Edit{};
-	SEditableText* m_pTotoScoreB_Edit{};
-	SEditableText* m_pTotoNumber_Edit{};
-	MSG_BuyToto m_stToto{};
 	SPanel* m_pServerPanel{};
 	SListBox* m_pServerList{};
 	MSG_CNFRemoveServer m_stRemoveServer{};

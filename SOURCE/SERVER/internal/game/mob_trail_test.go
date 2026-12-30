@@ -20,6 +20,7 @@ func trailTestMob(w *World, p *Player, dx, dy int, speed uint32) *Mob {
 			Score: testScore(model.Score{MaxHP: 1_000_000, CurHP: 1_000_000, AttackRun: speed})}}
 	w.mobs = append(w.mobs, m)
 	w.registerMobSpatial(m)
+	settleWrites(w)
 	p.show(m.ID)
 	return m
 }

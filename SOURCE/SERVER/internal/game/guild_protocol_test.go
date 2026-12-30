@@ -27,12 +27,13 @@ func TestInviteGuildPacketAddsMemberAtomically(t *testing.T) {
 	w, st := guildFlowWorld(leader, member)
 	w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)) // segunda
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	guild := w.guilds.FindByName("Alpha")
 	if guild == nil {
 		t.Fatal("guild de teste nao foi criada")
 	}
 	saves := st.gameSaves
-	w.onInviteGuild(leader.Session, inviteGuildPacket(leader.ID, member.ID, 0))
+	recruitGuildMember(w, leader, member, 0)
 	if member.Char.GuildID != guild.ID || member.Char.GuildRank != model.GuildRankMember ||
 		guild.Member(member.Char.Name) == nil || leader.Char.Gold != 6_000_000 || st.gameSaves != saves+1 {
 		t.Fatalf("0x3D5 nao incluiu membro: char=%d/%d membros=%+v gold=%d saves=%d",
@@ -47,12 +48,13 @@ func TestInviteGuildPacketRollsBackOnSaveFailure(t *testing.T) {
 	w, st := guildFlowWorld(leader, member)
 	w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC))
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	st.err = errors.New("postgres indisponivel")
-	before := w.snapshotGuilds()
-	w.onInviteGuild(leader.Session, inviteGuildPacket(leader.ID, member.ID, 0))
+	members := len(w.guilds.FindByName("Alpha").Members)
+	recruitGuildMember(w, leader, member, 0)
 	guild := w.guilds.FindByName("Alpha")
 	if member.Char.GuildID != 0 || member.Char.GuildRank != 0 || leader.Char.Gold != 10_000_000 ||
-		guild == nil || len(guild.Members) != len(before[0].Members) {
+		guild == nil || len(guild.Members) != members {
 		t.Fatalf("rollback 0x3D5 incompleto: guilds=%+v member=%d/%d gold=%d",
 			w.guilds.Guilds, member.Char.GuildID, member.Char.GuildRank, leader.Char.Gold)
 	}
@@ -64,11 +66,12 @@ func TestInviteGuildPacketRejectsMemberAndInvalidIdentity(t *testing.T) {
 	w, st := guildFlowWorld(leader, member)
 	w.clock = newFakeClock(time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC))
 	w.guildCommandCreate(leader.Session, leader, "Alpha")
+	settleWrites(w)
 	guild := w.guilds.FindByName("Alpha")
 	guild.Members = append(guild.Members, model.GuildMember{Character: member.Char.Name, Account: member.Account.Name})
 	member.Char.GuildID, member.Char.GuildRank = guild.ID, model.GuildRankMember
 	before := st.gameSaves
-	w.onInviteGuild(leader.Session, inviteGuildPacket(leader.ID, member.ID, 0))
+	recruitGuildMember(w, leader, member, 0)
 	if st.gameSaves != before || leader.Char.Gold != 0 {
 		t.Fatal("recrutamento de membro alterou estado")
 	}
@@ -76,6 +79,7 @@ func TestInviteGuildPacketRejectsMemberAndInvalidIdentity(t *testing.T) {
 	member.Char.GuildID, member.Char.GuildRank = 0, 0
 	member.Account.Chars[0].GuildID, member.Account.Chars[0].GuildRank = 0, 0
 	w.onInviteGuild(member.Session, inviteGuildPacket(leader.ID, member.ID, 0))
+	settleWrites(w)
 	if st.gameSaves != before {
 		t.Fatal("ID de recrutador forjado foi aceito")
 	}

@@ -3,57 +3,25 @@ package playerportal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
 
 func TestStorageDatabaseReadsIsolatedAccountSnapshots(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
-	}
+	address := dbtest.Schema(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, err := pgx.Connect(ctx, url)
+	tables, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: address, MaxConns: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := fmt.Sprintf("portal_storage_%d", time.Now().UnixNano())
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		conn.Close(context.Background())
-		t.Fatal(err)
-	}
-	defer func() {
-		_, _ = conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		_ = conn.Close(context.Background())
-	}()
-	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(ctx, `CREATE TABLE accounts(
-		name_key text PRIMARY KEY,
-		payload jsonb NOT NULL,
-		created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-		updated_at timestamptz NOT NULL DEFAULT statement_timestamp())`); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
+	tables.Close()
+	pool := dbtest.Pool(t, address, 2)
 	db := &Database{pool: pool}
 	created := &model.Account{Name: "PortalCreated", PasswordHash: "opaque-test-hash", Chars: []model.Char{}}
 	if err := db.CreateAccount(nil); err == nil {

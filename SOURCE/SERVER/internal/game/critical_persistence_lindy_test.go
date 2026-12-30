@@ -25,6 +25,7 @@ func (s *criticalPlayerBatchTestStore) SavePlayerStateBatch(_ *model.GuildRegist
 
 func configureCriticalLindy(w *World, p *Player, level uint32) (combineRequest, model.Item) {
 	req, _ := configureCriticalTiny(w, p, true, true)
+	settleWrites(w)
 	w.mobsByID[1500].Def.Name = "Lindy"
 	for i := range req.Items {
 		index := uint16(413)
@@ -58,7 +59,8 @@ func criticalLindyFixture(t *testing.T, level uint32) (*World, *Player, *craftSt
 	t.Helper()
 	w, p, fallback, backend, queue, _, _, release := criticalTinyFixture(t, true, true)
 	req, cape := configureCriticalLindy(w, p, level)
-	queue.store = &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}}
+	settleWrites(w)
+	queue.store = certified(&criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}})
 	return w, p, fallback, backend, queue, req, cape, release
 }
 
@@ -80,6 +82,7 @@ func criticalLindyExpected(w *World, p *Player, req combineRequest, cape model.I
 	if ch.Score.Level == archLockLevel355 {
 		ch.ArchLevel355, ch.Equip[15] = true, cape
 		w.recalcPlayer(ch)
+		settleWrites(w)
 	} else {
 		ch.ArchLevel370 = true
 		coins[fameCounter]--
@@ -101,7 +104,7 @@ func assertCriticalLindyPublication(t *testing.T, p *Player, positions []int, le
 	}
 	assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *p.Char))
 	if level == archLockLevel355 {
-		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p, p))
+		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p))
 		assertCriticalPickupPacket(t, p, playerAppearancePacket(p))
 	}
 	assertCriticalPickupPacket(t, p, wire.MessagePanel("Processing complete."))
@@ -179,7 +182,7 @@ func TestCriticalLindyDetachedCommitReplayAndTrade(t *testing.T) {
 
 func TestCriticalLindyRejectsWithoutFallback(t *testing.T) {
 	for _, level := range []uint32{archLockLevel355, archLockLevel370} {
-		for _, reason := range []string{"identity", "ingredient", "duplicate", "hidden", "package", "powder", "limit", "cape", "missing-atomic", "stopping", "peer"} {
+		for _, reason := range []string{"identity", "ingredient", "duplicate", "hidden", "package", "powder", "limit", "cape", "stopping", "peer"} {
 			t.Run(fmt.Sprintf("%d/%s", level+1, reason), func(t *testing.T) {
 				w, p, fallback, backend, queue, req, cape, _ := criticalLindyFixture(t, level)
 				criticalTinyTradePeer(t, w, p)
@@ -202,12 +205,6 @@ func TestCriticalLindyRejectsWithoutFallback(t *testing.T) {
 					p.Char.Score.Level++
 				case "cape":
 					cape.UID = "forged"
-				case "missing-atomic":
-					if level == archLockLevel355 {
-						queue.store = backend
-					} else {
-						queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
-					}
 				case "stopping":
 					queue.closeAdmission()
 				case "peer":
@@ -220,12 +217,6 @@ func TestCriticalLindyRejectsWithoutFallback(t *testing.T) {
 				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(p.SpecialCoins, coins) ||
 					fallback.saves != 0 || len(backend.entered) != 0 || len(queue.pending) != 0 || p.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("rejected Lindy operation mutated, persisted or published")
-				}
-				if reason == "missing-atomic" {
-					w.onCombineLindy(p.Session, criticalLindyRequest(p, req))
-					if fallback.saves != 0 || len(backend.entered) != 0 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
-						t.Fatal("handler fell back to sequential persistence")
-					}
 				}
 			})
 		}
@@ -254,9 +245,8 @@ func TestCriticalLindyUnknownCommitRetainsOwnership(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !w.shuttingDown || !p.PersistencePoisoned || !peer.PersistencePoisoned || len(queue.pending) != 1 ||
-					!w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
-					!reflect.DeepEqual(p.SpecialCoins, coins) || p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 || fallback.saves != 0 {
+				if !failedClosed(w, outcome == "error" || outcome == "panic", p, peer) || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
+					!reflect.DeepEqual(p.SpecialCoins, coins) || fallback.saves != 0 {
 					t.Fatal("unknown or stale completion applied, published or released a participant")
 				}
 				w.runShutdown(make(chan error, 1))
@@ -305,13 +295,13 @@ func TestCriticalLindyActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			var req combineRequest
 			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, err, func(w *World, p *Player) {
 				req, _ = configureCriticalLindy(w, p, archLockLevel370)
-				w.criticalWrites.queue.store = &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{w.store.(*criticalTestStore)}}}
+				w.criticalWrites.queue.store = certified(&criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{w.store.(*criticalTestStore)}}})
 			})
 			request := criticalLindyRequest(p, req)
 			for range 3 {
 				select {
 				case w.commands <- command{s: p.Session, pkt: request}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("World did not accept Lindy intention")
 				}
 				if len(queue.results) == 0 {
@@ -330,10 +320,10 @@ func TestCriticalLindyActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			}
 			awaitCriticalWrite(t, backend.entered)
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for {
-				overview := readCriticalLoopOverview(t, w)
-				if failure && overview.State == "maintenance" || !failure && p.Session.QueuedPacketsForTest() >= 11 {
+				readCriticalLoopOverview(t, w)
+				if failure && p.Session.IsClosed() || !failure && p.Session.QueuedPacketsForTest() >= 11 {
 					break
 				}
 				if time.Now().After(deadline) {

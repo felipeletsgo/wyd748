@@ -33,10 +33,10 @@ test('staff navigation and administrative creation start inside authenticated UI
   assert.ok(admin.indexOf('id="events"') > admin.indexOf('id="overview"'));
 });
 
-test('all routes have the shared theme, English document and content anchor', () => {
+test('all routes have the shared theme, their document language and content anchor', () => {
   for (const path of ['index.html', 'admin/index.html', 'register/index.html', 'player/index.html', 'ranking/index.html', 'download/index.html']) {
     const html = read(path);
-    assert.match(html, /<html lang="en"/);
+    assert.ok(html.includes(`<html lang="${path.startsWith('admin/') ? 'pt-BR' : 'en'}"`), path);
     assert.match(html, /<meta name="theme-color" content="#101211"/);
     assert.match(html, /href="#main"/);
     assert.match(html, /<main id="main"/);

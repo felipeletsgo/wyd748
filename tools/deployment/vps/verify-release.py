@@ -39,14 +39,6 @@ def check(stage, mode, approved):
     if (checksum.is_symlink() or not checksum.is_file()
             or checksum.read_bytes() != f'{archive["sha256"]}  release.tar.gz\n'.encode("ascii")):
         raise ValueError("Archive checksum record mismatch")
-    database_test = stage / "playerportal.test"
-    test_entry = manifest.get("databaseTest")
-    if mode == "full":
-        if not isinstance(test_entry, dict) or test_entry.get("path") != database_test.name:
-            raise ValueError("Missing or invalid playerportal.test manifest entry")
-        check_file(database_test, test_entry)
-    elif test_entry is not None or database_test.exists() or database_test.is_symlink():
-        raise ValueError("Unexpected playerportal.test in game-only release")
     entries = manifest["configuration"]
     expected = {entry["path"]: entry for entry in entries}
     config = stage / "config"

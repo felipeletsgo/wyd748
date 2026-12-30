@@ -37,8 +37,10 @@ func channelIsolationFixture(t *testing.T) (*ChannelCluster, *World, *World, []*
 		if err := c.attach(w); err != nil {
 			t.Fatal(err)
 		}
+		claimPlayers(w)
 	}
 	c.enter(one)
+	settleWrites(one)
 	return c, one, two, players
 }
 

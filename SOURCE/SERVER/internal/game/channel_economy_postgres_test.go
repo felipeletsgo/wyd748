@@ -104,7 +104,7 @@ func TestTwoChannelsWithBlockedSealGift(t *testing.T) {
 	two.onSwapItem(p.Session, request)
 	finish(two)
 	assertCriticalCargoSwapPublication(t, p, request)
-	two.onMessageWhisper(p.Session, whisperPacket("clearinv", ""))
+	two.onMessageWhisper(p.Session, whisperPacket("clearinv", "confirm"))
 	finish(two)
 	if p.Char.Inv != ([model.MaxCarry]model.Item{}) || p.Account.Cargo[73] != stored {
 		t.Fatal("clear changed cargo")
@@ -203,7 +203,7 @@ func TestClusterAsymmetricPartyReaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := cluster.worlds[0]
-	cluster.inWorld(first, func() { err = first.queueAccountAutoSave(leader, time.Now()) })
+	cluster.inWorld(first, func() { err = first.queueAccountAutoSave(leader, time.Now()); settleWrites(first) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestClusterAsymmetricPartyReaders(t *testing.T) {
 	if res.err != nil {
 		t.Fatal(res.err)
 	}
-	cluster.inWorld(first, func() { first.applyCriticalCompletion(res) })
+	cluster.inWorld(first, func() { first.applyCriticalCompletion(res); settleWrites(first) })
 	if len(first.criticalWrites.queue.pending) != 0 {
 		t.Fatal("autosave still pending")
 	}

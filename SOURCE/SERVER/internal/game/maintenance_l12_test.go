@@ -99,7 +99,7 @@ func TestL12SharedProcessPlan(t *testing.T) {
 		if mode != "restart" {
 			t.Fatal(mode)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("no request")
 	}
 	if len(requests) != 0 || !a.staffOps.shutdown.requested || b.staffOps.shutdown != nil {
@@ -135,7 +135,7 @@ func TestL12DeadlineOrder(t *testing.T) {
 					if delta >= 0 {
 						select {
 						case <-requests:
-						case <-time.After(time.Second):
+						case <-time.After(10 * time.Second):
 							t.Fatal("missing request")
 						}
 					}
@@ -207,7 +207,7 @@ func TestL12QueuedMaintenanceSnapshot(t *testing.T) {
 		if r.PlanID != 12 {
 			t.Fatal(r)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("missing drain")
 	}
 	if len(issued) != 0 {

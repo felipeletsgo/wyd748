@@ -1,5 +1,5 @@
 #pragma once
-#include "ExtractedFlow.h"
+#include <optional>
 
 #include "D3DDevice.h"
 #include "Structures.h"
@@ -42,8 +42,7 @@ public:
 	std::array<WydLight, 6> pointLights{};
 
 
-	HRESULT RestoreDeviceObjects() override;
-	HRESULT InvalidateDeviceObjects() override;
+	HRESULT RestoreDeviceObjects();
 
 	void SetRenderState(D3DRENDERSTATETYPE State, DWORD Value);
 	textured_draw11::SkinPassState InheritSkinPass(bool forceBlend = false) const;
@@ -77,8 +76,6 @@ public:
 public:
 	unsigned int m_dwStartTime;
 	WydViewport m_viewport;
-	int m_nWidthShift;
-	int m_nHeightShift;
 	WydMATRIX m_matProj{};
 	WydMATRIX m_matView{};
 	WydMATRIX m_matWorld;
@@ -147,7 +144,7 @@ private:
 	std::unique_ptr<FrameRenderer11> m_nativeFrame;
 	bool m_captureNativeFrame = false;
 	// Helpers extracted from RenderDevice::RenderGeomRectImage.
-	ExtractedFlow RenderTexturedGeomRect(GeomControl*& ipControl);
+	bool RenderTexturedGeomRect(GeomControl* ipControl);
 	// Helpers extracted from RenderDevice::RenderGeomRectImage.
-	void RenderGuildMarkImage(GeomControl*& ipControl);
+	void RenderGuildMarkImage(GeomControl* ipControl);
 };

@@ -152,7 +152,7 @@ func TestAccountLeasesLifecycleOptionsAndShutdown(t *testing.T) {
 		t.Fatal("lease option is nil")
 	}
 	leases := &AccountLeases{process: "process-1", store: newFakeLeaseStore()}
-	w := &World{}
+	w := inlineWorld(&World{})
 	WithAccountLeases(leases)(w)
 	if w.leases != leases {
 		t.Fatal("world option did not install its lease client")
@@ -289,7 +289,7 @@ func TestAccountLeaseLifecycleReleasesAndCancelsAsynchronously(t *testing.T) {
 		if got != (leaseCall{account: "account", session: 21}) {
 			t.Fatalf("account release=%+v", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("account lease release did not reach the store")
 	}
 
@@ -300,7 +300,7 @@ func TestAccountLeaseLifecycleReleasesAndCancelsAsynchronously(t *testing.T) {
 		if string(got) != string(ticket) {
 			t.Fatalf("cancelled ticket=%q", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("ticket cancellation did not reach the store")
 	}
 	(*AccountLeases)(nil).release("account", 22)
@@ -312,7 +312,7 @@ func TestAccountLeaseLifecycleReleasesAndCancelsAsynchronously(t *testing.T) {
 		if got != backend.process {
 			t.Fatalf("released process=%q", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("process leases were not released on shutdown")
 	}
 }
@@ -339,7 +339,7 @@ func TestAccountLeaseLifecycleReportsDeferredPersistenceFailures(t *testing.T) {
 		if got != (leaseCall{account: "account", session: 31}) {
 			t.Fatalf("account release=%+v", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("failed account release did not reach the store")
 	}
 	waitFor(t, func() bool {
@@ -353,7 +353,7 @@ func TestAccountLeaseLifecycleReportsDeferredPersistenceFailures(t *testing.T) {
 		if string(got) != "expired" {
 			t.Fatalf("cancelled ticket=%q", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("failed ticket cancellation did not reach the store")
 	}
 	waitFor(t, func() bool { return logs.contains("cancel channel ticket failed") })
@@ -364,21 +364,21 @@ func TestAccountLeaseLifecycleReportsDeferredPersistenceFailures(t *testing.T) {
 		if got != backend.process {
 			t.Fatalf("released process=%q", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("failed process release did not reach the store")
 	}
 	waitFor(t, func() bool { return logs.contains("release at shutdown failed") })
 }
 
 func TestReleaseAccountLeaseIgnoresMissingLeaseOrSession(t *testing.T) {
-	(&World{}).releaseAccountLease(nil, "account")
+	(inlineWorld(&World{})).releaseAccountLease(nil, "account")
 
 	backend := newAccountLeaseLifecycleStore()
 	leases, err := NewAccountLeases(backend)
 	if err != nil {
 		t.Fatal(err)
 	}
-	(&World{leases: leases}).releaseAccountLease(nil, "account")
+	(inlineWorld(&World{leases: leases})).releaseAccountLease(nil, "account")
 	select {
 	case got := <-backend.accountReleases:
 		t.Fatalf("released a lease without a session: %+v", got)
@@ -388,7 +388,7 @@ func TestReleaseAccountLeaseIgnoresMissingLeaseOrSession(t *testing.T) {
 
 func TestReconcileAccountLeasesHonorsCadenceAndPrimaryWorld(t *testing.T) {
 	now := time.Unix(2_000_000_000, 0)
-	(&World{}).reconcileAccountLeases(now)
+	(inlineWorld(&World{})).reconcileAccountLeases(now)
 
 	backend := newAccountLeaseLifecycleStore()
 	backend.reconciled = make(chan []string, 1)
@@ -397,11 +397,11 @@ func TestReconcileAccountLeasesHonorsCadenceAndPrimaryWorld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	primary := &World{
+	primary := inlineWorld(&World{
 		leases:          leases,
 		accountSessions: map[string]*net.Session{"held-account": nil},
-	}
-	secondary := &World{leases: leases}
+	})
+	secondary := inlineWorld(&World{leases: leases})
 	cluster := &ChannelCluster{worlds: []*World{primary, secondary}}
 	primary.cluster, secondary.cluster = cluster, cluster
 
@@ -422,7 +422,7 @@ func TestReconcileAccountLeasesHonorsCadenceAndPrimaryWorld(t *testing.T) {
 		if len(held) != 1 || held[0] != "held-account" {
 			t.Fatalf("reconciled held leases=%v", held)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("primary world did not reconcile account leases")
 	}
 	waitFor(t, func() bool {

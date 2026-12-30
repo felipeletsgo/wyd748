@@ -20,17 +20,12 @@ func TestTransportErrorResponses(t *testing.T) {
 			}
 		})
 	}
-	assertResponse("global drop busy", func(w *httptest.ResponseRecorder) { globalDropTransportError(w, control.ErrBusy) }, 429, "control_busy")
-	assertResponse("global drop unavailable", func(w *httptest.ResponseRecorder) { globalDropTransportError(w, errors.New("closed")) }, 503, "server_unavailable")
-	assertResponse("premium unknown account", func(w *httptest.ResponseRecorder) { premiumTransportError(w, control.ErrUnknownAccount) }, 404, "unknown_account")
-	assertResponse("premium unavailable", func(w *httptest.ResponseRecorder) { premiumTransportError(w, control.ErrPremiumUnavailable) }, 503, "premium_unavailable")
-	assertResponse("premium busy", func(w *httptest.ResponseRecorder) { premiumTransportError(w, control.ErrBusy) }, 429, "control_busy")
-	assertResponse("premium failed", func(w *httptest.ResponseRecorder) { premiumTransportError(w, errors.New("closed")) }, 503, "server_unavailable")
-	assertResponse("staff busy", func(w *httptest.ResponseRecorder) { staffOpsTransportError(w, control.ErrBusy) }, 429, "control_busy")
-	assertResponse("staff unknown account", func(w *httptest.ResponseRecorder) { staffOpsTransportError(w, control.ErrUnknownAccount) }, 404, "unknown_account")
-	assertResponse("staff sanctions unavailable", func(w *httptest.ResponseRecorder) { staffOpsTransportError(w, control.ErrSanctionsUnavailable) }, 503, "sanctions_unavailable")
-	assertResponse("staff audit unavailable", func(w *httptest.ResponseRecorder) { staffOpsTransportError(w, control.ErrAuditUnavailable) }, 503, "audit_unavailable")
-	assertResponse("staff failed", func(w *httptest.ResponseRecorder) { staffOpsTransportError(w, errors.New("closed")) }, 503, "server_unavailable")
+	assertResponse("global drop busy", func(w *httptest.ResponseRecorder) { staffTransportError(w, control.ErrBusy) }, 429, "control_busy")
+	assertResponse("global drop unavailable", func(w *httptest.ResponseRecorder) { staffTransportError(w, errors.New("closed")) }, 503, "server_unavailable")
+	assertResponse("premium unknown account", func(w *httptest.ResponseRecorder) { staffTransportError(w, control.ErrUnknownAccount) }, 404, "unknown_account")
+	assertResponse("premium unavailable", func(w *httptest.ResponseRecorder) { staffTransportError(w, control.ErrPremiumUnavailable) }, 503, "premium_unavailable")
+	assertResponse("staff sanctions unavailable", func(w *httptest.ResponseRecorder) { staffTransportError(w, control.ErrSanctionsUnavailable) }, 503, "sanctions_unavailable")
+	assertResponse("staff audit unavailable", func(w *httptest.ResponseRecorder) { staffTransportError(w, control.ErrAuditUnavailable) }, 503, "audit_unavailable")
 	for _, tc := range []struct {
 		code   string
 		status int

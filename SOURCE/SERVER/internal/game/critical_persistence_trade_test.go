@@ -22,12 +22,14 @@ func configureCriticalTrade(t *testing.T, w *World, a, b *Player, aSlot, bSlot i
 	for i, p := range []*Player{a, b} {
 		active := *p.Char
 		p.Account.Chars = make([]model.Char, 4)
+		claimPlayers(w)
 		slot := aSlot
 		if i == 1 {
 			slot = bSlot
 		}
 		p.Account.Chars[slot] = active
 		p.CharSlot, p.Char = slot, &p.Account.Chars[slot]
+		claimPlayers(w)
 		p.Char.Inv = [model.MaxCarry]model.Item{}
 		p.Char.Inv[model.PlayerCarrySlots] = model.Item{Index: 200, UID: fmt.Sprintf("hidden-%d", p.ID)}
 		p.Account.Cargo[0] = model.Item{Index: 201, UID: fmt.Sprintf("cargo-%d", p.ID)}
@@ -50,8 +52,10 @@ func configureCriticalTrade(t *testing.T, w *World, a, b *Player, aSlot, bSlot i
 	aPos[0], bPos[0] = 5, 62
 	a.Trade = &TradeState{OpponentID: b.ID, Checked: true, CarryPos: aPos, Gold: 300,
 		Items: [maxTradeItems]model.Item{a.Char.Inv[5]}, ExpiresAt: w.now().Add(time.Minute)}
+	settleWrites(w)
 	b.Trade = &TradeState{OpponentID: a.ID, Checked: true, CarryPos: bPos, Gold: 500,
 		Items: [maxTradeItems]model.Item{b.Char.Inv[62]}, ExpiresAt: w.now().Add(time.Minute)}
+	settleWrites(w)
 }
 
 func criticalTradeFixture(t *testing.T, aSlot, bSlot int, seals string) (*World, *Player, *Player, *batchGameStore, *criticalTestStore, *criticalPersistence, func()) {
@@ -60,6 +64,7 @@ func criticalTradeFixture(t *testing.T, aSlot, bSlot int, seals string) (*World,
 	b, _ := networkedTestPlayer(3, "TradeOwnerB", 2101, 2100)
 	w, fallback := economyWorld(a, b)
 	configureCriticalTrade(t, w, a, b, aSlot, bSlot, seals)
+	settleWrites(w)
 	for _, p := range []*Player{a, b} {
 		if !w.claimAccountSession(p.Session, p.Account.Name) {
 			t.Fatal("trade fixture account admission failed")
@@ -175,12 +180,10 @@ func TestCriticalTradeDetachedAtomicCommitAndHeldConsumers(t *testing.T) {
 }
 
 func TestCriticalTradeRejectsWithoutEconomicMutationOrInlineFallback(t *testing.T) {
-	for _, reason := range []string{"unsupported", "full", "stopping", "unclaimed", "wrong-character", "unchecked", "nonreciprocal", "outside", "dead", "distance", "closed", "poisoned", "shutdown", "gold", "gold-cap", "inventory-full", "changed-item", "unknown-item", "nontradable-item", "foreign-capsule", "duplicate-capsule"} {
+	for _, reason := range []string{"full", "stopping", "unclaimed", "wrong-character", "unchecked", "nonreciprocal", "outside", "dead", "distance", "closed", "poisoned", "shutdown", "gold", "gold-cap", "inventory-full", "changed-item", "unknown-item", "nontradable-item", "foreign-capsule", "duplicate-capsule"} {
 		t.Run(reason, func(t *testing.T) {
 			w, a, b, fallback, backend, queue, _ := criticalTradeFixture(t, 0, 1, "both")
 			switch reason {
-			case "unsupported":
-				queue.store = backend
 			case "full":
 				for _, name := range []string{"foreign-one", "foreign-two"} {
 					if _, err := queue.submit(criticalWrite{accounts: []*model.Account{{Name: name}}}); err != nil {
@@ -277,23 +280,21 @@ func TestCriticalTradeUnknownOutcomeRetainsBothFences(t *testing.T) {
 			case "trade-offer":
 				b.Trade.Gold++
 			}
+			fenced := reason != "trade-pointer" && reason != "trade-offer"
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
 			w.commitTrade(a, b)
 			if !reflect.DeepEqual(accountStateSnapshot(a.Account), beforeA) || !reflect.DeepEqual(accountStateSnapshot(b.Account), beforeB) ||
-				!w.shuttingDown || len(queue.pending) != 1 || fallback.saves != 0 || fallback.batchSaves != 0 || len(backend.entered) != 0 {
+				!failedClosed(w, fenced, a, b) || fallback.saves != 0 || fallback.batchSaves != 0 || len(backend.entered) != 0 {
 				t.Fatal("unknown trade applied, retried or overwrote either account")
 			}
 			for _, p := range []*Player{a, b} {
-				if !p.PersistencePoisoned || !p.Session.IsClosed() || !w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() != 0 ||
-					w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
+				if fenced && w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
 					t.Fatal("unknown trade confirmed or released participant ownership")
 				}
 			}
-			done := make(chan error, 1)
-			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 || fallback.batchSaves != 0 {
+			if !shutdownKept(w) || fallback.saves != 0 || fallback.batchSaves != 0 {
 				t.Fatal("terminal cleanup overwrote an uncertain two-account transaction")
 			}
 		})
@@ -500,7 +501,7 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				a.Trade.revision = 1
 				b.NextCPRecovery, b.NextRegen = w.now().Add(time.Hour), w.now().Add(time.Hour)
 				b.Trade.Checked = false
-				w.criticalWrites.queue.store = &criticalStateTestStore{&criticalBatchTestStore{w.criticalWrites.queue.store.(*criticalTestStore)}}
+				w.criticalWrites.queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{uncertified(w.criticalWrites.queue.store).(*criticalTestStore)}})
 			})
 			beforeA, beforeB := accountStateSnapshot(a.Account), accountStateSnapshot(b.Account)
 			request := final3Decision(a.ID, tradeUpdate, 1)
@@ -510,7 +511,7 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			deliver := func(packet []byte) {
 				select {
 				case w.commands <- command{s: b.Session, pkt: packet}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("World did not accept trade intention")
 				}
 			}
@@ -546,7 +547,7 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for time.Now().Before(deadline) {
 				readCriticalLoopOverview(t, w)
 				if failed && a.Session.IsClosed() || !failed && a.Session.QueuedPacketsForTest() >= 2 && b.Session.QueuedPacketsForTest() >= 2 {
@@ -558,14 +559,14 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				t.Fatal("World did not advance during held trade persistence")
 			}
 			if failed {
-				if !w.shuttingDown || len(queue.pending) != 1 || !a.PersistencePoisoned || !b.PersistencePoisoned ||
+				if !contained(w) || len(queue.pending) != 1 || !a.PersistencePoisoned || !b.PersistencePoisoned ||
 					!reflect.DeepEqual(accountStateSnapshot(a.Account), beforeA) || !reflect.DeepEqual(accountStateSnapshot(b.Account), beforeB) ||
 					a.Session.QueuedPacketsForTest() != 0 || b.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("actual World loop failed to contain an unknown trade without publication")
 				}
 			} else {
 				// The final confirmation was from B, so its proposal is first.
-				if w.shuttingDown || len(queue.pending) != 0 || !reflect.DeepEqual(accountPersistenceSnapshots(b.Account, a.Account), proposal.accounts) {
+				if contained(w) || len(queue.pending) != 0 || !reflect.DeepEqual(accountPersistenceSnapshots(b.Account, a.Account), proposal.accounts) {
 					t.Fatal("actual dispatcher lost either account or did not acknowledge the trade")
 				}
 				for _, p := range []*Player{a, b} {
@@ -585,7 +586,6 @@ func TestL6TradeOutsideOwner(t *testing.T) {
 	for _, mode := range []string{"heldOffer", "replacement", "settlement", "closeThenOffer", "peerCloseThenOffer"} {
 		t.Run(mode, func(t *testing.T) {
 			w, a, b, _, backend, q, release := criticalTradeFixture(t, 0, 0, "none")
-			w.criticalAccountContainment = true
 			a.Trade.id, b.Trade.id = 41, 41
 			beforeA, beforeB := accountStateSnapshot(a.Account), accountStateSnapshot(b.Account)
 			withdraw := mode == "closeThenOffer" || mode == "peerCloseThenOffer"

@@ -288,18 +288,6 @@ func (w *World) playerByID(id uint16) *Player {
 	return w.playersByID[id]
 }
 
-func (w *World) nearestLivingPlayer(x, y uint16, maxDistance int) *Player {
-	return w.nearestLivingPlayerInGameplaySpace(x, y, maxDistance, "")
-}
-
-// nearestLivingPlayerInGameplaySpace scans the spatial cells directly instead
-// of materializing a temporary []Player. Selection semantics stay identical:
-// valid target, exact gameplay space, Chebyshev radius, then deterministic
-// distance/Player.ID ordering.
-func (w *World) nearestLivingPlayerInGameplaySpace(x, y uint16, maxDistance int, space string) *Player {
-	return w.nearestPlayerMatching(x, y, maxDistance, space, nil)
-}
-
 // nearestPlayerMatching is nearestLivingPlayerInGameplaySpace restricted to
 // players accepted by accept (nil accepts all), so a mob skips players it may
 // not target, such as members of its own kingdom, instead of locking onto them.

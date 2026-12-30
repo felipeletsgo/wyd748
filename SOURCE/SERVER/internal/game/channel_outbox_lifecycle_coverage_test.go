@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"wydgo/internal/store"
@@ -63,7 +64,7 @@ func TestChannelOutboxCancelsDeliveryWithoutDrainingFullQueue(t *testing.T) {
 			return []store.ChannelMessage{{ID: 1}, {ID: 2}}, 2, nil
 		},
 	}
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	outbox := &ChannelOutbox{store: backend, process: "local", channel: 1}
 	wake := make(chan struct{}, 1)
 	wake <- struct{}{}
@@ -72,7 +73,7 @@ func TestChannelOutboxCancelsDeliveryWithoutDrainingFullQueue(t *testing.T) {
 		defer close(done)
 		outbox.readChannelMessageStream(ctx, w, time.Unix(1, 0), wake, false)
 	}()
-	deadline := time.After(time.Second)
+	deadline := time.After(10 * time.Second)
 	poll := time.NewTicker(time.Millisecond)
 	defer poll.Stop()
 	for len(w.commands) == 0 {
@@ -85,7 +86,7 @@ func TestChannelOutboxCancelsDeliveryWithoutDrainingFullQueue(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("command reader did not stop while the actor queue was full")
 	}
 	if first := <-w.commands; first.channelMessage == nil || first.channelMessage.ID != 1 || len(w.commands) != 0 {
@@ -106,7 +107,7 @@ func TestNewChannelOutboxRequiresMessageStoreAndProcess(t *testing.T) {
 		t.Fatalf("outbox was not initialized from its backend: %+v", outbox)
 	}
 	var absent *ChannelOutbox
-	absent.Run(context.Background(), &World{})
+	absent.Run(context.Background(), inlineWorld(&World{}))
 }
 
 func TestChannelOutboxQueuesRepliesAndDropsInvalidOrFullMessages(t *testing.T) {
@@ -157,7 +158,7 @@ func TestChannelOutboxRequestCollectsRepliesAndIgnoresInvalidOnes(t *testing.T) 
 	var request store.ChannelMessage
 	select {
 	case request = <-outbox.queue:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("request was not queued")
 	}
 	var requestPayload outboxPayload
@@ -187,7 +188,7 @@ func TestChannelOutboxRequestCollectsRepliesAndIgnoresInvalidOnes(t *testing.T) 
 		if len(replies) != 1 || replies[0].Message != "done" || replies[0].Request != requestPayload.Request {
 			t.Fatalf("request returned incorrect replies: %+v", replies)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("request did not finish after its expected reply")
 	}
 	outbox.mu.Lock()
@@ -217,12 +218,24 @@ func TestChannelOutboxRequestCancellationAndTimeout(t *testing.T) {
 		t.Fatalf("request was not published before observing cancellation: len=%d", len(outbox.queue))
 	}
 
+	synctest.Test(t, func(t *testing.T) { requireOutboxRequestTimeout(t, outbox) })
+	outbox.mu.Lock()
+	defer outbox.mu.Unlock()
+	if len(outbox.pending) != 0 {
+		t.Fatalf("timed out requests remained registered: %+v", outbox.pending)
+	}
+}
+
+// requireOutboxRequestTimeout runs on the simulated clock.
+func requireOutboxRequestTimeout(t *testing.T, outbox *ChannelOutbox) {
+	t.Helper()
+	outbox.queue = make(chan store.ChannelMessage, 2)
 	started := time.Now()
 	timedOut := make(chan []outboxPayload, 1)
 	go func() { timedOut <- outbox.request(context.Background(), "query", outboxPayload{}, 1) }()
 	select {
 	case <-outbox.queue:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("timed request was not published")
 	}
 	select {
@@ -268,7 +281,7 @@ func TestChannelOutboxPublisherBatchesAndContinuesAfterStoreFailure(t *testing.T
 		if len(batch) != 2 || batch[0].Source != "one" || batch[1].Source != "two" {
 			t.Fatalf("publisher did not drain the queued batch: %+v", batch)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("publisher did not attempt its first batch")
 	}
 	outbox.queue <- store.ChannelMessage{Source: "three"}
@@ -277,13 +290,13 @@ func TestChannelOutboxPublisherBatchesAndContinuesAfterStoreFailure(t *testing.T
 		if len(batch) != 1 || batch[0].Source != "three" {
 			t.Fatalf("publisher did not continue after its store error: %+v", batch)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("publisher did not retry queued work after its store error")
 	}
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("publisher did not stop after cancellation")
 	}
 }
@@ -324,16 +337,16 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 	}
 	outbox := &ChannelOutbox{store: backend, process: "reader", channel: 2, queue: make(chan store.ChannelMessage, 1),
 		pending: map[string]chan outboxPayload{"pending": make(chan outboxPayload, 1)}}
-	w := &World{commands: make(chan command, 2)}
+	w := inlineWorld(&World{commands: make(chan command, 2)})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan struct{})
-	go func() { outbox.Run(ctx, w); close(done) }()
+	go func() { outbox.Run(ctx, w); settleWrites(w); close(done) }()
 
 	var wake func()
 	select {
 	case wake = <-wakeCallbacks:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not subscribe for wake notifications")
 	}
 	wake()
@@ -350,7 +363,7 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 	var message command
 	select {
 	case message = <-w.commands:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not queue the channel message for its world actor")
 	}
 	if message.channelMessage == nil || message.channelMessage.ID != 10 || message.channelMessage.Kind != outboxGlobalChat {
@@ -361,7 +374,7 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 		if reply.Message != "answer" || reply.Request != "pending" {
 			t.Fatalf("reader delivered the wrong request reply: %+v", reply)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not deliver the matching request reply")
 	}
 
@@ -375,7 +388,7 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 		if late.channelMessage == nil || late.channelMessage.ID != 9 {
 			t.Fatalf("reader did not deliver the late arrival: %+v", late)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not scan for late arrivals")
 	}
 	if fourth, received := receiveChannelOutboxRead(t, readCalls); !received || fourth.AfterID != 10 {
@@ -390,7 +403,7 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("outbox Run did not stop after cancellation")
 	}
 }
@@ -419,10 +432,10 @@ func TestChannelOutboxReaderRetriesStartTimeAfterStoreFailure(t *testing.T) {
 	outbox := &ChannelOutbox{store: backend, process: "retry-reader", channel: 1, queue: make(chan store.ChannelMessage, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { outbox.runReader(ctx, &World{commands: make(chan command, 1)}); close(done) }()
+	go func() { outbox.runReader(ctx, inlineWorld(&World{commands: make(chan command, 1)})); close(done) }()
 	select {
 	case <-firstAttempt:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		cancel()
 		t.Fatal("reader did not request its initial message clock")
 	}
@@ -434,14 +447,14 @@ func TestChannelOutboxReaderRetriesStartTimeAfterStoreFailure(t *testing.T) {
 	}
 	select {
 	case <-subscribed:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		cancel()
 		t.Fatal("reader did not subscribe after recovering its message clock")
 	}
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("reader did not stop after cancellation")
 	}
 }

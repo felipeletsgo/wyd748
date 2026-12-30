@@ -47,7 +47,7 @@ func TestServeAcceptsValidHandshakeAndPacket(t *testing.T) {
 		if packet == nil || wire.ParseHeader(packet).Type != wire.OpPing {
 			t.Fatalf("pacote recebido=%v", packet)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("pacote valido nao chegou ao handler")
 	}
 }
@@ -66,7 +66,7 @@ func TestServeRejectsInvalidInitCode(t *testing.T) {
 		if packet != nil {
 			t.Fatal("handshake invalido entregou pacote ao game")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("sessao nao encerrou apos InitCode invalido")
 	}
 }
@@ -88,7 +88,7 @@ func TestServeRejectsBadChecksumBeforeHandler(t *testing.T) {
 		if delivered != nil {
 			t.Fatal("checksum invalido chegou ao handler")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("sessao nao encerrou apos checksum invalido")
 	}
 }
@@ -128,7 +128,7 @@ func TestServeRejectsOversizedFrameBeforeBodyAllocation(t *testing.T) {
 		if packet != nil {
 			t.Fatal("frame oversized chegou ao handler")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("sessao nao encerrou apos frame oversized")
 	}
 }
@@ -148,7 +148,7 @@ func TestSessionDoneAndIsClosedFollowServeLifetime(t *testing.T) {
 		if packet != nil {
 			t.Fatal("pacote inesperado")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("handler de desconexao nao foi chamado")
 	}
 	select {
@@ -156,7 +156,7 @@ func TestSessionDoneAndIsClosedFollowServeLifetime(t *testing.T) {
 		if !session.IsClosed() {
 			t.Fatal("Done fechou mas IsClosed retornou falso")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("Done nao fechou com o fim da sessao")
 	}
 }

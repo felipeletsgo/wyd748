@@ -5,18 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
 func TestL8WeeklyGuildReceiptPostgres(t *testing.T) {
-	url := os.Getenv("WYD_TEST_EMPTY_GUILD_DATABASE_URL")
-	if url == "" {
-		t.Skip("requires an empty disposable guild database")
-	}
+	url := dbtest.Schema(t)
 	st, err := NewPostgresStore(context.Background(), PostgresConfig{URL: url, MaxConns: 5})
 	if err != nil {
 		t.Fatal(err)
@@ -123,10 +120,7 @@ func TestL8WeeklyGuildReceiptPostgres(t *testing.T) {
 }
 
 func TestL8SharedGuildExportAfterBidPostgres(t *testing.T) {
-	url := os.Getenv("WYD_TEST_EMPTY_GUILD_DATABASE_URL")
-	if url == "" {
-		t.Skip("requires a disposable empty guild database")
-	}
+	url := dbtest.Schema(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var hosts [2]*PostgresStore

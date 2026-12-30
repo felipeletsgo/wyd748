@@ -13,9 +13,12 @@ import (
 
 func prepareWarMedalPlayer(w *World, p *Player) {
 	p.Char.UID = fmt.Sprintf("%032x", p.ID)
+	claimPlayers(w)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	p.X, p.Y, p.Char.X, p.Char.Y = 2500, 1870, 2500, 1870
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 }
 
 func TestWarMedalEqualChoiceEligibilityAndPendingReplay(t *testing.T) {
@@ -51,6 +54,7 @@ func TestWarMedalDeliverySurvivesOfflineFullInventoryAndSaveFailure(t *testing.T
 		t.Fatal("offline claim was consumed", err)
 	}
 	a.InWorld = true
+	claimPlayers(w)
 	for i := 0; i < model.PlayerCarrySlots; i++ {
 		a.Char.Inv[i] = model.Item{Index: 400}
 	}
@@ -60,14 +64,14 @@ func TestWarMedalDeliverySurvivesOfflineFullInventoryAndSaveFailure(t *testing.T
 	a.Char.Inv[5] = model.Item{}
 	before := accountStateSnapshot(a.Account)
 	store.err = errors.New("save failed")
-	if err := w.deliverWarMedal(); err == nil || !reflect.DeepEqual(before, accountStateSnapshot(a.Account)) || len(w.guilds.Wars.Medals) != 1 || a.Session.QueuedPacketsForTest() != 0 {
+	if err := settled(w, w.deliverWarMedal()); err != nil || !reflect.DeepEqual(before, accountStateSnapshot(a.Account)) || len(w.guilds.Wars.Medals) != 1 || refusalPackets(t, a) == 0 {
 		t.Fatal("failed delivery changed inventory, consumed claim or published success")
 	}
 	// Reload the durable pending queue; the rolled color does not change.
 	w.guilds.Wars = model.GuildWarState{Medals: []model.WarMedalClaim{claim}}.Clone()
 	store.err = nil
 	clock.Advance(time.Second)
-	if err := w.deliverWarMedal(); err != nil || len(w.guilds.Wars.Medals) != 0 || a.Char.Inv[5].Index != claim.Item || a.Char.Inv[5].UID == "" {
+	if err := settled(w, w.deliverWarMedal()); err != nil || len(w.guilds.Wars.Medals) != 0 || a.Char.Inv[5].Index != claim.Item || a.Char.Inv[5].UID == "" {
 		t.Fatal("pending reward was not delivered with a unique item identity", err)
 	}
 	saves := store.gameSaves
@@ -148,19 +152,6 @@ func TestCriticalWeeklyFameResetRetainsBidsUntilAcknowledgement(t *testing.T) {
 	}
 }
 
-func TestFameWarGoldEconomyDisabledBeforeFirstTick(t *testing.T) {
-	w, _, a, _, _ := scheduledWarWorld(t, "2026-10-19 12:00")
-	w.guilds.Wars.FameResetDay = ""
-	w.guilds.Wars.Cities.Territories[0] = model.CityTerritory{Owner: 1, Treasury: 100}
-	shop := &Mob{X: 2100, Y: 2100, Def: &model.NPCDef{Score: &model.Score{Merchant: 1}}}
-	if _, _, taxed := w.cityShopTax(shop); taxed {
-		t.Fatal("first-tick gap enabled gold taxation")
-	}
-	if w.creditCityTreasury(0, 1) == nil || w.withdrawCityTreasury(a, 0) == nil || w.guilds.Wars.Cities.Territories[0].Treasury != 100 {
-		t.Fatal("fame wars still allow gold funding or collection")
-	}
-}
-
 func TestCriticalTowerRoundUsesCastleRealmAfterAcknowledgement(t *testing.T) {
 	w, _, _, fallback, backend, queue, release := criticalTreasuryFixture(t, 0)
 	w.warConfig = model.DefaultGuildWarConfig()
@@ -200,7 +191,7 @@ func TestCriticalTowerRoundUsesCastleRealmAfterAcknowledgement(t *testing.T) {
 	}{
 		{at: warning, notice: w.msg("_WG_Tower_War_Starts_Within_Minutes_Enter")},
 		{at: s.StartsAt, notice: w.msg("_WG_Tower_War_Started_Use_Tower_Erion", 30), active: true, started: true},
-		{at: s.EndsAt, notice: w.msg("_WG_Tower_War_Over_Kingdom_Defended_No", 7), started: true, done: true},
+		{at: s.EndsAt, notice: w.msg("_WG_Tower_War_Over_Kingdom_Defended_No", "Hekalotia"), started: true, done: true},
 	} {
 		priorNotices := len(w.warNotices)
 		if err := w.tickCriticalTowerWar(step.at); err != nil {
@@ -264,6 +255,7 @@ func TestTowerMedalsKeepCutoffWhenCaptureCrossesDeadline(t *testing.T) {
 	late.Char.GuildID, late.Char.Citizenship = guild.ID, w.channel
 	guild.Members = append(guild.Members, member(late.Char.Name, late.Account.Name, model.GuildRankMember))
 	w.players[late.Session], w.playersByID[late.ID] = late, late
+	claimPlayers(w)
 	w.updatePlayerSpatial(late)
 	p.Char.Citizenship = w.channel
 	w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{ID: 2, Name: "Defenders", Kingdom: 8})

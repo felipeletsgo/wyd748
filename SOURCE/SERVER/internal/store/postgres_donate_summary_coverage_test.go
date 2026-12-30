@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
@@ -52,15 +52,7 @@ func TestDonateSummaryHandlesMissingAccountAndInvalidBalances(t *testing.T) {
 }
 
 func TestDonateSummaryReturnsClosedPoolError(t *testing.T) {
-	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool.Close()
+	pool := dbtest.ClosedPool(t)
 	if _, err := (&PostgresStore{pool: pool}).DonateSummary(context.Background(), "valid", 10); err == nil {
 		t.Fatal("DonateSummary() accepted a closed pool")
 	}

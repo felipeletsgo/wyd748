@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -30,40 +28,24 @@ func legacyOriginAccount() *model.Account {
 	return a
 }
 
-func TestLegacyOriginOnlyMigration(t *testing.T) {
+func TestSnapshotRepairsOnlyTheStaleOrigin(t *testing.T) {
 	a := legacyOriginAccount()
 	clean, err := json.Marshal(a)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.CelestialCapsules[0].Character.ArchMortalUID = a.Chars[0].UID
-	raw, err := json.Marshal(a)
-	if err != nil {
-		t.Fatal(err)
+	if got := reloadedAccount(t, a); got.CelestialCapsules[0].Character.ArchMortalUID != "" {
+		t.Fatal("the save kept a stale origin")
 	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, a.Name+".json")
-	if err = os.WriteFile(path, raw, 0600); err != nil {
-		t.Fatal(err)
+	if encoded, err := json.Marshal(a); err != nil || string(encoded) != string(clean) {
+		t.Fatal("the origin repair changed other account data")
 	}
-	st := &JSONStore{dir: dir}
-	if err = st.initializeItemUIDs(); err != nil {
-		t.Fatal(err)
-	}
-	fixed, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got model.Account
-	if err = decodeAccountJSON(fixed, &got); err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(&got)
-	if err != nil || string(encoded) != string(clean) {
-		t.Fatal("origin-only repair did not preserve the account")
-	}
-	if n, err := prepareAccountCharacterUIDs(&got); err != nil || n != 0 {
-		t.Fatalf("residual changes %d %v", n, err)
+	a.Chars[1].ArchMortalUID = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	a.CelestialCapsules[0].Character.ArchMortalUID = a.Chars[1].UID
+	got := reloadedAccount(t, a)
+	if got.NormalizeArchOrigins() || got.Chars[1].ArchMortalLevel != 345 || got.CelestialCapsules[0].Character.ArchMortalLevel != 321 {
+		t.Fatal("the repair is not durable")
 	}
 }
 
@@ -146,35 +128,5 @@ func TestIndependentOriginRepairsDuringSave(t *testing.T) {
 		if e = st.pool.QueryRow(context.Background(), "SELECT mortal_uid IS NULL FROM characters WHERE account_key=lower($1) AND slot=0", owner.Name).Scan(&detached); e != nil || !detached {
 			t.Fatalf("retained foreign origin %v", e)
 		}
-	}
-}
-
-func TestLegacyOriginRepairWithCanonicalRoster(t *testing.T) {
-	a := legacyOriginAccount()
-	a.Chars[1].ArchMortalUID = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
-	a.CelestialCapsules[0].Character.ArchMortalUID = a.Chars[1].UID
-	raw, err := json.Marshal(a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, a.Name+".json")
-	if err = os.WriteFile(path, raw, 0600); err != nil {
-		t.Fatal(err)
-	}
-	st := &JSONStore{dir: dir}
-	if err = st.initializeItemUIDs(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := st.LoadAccount(a.Name)
-	if err != nil || got == nil {
-		t.Fatal(err)
-	}
-	if got.NormalizeArchOrigins() || got.Chars[1].ArchMortalLevel != 345 || got.CelestialCapsules[0].Character.ArchMortalLevel != 321 {
-		t.Fatal("repair not durable")
-	}
-	got.CelestialCapsules[0].Character.ArchMortalUID = got.Chars[0].UID
-	if _, _, err = st.prepareAccountItemUIDs(got); err != nil || got.CelestialCapsules[0].Character.ArchMortalUID != "" {
-		t.Fatalf("save retained stale link: %v", err)
 	}
 }

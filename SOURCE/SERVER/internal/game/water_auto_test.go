@@ -36,6 +36,7 @@ func killOnlyInstanceMob(t *testing.T, w *World, inst *ItemInstance, now time.Ti
 		t.Fatal("instancia sem mob para concluir")
 	}
 	w.onItemInstanceMobKilled(mob, now)
+	settleWrites(w)
 }
 
 func TestWaterSilverAutoAdvanceUsesGrantedScroll(t *testing.T) {
@@ -44,6 +45,7 @@ func TestWaterSilverAutoAdvanceUsesGrantedScroll(t *testing.T) {
 	equipActiveSilverForWaterTest(t, w, leader)
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	if first == nil {
 		t.Fatal("primeira sala nao abriu")
@@ -85,6 +87,7 @@ func TestWaterAutoAdvanceRequiresSilverOnLeaderAtReward(t *testing.T) {
 				tc.setup(t, w, leader, member)
 			}
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			first := w.itemInstances["water-normal-1"]
 			killOnlyInstanceMob(t, w, first, clock.Now())
 			if w.itemInstances["water-normal-2"] != nil {
@@ -101,6 +104,7 @@ func TestWaterSilverDoesNotRetroactivelyAdvance(t *testing.T) {
 	w, leader, _, _, clock := instanceTestWorld()
 	configureWaterSecondRoom(w)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	killOnlyInstanceMob(t, w, first, clock.Now())
 	if w.itemInstances["water-normal-2"] != nil {
@@ -125,6 +129,7 @@ func TestWaterSilverConsumesOnlyNewRewardUID(t *testing.T) {
 	leader.Char.Inv[5] = older
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	killOnlyInstanceMob(t, w, first, clock.Now())
 	if w.itemInstances["water-normal-2"] == nil {
@@ -141,6 +146,7 @@ func TestWaterSilverFullInventoryKeepsGroundFallback(t *testing.T) {
 	configureWaterSecondRoom(w)
 	equipActiveSilverForWaterTest(t, w, leader)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	for slot := 0; slot < model.PlayerCarrySlots; slot++ {
 		leader.Char.Inv[slot] = model.Item{Index: 500}
@@ -159,6 +165,7 @@ func TestWaterSilverGrantPersistenceFailureDoesNotAdvance(t *testing.T) {
 	configureWaterSecondRoom(w)
 	equipActiveSilverForWaterTest(t, w, leader)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	st.err = errors.New("reward commit failed")
 	killOnlyInstanceMob(t, w, first, clock.Now())
@@ -198,6 +205,7 @@ func TestWaterSilverTransitionFailureLeavesExactGrantedScroll(t *testing.T) {
 	// Open room 1 with the normal store. From this point on the first
 	// transaction is the durable reward and the second is auto-advance.
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	if first == nil {
 		t.Fatal("primeira sala nao abriu")
@@ -238,8 +246,9 @@ func TestWaterSilverFinalRewardZeroDoesNotConsumeExistingScroll(t *testing.T) {
 		RuntimeID: "water-normal-boss", LeaderID: leader.ID, MemberIDs: []uint16{leader.ID},
 	}
 	w.itemInstances[inst.RuntimeID] = inst
-	w.indexInstanceMembers(inst)
+	indexMembers(w, inst)
 	w.completeItemInstance(inst, clock.Now())
+	settleWrites(w)
 	if leader.Char.Inv[5].UID != existing.UID || leader.Char.Inv[5].Index != 3173 {
 		t.Fatal("reward zero consumiu scroll preexistente")
 	}

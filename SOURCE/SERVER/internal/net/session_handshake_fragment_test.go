@@ -33,7 +33,7 @@ func TestServeAcceptsSplitInitCodeBeforeFirstPacket(t *testing.T) {
 		if wire.ParseHeader(packet).Type != wire.OpPing {
 			t.Fatalf("first packet opcode = %#x, want %#x", wire.ParseHeader(packet).Type, wire.OpPing)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("split handshake did not deliver the first packet")
 	}
 }

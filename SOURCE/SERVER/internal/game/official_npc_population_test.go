@@ -218,6 +218,7 @@ func TestConfiguredShopBindsAndPersistsPurchase(t *testing.T) {
 	binary.LittleEndian.PutUint16(packet[12:14], m.ID)
 	binary.LittleEndian.PutUint16(packet[14:16], uint16(slot%9+27*(slot/9)))
 	w.onBuyItem(p.Session, packet)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != product || p.Char.Inv[0].UID == "" || st.saves != 1 {
 		t.Fatalf("shop purchase did not persist: item=%+v saves=%d", p.Char.Inv[0], st.saves)
 	}
@@ -239,6 +240,7 @@ func TestOfficialCargoPopulationBindsStorage(t *testing.T) {
 		w.registerMobSpatial(m)
 		p.show(m.ID)
 		w.onUseNPC(p.Session, useNPCPacket(m.ID))
+		settleWrites(w)
 		if p.CargoNPC != m.ID || w.resolveCargoNPC(p, m.ID) != m {
 			t.Fatalf("cargo context is unavailable at %s (%d,%d)", g.Leader, m.X, m.Y)
 		}

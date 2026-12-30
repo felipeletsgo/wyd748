@@ -1,4 +1,5 @@
 import type { components } from '../lib/api.generated';
+import { APIError } from './panel';
 import { RegistrationChallenge } from '../lib/registration-challenge';
 import { setupGlobalDrop } from './global-drop';
 import { setupQuiz } from './quiz';
@@ -40,20 +41,13 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => {
   return element as T;
 };
 const text = (id: string, value: string | number) => { el(id).textContent = String(value); };
-const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
-const portuguese = document.documentElement.lang.toLowerCase().startsWith('pt') || navigator.language.toLowerCase().startsWith('pt');
-const channelCopy = portuguese ? {
+const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+const channelCopy = {
   partial: 'Consulta parcial',
   partialDetail: 'Alguns canais não responderam. A lista e os totais incluem os canais que responderam.',
   partialEmpty: 'Nenhum jogador nesta página dos canais que responderam.',
   presence: { online: 'Online', offline: 'Offline', unknown: 'Desconhecida' },
   incompletePresence: 'A presença de algumas contas ficou sem confirmação.',
-} : {
-  partial: 'Partial snapshot',
-  partialDetail: 'Some channels did not respond. The list and totals cover the channels that responded.',
-  partialEmpty: 'No players on this page from the channels that responded.',
-  presence: { online: 'Online', offline: 'Offline', unknown: 'Unknown' },
-  incompletePresence: 'Presence could not be confirmed for every account.',
 };
 let session: Session | undefined;
 let loginReady = false;
@@ -91,62 +85,60 @@ const isOverviewBusy = () => overviewBusy !== undefined && overviewBusy.session 
 const isDirectoryBusy = () => directoryBusy !== undefined && directoryBusy.session === sessionGeneration && directoryBusy.request === directoryRequest;
 const isAccountCreateBusy = () => accountCreateBusy !== undefined && accountCreateBusy.session === sessionGeneration && accountCreateBusy.request === accountCreateRequest;
 
-class APIError extends Error {
-  constructor(public status: number, public code: string) { super(code); }
-}
 const messages: Record<string, string> = {
-  invalid_credentials: 'Invalid account, password, or admin PIN, or access is not authorized.',
-  invalid_admin_pin: 'Invalid admin PIN.',
-  human_verification_required: 'Complete human verification before signing in.',
-  human_verification_failed: 'Human verification failed or expired. Please verify again.',
-  username_unavailable: 'This account name is already in use.',
-  validation_error: 'Check the account name, password, and confirmation against the 7.48 client rules.',
-  registration_unavailable: 'Account creation is available only in the panel integrated with tm.exe.',
-  registration_busy: 'Other registrations are being processed. Please wait and try again.',
-  registration_failed: 'Could not save the account to PostgreSQL. Please try again.',
-  invalid_csrf: 'Your access session expired. Please sign in again.',
-  authentication_required: 'Your session expired. Please sign in again.',
-  staff_revoked: 'This account’s authorization has changed. Sign in again or contact an administrator.',
-  capability_required: 'Your account does not have permission to perform this action.',
-  moderation_unavailable: 'Moderation requires an updated panel integrated with tm.exe. The separate Web API remains read-only.',
-  rate_limited: 'Too many attempts. Please wait before trying again.',
-  control_busy: 'The server is processing another request. Please wait and try again.',
-  invalid_query: 'Invalid search. Check the text and limits entered.',
-  invalid_target: 'The selected player does not have a valid persistent identity.',
-  persistent_not_found: 'Persistent state was not found for this character.',
-  persistent_unavailable: 'Could not read persistent state from PostgreSQL.',
-  server_unavailable: 'Could not query the server. This does not confirm that the game is offline.',
-  invalid_snapshot: 'The server returned data incompatible with this panel. Update the server and panel to the same version.',
-  staff_unavailable: 'Could not verify staff authorization.',
-  authentication_unavailable: 'The account service is unavailable. Please try again later.',
-  invalid_host: 'The panel address does not match the service’s configured origin.',
-  invalid_origin: 'The panel origin does not match the service configuration.',
-  events_unavailable: 'Events require an updated panel integrated with tm.exe. The separate Web API remains read-only.',
-  premium_unavailable: 'The premium shop requires the panel integrated with tm.exe and PostgreSQL.',
-  npc_unavailable: 'NPC editing requires the panel integrated with tm.exe and PostgreSQL.',
-  unknown_account: 'Account not found.',
-  staff_target: 'This account belongs to a staff member. The panel cannot create a link for it.',
-  recovery_unavailable: 'Could not create the password link. Please try again.',
-  invalid_account: 'Invalid account name.',
-  invalid_id: 'Invalid record identifier. Reload the list.',
-  sanctions_unavailable: 'Sanctions require the panel integrated with tm.exe and PostgreSQL.',
-  notices_unavailable: 'Notices require the panel integrated with tm.exe.',
-  shutdown_unavailable: 'Scheduled maintenance requires the panel integrated with tm.exe.',
-  audit_unavailable: 'The audit history could not be read from PostgreSQL. The server log still records every action.',
-  economy_unavailable: 'The item and gold history could not be read from PostgreSQL.',
-  relations_unavailable: 'The network and exchanges of this account could not be read from PostgreSQL.',
-  temporarily_unavailable: 'The server is under load, so searches, filters and later pages are paused. The first page stays available; try again shortly.',
-  metrics_unavailable: 'Server load history requires the panel integrated with tm.exe.',
-  history_unavailable: 'Account history requires the panel integrated with tm.exe and PostgreSQL.',
-  storage_unavailable: 'Saved items could not be read from PostgreSQL.',
-  logs_unavailable: 'Server logs need the wyd-log-reader service, which runs only on the VPS.',
-  cursor_expired: 'Those log lines rotated out of the journal. Load the newest entries again.',
-  content_unavailable: 'The content index requires the panel integrated with tm.exe.',
-  content_not_found: 'Not found in the loaded game data.',
-  world_unavailable: 'Live world views require the panel integrated with tm.exe.',
+  invalid_credentials: 'Conta, senha ou PIN inválidos, ou acesso não autorizado.',
+  invalid_admin_pin: 'PIN administrativo inválido.',
+  human_verification_required: 'Conclua a verificação humana antes de entrar.',
+  human_verification_failed: 'A verificação humana falhou ou venceu. Faça de novo.',
+  username_unavailable: 'Este nome de conta já está em uso.',
+  validation_error: 'Confira a conta, a senha e a confirmação com as regras do client 7.48.',
+  registration_unavailable: 'Criar conta só funciona no painel integrado ao servidor do jogo.',
+  registration_busy: 'Outros cadastros estão em andamento. Aguarde e tente de novo.',
+  registration_failed: 'Não foi possível salvar a conta no PostgreSQL. Tente de novo.',
+  invalid_csrf: 'Sua sessão de acesso venceu. Entre de novo.',
+  authentication_required: 'Sua sessão venceu. Entre de novo.',
+  staff_revoked: 'A autorização desta conta mudou. Entre de novo ou fale com um administrador.',
+  capability_required: 'Sua conta não tem permissão para esta ação.',
+  moderation_unavailable: 'A moderação exige o painel integrado ao servidor do jogo.',
+  rate_limited: 'Muitas tentativas. Aguarde antes de tentar de novo.',
+  invalid_channel: 'Este canal não está disponível.',
+  control_busy: 'O servidor está processando outro pedido. Aguarde e tente de novo.',
+  invalid_query: 'Busca inválida. Confira o texto e os limites.',
+  invalid_target: 'O jogador escolhido não tem uma identidade salva válida.',
+  persistent_not_found: 'Não há estado salvo para este personagem.',
+  persistent_unavailable: 'Não foi possível ler o estado salvo no PostgreSQL.',
+  server_unavailable: 'Não foi possível consultar o servidor. Isso não confirma que o jogo está fora do ar.',
+  invalid_snapshot: 'O servidor enviou dados incompatíveis com este painel. Atualize os dois para a mesma versão.',
+  staff_unavailable: 'Não foi possível verificar a autorização da equipe.',
+  authentication_unavailable: 'O serviço de contas está indisponível. Tente mais tarde.',
+  invalid_host: 'O endereço do painel não é o configurado no serviço.',
+  invalid_origin: 'A origem do painel não é a configurada no serviço.',
+  events_unavailable: 'Os eventos exigem o painel integrado ao servidor do jogo.',
+  premium_unavailable: 'A loja premium exige o painel integrado ao servidor do jogo e o PostgreSQL.',
+  npc_unavailable: 'Editar NPC exige o painel integrado ao servidor do jogo e o PostgreSQL.',
+  unknown_account: 'Conta não encontrada.',
+  staff_target: 'Esta conta é da equipe. O painel não cria link para ela.',
+  recovery_unavailable: 'Não foi possível criar o link de senha. Tente de novo.',
+  invalid_account: 'Nome de conta inválido.',
+  invalid_id: 'Identificador inválido. Recarregue a lista.',
+  sanctions_unavailable: 'As punições exigem o painel integrado ao servidor do jogo e o PostgreSQL.',
+  notices_unavailable: 'Os avisos exigem o painel integrado ao servidor do jogo.',
+  shutdown_unavailable: 'Agendar manutenção exige o painel integrado ao servidor do jogo.',
+  audit_unavailable: 'Não foi possível ler o histórico no PostgreSQL. O registro do servidor continua guardando cada ação.',
+  economy_unavailable: 'Não foi possível ler o histórico de itens e gold no PostgreSQL.',
+  relations_unavailable: 'Não foi possível ler a rede e as trocas desta conta no PostgreSQL.',
+  temporarily_unavailable: 'O servidor está sobrecarregado, então buscas, filtros e outras páginas estão em pausa. A primeira página continua disponível; tente de novo em instantes.',
+  metrics_unavailable: 'O histórico de carga exige o painel integrado ao servidor do jogo.',
+  history_unavailable: 'O histórico da conta exige o painel integrado ao servidor do jogo e o PostgreSQL.',
+  storage_unavailable: 'Não foi possível ler os itens salvos no PostgreSQL.',
+  logs_unavailable: 'Os registros precisam do serviço wyd-log-reader, que só roda na VPS.',
+  cursor_expired: 'Essas linhas já saíram do registro. Carregue as mais recentes de novo.',
+  content_unavailable: 'O índice de conteúdo exige o painel integrado ao servidor do jogo.',
+  content_not_found: 'Não encontrado nos dados carregados do jogo.',
+  world_unavailable: 'Ver o mundo agora exige o painel integrado ao servidor do jogo.',
 };
 function explain(error: unknown) {
-  return error instanceof APIError ? (messages[error.code] ?? 'The service could not complete this request. Please try again.') : 'Could not connect to the panel. Check your connection and try again.';
+  return error instanceof APIError ? (messages[error.code] ?? 'O serviço não conseguiu concluir o pedido. Tente de novo.') : 'Não foi possível conectar ao painel. Confira a conexão e tente de novo.';
 }
 function isSessionLoss(error: unknown): error is APIError {
   if (!(error instanceof APIError)) return false;
@@ -188,11 +180,18 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 }
 const globalDropPanel = setupGlobalDrop(api, explain);
 const quizPanel = setupQuiz(api, explain);
-const bossesPanel = setupBosses(api, explain);
+// Each channel owns these events, so the request names the selected channel.
+function onChannel<T extends { reset(): void }>(prefix: string, setup: (request: typeof api, explainError: typeof explain) => T) {
+  const input = el<HTMLInputElement>(`${prefix}-channel`);
+  const panel = setup((path, method, body) => api(`${path}?channel=${encodeURIComponent(input.value)}`, method, body), explain);
+  input.addEventListener('change', () => panel.reset());
+  return panel;
+}
+const bossesPanel = onChannel('bosses', setupBosses);
 const pvpDoorPanel = setupPvPDoor(api, explain);
 const recoveryPanel = setupPersistenceRecovery(api, explain);
-const oxEventPanel = setupOXEvent(api, explain);
-const colosseumPanel = setupColosseum(api, explain);
+const oxEventPanel = onChannel('ox-event', setupOXEvent);
+const colosseumPanel = onChannel('colosseum', setupColosseum);
 const premiumPanel = setupPremiumShop(api, explain);
 const npcEditorPanel = setupNPCEditor(api, explain);
 const moderationPanel = setupPlayerModeration(api, explain);
@@ -287,10 +286,10 @@ function showSession() {
   el('login').hidden = authenticated;
   dashboard.hidden = !authenticated;
   el('staff-navigation').hidden = !authenticated;
-  text('access-badge', authenticated ? `Staff / ${session!.account}` : 'Restricted access');
+  text('access-badge', authenticated ? `Equipe / ${session!.account}` : 'Acesso restrito');
   if (authenticated) {
     text('session-account', session!.account);
-    text('session-expiry', `Expires at ${date(session!.expiresAt)} · 15 min of inactivity`);
+    text('session-expiry', `Vence em ${date(session!.expiresAt)} · ou com 15 min sem uso`);
     syncSectionNavigation(wasHidden && Boolean(currentFragment()));
   } else {
     text('session-account', '—');
@@ -345,15 +344,15 @@ function resetSnapshot(clearLogin = false) {
 
   text('session-account', '—');
   text('session-expiry', '—');
-  text('account-create-message', 'The account can sign in to the game once created.');
-  text('filter-message', 'Filters run in the same server pass as the search. An area needs X, Y and radius.');
+  text('account-create-message', 'A conta pode entrar no jogo assim que for criada.');
+  text('filter-message', 'Os filtros valem junto com a busca. Uma área precisa de X, Y e raio.');
   const donateLedger = document.getElementById('donate-ledger');
   if (donateLedger) {
-    const cell = document.createElement('td'); cell.colSpan = 5; cell.className = 'empty'; cell.textContent = 'No account selected.';
+    const cell = document.createElement('td'); cell.colSpan = 5; cell.className = 'empty'; cell.textContent = 'Nenhuma conta escolhida.';
     const row = document.createElement('tr'); row.append(cell); donateLedger.replaceChildren(row);
   }
   const eventReserved = document.getElementById('event-reserved'); if (eventReserved) eventReserved.textContent = '—';
-  const loginsNote = document.getElementById('account-logins-note'); if (loginsNote) loginsNote.textContent = 'Last 50 admitted game logins, kept 90 days.';
+  const loginsNote = document.getElementById('account-logins-note'); if (loginsNote) loginsNote.textContent = 'Últimas 50 entradas aceitas no jogo, guardadas por 90 dias.';
   const runtimeBreaker = document.getElementById('runtime-breaker'); if (runtimeBreaker) runtimeBreaker.textContent = '';
 
   for (const panel of [
@@ -371,11 +370,11 @@ function resetSnapshot(clearLogin = false) {
   el<HTMLInputElement>('search').value = '';
   el<HTMLButtonElement>('refresh').disabled = false;
   for (const id of ['metric-online','metric-auth','metric-mobs','metric-queue','world-uptime','world-tick','world-lag','diagnostics-asof','postgres-queue','persistence-failures','world-panics','player-count','snapshot-time']) text(id,'—');
-  text('world-state','Not queried');
-  text('snapshot-state','Waiting for a query');
-  text('snapshot-detail','Use Refresh data. Updates are not automatic.');
+  text('world-state','Não consultado');
+  text('snapshot-state','Aguardando consulta');
+  text('snapshot-detail','Use Atualizar dados. Não há atualização automática.');
   el('snapshot-banner').classList.remove('error');
-  emptyRows('No queries made yet.');
+  emptyRows('Nenhuma consulta feita.');
   updatePagination();
   resetDirectory();
 }
@@ -413,25 +412,25 @@ function closeInspector() {
   for (const id of ['inspector-name','inspector-account','inspector-uid','inspector-session','inspector-class-level','inspector-hp','inspector-mp','inspector-guild','inspector-party','inspector-position','inspector-asof']) text(id,'—');
   clearPersistent();
 }
-function clearPersistent(state = 'Waiting for a query') {
+function clearPersistent(state = 'Aguardando consulta') {
   text('persistent-state',state); text('persistent-asof','—');
   for (const id of ['persistent-class-level','persistent-evolution','persistent-hp','persistent-mp','persistent-attack','persistent-defense','persistent-attributes','persistent-points','persistent-position','persistent-gold','persistent-exp','persistent-cp']) text(id,'—');
 }
 function renderPersistent(player: PersistentPlayer) {
-  text('persistent-state','Query complete'); text('persistent-asof',date(player.asOf));
-  text('persistent-class-level',`ID ${player.class} · level ${player.level}`);
+  text('persistent-state','Consulta concluída'); text('persistent-asof',date(player.asOf));
+  text('persistent-class-level',`ID ${player.class} · nível ${player.level}`);
   text('persistent-evolution',player.evolution || 'mortal');
   text('persistent-hp',`${player.hp} / ${player.maxHp}`); text('persistent-mp',`${player.mp} / ${player.maxMp}`);
   text('persistent-attack',`${player.attack} / ${player.magicAttack}`); text('persistent-defense',player.defense);
   text('persistent-attributes',`${player.str} / ${player.int} / ${player.dex} / ${player.con}`);
   text('persistent-points',`${player.statusPoints} / ${player.masteryPoints} / ${player.skillPoints}`);
-  text('persistent-position',`${player.x}, ${player.y}`); text('persistent-gold',player.gold.toLocaleString('en-US'));
-  text('persistent-exp',`${player.exp.toLocaleString('en-US')} / ${player.hold.toLocaleString('en-US')}`); text('persistent-cp',player.cp);
+  text('persistent-position',`${player.x}, ${player.y}`); text('persistent-gold',player.gold.toLocaleString('pt-BR'));
+  text('persistent-exp',`${player.exp.toLocaleString('pt-BR')} / ${player.hold.toLocaleString('pt-BR')}`); text('persistent-cp',player.cp);
 }
 async function loadPersistent(player: Player) {
   const ownSession = sessionGeneration;
   const requestId = ++persistentRequest;
-  clearPersistent('Querying PostgreSQL…');
+  clearPersistent('Consultando o PostgreSQL…');
   try {
     const params = new URLSearchParams({account: player.account});
     const value = await api<PersistentPlayer>(`/staff/players/${encodeURIComponent(player.uid)}/persistent?${params}`);
@@ -450,11 +449,11 @@ function showInspector(player: Player, asOf = snapshot?.asOf) {
   text('inspector-account',player.account);
   text('inspector-uid',player.uid);
   text('inspector-session',player.sessionId || '—');
-  text('inspector-class-level',`ID ${player.class} · level ${player.level}`);
+  text('inspector-class-level',`ID ${player.class} · nível ${player.level}`);
   text('inspector-hp',`${player.hp} / ${player.maxHp}`);
   text('inspector-mp',`${player.mp} / ${player.maxMp}`);
-  text('inspector-guild',player.guildId ? `ID ${player.guildId} · rank ${player.guildRank}` : 'No guild');
-  text('inspector-party',player.partySize ? `${player.partySize} member${player.partySize === 1 ? '' : 's'}` : 'No party');
+  text('inspector-guild',player.guildId ? `ID ${player.guildId} · posto ${player.guildRank}` : 'Sem guild');
+  text('inspector-party',player.partySize ? `${player.partySize} membro${player.partySize === 1 ? '' : 's'}` : 'Sem grupo');
   text('inspector-position',`${player.x}, ${player.y}`);
   text('inspector-asof',asOf ? date(asOf) : '—');
   el('player-inspector').hidden = false;
@@ -463,13 +462,13 @@ function showInspector(player: Player, asOf = snapshot?.asOf) {
 }
 function render(data: Overview) {
   text('metric-online',data.online); text('metric-auth',data.authenticated); text('metric-mobs',data.mobs); text('metric-queue',data.queueDepth);
-  text('world-state',data.state === 'running' ? 'Running' : 'Under maintenance');
+  text('world-state',data.state === 'running' ? 'Funcionando' : 'Em manutenção');
   text('world-uptime',`${Math.floor(data.uptimeSeconds / 3600)}h ${Math.floor(data.uptimeSeconds % 3600 / 60)}min`);
   text('world-tick',`${(data.tickMicros / 1000).toFixed(2)} ms`); text('world-lag',`${(data.lagMicros / 1000).toFixed(2)} ms`);
   text('diagnostics-asof',date(data.diagnostics.asOf)); text('postgres-queue',data.diagnostics.postgresQueueDepth);
   text('persistence-failures',data.diagnostics.persistenceFailures); text('world-panics',data.diagnostics.panics);
-  text('snapshot-state',data.partial ? channelCopy.partial : 'Query complete');
-  text('snapshot-detail',data.partial ? channelCopy.partialDetail : 'Snapshot data. Refresh to get a new reading.');
+  text('snapshot-state',data.partial ? channelCopy.partial : 'Consulta concluída');
+  text('snapshot-detail',data.partial ? channelCopy.partialDetail : 'Dados do momento da leitura. Atualize para ler de novo.');
   text('snapshot-time',date(data.asOf));
   el('snapshot-banner').classList.remove('error'); text('player-count',data.matched);
   const rows = data.players.map(player => {
@@ -481,23 +480,23 @@ function render(data: Overview) {
       const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
     }
     const action = document.createElement('td');
-    const inspect = document.createElement('button'); inspect.type = 'button'; inspect.className = 'button subtle inspector-open'; inspect.textContent = 'Details';
+    const inspect = document.createElement('button'); inspect.type = 'button'; inspect.className = 'button subtle inspector-open'; inspect.textContent = 'Detalhes';
     inspect.setAttribute('aria-controls','player-inspector'); inspect.addEventListener('click',() => showInspector(player,data.asOf)); action.append(inspect); row.append(action);
-    const kick = document.createElement('button'); kick.type = 'button'; kick.className = 'button subtle'; kick.textContent = 'Disconnect';
+    const kick = document.createElement('button'); kick.type = 'button'; kick.className = 'button subtle'; kick.textContent = 'Desconectar';
     kick.setAttribute('aria-controls','moderation'); kick.addEventListener('click',() => moderationPanel.select(player,data.moderationEpoch)); action.append(kick);
-    const teleport = document.createElement('button'); teleport.type = 'button'; teleport.className = 'button subtle'; teleport.textContent = 'Teleport';
+    const teleport = document.createElement('button'); teleport.type = 'button'; teleport.className = 'button subtle'; teleport.textContent = 'Teleportar';
     teleport.setAttribute('aria-controls','player-teleport'); teleport.addEventListener('click',() => teleportPanel.select(player,data.moderationEpoch)); action.append(teleport);
-    const message = document.createElement('button'); message.type = 'button'; message.className = 'button subtle'; message.textContent = 'Message';
+    const message = document.createElement('button'); message.type = 'button'; message.className = 'button subtle'; message.textContent = 'Mensagem';
     message.setAttribute('aria-controls','notices'); message.addEventListener('click',() => noticesPanel.selectPlayer(player,data.moderationEpoch)); action.append(message);
-    const sanction = document.createElement('button'); sanction.type = 'button'; sanction.className = 'button subtle'; sanction.textContent = 'Account';
-    const locate = document.createElement('button'); locate.type = 'button'; locate.className = 'button subtle'; locate.textContent = 'Map';
+    const sanction = document.createElement('button'); sanction.type = 'button'; sanction.className = 'button subtle'; sanction.textContent = 'Conta';
+    const locate = document.createElement('button'); locate.type = 'button'; locate.className = 'button subtle'; locate.textContent = 'Mapa';
     locate.setAttribute('aria-controls','world'); locate.addEventListener('click',() => worldPanel.focus(player.x,player.y)); action.append(locate);
     sanction.setAttribute('aria-controls','account'); sanction.addEventListener('click',() => { selectAccount(player.account, { scrollTo: 'account' }); }); action.append(sanction);
     return row;
   });
   if (rows.length) el('player-rows').replaceChildren(...rows);
   else if (data.partial) emptyRows(channelCopy.partialEmpty);
-  else emptyRows(data.matched ? 'This page is empty. Restart the search from the first page.' : 'No online players found for this search.');
+  else emptyRows(data.matched ? 'Esta página está vazia. Recomece a busca pela primeira página.' : 'Nenhum jogador online encontrado nesta busca.');
   if (inspectedUID) {
     const current = data.players.find(player => player.uid === inspectedUID);
     if (current) showInspector(current,data.asOf); else closeInspector();
@@ -508,7 +507,7 @@ function updatePagination() {
   const busy = isOverviewBusy();
   el<HTMLButtonElement>('previous').disabled = busy || !snapshot || offset === 0;
   el<HTMLButtonElement>('next').disabled = busy || !snapshot?.hasMore;
-  text('page-info',snapshot ? `${snapshot.players.length ? offset + 1 : 0}–${offset + snapshot.players.length} of ${snapshot.matched} · Each page requires a new query` : 'Up to 50 players per query · Sorted by UID');
+  text('page-info',snapshot ? `${snapshot.players.length ? offset + 1 : 0}–${offset + snapshot.players.length} de ${snapshot.matched} · Cada página faz uma nova consulta` : 'Até 50 jogadores por consulta · Ordem por UID');
 }
 function emptyDirectory(message: string) {
   const cell = document.createElement('td'); cell.colSpan = 5; cell.className = 'empty'; cell.textContent = message;
@@ -522,9 +521,9 @@ function resetDirectory() {
   directoryHistory = [];
   directoryBusy = undefined;
   el<HTMLInputElement>('account-directory-search').value = '';
-  text('account-directory-status','Waiting for a query.');
-  text('account-directory-page','Up to 20 accounts per query · Sorted by account');
-  emptyDirectory('No queries made yet.');
+  text('account-directory-status','Aguardando consulta.');
+  text('account-directory-page','Até 20 contas por consulta · Ordem por conta');
+  emptyDirectory('Nenhuma consulta feita.');
   updateDirectoryPagination();
 }
 function updateDirectoryPagination() {
@@ -535,7 +534,7 @@ function updateDirectoryPagination() {
 function characterSummary(account: AccountSummary) {
   const cell = document.createElement('td');
   if (!account.characters.length) {
-    cell.textContent = 'No characters';
+    cell.textContent = 'Sem personagens';
     cell.className = 'account-characters-empty';
     return cell;
   }
@@ -544,7 +543,7 @@ function characterSummary(account: AccountSummary) {
     const item = document.createElement('div'); item.className = 'account-character';
     const name = document.createElement('strong'); name.textContent = character.name;
     const details = document.createElement('small');
-    details.textContent = `slot ${character.slot + 1} · class ${character.class} · level ${character.level} · ${character.evolution || 'mortal'}`;
+    details.textContent = `posição ${character.slot + 1} · classe ${character.class} · nível ${character.level} · ${character.evolution || 'mortal'}`;
     item.append(name,details); list.append(item);
   }
   cell.append(list);
@@ -554,7 +553,7 @@ function renderDirectory(data: AccountDirectory) {
   const rows = data.accounts.map(account => {
     const row = document.createElement('tr');
     const username = document.createElement('td'); username.textContent = account.username;
-    const created = document.createElement('small'); created.textContent = `Created ${date(account.createdAt)}`; username.append(created);
+    const created = document.createElement('small'); created.textContent = `Criada em ${date(account.createdAt)}`; username.append(created);
     const presence = document.createElement('td');
     const badge = document.createElement('span');
     const status = account.online ? 'online' : data.presenceAvailable ? 'offline' : 'unknown';
@@ -562,17 +561,17 @@ function renderDirectory(data: AccountDirectory) {
     badge.textContent = channelCopy.presence[status]; presence.append(badge);
     const updated = document.createElement('td'); updated.textContent = date(account.updatedAt);
     const actions = document.createElement('td');
-    const sanctions = document.createElement('button'); sanctions.type = 'button'; sanctions.className = 'button subtle'; sanctions.textContent = 'Open account';
+    const sanctions = document.createElement('button'); sanctions.type = 'button'; sanctions.className = 'button subtle'; sanctions.textContent = 'Abrir conta';
     sanctions.setAttribute('aria-controls','account'); sanctions.addEventListener('click',() => { selectAccount(account.username, { summary: account, scrollTo: 'account' }); }); actions.append(sanctions);
     row.append(username,presence,characterSummary(account),updated,actions);
     return row;
   });
   if (rows.length) el('account-directory-rows').replaceChildren(...rows);
-  else emptyDirectory('No accounts found for this search.');
+  else emptyDirectory('Nenhuma conta encontrada nesta busca.');
   text('account-directory-status', data.presenceAvailable
-    ? `Persistent snapshot from ${date(data.asOf)}. Presence was confirmed by the server.`
+    ? `Dados salvos lidos em ${date(data.asOf)}. O servidor confirmou a presença.`
     : `${date(data.asOf)}. ${channelCopy.incompletePresence}`);
-  text('account-directory-page', `${data.accounts.length} account${data.accounts.length === 1 ? '' : 's'} on this page · Cursor pagination`);
+  text('account-directory-page', `${data.accounts.length} conta${data.accounts.length === 1 ? '' : 's'} nesta página`);
   updateDirectoryPagination();
 }
 async function loadDirectory(nextCursor = directoryCursor, nextSearch = directorySearch, history = directoryHistory) {
@@ -580,7 +579,7 @@ async function loadDirectory(nextCursor = directoryCursor, nextSearch = director
   const ownSession = sessionGeneration;
   const requestId = ++directoryRequest;
   directoryBusy = { session: ownSession, request: requestId };
-  updateDirectoryPagination(); text('account-directory-status','Querying accounts in PostgreSQL…');
+  updateDirectoryPagination(); text('account-directory-status','Consultando contas no PostgreSQL…');
   try {
     const params = new URLSearchParams({search: nextSearch,cursor: nextCursor,limit: '20'});
     const value = await api<AccountDirectory>(`/staff/accounts?${params}`);
@@ -604,8 +603,8 @@ async function query(nextOffset = 0, nextSearch = search, nextFilters = filters)
   const requestId = ++overviewRequest;
   overviewBusy = { session: ownSession, request: requestId };
   el<HTMLButtonElement>('refresh').disabled = true; updatePagination();
-  text('snapshot-state','Querying the server…');
-  text('snapshot-detail',snapshot ? 'Previous data remains visible until the response arrives.' : 'Waiting for a world queue snapshot.');
+  text('snapshot-state','Consultando o servidor…');
+  text('snapshot-detail',snapshot ? 'Os dados anteriores continuam na tela até a resposta chegar.' : 'Aguardando a leitura do mundo.');
   try {
     const value = await api<Overview>(`/staff/overview?${new URLSearchParams({search: nextSearch,offset: String(nextOffset),...nextFilters})}`);
     if (ownSession !== sessionGeneration || requestId !== overviewRequest) return;
@@ -615,7 +614,7 @@ async function query(nextOffset = 0, nextSearch = search, nextFilters = filters)
     if (ownSession !== sessionGeneration || requestId !== overviewRequest) return;
     if (handleSessionLoss(error, ownSession)) return;
     el('snapshot-banner').classList.add('error');
-    text('snapshot-state',snapshot ? 'Query failed · previous data' : 'Data unavailable');
+    text('snapshot-state',snapshot ? 'A consulta falhou · dados anteriores' : 'Dados indisponíveis');
     text('snapshot-detail',explain(error));
   } finally {
     if (ownSession === sessionGeneration && requestId === overviewRequest) {
@@ -639,7 +638,7 @@ el<HTMLFormElement>('account-create-form').addEventListener('submit', async even
   const pin = el<HTMLInputElement>('new-account-pin');
   clearPasswordMismatch();
   if (password.value !== confirmation.value) {
-    confirmation.setCustomValidity('Passwords do not match.');
+    confirmation.setCustomValidity('As senhas não são iguais.');
     confirmation.reportValidity();
     return;
   }
@@ -657,7 +656,7 @@ el<HTMLFormElement>('account-create-form').addEventListener('submit', async even
   pin.value = '';
   accountCreateBusy = { session: ownSession, request: requestId };
   button.disabled = true;
-  text('account-create-message','Creating the account securely…');
+  text('account-create-message','Criando a conta com segurança…');
   try {
     const result = await api<AccountCreateResponse>('/accounts','POST',payload);
     if (ownSession !== sessionGeneration || requestId !== accountCreateRequest) return;
@@ -665,7 +664,7 @@ el<HTMLFormElement>('account-create-form').addEventListener('submit', async even
       el<HTMLFormElement>('account-create-form').reset();
       clearPasswordMismatch();
     }
-    text('account-create-message',`Account ${result.username} created. It can now sign in to the game.`);
+    text('account-create-message',`Conta ${result.username} criada. Ela já pode entrar no jogo.`);
     if (canSearchDirectory()) void loadDirectory('',directorySearch,[]);
   } catch (error) {
     if (ownSession !== sessionGeneration || requestId !== accountCreateRequest) return;
@@ -698,7 +697,7 @@ el<HTMLFormElement>('login-form').addEventListener('submit', async event => {
   pinInput.value = '';
   initRequest++; initPending = false;
   loginSubmitting = true; updateLogin();
-  text('login-message','Checking credentials…');
+  text('login-message','Conferindo os dados de acesso…');
   try {
     if (!session) session = await api<Session>('/auth/session');
     session = await api<Session>('/auth/login','POST',credentials);
@@ -724,7 +723,7 @@ el('logout').addEventListener('click',async () => {
   } catch(error) {
     if (ownSession !== sessionGeneration) return;
     if (isSessionLoss(error)) { endSession(''); await init(); }
-    else {text('snapshot-state','Could not end the session');text('snapshot-detail',explain(error));el('snapshot-banner').classList.add('error');}
+    else {text('snapshot-state','Não foi possível encerrar a sessão');text('snapshot-detail',explain(error));el('snapshot-banner').classList.add('error');}
   } finally {button.disabled = false;}
 });
 el('refresh').addEventListener('click',() => { refreshAuthorizedPanels(0, directoryCursor); });
@@ -733,13 +732,13 @@ el<HTMLFormElement>('player-filter-form').addEventListener('submit',event => {
   event.preventDefault();
   const raw = Object.fromEntries(Object.entries(filterInputs).map(([name,id]) => [name,el<HTMLInputElement>(id).value]));
   const parsed = playerFilters(raw);
-  if (!parsed.filters) { text('filter-message',parsed.error ?? 'Invalid filters.'); return; }
-  text('filter-message',Object.keys(parsed.filters).length ? 'Filters applied to the next query.' : 'No filters set.');
+  if (!parsed.filters) { text('filter-message',parsed.error ?? 'Filtros inválidos.'); return; }
+  text('filter-message',Object.keys(parsed.filters).length ? 'Filtros aplicados à próxima consulta.' : 'Nenhum filtro definido.');
   void query(0,el<HTMLInputElement>('search').value.trim(),parsed.filters);
 });
 el('filter-clear').addEventListener('click',() => {
   for (const id of Object.values(filterInputs)) el<HTMLInputElement>(id).value = '';
-  text('filter-message','Filters cleared.');
+  text('filter-message','Filtros limpos.');
   void query(0,search,{});
 });
 el('previous').addEventListener('click',() => void query(Math.max(0,offset-50)));
@@ -764,6 +763,6 @@ window.addEventListener('popstate', () => syncSectionNavigation(true));
 syncSectionNavigation(false);
 void init();
 void loginChallenge.start().catch(error => {
-  challengeError = error instanceof Error ? error.message : 'Human verification unavailable.';
+  challengeError = error instanceof Error ? error.message : 'Verificação humana indisponível.';
   text('login-message', challengeError);
 });

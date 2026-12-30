@@ -1,5 +1,9 @@
 #include "pch.h"
 #include "../internal/application/SkillRequestPolicy.h"
+#include "../internal/application/FieldChatSubmitPolicy.h"
+#include "../internal/application/InventoryTrash.h"
+#include "../internal/application/LoginScenePolicy.h"
+#include "../internal/application/UiText.h"
 #include "../internal/render/d3d11/FrameRenderer11.h"
 #include "CameraZoom.h"
 #include "CMesh.h"
@@ -17,6 +21,7 @@
 #include "TMCamera.h"
 #include "TMFont3.h"
 #include "TMFieldScene.h"
+#include "TMSelectServerScene.h"
 #include "TMGround.h"
 #include "TMHuman.h"
 #include "TMLeaf.h"
@@ -44,6 +49,16 @@ struct FrameRenderer11TestAccess
         renderer.drawResult_ = failure;
     }
 };
+
+// Text and texture uploads use the renderer that the device owns. The product
+// opens it on the GPU; this access gives the device a WARP renderer instead.
+std::unique_ptr<FrameRenderer11>& NativeFrameOf(RenderDevice& device);
+template <std::unique_ptr<FrameRenderer11> RenderDevice::*Member>
+struct NativeFrameAccess
+{
+    friend std::unique_ptr<FrameRenderer11>& NativeFrameOf(RenderDevice& device) { return device.*Member; }
+};
+template struct NativeFrameAccess<&RenderDevice::m_nativeFrame>;
 
 namespace
 {
@@ -77,7 +92,7 @@ void CheckDeviceInputs(RenderDevice& owner)
 {
     D3DDevice base;
     Expect(base.m_dwScreenWidth == 0 && base.m_dwScreenHeight == 0 &&
-        base.m_dwBitCount == 32 && base.m_bTNT == 0, "Initial device state");
+        base.m_dwBitCount == 32 && !base.m_bNVIDIA, "Initial device state");
 
     ScreenTexture texture{};
     texture.width = texture.height = 16;
@@ -116,9 +131,9 @@ void CheckDeviceInputs(RenderDevice& owner)
         owner.m_matProj.m[1][1] = 4;
         Expect(owner.GetPickRayVector(origin, direction) && equal(direction, {0.25f, 0.125f, 1}),
             "Off-center pick ray with projection scale");
-        owner.m_nWidthShift = Width + 1;
+        owner.m_dwScreenWidth = 0;
         expectInvalid("Nonpositive pick viewport");
-        owner.m_nWidthShift = 0;
+        owner.m_dwScreenWidth = Width;
         owner.m_matProj.m[0][0] = 0;
         expectInvalid("Zero projection scale");
         owner.m_matProj.m[0][0] = 2;
@@ -533,11 +548,12 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
     auto* mesh = billboard ? billboard->m_pNextLink : nullptr;
     Expect(mesh && mesh->m_pTop == group && mesh->m_pPrevLink == billboard &&
         !mesh->m_pNextLink && mesh->m_dwKey == billboard->m_dwKey, "Independent effect siblings");
-    const int saved = TreeNode::m_VisualKey9;
-    TreeNode::m_VisualKey9 = mesh->m_dwKey;
+    const unsigned int saved = TreeNode::s_cameraSectors[8];
+    TreeNode::s_cameraSectors[8] = mesh->m_dwKey;
+    Expect(!mesh->InCameraSector() && mesh->InCameraSector(TreeNode::kAllSectors), "The ninth camera sector is not a near sector");
     Expect(group->Render() == 1 && billboard->Render() == 0 && mesh->Render() != 0,
         "A hidden billboard keeps the outer sector mesh reachable");
-    TreeNode::m_VisualKey9 = saved;
+    TreeNode::s_cameraSectors[8] = saved;
     auto* first = region->m_pObjectList[0];
     auto* wall = region->m_pObjectList[1];
     auto* next = region->m_pObjectList[2];
@@ -1055,8 +1071,171 @@ void CheckTravelUI(TMFieldScene& scene)
     std::puts("Portal panel recovery passed");
 }
 
+void CheckInventoryTrash(TMFieldScene& scene, FrameRenderer11& renderer, HWND window, RenderDevice& owner,
+    TextureManager& textures, const std::filesystem::path& evidence)
+{
+    Expect(ReadUIString() && textures.InitUITextureList() && textures.InitUITextureSetList(), "Load the interface tables");
+    scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
+    Expect(owner.RestoreDeviceObjects() == S_OK, "Create the interface font");
+    char layout[] = "UI\\FieldScene2.txt";
+    Expect(scene.LoadRC(layout) == 1, "Load the native field interface");
+    auto* controls = scene.m_pControlContainer;
+    scene.m_pInvenPanel = static_cast<SPanel*>(controls->FindControl(TMP_INV_PANEL));
+    scene.InitializeInventoryTrash();
+    scene.InitializeInventoryTrash();
+    auto* trash = controls->FindControl(B_INV_TRASH);
+    auto* coin = controls->FindControl(369);
+    auto* close = controls->FindControl(368);
+    Expect(trash && coin && close && trash->m_pTop == scene.m_pInvenPanel && trash->m_pNextLink == close,
+        "The inventory owns one trash button");
+    Expect(trash->m_nPosX >= 4 && trash->m_nPosX + trash->m_nWidth <= coin->m_nPosX &&
+        trash->m_nPosY + trash->m_nHeight <= scene.m_pInvenPanel->m_nHeight - 4,
+        "The trash button is between the left border and the gold");
+
+    for (auto* node = static_cast<SControl*>(controls->m_pControlRoot->m_pDown); node;
+        node = static_cast<SControl*>(node->m_pNextLink))
+        node->SetVisible(node == scene.m_pInvenPanel);
+    scene.m_pInvenPanel->SetPos(40, -190);
+    g_pObjectManager->SetCurrentScene(&scene);
+    std::array<Pixels, 2> frames;
+    for (int shown = 0; shown < 2; ++shown) {
+        trash->SetVisible(shown);
+        controls->FrameMove(0);
+        RequireOk(renderer.BeginFrame(window, Black), "Begin inventory frame");
+        g_pObjectManager->RenderControl();
+        frames[shown] = Capture(renderer);
+        RequireOk(renderer.Present(), "Present inventory frame");
+    }
+    int inside = 0, outside = 0;
+    for (UINT y = 0; y < Height; ++y)
+        for (UINT x = 0; x < Width; ++x) {
+            const bool button = x >= 40 + inventory_trash::X && x < 40 + inventory_trash::X + inventory_trash::Size &&
+                y >= inventory_trash::Y - 190 && y < inventory_trash::Y - 190 + inventory_trash::Size;
+            if (Pixel(frames[0], x, y) != Pixel(frames[1], x, y)) ++(button ? inside : outside);
+        }
+    std::ofstream image(evidence, std::ios::binary);
+    image << "P6\n" << Width << ' ' << Height << "\n255\n";
+    for (const auto pixel : frames[1])
+        image.put(static_cast<char>(pixel >> 16)).put(static_cast<char>(pixel >> 8)).put(static_cast<char>(pixel));
+    Expect(inside > 200 && outside == 0, "The trash icon draws only inside its button");
+
+    auto* human = new TMHuman(&scene);
+    scene.m_pMyHuman = human;
+    scene.m_pMessageBox = new SMessageBox("Message Box", 0, 0, 0);
+    scene.m_pMessageBox->SetVisible(0);
+    human->m_cDie = 1;
+    scene.OnControlEvent(B_INV_TRASH, 0);
+    Expect(!scene.m_pMessageBox->IsVisible(), "A dead player gets no deletion window");
+    human->m_cDie = 0;
+    scene.OnControlEvent(B_INV_TRASH, 0);
+    Expect(scene.m_pMessageBox->IsVisible() &&
+        scene.m_pMessageBox->m_dwMessage == chat_submit::kClearInventoryPrompt, "The trash button asks before a deletion");
+    scene.OnControlEvent(4617, SMessageBox::TMC_MESSAGE_CANCEL);
+    Expect(!scene.m_pMessageBox->IsVisible() && !scene.m_pMessageBox->m_dwMessage, "Cancel keeps the inventory");
+    std::puts("Inventory trash button PASS");
+}
+
+void CheckLoginScenery(TimerManager& timer, ObjectManager& objects, FrameRenderer11& renderer, HWND window, RenderDevice& owner,
+    TextureManager& textures, const std::filesystem::path& evidence)
+{
+    Expect(textures.InitModelTextureList() != 0 && textures.InitEnvTextureList() != 0, "Load the scenery textures");
+    auto* scene = new TMSelectServerScene();
+    objects.m_pRoot->AddChild(scene);
+    g_pCurrentScene = scene;
+    auto& camera = *objects.m_pCamera;
+    camera.m_bStandAlone = 1;
+    camera.m_fSightLength = 11.0f;
+    for (const auto& demo : login_scene::Scenes) {
+        auto* ground = new TMGround();
+        Expect(ground->LoadTileMap(demo.terrain) != 0, "Load the login terrain");
+        scene->m_pGround = ground;
+        auto* region = new TMObjectContainer(ground);
+        scene->m_pGroundObjectContainer->AddChild(region);
+        Expect(region->Load(demo.objects) == 1, "Load the login scenery");
+
+        const auto visible = [&](float horizon) {
+            // Sectors of an earlier view must not hide a defect.
+            std::fill(std::begin(TreeNode::s_cameraSectors), std::end(TreeNode::s_cameraSectors), 0u);
+            camera.m_fX1 = camera.m_fX2 = camera.m_fY1 = camera.m_fY2 = 0.0f;
+            camera.m_cameraPos = { demo.still.x, demo.still.y, demo.still.z };
+            camera.m_fHorizonAngle = horizon;
+            camera.m_fVerticalAngle = demo.still.vertical;
+            camera.GetCameraPos();
+            return std::count_if(region->m_pObjectList, region->m_pObjectList + region->m_nObjectIndex,
+                [](TMObject* object) { return object && !object->m_bNullObj && object->isVisualKey(); });
+        };
+        const auto still = visible(demo.still.horizon);
+        std::printf("Login scene %d: %d scenery objects near the still camera\n", static_cast<int>(demo.kind), static_cast<int>(still));
+        Expect(still > 0, "The still login camera selects its scenery");
+        for (int step = 1; step < 16; ++step) {
+            const float turn = 0.39269909f * (static_cast<float>(step) + 0.5f);
+            Expect(visible(turn) == visible(turn - 6.2831855f), "A negative camera angle selects the same scenery");
+        }
+
+        // The film ([DEMO] 1) also needs scenery at each point of its camera path.
+        scene->ReadCameraPos(demo.camera);
+        Expect(scene->m_nCameraLoop > 1, "Load the login camera path");
+        const unsigned int filmEnd = scene->m_stCameraTick[scene->m_nCameraLoop - 1].dwTick;
+        scene->m_dwStartCamTime = 1000;
+        int fewest = MAX_OBJECT_LIST;
+        for (unsigned int time = 0; time <= filmEnd + 1000; time += 250) {
+            std::fill(std::begin(TreeNode::s_cameraSectors), std::end(TreeNode::s_cameraSectors), 0u);
+            camera.m_fX1 = camera.m_fX2 = camera.m_fY1 = camera.m_fY2 = 0.0f;
+            timer.SetServerTime(1000 + time);
+            scene->CameraAction();
+            camera.GetCameraPos();
+            fewest = (std::min)(fewest, static_cast<int>(std::count_if(region->m_pObjectList,
+                region->m_pObjectList + region->m_nObjectIndex,
+                [](TMObject* object) { return object && !object->m_bNullObj && object->isVisualKey(); })));
+        }
+        std::printf("Login film %d: %u ms, at least %d scenery objects\n", static_cast<int>(demo.kind), filmEnd, fewest);
+        Expect(fewest > 0, "The login film always selects its scenery");
+
+        visible(demo.still.horizon);
+        owner.m_bFog = 0;
+        owner.m_viewport = {0, 0, Width, Height, 0, 1};
+        g_ClipFar = 90.0f;
+        WydMatrixIdentity(&owner.m_matWorld);
+        RequireOk(owner.SetProjectionMatrix(), "Set the login projection");
+        const auto look = camera.GetCameraLookatPos();
+        owner.SetViewVector(camera.m_cameraPos, look);
+        RequireOk(renderer.BeginFrame(window, Black), "Begin the login frame");
+        owner.SetRenderStateBlock(1);
+        owner.m_dwRenderStateList[D3DRS_LIGHTING] = FALSE;
+        for (int i = 0; i < region->m_nObjectIndex; ++i)
+            if (auto* object = region->m_pObjectList[i])
+                object->Render();
+        const auto pixels = Capture(renderer);
+        RequireOk(renderer.Present(), "Present the login frame");
+        auto file = evidence;
+        file.replace_filename("login-scene-" + std::to_string(static_cast<int>(demo.kind)) + ".ppm");
+        std::ofstream image(file, std::ios::binary);
+        image << "P6\n" << Width << ' ' << Height << "\n255\n";
+        for (const auto pixel : pixels)
+            image.put(static_cast<char>(pixel >> 16)).put(static_cast<char>(pixel >> 8)).put(static_cast<char>(pixel));
+        const auto drawn = std::count_if(pixels.begin(), pixels.end(), [](auto pixel) { return pixel != Black; });
+        std::printf("Login scene %d: %d scenery pixels\n", static_cast<int>(demo.kind), static_cast<int>(drawn));
+        if (demo.kind == login_scene::Kind::Castle)
+            Expect(drawn > static_cast<int>(Width * Height / 10), "The castle fills the login background");
+    }
+    std::puts("Login scenery PASS");
+}
+
+void CheckTextBrightness()
+{
+    const int previous = RenderDevice::m_nBright;
+    RenderDevice::m_nBright = 100;
+    SText text(-2, "first", 0xFFFFFFFF, 0, 0, 100, 16, 0, 0, 0, 0);
+    text.SetTextColor(0xFFFF8020);
+    Expect(text.m_GCText.pFont->m_dwColor == 0xFFC34400, "A high brightness darkens the text color");
+    text.SetText(const_cast<char*>("second"), 0);
+    Expect(text.m_GCText.pFont->m_dwColor == 0xFFC34400, "New text keeps the same darkened color");
+    RenderDevice::m_nBright = previous;
+}
+
 void CheckPartyProjection(TMFieldScene& scene)
 {
+    CheckTextBrightness();
     scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
     auto* list = new SListBox(-2, 14, 13, 0, 0, 114, 260, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
     scene.m_pPartyList = list;
@@ -1400,6 +1579,8 @@ int wmain(int argc, wchar_t** argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     const bool travel = argc == 3 && std::wstring_view(argv[2]) == L"--travel-ui";
+    const bool trash = argc == 3 && std::wstring_view(argv[2]) == L"--inventory-trash";
+    const bool login = argc == 3 && std::wstring_view(argv[2]) == L"--login-scene";
     const bool skills = argc == 3 && (std::wstring_view(argv[2]) == L"--swing-state" || std::wstring_view(argv[2]) == L"--cast-decision" || std::wstring_view(argv[2]) == L"--skill-feedback" ||
         std::wstring_view(argv[2]) == L"--illusion-feedback" || std::wstring_view(argv[2]) == L"--approach-timing");
     const bool retirement = argc == 3 && std::wstring_view(argv[2]) == L"--party-retirement";
@@ -1408,8 +1589,8 @@ int wmain(int argc, wchar_t** argv)
     const bool materials = argc == 3 && std::wstring_view(argv[2]) == L"--materials";
     const bool sceneryOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery";
     const bool drawOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery-draw";
-    if (argc != 2 && !sceneryOnly && !drawOnly && !materials && !surfaces && !party && !retirement && !skills && !travel) {
-        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path> [--scenery|--scenery-draw|--materials|--material-surfaces|--party-projection|--party-retirement|--swing-state|--cast-decision|--skill-feedback|--illusion-feedback|--approach-timing|--travel-ui]\n");
+    if (argc != 2 && !sceneryOnly && !drawOnly && !materials && !surfaces && !party && !retirement && !skills && !travel && !trash && !login) {
+        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path> [--scenery|--scenery-draw|--materials|--material-surfaces|--party-projection|--party-retirement|--swing-state|--cast-decision|--skill-feedback|--illusion-feedback|--approach-timing|--travel-ui|--inventory-trash]\n");
         return 2;
     }
     try {
@@ -1428,7 +1609,7 @@ int wmain(int argc, wchar_t** argv)
         timer.SetServerTime(1000);
         std::puts("Creating render device and texture tables");
         RenderDevice owner(Width, Height, 32);
-        if (sceneryOnly || drawOnly || materials || surfaces || party || retirement || skills || travel) {
+        if (sceneryOnly || drawOnly || materials || surfaces || party || retirement || skills || travel || trash || login) {
             NewApp app;
             auto* objects = new ObjectManager();
             auto* scene = new TMFieldScene();
@@ -1438,7 +1619,15 @@ int wmain(int argc, wchar_t** argv)
             Expect(owner.InitMeshManager(), "Load scenery meshes");
             auto renderer = std::make_unique<FrameRenderer11>(owner, Width, Height, D3D_DRIVER_TYPE_WARP);
             RequireOk(renderer->Open(window.handle), "Open scenery adapter with WARP");
-            if (travel) {
+            if (trash) {
+                NativeFrameOf(owner) = std::move(renderer);
+                CheckInventoryTrash(*scene, *owner.NativeFrame(), window.handle, owner, *owner.m_pTextureManager,
+                    std::filesystem::path(missingAssets).replace_filename("inventory-trash.ppm"));
+            } else if (login) {
+                NativeFrameOf(owner) = std::move(renderer);
+                CheckLoginScenery(timer, *objects, *owner.NativeFrame(), window.handle, owner, *owner.m_pTextureManager,
+                    std::filesystem::path(missingAssets).replace_filename("login-scene.ppm"));
+            } else if (travel) {
                 CheckTravelUI(*scene);
             } else if (skills) {
                 CheckSkillFeedback(*scene, argv[2]);

@@ -47,11 +47,14 @@ func killExperienceTestMob(t *testing.T, w *World, killer *Player, id uint16) {
 	}
 	w.mobs = append(w.mobs, mob)
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	plan := w.planMobKill(killer, mob, 100, 100)
+	settleWrites(w)
 	if plan == nil {
 		t.Fatal("planMobKill returned nil")
 	}
 	w.finalizeKillReward(plan, true)
+	settleWrites(w)
 }
 
 func TestMobKillExperienceCalculatesEveryItemBonusFromKiller(t *testing.T) {

@@ -23,8 +23,6 @@ FFFFFF Evocações de BeastMaster e inventário
 33FFFF /unsummon | /dispensar
 AAFFAA Dispensar todas as suas evocações de BeastMaster.
 AAFFAA Use uma evocação aprendida para chamar uma de cada tipo aprendido.
-33FFFF /clearinv | /limparinv
-AAFFAA ATENÇÃO: apagar permanentemente todos os itens do inventário!
 FFFFFF
 FFFFFF Gerenciamento de guilda
 33FFFF /create <guilda> | /criar <guilda>

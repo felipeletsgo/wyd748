@@ -55,6 +55,17 @@ int RunItemShortcutPolicyTests(int& checks)
             check(ValidSlot(type, slot) == expected,
                 "shortcut rejects face modern equipment and reserved storage slots");
         }
+    check(QuickEquipSlot(2, 0, 0) == 1 && QuickEquipSlot(0x8000, 64, 128) == 15,
+        "armor uses the slot of its position bit");
+    check(QuickEquipSlot(64, 0, 0) == 6 && QuickEquipSlot(192, 0, 0) == 7 && QuickEquipSlot(192, 64, 0) == 6 &&
+        QuickEquipSlot(192, 0, 128) == 6, "a weapon for either hand replaces the main hand beside a shield");
+    check(QuickEquipSlot(128, 64, 128) == 7 && QuickEquipSlot(128, 0, 128) == 7 && QuickEquipSlot(128, 192, 192) == 7,
+        "a shield replaces the equipped shield");
+    check(QuickEquipSlot(64, 192, 192) == -1 && QuickEquipSlot(192, 192, 192) == 7,
+        "a one-handed weapon does not replace one of two paired weapons");
+    check(UsedByRightClick(1, 0) && UsedByRightClick(89, 0) && !UsedByRightClick(90, 0) && !UsedByRightClick(207, 0) &&
+        UsedByRightClick(0, 3299) && !UsedByRightClick(0, 3300) && !UsedByRightClick(0, 0),
+        "right click uses only the listed item kinds");
     struct Control {
         Control* m_pTop = nullptr;
         bool m_bVisible = true;

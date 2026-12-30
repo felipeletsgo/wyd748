@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestAddDonateCreditRejectsReadOnlyAndInvalidInput(t *testing.T) {
@@ -18,7 +19,7 @@ func TestAddDonateCreditRejectsReadOnlyAndInvalidInput(t *testing.T) {
 
 func TestAddDonateCreditReportsClosedPoolError(t *testing.T) {
 	valid := DonateCredit{Account: "player", Amount: 1, Reason: "coverage", Source: DonateSourceStaff, Actor: "staff"}
-	if _, _, err := (&PostgresStore{pool: closedPostgresPoolForCoverage(t)}).AddDonateCredit(context.Background(), valid); err == nil {
+	if _, _, err := (&PostgresStore{pool: dbtest.ClosedPool(t)}).AddDonateCredit(context.Background(), valid); err == nil {
 		t.Fatal("AddDonateCredit accepted a closed pool")
 	}
 }

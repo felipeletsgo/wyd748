@@ -36,7 +36,7 @@ func TestNPCServiceFaceEditPreservesFlightAndRejectsBeforeSave(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	stop, stopped := make(chan struct{}), make(chan struct{})
-	go func() { defer close(stopped); runStaffQueue(w, stop) }()
+	go func() { defer close(stopped); runStaffQueue(w, stop); settleWrites(w) }()
 	changed := data.CloneNPCs(defs)[0]
 	changed.Equip.Rosto.Index = 60
 	invalid, err := json.Marshal(changed)
@@ -68,6 +68,7 @@ func TestNPCServiceFaceEditPreservesFlightAndRejectsBeforeSave(t *testing.T) {
 	}
 	clock.Advance(airMoveMinimumDuration)
 	w.handle(command{s: p.Session, pkt: airMovePacket(p.ID, 0, 2)})
+	settleWrites(w)
 	if p.AirMoveActive || p.X != airMoveDestinations[0].x || p.Y != airMoveDestinations[0].y {
 		t.Fatal("flight did not complete after content edit")
 	}

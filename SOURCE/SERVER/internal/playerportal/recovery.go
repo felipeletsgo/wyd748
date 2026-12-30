@@ -128,7 +128,7 @@ func (h *Handler) requestPasswordReset(w http.ResponseWriter, r *http.Request) {
 		failure(w, 503, "Password recovery is not available")
 		return
 	}
-	if !h.allow("recovery:"+limitNetwork(h.peer(r)), 8) {
+	if !h.allow("recovery:"+authlimit.Network(h.peer(r)), 8) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}
@@ -277,7 +277,7 @@ func (h *Handler) completePasswordReset(w http.ResponseWriter, r *http.Request) 
 	}
 	// This limit is only for each network. A shared limit would let invalid links
 	// block the other players, and nobody can guess a link of 256 bits.
-	if !h.allow("reset-link:"+limitNetwork(h.peer(r)), 8) {
+	if !h.allow("reset-link:"+authlimit.Network(h.peer(r)), 8) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}

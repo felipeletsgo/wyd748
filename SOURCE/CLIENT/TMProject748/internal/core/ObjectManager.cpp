@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "TreeCleanup.h"
 #include "ObjectManager.h"
+#include "TreeAttachment.h"
 #include "WYD748Assets.h"
 #include "../application/AssetLoadValidation.h"
 #include "../application/ActorLifetime.h"
@@ -49,7 +50,6 @@ ObjectManager::ObjectManager()
 	m_eCurrentState = TM_GAME_STATE::TM_NONE_STATE;
 	m_nServerGroupIndex = -1;
 	m_nServerIndex = -1;
-	m_bBilling = 0;
 	m_nTax = 0;
 	m_nFakeExp = 0;
 	m_cCharacterSlot = -1;
@@ -69,7 +69,6 @@ ObjectManager::ObjectManager()
 		m_cShortSkill[i] = -1;
 
 	m_bCleanUp = 0;
-	m_bTvControl = 0;
 }
 
 ObjectManager::~ObjectManager()
@@ -123,180 +122,29 @@ bool ObjectManager::HandleSelectCharacterItem(char* buf)
 
 void ObjectManager::OnPacketEvent(unsigned int dwCode, char* buf)
 {
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-	
-	if (g_pCurrentScene != nullptr)
-	{
-		if (HandleSelectCharacterItem(buf))
-			return;
-
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnPacketEvent(dwCode, buf) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	if (g_pCurrentScene == nullptr || HandleSelectCharacterItem(buf))
+		return;
+	tree_attachment::SendEvent<TreeNode>(g_pCurrentScene, [&](TreeNode* node) { return node->OnPacketEvent(dwCode, buf); });
 }
 
 void ObjectManager::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
 {
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnMouseEvent(dwFlags, wParam, nX, nY) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	tree_attachment::SendEvent<TreeNode>(g_pCurrentScene, [&](TreeNode* node) { return node->OnMouseEvent(dwFlags, wParam, nX, nY); });
 }
 
 void ObjectManager::OnKeyDownEvent(unsigned int nKeyCode)
 {
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnKeyDownEvent(nKeyCode) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	tree_attachment::SendEvent<TreeNode>(g_pCurrentScene, [&](TreeNode* node) { return node->OnKeyDownEvent(nKeyCode); });
 }
 
 void ObjectManager::OnKeyUpEvent(unsigned int nKeyCode)
 {
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnKeyUpEvent(nKeyCode) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	tree_attachment::SendEvent<TreeNode>(g_pCurrentScene, [&](TreeNode* node) { return node->OnKeyUpEvent(nKeyCode); });
 }
 
 void ObjectManager::OnCharEvent(char nCharCode, int lParam)
 {
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnCharEvent(nCharCode, lParam) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	tree_attachment::SendEvent<TreeNode>(g_pCurrentScene, [&](TreeNode* node) { return node->OnCharEvent(nCharCode, lParam); });
 }
 
 void ObjectManager::OnChangeIME()
@@ -316,152 +164,65 @@ void ObjectManager::OnIMEEvent(char* ipComposeString)
 		g_pCurrentScene->OnIMEEvent(ipComposeString);
 }
 
-void ObjectManager::OnDataEvent(unsigned int wParam, int lParam)
-{
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				if (pCurrentNode->OnDataEvent(wParam, lParam) == 1)
-					break;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
-}
-
 void ObjectManager::FrameMove(unsigned int dwServerTime)
 {
+	using tree_attachment::Walk;
 	TMLight::BeginFrame();
 	TMScene* const pRootNode = g_pCurrentScene;
-	if (pRootNode != nullptr)
-	{
-		g_objectnumber = 0;
-		TreeNode* pCurrentNode = pRootNode;
+	if (pRootNode == nullptr)
+		return;
 
-		do
+	g_objectnumber = 0;
+	tree_attachment::WalkTree<TreeNode>(pRootNode, [&](TreeNode* pCurrentNode) {
+		if (pCurrentNode->m_cDeleted)
 		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				int res = pCurrentNode->FrameMove(dwServerTime);
-				++g_objectnumber;
+			m_bCleanUp = 1;
+			return Walk::SkipChildren;
+		}
+		const int res = pCurrentNode->FrameMove(dwServerTime);
+		++g_objectnumber;
 
-				// A callback can retire the tree or leave no active scene.
-				if (g_pCurrentScene != pRootNode)
-					break;
+		// A callback can retire the tree or leave no active scene.
+		if (g_pCurrentScene != pRootNode)
+			return Walk::Stop;
+		return res != 0 ? Walk::Descend : Walk::SkipChildren;
+	});
 
-				if (res != 0 && pCurrentNode->m_pDown != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-			else
-				m_bCleanUp = 1;		
+	if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)
+		CountActiveEffects(pRootNode->m_pEffectContainer);
 
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-
-		if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)
-			CountActiveEffects(pRootNode->m_pEffectContainer);
-
-		if (g_nUpdateGuildName >= 0)
-			--g_nUpdateGuildName;
-	}
+	if (g_nUpdateGuildName >= 0)
+		--g_nUpdateGuildName;
 }
 
 void ObjectManager::CountActiveEffects(TreeNode* pNode)
 {
+	using tree_attachment::Walk;
 	g_effectnumber = 0;
-	TreeNode* pCurrentNode = pNode;
-
-	if (pNode != nullptr)
-	{
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				++g_effectnumber;
-
-				if (pCurrentNode->m_pDown != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}
-			
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pNode && pCurrentNode != nullptr);
-	}
+	tree_attachment::WalkTree(pNode, [](TreeNode* node) {
+		if (node->m_cDeleted)
+			return Walk::SkipChildren;
+		++g_effectnumber;
+		return Walk::Descend;
+	});
 }
 
 namespace
 {
 	TreeNode* FindLiveNode(TreeNode* root, unsigned int id)
 	{
-		if (id == 0)
-			return nullptr;
-
-		TreeNode* node = root;
-		while (node)
-		{
-			if (!node->m_cDeleted)
-			{
-				if (node->m_dwID == id)
-					return node;
-				if (node->m_pDown)
-				{
-					node = node->m_pDown;
-					continue;
-				}
-			}
-
-			while (node && node != root && !node->m_pNextLink)
-				node = node->m_pTop;
-			if (!node || node == root)
-				break;
-			node = node->m_pNextLink;
-		}
-		return nullptr;
+		using tree_attachment::Walk;
+		TreeNode* found = nullptr;
+		if (id != 0)
+			tree_attachment::WalkTree(root, [&](TreeNode* node) {
+				if (node->m_cDeleted)
+					return Walk::SkipChildren;
+				if (node->m_dwID != id)
+					return Walk::Descend;
+				found = node;
+				return Walk::Stop;
+			});
+		return found;
 	}
 }
 
@@ -517,36 +278,10 @@ void ObjectManager::RenderControl()
 
 void ObjectManager::RenderObject()
 {
-	if (g_pCurrentScene != nullptr)
-	{
-		TreeNode* pCurrentNode = g_pCurrentScene;
-		TreeNode* pRootNode = pCurrentNode;
-
-		do
-		{
-			if (!pCurrentNode->m_cDeleted)
-			{
-				int ret = pCurrentNode->Render();
-
-				if (ret != 0 && pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-			}			
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}	
+	using tree_attachment::Walk;
+	tree_attachment::WalkTree<TreeNode>(g_pCurrentScene, [](TreeNode* node) {
+		return !node->m_cDeleted && node->Render() != 0 ? Walk::Descend : Walk::SkipChildren;
+	});
 }
 
 void ObjectManager::SetCurrentState(TM_GAME_STATE ieNewState)
@@ -704,36 +439,7 @@ void ObjectManager::DisconnectEffectFromMob(TMHuman* pMob)
 	actor_lifetime::ClearPendingEffectTargets(pMob, pMob->m_pParentScene->m_pHumanContainer);
 
 	if (pMob->m_pParentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-	{
-		TreeNode* pCurrentNode = pMob->m_pParentScene->m_pEffectContainer;
-		TreeNode* pRootNode = pCurrentNode;
-
-		if (pCurrentNode != nullptr)
-		{
-			do
-			{
-				if (pCurrentNode->m_pOwner == pMob)
-					pCurrentNode->m_pOwner = nullptr;
-
-				if (pCurrentNode->m_pDown)
-				{
-					pCurrentNode = pCurrentNode->m_pDown;
-					continue;
-				}
-
-				do
-				{
-					if (pCurrentNode->m_pNextLink != nullptr)
-					{
-						pCurrentNode = pCurrentNode->m_pNextLink;
-						break;
-					}
-
-					pCurrentNode = pCurrentNode->m_pTop;
-				} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		}
-	}
+		tree_attachment::ClearOwner<TreeNode>(pMob->m_pParentScene->m_pEffectContainer, pMob);
 }
 
 void ObjectManager::InitAniSoundTable()

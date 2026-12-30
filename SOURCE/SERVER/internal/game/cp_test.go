@@ -9,6 +9,7 @@ import (
 
 func (w *World) applyPvPKills(killer *Player, victims ...*Player) {
 	w.commitPvPKillMutation(w.preparePvPKillMutation(killer, killer.ID, func(bool) {}, victims...))
+	settleWrites(w)
 }
 
 func TestNativeCPKillDeltaAndClamp(t *testing.T) {
@@ -63,6 +64,7 @@ func TestChaosRecoveryRaisesOnlyNegativeCP(t *testing.T) {
 	p.NextCPRecovery = now
 	p.Char.CP = -2
 	w.tickChaosRecovery(now)
+	settleWrites(w)
 	if p.Char.CP != -1 || st.saves != 1 {
 		t.Fatalf("recuperacao incorreta cp=%d saves=%d", p.Char.CP, st.saves)
 	}

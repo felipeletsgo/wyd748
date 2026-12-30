@@ -74,11 +74,13 @@ func TestKingdomCapeIdentityBeforeDirectPayment(t *testing.T) {
 	}
 	p.Char.Equip[model.CapeSlot] = model.Item{}
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	cape := p.Char.Equip[model.CapeSlot]
 	if cape.UID == "" || cape.Index != 545 || sapphireCount(p.Char) != 16 {
 		t.Fatal("first cape has no identity or wrong cost")
 	}
 	w.leaveKingdom(p.Session, p, time.Date(2026, 7, 27, 12, 0, 0, 0, time.Local))
+	settleWrites(w)
 	if st.saves != 2 || p.Char.Equip[model.CapeSlot].UID != cape.UID || sapphireCount(p.Char) != 0 {
 		t.Fatal("direct conversion lost identity or charged the wrong cost")
 	}
@@ -91,6 +93,7 @@ func TestKingdomJoinPromoteLeaveLifecycle(t *testing.T) {
 	applyScore(p.Char)
 
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	if characterKingdom(p.Char) != model.KingdomHekalotia ||
 		p.Char.Equip[model.CapeSlot].Index != 545 || sapphireCount(p.Char) != 21 {
 		t.Fatalf("adesao incorreta: cape=%d kingdom=%d sapphires=%d",
@@ -98,6 +101,7 @@ func TestKingdomJoinPromoteLeaveLifecycle(t *testing.T) {
 	}
 
 	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	settleWrites(w)
 	if p.Char.Equip[model.CapeSlot].Index != 543 || sapphireCount(p.Char) != 17 {
 		t.Fatalf("promocao Knight incorreta: cape=%d sapphires=%d",
 			p.Char.Equip[model.CapeSlot].Index, sapphireCount(p.Char))
@@ -105,6 +109,7 @@ func TestKingdomJoinPromoteLeaveLifecycle(t *testing.T) {
 
 	monday := time.Date(2026, 7, 27, 12, 0, 0, 0, time.Local)
 	w.leaveKingdom(p.Session, p, monday)
+	settleWrites(w)
 	if characterKingdom(p.Char) != model.KingdomNeutral ||
 		p.Char.Equip[model.CapeSlot].Index != 549 || sapphireCount(p.Char) != 1 {
 		t.Fatalf("saida incorreta: cape=%d kingdom=%d sapphires=%d",
@@ -122,6 +127,7 @@ func TestKingdomJoinWithEmblemAndRollback(t *testing.T) {
 	applyScore(p.Char)
 
 	w.joinKingdom(p.Session, p, model.KingdomAkelonia)
+	settleWrites(w)
 	if p.Char.Equip[13].Index != 0 || p.Char.Equip[model.CapeSlot].Index != 546 {
 		t.Fatalf("pagamento por emblema falhou: emblem=%d cape=%d",
 			p.Char.Equip[13].Index, p.Char.Equip[model.CapeSlot].Index)
@@ -133,6 +139,7 @@ func TestKingdomJoinWithEmblemAndRollback(t *testing.T) {
 	st.err = errors.New("disk full")
 	before := cloneCharacterState(p.Char)
 	w.joinKingdom(p.Session, p, model.KingdomAkelonia)
+	settleWrites(w)
 	if !reflect.DeepEqual(*p.Char, before) {
 		t.Fatal("falha de save nao restaurou emblema, capa e score")
 	}
@@ -144,13 +151,14 @@ func TestHandleKingdomNPCAndTeleportCommands(t *testing.T) {
 	p.Char.Inv[0] = model.Item{Index: model.SapphireItem, Eff: [6]byte{effectAmount, 20}}
 	applyScore(p.Char)
 	king := &Mob{ID: 1600, Def: &model.NPCDef{Name: "King_Glantuar"}}
-	if !w.handleKingdomNPC(p.Session, p, king) ||
+	if !settled(w, w.handleKingdomNPC(p.Session, p, king)) ||
 		characterKingdom(p.Char) != model.KingdomAkelonia {
 		t.Fatal("rei nao roteou a adesao ao reino")
 	}
 
 	p.NextKingdomTeleport = time.Time{}
 	w.kingdomCommandTeleport(p.Session, p, true)
+	settleWrites(w)
 	if p.X != 1748 || p.Y != 1880 || p.NextKingdomTeleport.IsZero() {
 		t.Fatalf("teleporte do rei incorreto: (%d,%d) cooldown=%v", p.X, p.Y, p.NextKingdomTeleport)
 	}
@@ -162,6 +170,7 @@ func TestHandleKingdomNPCAndTeleportCommands(t *testing.T) {
 
 	p.NextKingdomTeleport = time.Time{}
 	w.kingdomCommandTeleport(p.Session, p, false)
+	settleWrites(w)
 	if p.X != 1690 || p.Y != 1842 {
 		t.Fatalf("teleporte de reino incorreto: (%d,%d)", p.X, p.Y)
 	}

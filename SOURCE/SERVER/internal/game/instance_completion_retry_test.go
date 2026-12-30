@@ -17,8 +17,9 @@ func TestUntimedCubeRetriesFinalClear(t *testing.T) {
 			rule.Instance.RewardItem = 0
 			w.volatiles.Items[100] = rule
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances["cube"]
-			if inst == nil || inst.Remaining != 1 || !instanceCombatDeadline(inst).IsZero() {
+			if inst == nil || inst.Remaining != 1 || !inst.CombatDeadline.IsZero() {
 				t.Fatal("fixture did not open an untimed Cube combat room")
 			}
 			var mob *Mob

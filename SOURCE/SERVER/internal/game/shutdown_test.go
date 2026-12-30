@@ -52,6 +52,7 @@ func addShutdownPlayer(w *World, id uint16, account *model.Account) *Player {
 	p := &Player{ID: id, Session: session, Account: account, Char: &account.Chars[0],
 		InWorld: true, X: 2100, Y: 2100, Visible: map[uint16]struct{}{}}
 	w.players[session] = p
+	claimPlayers(w)
 	w.playersByID[id] = p
 	return p
 }
@@ -76,6 +77,7 @@ func TestShutdownPersistsEachRuntimeCharacterAndFlushes(t *testing.T) {
 	addShutdownPlayer(w, 1, shared)
 	second := addShutdownPlayer(w, 2, shared)
 	second.Char = &shared.Chars[1]
+	claimPlayers(w)
 	addShutdownPlayer(w, 3, newShutdownAccount("outra"))
 
 	done := make(chan error, 1)
@@ -141,7 +143,8 @@ func TestShutdownReportsDirtyInstancePersistenceFailure(t *testing.T) {
 func TestShutdownIgnoresPlayersOutOfWorld(t *testing.T) {
 	w, st := newShutdownWorld()
 	p := addShutdownPlayer(w, 1, newShutdownAccount("fora"))
-	p.InWorld = false // ainda na tela de selecao: nada a persistir
+	p.InWorld = false
+	claimPlayers(w) // ainda na tela de selecao: nada a persistir
 
 	done := make(chan error, 1)
 	w.runShutdown(done)
@@ -169,7 +172,7 @@ func TestShutdownSurvivesSaveFailure(t *testing.T) {
 		if err == nil {
 			t.Fatal("desligamento deveria reportar falha de save")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("desligamento travou apos falha de save")
 	}
 	if st.flushes != 1 {

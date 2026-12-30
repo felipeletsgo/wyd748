@@ -97,13 +97,6 @@ func couragePvEMobTarget(m *Mob) bool {
 	return m != nil && m.SummonerID == 0 && !m.GuildWarTower && m.noatumActor == 0 && m.Def != nil && m.Def.IsMonster()
 }
 
-// applyCouragePvEDamage adds Courage's fixed bonus only to a valid monster hit.
-// It does not modify Score or affect PvP; the bonus belongs to each resolved
-// authoritative PvE hit.
-func applyCouragePvEDamage(ch *model.Char, damage int, magical bool) int {
-	return applyCouragePvEDamageAt(ch, damage, magical, time.Now())
-}
-
 func applyCouragePvEDamageAt(ch *model.Char, damage int, magical bool, now time.Time) int {
 	if damage <= 0 || activePlayerAffectAt(ch, affectCourage, now) == nil {
 		return damage
@@ -147,10 +140,6 @@ func hitDamageWithRNG(dam, ac, combat int, intn func(int) int) int {
 		tdam = 1
 	}
 	return tdam
-}
-
-func hitDamage(dam, ac, combat int) int {
-	return hitDamageWithRNG(dam, ac, combat, realRNG{}.Intn)
 }
 
 var hitRateProgression = func() [1024]int {
@@ -380,14 +369,6 @@ func rollPhysicalHitFlags(ch *model.Char, progress *uint16, intn func(int) int) 
 	return double, critical
 }
 
-func playerHitsMobWithRNG(atk *Player, m *Mob, intn func(int) int) uint32 {
-	return playerHitsMobAt(atk, m, intn, time.Now())
-}
-
-func playerHitsMobAt(atk *Player, m *Mob, intn func(int) int, now time.Time) uint32 {
-	return playerPhysicalHitMobAt(atk, m, 0, intn, now).Damage
-}
-
 func playerPhysicalHitMobAt(atk *Player, m *Mob, criticalDamage int, intn func(int) int, now time.Time) physicalHitResult {
 	if atk == nil || atk.Char == nil {
 		return physicalHitResult{}
@@ -431,21 +412,6 @@ func playerPhysicalFollowupHitMobAt(atk *Player, m *Mob, double, critical bool, 
 	return resolvedPlayerHitMobAt(atk.Char, m, double, critical, criticalDamage, intn, now)
 }
 
-func playerHitsMob(atk *Player, m *Mob) uint32 {
-	return playerHitsMobWithRNG(atk, m, realRNG{}.Intn)
-}
-
-func (w *World) playerHitsMob(atk *Player, m *Mob) uint32 {
-	return playerPhysicalHitMobAt(atk, m, w.weaponCriticalDamage(atk), w.intn, w.now()).Damage
-}
-
-// playerHitsPlayer uses PvE's server-owned hit/critical progression with twice
-// the target character's authoritative defense, and its evasion (TMSRVIN 7.59).
-// directPvPDamage then reduces the result.
-func playerHitsPlayerWithRNG(atk, target *Player, intn func(int) int) uint32 {
-	return playerPhysicalHitPlayerWithRNG(atk, target, 0, intn).Damage
-}
-
 func playerPhysicalHitPlayerWithRNG(atk, target *Player, criticalDamage int, intn func(int) int) physicalHitResult {
 	if atk == nil || atk.Char == nil || target == nil || target.Char == nil {
 		return physicalHitResult{}
@@ -484,23 +450,6 @@ func playerPhysicalFollowupHitPlayerWithRNG(atk, target *Player, double, critica
 		Hit: true, Double: double, Critical: critical}
 }
 
-func playerHitsPlayer(atk, target *Player) uint32 {
-	return playerHitsPlayerWithRNG(atk, target, realRNG{}.Intn)
-}
-
-func (w *World) playerHitsPlayer(atk, target *Player) uint32 {
-	return playerPhysicalHitPlayerWithRNG(atk, target, w.weaponCriticalDamage(atk), w.intn).Damage
-}
-
-// mobHitsPlayer resolves physical mob-to-player damage.
-func mobHitsPlayerWithRNG(m *Mob, def *model.Char, intn func(int) int) uint32 {
-	return mobHitsPlayerAt(m, def, intn, time.Now())
-}
-
-func mobHitsPlayerAt(m *Mob, def *model.Char, intn func(int) int, now time.Time) uint32 {
-	return mobPhysicalHitPlayerAt(m, def, intn, now).Damage
-}
-
 func mobPhysicalHitPlayerAt(m *Mob, def *model.Char, intn func(int) int, now time.Time) physicalHitResult {
 	if m == nil || m.Def == nil || def == nil {
 		return physicalHitResult{}
@@ -528,12 +477,4 @@ func mobPhysicalHitMobAt(attacker, target *Mob, intn func(int) int, now time.Tim
 		return 0
 	}
 	return mobPhysicalDamageAt(attacker, effectiveMobDefenseAt(target, now), intn, now)
-}
-
-func mobHitsPlayer(m *Mob, def *model.Char) uint32 {
-	return mobHitsPlayerWithRNG(m, def, realRNG{}.Intn)
-}
-
-func (w *World) mobHitsPlayer(m *Mob, def *model.Char) uint32 {
-	return mobHitsPlayerAt(m, def, w.intn, w.now())
 }

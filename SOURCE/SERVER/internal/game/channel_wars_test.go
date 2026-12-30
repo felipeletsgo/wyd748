@@ -66,7 +66,7 @@ func TestTowerArenaAllowsPublicWalking(t *testing.T) {
 
 func TestChannelWarEligibilityRequiresMatchingGuildCitizenshipInCluster(t *testing.T) {
 	p := &Player{Char: &model.Char{Name: "Warrior", GuildID: 7, Citizenship: 2}}
-	w := &World{channel: 2}
+	w := inlineWorld(&World{channel: 2})
 	if !w.channelWarEligible(p) {
 		t.Fatal("standalone legacy world changed its admission rule")
 	}

@@ -11,7 +11,6 @@ public:
 	int Render() override;
 	int FrameMove(unsigned int dwServerTime) override;
 	void RestoreDeviceObjects() override;
-	void InvalidateDeviceObjects() override;
 	void InitPosition(float fX, float fY, float fZ) override;
 
 public:

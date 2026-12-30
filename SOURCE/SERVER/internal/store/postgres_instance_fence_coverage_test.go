@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestNewGameInstanceNameCoversRandomSuccessAndFailure(t *testing.T) {
@@ -35,15 +35,7 @@ func TestNewGameInstanceNameCoversRandomSuccessAndFailure(t *testing.T) {
 }
 
 func TestFencePreviousGameInstancesReportsClosedPool(t *testing.T) {
-	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool.Close()
+	pool := dbtest.ClosedPool(t)
 	terminated, err := fencePreviousGameInstances(context.Background(), pool, "self", 1)
 	if err == nil || terminated != 0 || !strings.Contains(err.Error(), "terminate previous game instance backends") {
 		t.Fatalf("fencePreviousGameInstances() = %d, %v; want initial query failure", terminated, err)

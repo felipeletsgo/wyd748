@@ -21,15 +21,6 @@ import (
 // Unknown outcomes neither install nor publish and retain global containment.
 func (w *World) commitInstanceMutation(operation string, accounts []*model.Account,
 	rollback, publish, rejected func(), retainedChecks ...func() error) bool {
-	if w.criticalWrites == nil {
-		if err := w.saveAccountsAndInstanceState(accounts...); err != nil {
-			rollback()
-			log.Printf("%s: persistence failed: %v", operation, err)
-			return false
-		}
-		publish()
-		return true
-	}
 	restored := false
 	fail := func(err error) bool {
 		if !restored {

@@ -2,8 +2,10 @@ package game
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math/rand"
 	"strings"
 	"testing"
@@ -19,7 +21,7 @@ func TestPreviouslyUncoveredAuthoritativeEntryPoints(t *testing.T) {
 		if got := (realRNG{}).Intn(1); got != 0 {
 			t.Fatalf("Intn(1)=%d", got)
 		}
-		w := &World{commands: make(chan command, 1)}
+		w := inlineWorld(&World{commands: make(chan command, 1)})
 		session := gameNet.NewTestSession(7, 1)
 		packet := []byte{1, 2, 3}
 		w.Enqueue(session, packet)
@@ -122,28 +124,6 @@ func TestPreviouslyUncoveredAuthoritativeEntryPoints(t *testing.T) {
 			t.Fatal("summon ignored movement cooldown")
 		}
 	})
-
-	t.Run("combine with charstate is one transaction and rolls back", func(t *testing.T) {
-		p, _ := networkedTestPlayer(1, "AtomicCraft", 100, 100)
-		w := worldWithNetworkedPlayers(p)
-		st := &atomicCharStateMemoryStore{}
-		w.store = st
-		oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
-		p.Char.Inv[0] = model.Item{Index: 777}
-		p.SpecialCoins = map[string]uint32{"fame": 1}
-		if !w.commitCombineWithPlayerState(p, oldInv, oldEquip, oldGold,
-			map[int]struct{}{0: {}}, nil, 1) || st.atomicSaves != 1 {
-			t.Fatal("valid atomic craft was not confirmed")
-		}
-
-		oldInv, oldEquip, oldGold = p.Char.Inv, p.Char.Equip, p.Char.Gold
-		p.Char.Inv[0] = model.Item{Index: 888}
-		st.atomicErr = errors.New("database unavailable")
-		if w.commitCombineWithPlayerState(p, oldInv, oldEquip, oldGold,
-			map[int]struct{}{0: {}}, nil, 1) || p.Char.Inv[0].Index != 777 {
-			t.Fatal("atomic craft failure did not restore inventory")
-		}
-	})
 }
 
 func TestSummonCombatCoversAttackFollowPassiveAndImmobileKinds(t *testing.T) {
@@ -203,10 +183,17 @@ func TestSummonCombatCoversAttackFollowPassiveAndImmobileKinds(t *testing.T) {
 	}
 }
 
+// testCharacterUID gives a fixture character the same valid identity each time.
+func testCharacterUID(id uint16, name string) string {
+	hash := fnv.New128a()
+	_, _ = fmt.Fprintf(hash, "%d %s", id, name)
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
 func networkedTestPlayer(id uint16, name string, x, y uint16) (*Player, *gameNet.Session) {
 	session := gameNet.NewTestSession(int64(id), 128)
 	ch := &model.Char{
-		Name: name, UID: fmt.Sprintf("test-character-%d-%s", id, name), X: x, Y: y,
+		Name: name, UID: testCharacterUID(id, name), X: x, Y: y,
 		Score: testScore(model.Score{
 			Level: 10, Attack: 500, MagicAttack: 600, Defense: 100,
 			Str: 100, Int: 100, Dex: 100, Con: 100,
@@ -226,14 +213,19 @@ func networkedTestPlayer(id uint16, name string, x, y uint16) (*Player, *gameNet
 func worldWithNetworkedPlayers(players ...*Player) *World {
 	w := testSpatialWorld(nil)
 	w.players = make(map[*gameNet.Session]*Player, len(players))
+	claimPlayers(w)
 	w.playersByID = make(map[uint16]*Player, len(players))
 	w.playersByCharacterUID = make(map[string]*Player, len(players))
+	claimPlayers(w)
 	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
 	for _, p := range players {
 		w.players[p.Session] = p
+		claimPlayers(w)
 		w.playersByID[p.ID] = p
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	return w
 }
@@ -337,15 +329,15 @@ func TestWhisperMailPartyChatAndCharacterInfo(t *testing.T) {
 	if senderSession.QueuedPacketsForTest() != 2 {
 		t.Fatalf("character lookup did not respond: %d", senderSession.QueuedPacketsForTest())
 	}
-	if displayLevel(recipient.Char) != 11 || (&World{}).characterCitizenship(recipient.Char) != "Channel 2" {
+	if displayLevel(recipient.Char) != 11 || (inlineWorld(&World{})).characterCitizenship(recipient.Char) != "Channel 2" {
 		t.Fatalf("incorrect info: level=%d citizenship=%q",
-			displayLevel(recipient.Char), (&World{}).characterCitizenship(recipient.Char))
+			displayLevel(recipient.Char), (inlineWorld(&World{})).characterCitizenship(recipient.Char))
 	}
 	if info := w.characterInfoLine(recipient.Char); !strings.Contains(info, "No guild") ||
 		!strings.Contains(info, "Citizenship: Channel 2") {
 		t.Fatalf("character information is not in English: %q", info)
 	}
-	if displayLevel(nil) != 1 || (&World{}).characterCitizenship(nil) != "" {
+	if displayLevel(nil) != 1 || (inlineWorld(&World{})).characterCitizenship(nil) != "" {
 		t.Fatal("incorrect nil-info fallback")
 	}
 }
@@ -390,6 +382,7 @@ func TestTeleportPKAndGuildChallengeHandlers(t *testing.T) {
 	}}
 	p.Char.Gold = 500
 	w.onReqTeleport(session, make([]byte, 16))
+	settleWrites(w)
 	if p.X != 2200 || p.Y != 2201 || p.Char.Gold != 400 || st.saves != 1 {
 		t.Fatalf("teleport: pos=(%d,%d) gold=%d saves=%d", p.X, p.Y, p.Char.Gold, st.saves)
 	}
@@ -398,6 +391,7 @@ func TestTeleportPKAndGuildChallengeHandlers(t *testing.T) {
 	binary.LittleEndian.PutUint32(pk[12:16], 1)
 	beforePKPackets := session.QueuedPacketsForTest()
 	w.onPKMode(session, pk)
+	settleWrites(w)
 	if !p.PKMode {
 		t.Fatal("PK mode was not enabled")
 	}
@@ -407,6 +401,7 @@ func TestTeleportPKAndGuildChallengeHandlers(t *testing.T) {
 	binary.LittleEndian.PutUint32(pk[12:16], 0)
 	beforePKPackets = session.QueuedPacketsForTest()
 	w.onPKMode(session, pk)
+	settleWrites(w)
 	if p.PKMode {
 		t.Fatal("PK mode was not disabled")
 	}
@@ -423,6 +418,7 @@ func TestTeleportPKAndGuildChallengeHandlers(t *testing.T) {
 	binary.LittleEndian.PutUint32(challenge[12:16], 77)
 	before := session.QueuedPacketsForTest()
 	w.onGuildChallenge(session, challenge)
+	settleWrites(w)
 	if session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("guild challenge did not return a safe notice")
 	}
@@ -541,6 +537,7 @@ func TestAdvancedCraftHelpersAndDeterministicRecipes(t *testing.T) {
 	}
 	placeItems(ehrePlayer.Char, soulItems, soulPos)
 	ehreWorld.onCombineEhre(ehreSession, buildCombinePacket(soulItems, soulPos))
+	settleWrites(ehreWorld)
 	if ehrePlayer.Char.SoulInfo != 1 || ehreStore.saves != 1 {
 		t.Fatalf("Ehre: soul=%d saves=%d", ehrePlayer.Char.SoulInfo, ehreStore.saves)
 	}
@@ -556,6 +553,7 @@ func TestAdvancedCraftHelpersAndDeterministicRecipes(t *testing.T) {
 	cluePos[7] = 7
 	placeItems(odinPlayer.Char, clueItems, cluePos)
 	odinWorld.onCombineOdin(odinSession, buildCombinePacket(clueItems, cluePos))
+	settleWrites(odinWorld)
 	if odinPlayer.Char.Inv[0].Index != 5134 || odinStore.saves != 1 {
 		t.Fatalf("Odin clue: item=%d saves=%d", odinPlayer.Char.Inv[0].Index, odinStore.saves)
 	}
@@ -588,7 +586,7 @@ func TestMountUtilityAndLifecycleBranches(t *testing.T) {
 		t.Fatalf("growth did not evolve: ok=%v index=%d", ok, mount.Index)
 	}
 
-	p, session := networkedTestPlayer(1, "Rider", 100, 100)
+	p, _ := networkedTestPlayer(1, "Rider", 100, 100)
 	egg := model.Item{Index: model.MountEggBase}
 	setEggDelay(&egg, 10)
 	p.Char.Equip[mountSlot] = egg
@@ -597,7 +595,8 @@ func TestMountUtilityAndLifecycleBranches(t *testing.T) {
 	w := worldWithNetworkedPlayers(p)
 	w.store = &craftStore{}
 	req := useItemRequest{dstType: placeEquip, dstPos: mountSlot}
-	w.accelerateHatch(p, session, &p.Char.Inv[1], 1, req)
+	w.admitMountConsumable(p, 1, model.VolatileRule{MountAction: "hatch"}, req, false)
+	settleWrites(w)
 	if !model.IsMountBaby(p.Char.Equip[mountSlot].Index) || p.Char.Inv[1].Index != 0 {
 		t.Fatal("accelerator did not transform the equipped egg")
 	}
@@ -608,7 +607,8 @@ func TestMountUtilityAndLifecycleBranches(t *testing.T) {
 	p.Char.Inv[1] = accelerator
 	oldEgg, oldAccelerator := p.Char.Equip[mountSlot], p.Char.Inv[1]
 	w.store = &craftStore{err: errors.New("disk full")}
-	w.accelerateHatch(p, session, &p.Char.Inv[1], 1, req)
+	w.admitMountConsumable(p, 1, model.VolatileRule{MountAction: "hatch"}, req, false)
+	settleWrites(w)
 	if p.Char.Equip[mountSlot] != oldEgg || p.Char.Inv[1] != oldAccelerator {
 		t.Fatalf("accelerator failure changed state: egg=%+v/%+v accelerator=%+v/%+v",
 			p.Char.Equip[mountSlot], oldEgg, p.Char.Inv[1], oldAccelerator)

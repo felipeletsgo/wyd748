@@ -88,6 +88,7 @@ func TestInstanceVisibilityReconcilesRoomBoundaryCrossing(t *testing.T) {
 	rule.Instance.Spawns[0].Count = 5
 	w.volatiles.Items[100] = rule
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil || inst.Remaining != 5 {
 		t.Fatal("five-monster instance did not start")
@@ -153,6 +154,7 @@ func TestInstanceLastFiveMobsRemainAuthoritativeAcrossReentry(t *testing.T) {
 	rule.Instance.Spawns[0].Count = 5
 	w.volatiles.Items[100] = rule
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil || len(inst.MobIDs) != 5 || inst.Remaining != 5 {
 		t.Fatal("five-monster instance did not start")

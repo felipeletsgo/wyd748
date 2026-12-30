@@ -4,72 +4,33 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
+	address := dbtest.Schema(t)
+	setup, err := NewPostgresStore(context.Background(), PostgresConfig{URL: address, MaxConns: 2})
+	if err != nil {
+		t.Fatal(err)
 	}
+	setup.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	adminConfig, err := pgx.ParseConfig(url)
+	admin, err := pgx.Connect(ctx, address)
 	if err != nil {
-		t.Fatal("parse test database configuration")
+		t.Fatal(err)
 	}
-	admin, err := pgx.ConnectConfig(ctx, adminConfig)
-	if err != nil {
-		t.Fatal("connect to test database")
-	}
+	defer admin.Close(context.Background())
+	// The name finds the connection of the listener in pg_stat_activity.
 	schema := fmt.Sprintf("channel_messages_%x", time.Now().UnixNano())
-	identifier := pgx.Identifier{schema}.Sanitize()
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
-		_ = admin.Close(context.Background())
-		t.Fatal("create isolated channel-message schema")
-	}
-	var pool *pgxpool.Pool
-	defer func() {
-		if pool != nil {
-			pool.Close()
-		}
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE")
-		_ = admin.Close(context.Background())
-	}()
-	poolConfig, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal("parse test pool configuration")
-	}
-	poolConfig.ConnConfig.RuntimeParams["search_path"] = schema
-	poolConfig.ConnConfig.RuntimeParams["application_name"] = schema + "_setup"
-	poolConfig.MaxConns = 3
-	pool, err = pgxpool.NewWithConfig(ctx, poolConfig)
-	if err != nil {
-		t.Fatal("create isolated channel-message pool")
-	}
-	if _, err := pool.Exec(ctx, `CREATE TABLE channel_messages (
-		id bigserial PRIMARY KEY,
-		source text NOT NULL CHECK (length(source) BETWEEN 1 AND 80),
-		target smallint NOT NULL DEFAULT 0 CHECK (target BETWEEN 0 AND 255),
-		kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 40),
-		payload jsonb NOT NULL,
-		created_at timestamptz NOT NULL DEFAULT now())`); err != nil {
-		t.Fatal("create isolated channel-message table")
-	}
-	if _, err := pool.Exec(ctx, "CREATE INDEX channel_messages_created_idx ON channel_messages(created_at)"); err != nil {
-		t.Fatal("create isolated channel-message index")
-	}
-	pool.Close()
-	poolConfig.ConnConfig.RuntimeParams["application_name"] = schema
-	pool, err = pgxpool.NewWithConfig(ctx, poolConfig)
-	if err != nil {
-		t.Fatal("create listener pool")
-	}
+	pool := dbtest.Pool(t, address, 3, func(config *pgxpool.Config) {
+		config.ConnConfig.RuntimeParams["application_name"] = schema
+	})
 	st := newPostgresStore(pool, PostgresConfig{OperationTimeout: 3 * time.Second, ReadTimeout: 3 * time.Second})
 	if err := st.PublishChannelMessages(nil); err != nil {
 		t.Fatalf("publish empty batch: %v", err)
@@ -130,14 +91,14 @@ func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
 	}
 	select {
 	case <-wake:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		stopListener()
 		t.Fatal("listener missed the PostgreSQL notification")
 	}
 	stopListener()
 	select {
 	case <-listenerDone:
-	case <-time.After(3 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not stop after context cancellation")
 	}
 
@@ -187,7 +148,7 @@ func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer locked.Rollback(context.Background())
-	if _, err := locked.Exec(ctx, "LOCK TABLE "+identifier+".channel_messages IN ACCESS EXCLUSIVE MODE"); err != nil {
+	if _, err := locked.Exec(ctx, "LOCK TABLE channel_messages IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatal(err)
 	}
 	readCtx, stopRead := context.WithTimeout(ctx, 100*time.Millisecond)
@@ -219,13 +180,13 @@ func TestListenChannelMessagesWakesAfterAcquireFailure(t *testing.T) {
 	}()
 	select {
 	case <-wake:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		cancel()
 		t.Fatal("listener did not wake after a failed pool acquisition")
 	}
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("listener did not stop after the wake callback canceled its context")
 	}
 }

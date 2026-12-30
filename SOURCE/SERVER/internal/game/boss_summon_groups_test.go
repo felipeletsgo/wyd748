@@ -53,7 +53,8 @@ func TestBossSummonLimitsUseConfiguredGroups(t *testing.T) {
 			if boss.addsAlive() != 3 {
 				t.Fatal("routine actions exceeded the shield phase groups' limits")
 			}
-			w.killMobWithoutPlayer(w.mobs[1]) // First member of the first group.
+			w.killMobWithoutPlayer(w.mobs[1])
+			settleWrites(w) // First member of the first group.
 			w.bossSummonAdds(boss, mob, second)
 			if boss.addsAlive() != 2 {
 				t.Fatal("second group used the first group's open slot")

@@ -14,12 +14,16 @@ func l8Nightmare(t *testing.T) (*World, *Player, *Player, *ItemInstance, *Mob, *
 	w.gameplay = model.DefaultGameplayConfig()
 	clock.current = time.Date(2026, 10, 16, 12, 3, 0, 0, time.UTC)
 	rule := nightmareBossTestRule(w)
+	settleWrites(w)
 	w.volatiles.Items[100] = rule
 	w.onUseItem(p.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	clock.Advance(time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	clock.Advance(10 * time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil || len(inst.MobIDs) != 2 {
 		t.Fatal("missing room")
@@ -40,6 +44,7 @@ func l8Nightmare(t *testing.T) (*World, *Player, *Player, *ItemInstance, *Mob, *
 		m.Def = &def
 	}
 	claimCriticalTestPlayers(t, w, p, member)
+	settleWrites(w)
 	return w, p, member, inst, boss, ordinary, clock
 }
 
@@ -47,7 +52,6 @@ func TestL8NightmareMixedBatch(t *testing.T) {
 	for _, mode := range []string{"commit", "rejected", "unknown"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, peer, inst, boss, ordinary, _ := l8Nightmare(t)
-			w.criticalAccountContainment = true
 			base, q, release := l8RoomHold(t, w, "water-independent")
 			if w.criticalKillParticipantsReserved(p, ordinary, boss) {
 				t.Fatal("independent write stopped combat")

@@ -130,85 +130,42 @@ int TMScene::ReadRCBin(char* szBinFileName) try
 			return 0;
 		}
 		const auto nControlType = static_cast<CONTROL_TYPE>(rawControlType);
+		bool loaded = false;
 		switch (nControlType)
 		{
 		case CONTROL_TYPE::CTRL_TYPE_PANEL:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCPanel(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCPanel(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_GRID:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCGrid(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCGrid(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_3DOBJ:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRC3DObj(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRC3DObj(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_BUTTON:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCButton(fpBinary, nControlType, szBinFileName, legacyInlineCaptions, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCButton(fpBinary, nControlType, szBinFileName, legacyInlineCaptions);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_TEXT:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCText(fpBinary, nControlType, szBinFileName, legacyInlineCaptions, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCText(fpBinary, nControlType, szBinFileName, legacyInlineCaptions);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_EDITABLETEXT:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCEditableText(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCEditableText(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_PROGRESSBAR:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCProgressBar(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCProgressBar(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_CHECKBOX:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCCheckBox(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCCheckBox(fpBinary, nControlType, szBinFileName);
+			break;
 		case CONTROL_TYPE::CTRL_TYPE_LISTBOX:
-		{
-			int extractedResult{};
-			const ExtractedFlow extractedFlow = ReadRCListBox(fpBinary, nControlType, szBinFileName, extractedResult);
-			if (extractedFlow == ExtractedFlow::Return)
-				return extractedResult;
-		}
-		break;
+			loaded = ReadRCListBox(fpBinary, nControlType, szBinFileName);
+			break;
 		default:
 			LOG_WRITELOG("Not Support Control Type [%d]\r\n", nControlType);
-
-			return 0;
+			break;
 		}
+		if (!loaded)
+			return 0;
 	}
 
 	transaction.Commit();
@@ -221,7 +178,7 @@ catch (const std::bad_alloc&)
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCPanel(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCPanel(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinPanel binPanelData;
 
@@ -229,7 +186,7 @@ ExtractedFlow TMScene::ReadRCPanel(FILE*& fpBinary, const CONTROL_TYPE& nControl
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SPanel> controlOwner(new SPanel(
@@ -250,15 +207,15 @@ ExtractedFlow TMScene::ReadRCPanel(FILE*& fpBinary, const CONTROL_TYPE& nControl
 		(float)binPanelData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pPanel, binPanelData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pPanel->m_bPickable = binPanelData.nPickable;
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCGrid(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinGrid binGridData;
 
@@ -266,7 +223,7 @@ ExtractedFlow TMScene::ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SGridControl> controlOwner(new SGridControl(
@@ -291,13 +248,13 @@ ExtractedFlow TMScene::ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 	pGrid->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 
 	if (!AttachRCControl(m_pControlContainer, pGrid, binGridData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRC3DObj(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRC3DObj(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	Bin3DObj bin3DObjData;
 
@@ -305,7 +262,7 @@ ExtractedFlow TMScene::ReadRC3DObj(FILE*& fpBinary, const CONTROL_TYPE& nControl
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<S3DObj> controlOwner(new S3DObj(bin3DObjData.n3DObjIndex,
@@ -323,13 +280,13 @@ ExtractedFlow TMScene::ReadRC3DObj(FILE*& fpBinary, const CONTROL_TYPE& nControl
 		(float)bin3DObjData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, p3DObj, bin3DObjData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, const bool& legacyInlineCaptions, int& extractedResult)
+bool TMScene::ReadRCButton(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName, bool legacyInlineCaptions)
 {
 	BinButton binButtonData{};
 	char strbuf[128]{};
@@ -342,7 +299,7 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 		{
 			LOG_WRITELOG("Can't Read Legacy Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 		binButtonData.nID = legacy.nID;
 		binButtonData.nParentID = legacy.nParentID;
@@ -363,13 +320,13 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 		{
 			LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 		if (!CopyUIString(binButtonData.nStringIndex, strbuf, sizeof(strbuf),
 			binButtonData.nID, szBinFileName))
 		{
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 	}
 
@@ -387,7 +344,7 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 	if (!pButton->IsCaptionReady())
 	{
 		LOG_WRITELOG("Cannot rasterize RC button caption [%d] in [%s]\r\n", binButtonData.nID, szBinFileName);
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 	pButton->SetControlID(binButtonData.nID);
 
@@ -398,15 +355,15 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 		(float)binButtonData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pButton, binButtonData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pButton->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, const bool& legacyInlineCaptions, int& extractedResult)
+bool TMScene::ReadRCText(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName, bool legacyInlineCaptions)
 {
 	BinText binTextData{};
 	char strbuf[128]{};
@@ -419,7 +376,7 @@ ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		{
 			LOG_WRITELOG("Can't Read Legacy Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 		binTextData.nID = legacy.nID;
 		binTextData.nParentID = legacy.nParentID;
@@ -443,13 +400,13 @@ ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		{
 			LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 		if (!CopyUIString(binTextData.nStringIndex, strbuf, sizeof(strbuf),
 			binTextData.nID, szBinFileName))
 		{
 
-			{ extractedResult = 0; return ExtractedFlow::Return; }
+			return false;
 		}
 	}
 
@@ -470,7 +427,7 @@ ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 	if (!pText->IsCaptionReady())
 	{
 		LOG_WRITELOG("Cannot rasterize RC text caption [%d] in [%s]\r\n", binTextData.nID, szBinFileName);
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 	pText->SetControlID(binTextData.nID);
 
@@ -481,13 +438,13 @@ ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		(float)binTextData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pText, binTextData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCEditableText(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinEdit binEditData;
 
@@ -495,7 +452,7 @@ ExtractedFlow TMScene::ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& n
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SEditableText> controlOwner(new SEditableText(
@@ -523,15 +480,15 @@ ExtractedFlow TMScene::ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& n
 		(float)binEditData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pEdit, binEditData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pEdit->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCProgressBar(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinProgress binProgressData;
 
@@ -539,7 +496,7 @@ ExtractedFlow TMScene::ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nC
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SProgressBar> controlOwner(new SProgressBar(
@@ -564,15 +521,15 @@ ExtractedFlow TMScene::ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nC
 		(float)binProgressData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pProgress, binProgressData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pProgress->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCCheckBox(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinCheckBox binCheckBoxData;
 
@@ -580,7 +537,7 @@ ExtractedFlow TMScene::ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nCont
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SCheckBox> controlOwner(new SCheckBox(
@@ -601,15 +558,15 @@ ExtractedFlow TMScene::ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nCont
 		(float)binCheckBoxData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pCheckBox, binCheckBoxData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pCheckBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	return ExtractedFlow::Next;
+	return true;
 }
 
 // The local owner releases the control only after successful tree attachment.
-ExtractedFlow TMScene::ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nControlType, char*& szBinFileName, int& extractedResult)
+bool TMScene::ReadRCListBox(FILE* fpBinary, CONTROL_TYPE nControlType, char* szBinFileName)
 {
 	BinListBox binListBoxData;
 
@@ -617,7 +574,7 @@ ExtractedFlow TMScene::ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nContr
 	{
 		LOG_WRITELOG("Can't Read Resource Data[%d] in [%s]\r\n", nControlType, szBinFileName);
 
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	}
 
 	std::unique_ptr<SListBox> controlOwner(new SListBox(
@@ -644,67 +601,74 @@ ExtractedFlow TMScene::ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nContr
 		(float)binListBoxData.nHeight);
 
 	if (!AttachRCControl(m_pControlContainer, pListBox, binListBoxData.nParentID))
-		{ extractedResult = 0; return ExtractedFlow::Return; }
+		return false;
 	controlOwner.release();
 
 	pListBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	return ExtractedFlow::Next;
+	return true;
 }
 
+
+namespace
+{
+	using TextFile = std::unique_ptr<FILE, decltype(&std::fclose)>;
+
+	TextFile OpenText(const char* szFileName)
+	{
+		FILE* fp{};
+		fopen_s(&fp, WYD748_TextPath(szFileName).c_str(), "rt");
+		return { fp, &std::fclose };
+	}
+
+	void AddTextLine(SListBox* pListBox, const char* text, DWORD color)
+	{
+		pListBox->AddItem(new SListBoxItem(text, color | 0xFF000000, 0.0f, 0.0f, pListBox->m_nWidth, 16.0f, 0,
+			0x77777777u, 1u, 0));
+	}
+
+	// Adds one "RRGGBB text" line. Other lines are ignored.
+	void AddColoredLine(SListBox* pListBox, char* line)
+	{
+		const char* body = message_text::LineBody(line, 6);
+		char prefix[7]{};
+		DWORD color{};
+		if (!body)
+			return;
+		strncpy(prefix, line, 6);
+		if (sscanf_s(prefix, "%x", &color) == 1)
+			AddTextLine(pListBox, body, color);
+	}
+
+	// Splits one "LLL RRGGBB text" line.
+	const char* LevelLine(char* line, int& level, DWORD& color)
+	{
+		const char* body = message_text::LineBody(line, 10);
+		char prefix[11]{};
+		if (!body)
+			return nullptr;
+		memcpy(prefix, line, 10);
+		return sscanf_s(prefix, "%d %x", &level, &color) == 2 ? body : nullptr;
+	}
+
+	void ScrollToTop(SListBox* pListBox)
+	{
+		if (pListBox->m_pScrollBar)
+			pListBox->m_pScrollBar->SetCurrentPos(0);
+	}
+}
 
 int TMScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 {
 	if (!pListBox || !szFileName)
 		return 0;
-	FILE* fp{};
-
-	const auto textPath = WYD748_TextPath(szFileName);
-	fopen_s(&fp, textPath.c_str(), "rt");
-
-	if (!fp)
+	const auto file = OpenText(szFileName);
+	if (!file)
 		return 0;
 
-	char szText[256]{};
-	char szTemp[256]{};
-
-	for (int i = 0; i < 100 && fgets(szTemp, 256, fp); ++i)
-	{
-		char* body = message_text::LineBody(szTemp, 6);
-		if (!body)
-			continue;
-		char szCol[7]{};
-
-		strncpy(szCol, szTemp, 6);
-
-		DWORD dwCol{};
-
-		if (sscanf_s(szCol, "%x", &dwCol) != 1)
-			continue;
-
-		char* szRet = strstr(szTemp, "\n");
-
-		if (szRet)
-			*szRet = 0;
-
-		sprintf_s(szText, "%s", body);
-
-		pListBox->AddItem(new SListBoxItem(
-			szText,
-			dwCol | 0xFF000000,
-			0.0f,
-			0.0f,
-			pListBox->m_nWidth,
-			16.0f,
-			0,
-			0x77777777u,
-			1u,
-			0));
-	}
-
-	if (pListBox->m_pScrollBar)
-		pListBox->m_pScrollBar->SetCurrentPos(0);
-
-	fclose(fp);
+	char line[256]{};
+	for (int i = 0; i < 100 && fgets(line, sizeof(line), file.get()); ++i)
+		AddColoredLine(pListBox, line);
+	ScrollToTop(pListBox);
 	return 1;
 }
 
@@ -712,60 +676,17 @@ int TMScene::LoadMsgText2(SListBox* pListBox, const char* szFileName, int nStart
 {
 	if (!pListBox || !szFileName)
 		return 0;
-	FILE* fp{};
-
-	const auto textPath = WYD748_TextPath(szFileName);
-	fopen_s(&fp, textPath.c_str(), "rt");
-
-	if (!fp)
+	const auto file = OpenText(szFileName);
+	if (!file)
 		return 0;
-
-	char szText[256]{};
-	char szTemp[256]{};
 
 	pListBox->Empty();
 	const int capacity = pListBox->m_nMaxCount - pListBox->m_cEditable;
-
-	for (int i = 0; i <= nEndLine && pListBox->m_nNumItem < capacity && fgets(szTemp, 256, fp); ++i)
-	{
-		if (i < nStartLine)
-			continue;
-
-		char* body = message_text::LineBody(szTemp, 6);
-		if (!body)
-			continue;
-		char szCol[7]{};
-
-		strncpy(szCol, szTemp, 6);
-
-		DWORD dwCol{};
-
-		if (sscanf_s(szCol, "%x", &dwCol) != 1)
-			continue;
-
-		char* szRet = strstr(szTemp, "\n");
-
-		if (szRet)
-			*szRet = 0;
-
-		sprintf_s(szText, "%s", body);
-		pListBox->AddItem(new SListBoxItem(
-			szText,
-			dwCol | 0xFF000000,
-			0.0f,
-			0.0f,
-			pListBox->m_nWidth,
-			16.0f,
-			0,
-			0x77777777u,
-			1u,
-			0));
-	}
-
-	if (pListBox->m_pScrollBar)
-		pListBox->m_pScrollBar->SetCurrentPos(0);
-
-	fclose(fp);
+	char line[256]{};
+	for (int i = 0; i <= nEndLine && pListBox->m_nNumItem < capacity && fgets(line, sizeof(line), file.get()); ++i)
+		if (i >= nStartLine)
+			AddColoredLine(pListBox, line);
+	ScrollToTop(pListBox);
 	return 1;
 }
 
@@ -773,68 +694,25 @@ int TMScene::LoadMsgText3(SListBox* pListBox, const char* szFileName, int nLv, i
 {
 	if (!pListBox || !szFileName)
 		return 0;
-	FILE* fp{};
-
-	const auto textPath = WYD748_TextPath(szFileName);
-	fopen_s(&fp, textPath.c_str(), "rt");
-
-	if (!fp)
+	const auto file = OpenText(szFileName);
+	if (!file)
 		return 0;
 
-	char szText[256]{};
-	char szTemp[256]{};
-
-	int nLvLimit = 300;
-
 	pListBox->Empty();
-
-	for (int i = 0; i < 100 && fgets(szTemp, 256, fp); ++i)
+	const bool secondClass = m_pMyHuman && m_pMyHuman->Is2stClass() == 2;
+	char line[256]{};
+	for (int i = 0; i < 100 && fgets(line, sizeof(line), file.get()); ++i)
 	{
-		char* body = message_text::LineBody(szTemp, 10);
+		int level{};
+		DWORD color{};
+		const char* body = LevelLine(line, level, color);
 		if (!body)
 			continue;
-		char szCol[11]{};
-
-		strncpy(szCol, szTemp, 10);
-
-		DWORD dwCol{};
-
-		if (sscanf_s(szCol, "%d %x", &nLvLimit, &dwCol) != 2)
-			continue;
-
-		if (nLvLimit > nLv)
-			dwCol = 0xFF777777;
-
-		if (nLvLimit > 350 && ntrans < 6)
-			dwCol = 0xFF777777;
-
-		if (m_pMyHuman && m_pMyHuman->Is2stClass() == 2)
-			dwCol = 0xFF777777;
-
-		char* szRet = strstr(szTemp, "\n");
-
-		if (szRet)
-			*szRet = 0;
-
-		sprintf_s(szText, "%s", body);
-
-		pListBox->AddItem(new SListBoxItem(
-			szText,
-			dwCol | 0xFF000000,
-			0.0f,
-			0.0f,
-			pListBox->m_nWidth,
-			16.0f,
-			0,
-			0x77777777u,
-			1u,
-			0));
+		if (level > nLv || (level > 350 && ntrans < 6) || secondClass)
+			color = 0xFF777777;
+		AddTextLine(pListBox, body, color);
 	}
-
-	if (pListBox->m_pScrollBar)
-		pListBox->m_pScrollBar->SetCurrentPos(0);
-
-	fclose(fp);
+	ScrollToTop(pListBox);
 	return 1;
 }
 
@@ -843,62 +721,34 @@ unsigned int TMScene::LoadMsgText4(char* pStr, int dwStrSize, const char* szFile
 	if (!pStr || dwStrSize <= 0 || !szFileName)
 		return 0;
 	pStr[0] = '\0';
-	FILE* fp{};
-
-	const auto textPath = WYD748_TextPath(szFileName);
-	fopen_s(&fp, textPath.c_str(), "rt");
-
-	if (!fp)
+	const auto file = OpenText(szFileName);
+	if (!file)
 		return 0;
 
-	char szTemp[256]{};
-	DWORD color{};
-	for (int i = 0; i < 100 && fgets(szTemp, sizeof(szTemp), fp); ++i)
+	char line[256]{};
+	for (int i = 0; i < 100 && fgets(line, sizeof(line), file.get()); ++i)
 	{
-		char* body = message_text::LineBody(szTemp, 10);
-		if (!body)
+		int level{};
+		DWORD color{};
+		const char* body = LevelLine(line, level, color);
+		if (!body || level != nLv)
 			continue;
-
-		char szCol[11]{};
-		memcpy(szCol, szTemp, 10);
-		int rowLevel{};
-		unsigned int rowColor{};
-		if (sscanf_s(szCol, "%d %x", &rowLevel, &rowColor) != 2 || rowLevel != nLv)
-			continue;
-
-		color = 0xFF000000;
-		if (rowColor == 0 || (rowColor == 0xFFAAAA && ntrans >= 6) ||
-			(rowLevel > quest_subject::kClassLevelBoundary && ntrans < 6))
-			break;
-
-		if (char* end = strchr(body, '\n'))
-			*end = '\0';
-		if (!*body)
-			continue;
+		if (color == 0 || (color == 0xFFAAAA && ntrans >= 6) ||
+			(level > quest_subject::kClassLevelBoundary && ntrans < 6))
+			return 0xFF000000;
 		snprintf(pStr, static_cast<std::size_t>(dwStrSize), "%s", body);
-		color = rowColor | 0xFF000000;
-		break;
+		return color | 0xFF000000;
 	}
-	fclose(fp);
-	return color;
+	return 0;
 }
 
 int TMScene::LoadMsgLevel(char* LevelQuest, std::size_t capacity, const char* szFileName, char cType)
 {
-	FILE* fp{};
-
-	const auto textPath = WYD748_TextPath(szFileName);
-	fopen_s(&fp, textPath.c_str(), "rt");
-
-	if (!fp)
+	const auto file = OpenText(szFileName);
+	if (!file)
 		return 0;
-
-	char szTemp[256]{};
-
-	for (int i = 0; i < 100 && fgets(szTemp, 256, fp); ++i)
-	{
-		quest_subject::Apply(LevelQuest, capacity, szTemp, cType);
-	}
-	fclose(fp);
+	char line[256]{};
+	for (int i = 0; i < 100 && fgets(line, sizeof(line), file.get()); ++i)
+		quest_subject::Apply(LevelQuest, capacity, line, cType);
 	return 1;
 }

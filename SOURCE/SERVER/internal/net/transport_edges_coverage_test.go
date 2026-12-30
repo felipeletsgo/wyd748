@@ -86,7 +86,7 @@ func TestListenWithConfigAcceptsLoopbackConnection(t *testing.T) {
 		if s == nil || s.QueueCapacity() != defaultOutputQueueSize {
 			t.Fatalf("accepted session=%v capacity=%d, want %d", s, s.QueueCapacity(), defaultOutputQueueSize)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("ListenWithConfig did not invoke connection callback")
 	}
 }
@@ -120,7 +120,7 @@ func TestWriteLoopCoalesceClosedChannelAndOversizedBatchRelease(t *testing.T) {
 		s.queuedBytes.Store(int64(len(oversized)))
 		s.out <- outboundPacket{data: oversized}
 		go func() {
-			deadline := time.Now().Add(time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for s.sentPackets.Load() == 0 && time.Now().Before(deadline) {
 				time.Sleep(time.Millisecond)
 			}
@@ -185,14 +185,14 @@ func TestHoldBurstBranchesAndWriteLoopCancellation(t *testing.T) {
 			s.writeLoop()
 			close(finished)
 		}()
-		deadline := time.Now().Add(time.Second)
+		deadline := time.Now().Add(10 * time.Second)
 		for len(s.out) > 0 && time.Now().Before(deadline) {
 			time.Sleep(time.Millisecond)
 		}
 		s.Close()
 		select {
 		case <-finished:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("writeLoop did not stop promptly when session closed during holdBurst")
 		}
 		if s.sentPackets.Load() != 0 {

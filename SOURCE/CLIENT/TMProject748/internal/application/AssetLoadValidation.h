@@ -94,15 +94,4 @@ inline bool AnimationMapping(int category, int index)
     return type >= 0 && type < 60 && motion >= 0 && motion < 56;
 }
 
-inline bool BoneSourcePath(const char* destination, char* source, std::size_t capacity)
-{
-    if (!destination || !source || !capacity) return false;
-    source[0] = '\0';
-    const std::size_t length = std::strlen(destination);
-    if (length < 4 || length >= capacity || std::strcmp(destination + length - 4, ".dat"))
-        return false;
-    std::memcpy(source, destination, length + 1);
-    std::memcpy(source + length - 3, "bon", 3);
-    return true;
-}
 }

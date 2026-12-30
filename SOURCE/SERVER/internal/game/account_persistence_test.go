@@ -6,12 +6,10 @@ import (
 	"wydgo/internal/model"
 )
 
-func TestRestoreAccountStateHandlesNilAndDetachesCharacters(t *testing.T) {
+func TestAccountStateSnapshotHandlesNilAndDetachesCharacters(t *testing.T) {
 	if accountStateSnapshot(nil) != nil {
 		t.Fatal("nil account snapshot was not nil")
 	}
-	restoreAccountState(nil, &model.Account{Name: "snapshot"})
-	restoreAccountState(&model.Account{Name: "current"}, nil)
 
 	character := testChar()
 	character.Name = "Original"
@@ -26,10 +24,9 @@ func TestRestoreAccountStateHandlesNilAndDetachesCharacters(t *testing.T) {
 			ID: 7, Character: capsuleCharacter,
 		}},
 	}
-	current := &model.Account{Name: "discarded"}
-	restoreAccountState(current, snapshot)
+	current := accountStateSnapshot(snapshot)
 	if current.Name != "restored" || len(current.Chars) != 1 || len(current.CelestialCapsules) != 1 {
-		t.Fatalf("account snapshot not restored: %+v", current)
+		t.Fatalf("account snapshot lost state: %+v", current)
 	}
 	current.Chars[0].Score.Str++
 	current.Chars[0].Inv[0].Index++
@@ -38,6 +35,6 @@ func TestRestoreAccountStateHandlesNilAndDetachesCharacters(t *testing.T) {
 	if snapshot.Chars[0].Score.Str != character.Score.Str || snapshot.Chars[0].Inv[0].Index != character.Inv[0].Index ||
 		snapshot.CelestialCapsules[0].Character.Score.Str != capsuleCharacter.Score.Str ||
 		snapshot.CelestialCapsules[0].Character.Inv[0].Index != capsuleCharacter.Inv[0].Index {
-		t.Fatal("restored character state aliases the source snapshot")
+		t.Fatal("character state aliases the source account")
 	}
 }

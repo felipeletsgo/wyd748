@@ -49,6 +49,7 @@ func configureCriticalNative(w *World, p *Player, tc criticalNativeCase) {
 	w.items[100], w.items[200] = model.ItemDef{Index: 100}, model.ItemDef{Index: 200, Pos: 1}
 	w.volatiles = model.VolatileCatalog{Items: map[uint16]model.VolatileRule{100: tc.rule}, ItemCodes: map[uint16]int{100: tc.code}}
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 }
 
 func criticalNativeRequest(p *Player) []byte {
@@ -71,6 +72,7 @@ func criticalNativeExpected(w *World, before *model.Account, slot int, tc critic
 	case "nightmare_ticket":
 		ch.NightmareTickets = 20
 		ch.LastNightmareUnix = w.now().Unix()
+		settleWrites(w)
 	case "mastery_reset":
 		ch.Score.Mastery[1] = 120 - uint32(tc.rule.Amount)
 		ch.Score.Mastery[2] = 0
@@ -80,6 +82,7 @@ func criticalNativeExpected(w *World, before *model.Account, slot int, tc critic
 	}
 	if tc.rule.Action != "nightmare_ticket" {
 		w.recalcPlayer(ch)
+		settleWrites(w)
 	}
 	return want
 }
@@ -172,7 +175,7 @@ func TestCriticalNativeConsumableDetachedCommit(t *testing.T) {
 
 func TestCriticalNativeConsumableRejection(t *testing.T) {
 	for _, tc := range criticalNativeCases() {
-		for _, reason := range []string{"domain", "invalid-amount", "stopping", "missing-batch", "invalid-peer", "detached-character"} {
+		for _, reason := range []string{"domain", "invalid-amount", "stopping", "invalid-peer", "detached-character"} {
 			t.Run(tc.name+"/"+reason, func(t *testing.T) {
 				tc := tc
 				w, p, fallback, backend, queue, _, _, _ := criticalTinyFixture(t, true, true)
@@ -198,8 +201,6 @@ func TestCriticalNativeConsumableRejection(t *testing.T) {
 					w.volatiles.Items[100] = tc.rule
 				case "stopping":
 					queue.closeAdmission()
-				case "missing-batch":
-					queue.store = backend
 				case "invalid-peer":
 					peer.Trade.OpponentID++
 				case "detached-character":
@@ -240,7 +241,8 @@ func TestCriticalNativeConsumableUnknownAndStale(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) || !p.PersistencePoisoned || !peer.PersistencePoisoned || !w.shuttingDown || len(queue.pending) != 1 || fallback.saves != 0 || p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
+					!failedClosed(w, mode == "unknown" || mode == "panic", p, peer) || fallback.saves != 0 {
 					t.Fatal("unknown or stale outcome applied unverified state or released ownership")
 				}
 			})
@@ -326,7 +328,8 @@ func TestCriticalNativeConsumableTradeDisconnect(t *testing.T) {
 				}
 				for _, player := range closed {
 					w.handle(command{s: player.Session})
-					w.handle(command{s: player.Session}) // Repeated transport cleanup.
+					w.handle(command{s: player.Session})
+					settleWrites(w) // Repeated transport cleanup.
 					if !w.criticalPlayerReserved(player) || w.claimAccountSession(gameNet.NewTestSession(98, 8), player.Account.Name) {
 						t.Fatal("disconnect released accepted consumable ownership")
 					}
@@ -396,7 +399,7 @@ func TestCriticalNativeConsumableActualWorldProgress(t *testing.T) {
 			request := criticalNativeRequest(p)
 			select {
 			case w.commands <- command{s: p.Session, pkt: request}:
-			case <-time.After(time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("World did not accept consumable intention")
 			}
 			awaitCriticalWrite(t, backend.entered)
@@ -414,7 +417,7 @@ func TestCriticalNativeConsumableActualWorldProgress(t *testing.T) {
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for p.Session.QueuedPacketsForTest() == 0 && time.Now().Before(deadline) {
 				readCriticalLoopOverview(t, w)
 			}

@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"sync"
 	"testing"
-	"time"
 
-	"github.com/jackc/pgx/v5"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
@@ -40,31 +38,8 @@ func TestPostgresCriticalGameStateRejectsInvalidAdmission(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st := &PostgresStore{readOnly: tc.readOnly}
-			if err := st.SaveCriticalGameState(tc.guilds, tc.instances, tc.uid, tc.state, tc.accounts...); !IsWriteRejected(err) || st.writeSeq.Load() != 0 {
+			if err := st.SaveCriticalGameState(tc.guilds, tc.instances, tc.uid, tc.state, tc.accounts...); !IsWriteRejected(err) {
 				t.Fatalf("invalid combined aggregate reached write admission or lost certification: %v", err)
-			}
-		})
-	}
-}
-
-// Global singleton fixtures must not overlap tests in another package: use -p 1.
-func preservePublicGuildSnapshot(t *testing.T, st *PostgresStore) {
-	for _, table := range []string{"guild_state"} {
-		var payload []byte
-		var version int64
-		err := st.pool.QueryRow(context.Background(), "SELECT payload,version FROM "+table+" WHERE singleton=true").Scan(&payload, &version)
-		if err != nil && err != pgx.ErrNoRows {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			var err error
-			if payload == nil {
-				_, err = st.pool.Exec(context.Background(), "DELETE FROM "+table+" WHERE singleton=true")
-			} else {
-				_, err = st.pool.Exec(context.Background(), "UPDATE "+table+" SET payload=$1,version=$2 WHERE singleton=true", payload, version)
-			}
-			if err != nil {
-				t.Errorf("restore %s singleton: %v", table, err)
 			}
 		})
 	}
@@ -73,8 +48,7 @@ func preservePublicGuildSnapshot(t *testing.T, st *PostgresStore) {
 func TestPostgresCriticalGameStateAtomicFormsAndRepetition(t *testing.T) {
 	for _, form := range []string{"guild-only", "guild-accounts", "guild-sidecar", "guild-instance", "instance-sidecar", "all", "delete"} {
 		t.Run(form, func(t *testing.T) {
-			st, accounts := criticalAccountsPostgresFixture(t)
-			preservePublicGuildSnapshot(t, st)
+			st, accounts := criticalAccountsFixture(t, dbtest.Schema(t))
 			owner, peer := accounts[0], accounts[1]
 			var guilds *model.GuildRegistry
 			var instances *model.InstanceStateSnapshot
@@ -135,8 +109,7 @@ func TestPostgresCriticalGameStateAtomicFormsAndRepetition(t *testing.T) {
 }
 
 func TestPostgresCriticalGameStateLateRejectionRollsBackEveryAggregate(t *testing.T) {
-	st, accounts := criticalAccountsPostgresFixture(t)
-	preservePublicGuildSnapshot(t, st)
+	st, accounts := criticalAccountsFixture(t, dbtest.Schema(t))
 	owner, peer, foreign := accounts[0], accounts[1], accounts[2]
 	guilds := &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{{
 		ID: 1, Name: "Critical", Fame: 2, Members: []model.GuildMember{{Character: owner.Chars[0].Name, Account: owner.Name, Rank: model.GuildRankLeader}},
@@ -200,73 +173,6 @@ func TestPostgresCriticalGameStateLateRejectionRollsBackEveryAggregate(t *testin
 				t.Fatal(fmt.Errorf("%s did not certify full rollback: %w", rejection, err))
 			}
 			assertCommitted()
-		})
-	}
-}
-
-func TestPostgresCriticalGameStateFencesQueuedAutosaves(t *testing.T) {
-	for _, deletion := range []bool{false, true} {
-		t.Run(fmt.Sprintf("delete=%t", deletion), func(t *testing.T) {
-			st, accounts := criticalAccountsPostgresFixture(t)
-			preservePublicGuildSnapshot(t, st)
-			owner, peer := accounts[0], accounts[1]
-			uid := owner.Chars[0].UID
-			started, release := make(chan struct{}), make(chan struct{})
-			var once sync.Once
-			doRelease := func() { once.Do(func() { close(release) }) }
-			t.Cleanup(doRelease)
-			if err := st.enqueue(postgresWriteJob{label: "test: hold combined-state autosaves", run: func() error {
-				close(started)
-				<-release
-				return nil
-			}}); err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case <-started:
-			case <-time.After(2 * time.Second):
-				t.Fatal("autosave worker did not reach the held job")
-			}
-			for _, account := range []*model.Account{owner, peer} {
-				account.CargoGold = 111
-				if err := st.SaveAccountAsync(account); err != nil {
-					t.Fatal(err)
-				}
-				account.CargoGold = 222
-			}
-			oldState := &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 1}}
-			if err := st.SaveCharStateAsync(uid, oldState); err != nil {
-				t.Fatal(err)
-			}
-			state := &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 2}}
-			if deletion {
-				state = nil
-			}
-			guilds := &model.GuildRegistry{Version: model.GuildRegistryVersion}
-			instances := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion, GamblePool: 123}
-			done := make(chan error, 1)
-			go func() { done <- st.SaveCriticalGameState(guilds, instances, uid, state, owner, peer) }()
-			select {
-			case err := <-done:
-				if err != nil {
-					t.Fatal(err)
-				}
-			case <-time.After(2 * time.Second):
-				doRelease()
-				t.Fatal("combined-state transaction waited for an unrelated async-worker barrier")
-			}
-			doRelease()
-			st.Flush()
-			for _, account := range []*model.Account{owner, peer} {
-				loaded, err := st.LoadAccount(account.Name)
-				if err != nil || loaded == nil || loaded.CargoGold != 222 {
-					t.Fatalf("old autosave overwrote a combined-state participant: account=%s error=%v", account.Name, err)
-				}
-			}
-			loaded, err := st.LoadCharState(uid)
-			if err != nil || !reflect.DeepEqual(loaded, state) {
-				t.Fatalf("old sidecar autosave overwrote or resurrected combined state: %+v error=%v", loaded, err)
-			}
 		})
 	}
 }

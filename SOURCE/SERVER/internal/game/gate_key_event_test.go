@@ -19,6 +19,7 @@ func TestEventGateKeyIDCannotBeOpenedByPlayer(t *testing.T) {
 
 	p.show(gate.ID)
 	w.onUpdateGroundItem(s, updateGroundItemPacket(gate.ID, uint32(gateOpen)))
+	settleWrites(w)
 	if gate.State != gateClosed || p.Char.Inv[0].Index != 459 {
 		t.Fatalf("forged event gate key opened or consumed: state=%d item=%d", gate.State, p.Char.Inv[0].Index)
 	}

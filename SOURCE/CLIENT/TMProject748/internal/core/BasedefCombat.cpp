@@ -112,57 +112,7 @@ int BASE_GetMobAbility(STRUCT_MOB* mob, char Type)
         if (!mob->Equip[i].sIndex && i == 7)
             continue;
 
-        if ((Type == 2 && i == 6) || (Type == 60 && i == 7)) // changed
-            continue;
-
-        if (i == 7 && Type == 2)
-        {
-            int ldam = BASE_GetItemAbility(&mob->Equip[6], 73) + BASE_GetItemAbility(&mob->Equip[6], Type);
-            int rdam = BASE_GetItemAbility(&mob->Equip[7], 73) + BASE_GetItemAbility(&mob->Equip[7], Type);
-
-            int lidx = mob->Equip[6].sIndex;
-            int ridx = mob->Equip[7].sIndex;
-
-            int ltype = 0;
-            if (lidx > 0 && lidx < 6500)
-                ltype = g_pItemList[lidx].nUnique;
-
-            int rtype = 0;
-            if (ridx > 0 && ridx < 6500)
-                rtype = g_pItemList[ridx].nUnique;
-
-            if (!ltype || !rtype)
-            {
-                if (ldam <= rdam)
-                    value += rdam;
-                else
-                    value += ldam;
-            }
-            else if (ltype == 47 && rtype == 45)
-            {
-                value += ldam;
-            }
-            else
-            {
-                int multi = 0;
-                if (ltype == rtype)
-                    multi = 50;
-                else
-                    multi = 30;
-                if (!mob->Class && mob->LearnedSkill[0] & 0x200)
-                    multi += 15;
-                if (mob->Class == 3 && mob->LearnedSkill[0] & 0x400)
-                    multi += 10;
-                if (ldam <= rdam)
-                    value += multi * ldam / 100 + rdam;
-                else
-                    value += multi * rdam / 100 + ldam;
-            }
-        }
-        else
-        {
-            value += BASE_GetItemAbility(&mob->Equip[i], Type);
-        }
+        value += BASE_GetItemAbility(&mob->Equip[i], Type);
     }
 
     if (value < 0)

@@ -1,9 +1,6 @@
 package game
 
 import (
-	"errors"
-	"log"
-
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -137,18 +134,8 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 
 func (w *World) admitBasicConsumable(p *Player, slot byte, rule model.VolatileRule, def model.ItemDef) {
 	if err := w.queueBasicConsumable(p, slot, rule, def); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			if rule.Action == "gold" {
-				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-			}
-			return
+		if w.refuseConsumable(p, slot, err, rule.Action, "_WG_Item_Use_Unavailable_Please_Try_Again") && rule.Action == "gold" {
+			p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
-		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
 	}
 }

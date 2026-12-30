@@ -1,22 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
-
-function transpile(relPath) {
-  return ts.transpileModule(readFileSync(new URL(relPath, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-}
-
-const sources = {
-  auditLog: transpile('../src/scripts/audit-log.ts'),
-  accountPage: transpile('../src/scripts/account-page.ts'),
-  sanctions: transpile('../src/scripts/sanctions.ts'),
-  premiumShop: transpile('../src/scripts/premium-shop.ts'),
-  staffNotices: transpile('../src/scripts/staff-notices.ts'),
-};
+import { loadPanel } from './panel-script.mjs';
 
 const flush = async () => {
   await new Promise(resolve => setImmediate(resolve));
@@ -30,7 +15,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function createDom(lang = 'en') {
+function createDom() {
   const nodes = new Map();
   function makeElement(tag = 'div') {
     const el = {
@@ -69,7 +54,7 @@ function createDom(lang = 'en') {
     for (const child of root.children ?? []) collectByClass(child, cls, out);
   }
   const document = {
-    documentElement: { lang },
+    documentElement: { lang: 'pt-BR' },
     getElementById: node,
     createElement: makeElement,
     querySelectorAll(selector) {
@@ -83,20 +68,11 @@ function createDom(lang = 'en') {
   return { document, node, nodes };
 }
 
-function loadModule(code, dom, options = {}) {
+function loadModule(name, dom, options = {}) {
   let seq = 0;
   const confirms = [];
   const prompts = [];
-  const auditExports = {};
-  if (options.withAuditLog) {
-    vm.runInNewContext(sources.auditLog, { exports: auditExports, document: dom.document, navigator: { language: dom.document.documentElement.lang } });
-  }
-  const context = {
-    exports: {},
-    require: id => {
-      if (id === './audit-log') return auditExports;
-      throw new Error(`Unexpected require: ${id}`);
-    },
+  const page = {
     document: dom.document,
     navigator: { language: dom.document.documentElement.lang },
     window: {
@@ -113,8 +89,7 @@ function loadModule(code, dom, options = {}) {
       randomUUID: () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
     },
   };
-  vm.runInNewContext(code, context);
-  return { exports: context.exports, confirms, prompts };
+  return { exports: loadPanel(name, page), confirms, prompts };
 }
 
 function rowTexts(tbody) {
@@ -193,17 +168,17 @@ function makePlayer(overrides = {}) {
 }
 
 test('L14 operations WEB-13 sanctions identity binding, reset, same-account edits, cancellation and reconciliation hold', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('sanction-kind').value = 'mute';
   dom.node('sanction-duration').value = '60';
-  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hour' }];
+  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hora' }];
 
   let confirmAnswer = false;
   const pendingGets = [];
   const posts = [];
   let postAction = async () => { throw new Error('network'); };
 
-  const mod = loadModule(sources.sanctions, dom, { confirm: () => confirmAnswer });
+  const mod = loadModule('sanctions', dom, { confirm: () => confirmAnswer });
   const panel = mod.exports.setupSanctions(async (path, method = 'GET', body) => {
     if (method === 'POST') {
       posts.push({ path, body });
@@ -257,12 +232,12 @@ test('L14 operations WEB-13 sanctions identity binding, reset, same-account edit
   assert.doesNotMatch(JSON.stringify(rowTexts(dom.node('sanction-rows'))), /Violation reason/);
 
   // Failure between accounts keeps bob cleared and disabled
-  pendingGets[2].d.reject(new Error('Account not found.'));
+  pendingGets[2].d.reject(new Error('Conta não encontrada.'));
   await flush();
   assert.equal(dom.node('sanction-target').textContent, '—');
   assert.equal(dom.node('sanction-submit').disabled, true);
   assert.equal(dom.node('sanction-reason').value, '');
-  assert.match(dom.node('sanction-status').textContent, /Account not found/);
+  assert.match(dom.node('sanction-status').textContent, /Conta não encontrada/);
 
   // Load alice again and create an unconfirmed command awaiting reconciliation
   panel.open('alice');
@@ -305,10 +280,10 @@ test('L14 operations WEB-13 sanctions identity binding, reset, same-account edit
 
 test('L14 operations WEB-14 per-form submission records, independent reads, draft preservation and dual arrival orders', async () => {
   // 1. Account page note form: independent read refresh during pending write, draft preservation, session isolation
-  const accDom = createDom('en');
+  const accDom = createDom();
   const accReads = [];
   const accPosts = [];
-  const accMod = loadModule(sources.accountPage, accDom, { withAuditLog: true });
+  const accMod = loadModule('account-page', accDom);
   const accPanel = accMod.exports.setupAccountPage(async (path, method = 'GET', body) => {
     const d = deferred();
     if (method === 'POST') accPosts.push({ path, body, d });
@@ -337,7 +312,7 @@ test('L14 operations WEB-14 per-form submission records, independent reads, draf
   accReads[5].d.resolve({ version: 1, asOf: '2026-12-16T01:01:00Z', account: 'alice', notes: [] });
   await flush();
   assert.equal(accDom.node('account-note-submit').disabled, true);
-  assert.match(accDom.node('account-note-status').textContent, /Saving note/);
+  assert.match(accDom.node('account-note-status').textContent, /Salvando nota/);
 
   // Operator edits draft during pending write -> preserved when POST finishes
   accDom.node('account-note-body').value = 'Follow-up draft while saving';
@@ -345,16 +320,16 @@ test('L14 operations WEB-14 per-form submission records, independent reads, draf
   accPosts[0].d.resolve({ id: 1, at: '2026-12-16T01:01:05Z', actor: 'gm1', body: 'Initial investigation note', bugRefs: ['BUG-004'] });
   await flush();
   assert.equal(accDom.node('account-note-body').value, 'Follow-up draft while saving');
-  assert.equal(accDom.node('account-note-status').textContent, 'Note added.');
+  assert.equal(accDom.node('account-note-status').textContent, 'Nota adicionada.');
   assert.equal(accDom.node('account-note-submit').disabled, false);
 
   // 2. Staff notices: delayed & recovered notices with edited text/timing + both arrival orders across sessions
-  const nDom = createDom('en');
+  const nDom = createDom();
   nDom.node('notice-delay').value = '5';
   nDom.node('notice-count').value = '2';
   nDom.node('notice-every').value = '15';
   const nCalls = [];
-  const nMod = loadModule(sources.staffNotices, nDom);
+  const nMod = loadModule('staff-notices', nDom);
   const nPanel = nMod.exports.setupStaffNotices(async (path, method = 'GET', body) => {
     const d = deferred();
     nCalls.push({ path, method, body, d });
@@ -372,7 +347,7 @@ test('L14 operations WEB-14 per-form submission records, independent reads, draf
   await flush();
   // Read refresh must not unlock pending submit or erase waiting status
   assert.equal(nDom.node('notice-submit').disabled, true);
-  assert.match(nDom.node('notice-message-status').textContent, /Waiting for server confirmation/);
+  assert.match(nDom.node('notice-message-status').textContent, /Aguardando a? ?confirmação do servidor/);
 
   // Initial send fails -> pending recovery kept; operator edits text AND timing before clicking Retry
   nCalls[0].d.reject(new Error('timeout'));
@@ -402,7 +377,7 @@ test('L14 operations WEB-14 per-form submission records, independent reads, draf
   assert.equal(nDom.node('notice-message').value, 'Edited follow-up notice');
   assert.equal(nDom.node('notice-delay').value, '10');
   assert.equal(nDom.node('notice-every').value, '20');
-  assert.match(nDom.node('notice-message-status').textContent, /Receipt recovered/);
+  assert.match(nDom.node('notice-message-status').textContent, /Resultado recuperado/);
 
   // Cross-session isolation in BOTH arrival orders (old session completes before AND after new session)
   nDom.node('notice-message').value = 'Op1 notice';
@@ -422,13 +397,13 @@ test('L14 operations WEB-14 per-form submission records, independent reads, draf
   await flush();
   assert.equal(nDom.node('notice-submit').disabled, true);
   assert.equal(nDom.node('notice-message').value, 'Op2 notice');
-  assert.match(nDom.node('notice-message-status').textContent, /Waiting for server confirmation/);
+  assert.match(nDom.node('notice-message-status').textContent, /Aguardando a? ?confirmação do servidor/);
 
   // Operator 2 finishes cleanly
   op2Call.d.resolve({ operationId: op2Call.body.operationId, code: 'ok', replayed: false, delivered: 3, view: makeNoticesView([]) });
   await flush();
   assert.equal(nDom.node('notice-message').value, '');
-  assert.match(nDom.node('notice-message-status').textContent, /Shown to 3 online players/);
+  assert.match(nDom.node('notice-message-status').textContent, /Mostrado a 3 jogadores/);
 
   // Order 2: Start Op2 second request, switch to Op3, Op3 finishes FIRST, then Op2 resolves AFTER -> ignored
   nDom.node('notice-message').value = 'Op2 late notice';
@@ -452,10 +427,10 @@ test('L14 operations WEB-15 coordinated account selection across Account Page an
   assert.match(adminSrc, /selectAccount\(player\.account, \{ scrollTo: 'account' \}\)/);
   assert.match(adminSrc, /selectAccount\(account\.username, \{ summary: account, scrollTo: 'account' \}\)/);
 
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('sanction-kind').value = 'mute';
   dom.node('sanction-duration').value = '60';
-  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hour' }];
+  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hora' }];
 
   const requests = [];
   const api = async (path, method = 'GET', body) => {
@@ -465,7 +440,7 @@ test('L14 operations WEB-15 coordinated account selection across Account Page an
   };
   const explain = err => (err instanceof Error ? err.message : 'Request failed');
 
-  const accMod = loadModule(sources.accountPage, dom, { withAuditLog: true });
+  const accMod = loadModule('account-page', dom);
   const accountPanel = accMod.exports.setupAccountPage(api, explain);
   let sanctionsPanel;
   function selectAccount(rawAccount, summary) {
@@ -480,7 +455,7 @@ test('L14 operations WEB-15 coordinated account selection across Account Page an
     accountPanel.open(normalized, summary, { scroll: false });
     return true;
   }
-  const sanMod = loadModule(sources.sanctions, dom);
+  const sanMod = loadModule('sanctions', dom);
   sanctionsPanel = sanMod.exports.setupSanctions(api, explain, acct => selectAccount(acct));
 
   // Rapid switches: alice -> bob before alice finishes; alice's stale reads must not overwrite bob
@@ -516,7 +491,7 @@ test('L14 operations WEB-15 coordinated account selection across Account Page an
   dom.node('sanction-lookup').dispatch('submit');
   const missingReqs = requests.splice(0);
   assert.equal(missingReqs.length, 4);
-  for (const r of missingReqs) r.d.reject(new Error('Account not found.'));
+  for (const r of missingReqs) r.d.reject(new Error('Conta não encontrada.'));
   await flush();
   assert.equal(dom.node('account-name').textContent, '—');
   assert.equal(dom.node('sanction-target').textContent, '—');
@@ -549,10 +524,10 @@ test('L14 operations WEB-15 coordinated account selection across Account Page an
 });
 
 test('L14 operations WEB-38 player message target binding, draft disposition, GAME-10 hold and no automatic resend', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   let confirmReply = false;
   const posts = [];
-  const mod = loadModule(sources.staffNotices, dom, { confirm: () => confirmReply });
+  const mod = loadModule('staff-notices', dom, { confirm: () => confirmReply });
   const panel = mod.exports.setupStaffNotices(async (path, method = 'GET', body) => {
     const d = deferred();
     posts.push({ path, method, body, d });
@@ -577,13 +552,13 @@ test('L14 operations WEB-38 player message target binding, draft disposition, GA
   assert.equal(panel.selectPlayer(bob, VALID_EPOCH), false);
   assert.equal(panel.selectPlayer(aliceReconnect, VALID_EPOCH), false);
   assert.equal(panel.selectPlayer(alice, OTHER_EPOCH), false);
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-text').value, 'Please step out of the portal');
 
   // Confirming disposal clears draft explicitly and switches target
   confirmReply = true;
   assert.equal(panel.selectPlayer(bob, VALID_EPOCH), true);
-  assert.match(dom.node('player-message-target').textContent, /bob · session 303/);
+  assert.match(dom.node('player-message-target').textContent, /bob · sessão 303/);
   assert.equal(dom.node('player-message-text').value, '');
 
   // Submit to bob: target change during in-flight request is rejected without extra sends
@@ -616,7 +591,7 @@ test('L14 operations WEB-38 player message target binding, draft disposition, GA
   // Declining GAME-10 confirm holds target and operation ID
   confirmReply = false;
   assert.equal(panel.selectPlayer(alice, VALID_EPOCH), false);
-  assert.match(dom.node('player-message-target').textContent, /bob · session 303/);
+  assert.match(dom.node('player-message-target').textContent, /bob · sessão 303/);
   assert.match(dom.node('player-message-status').textContent, new RegExp(opId));
   assert.equal(posts.length, 1);
 
@@ -626,7 +601,7 @@ test('L14 operations WEB-38 player message target binding, draft disposition, GA
   assert.equal(posts.length, 1);
   assert.equal(dom.node('player-message-text').value, '');
   assert.equal(dom.node('player-message-reconcile').hidden, true);
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-submit').disabled, false);
 });
 
@@ -638,9 +613,9 @@ test('L14 operations WEB-48 donate retry outside disabled fieldset, pointer/keyb
   const submitPos = astro.indexOf('id="donate-submit"');
   assert.ok(fieldsetClose > 0 && retryPos > fieldsetClose && submitPos > fieldsetClose);
 
-  const dom = createDom('en');
+  const dom = createDom();
   const calls = [];
-  const mod = loadModule(sources.premiumShop, dom);
+  const mod = loadModule('premium-shop', dom);
   mod.exports.setupPremiumShop(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -712,88 +687,86 @@ test('L14 operations WEB-48 donate retry outside disabled fieldset, pointer/keyb
 });
 
 test('L14 operations WEB-49 dedicated account-bound donate credit receipt, separate refresh status and storage vs application', async () => {
-  for (const lang of ['en', 'pt-BR']) {
-    const dom = createDom(lang);
-    const calls = [];
-    const mod = loadModule(sources.premiumShop, dom);
-    const panel = mod.exports.setupPremiumShop(async (path, method = 'GET', body) => {
-      const d = deferred();
-      calls.push({ path, method, body, d });
-      return d.promise;
-    }, err => (err instanceof Error ? err.message : 'Request failed'));
+  const dom = createDom();
+  const calls = [];
+  const mod = loadModule('premium-shop', dom);
+  const panel = mod.exports.setupPremiumShop(async (path, method = 'GET', body) => {
+    const d = deferred();
+    calls.push({ path, method, body, d });
+    return d.promise;
+  }, err => (err instanceof Error ? err.message : 'Request failed'));
 
-    // Load alice and approve first credit (replayed: false)
-    dom.node('donate-account').value = 'alice';
-    dom.node('donate-lookup').dispatch('submit');
-    calls[0].d.resolve(makeDonateAccount('alice', 0));
-    await flush();
+  // Load alice and approve first credit (replayed: false)
+  dom.node('donate-account').value = 'alice';
+  dom.node('donate-lookup').dispatch('submit');
+  calls[0].d.resolve(makeDonateAccount('alice', 0));
+  await flush();
 
-    dom.node('donate-amount').value = '250';
-    dom.node('donate-reason').value = 'Receipt 4901';
-    dom.node('donate-form').dispatch('submit');
-    calls[1].d.resolve({ code: 'ok', creditId: 501, replayed: false });
-    await flush();
+  dom.node('donate-amount').value = '250';
+  dom.node('donate-reason').value = 'Receipt 4901';
+  dom.node('donate-form').dispatch('submit');
+  calls[1].d.resolve({ code: 'ok', creditId: 501, replayed: false });
+  await flush();
 
-    const receiptText = dom.node('donate-receipt').textContent;
-    assert.match(receiptText, /#501/);
-    assert.match(receiptText, lang === 'en' ? /replay: no/ : /replay: não/);
-    assert.match(receiptText, /PostgreSQL/);
-    assert.match(receiptText, lang === 'en' ? /game server applies it once separately/ : /servidor do jogo aplica uma vez separadamente/);
+  const receiptText = dom.node('donate-receipt').textContent;
+  assert.match(receiptText, /#501/);
+  assert.match(receiptText, /replay: não/);
+  assert.match(receiptText, /PostgreSQL/);
+  assert.match(receiptText, /servidor do jogo aplica uma vez separadamente/);
 
-    // Post-credit refresh succeeds -> receipt preserved, refresh status updated separately, no extra POST
-    calls[2].d.resolve(makeDonateAccount('alice', 0, [{ id: 501, amount: 250, reason: 'Receipt 4901', source: 'staff', actor: 'gm1', createdAt: '2026-12-16T01:00:00Z' }]));
-    await flush();
-    assert.equal(dom.node('donate-receipt').textContent, receiptText);
-    assert.match(dom.node('donate-refresh-status').textContent, /alice/);
-    assert.equal(calls.filter(c => c.method === 'POST').length, 1);
+  // Post-credit refresh succeeds -> receipt preserved, refresh status updated separately, no extra POST
+  calls[2].d.resolve(makeDonateAccount('alice', 0, [{ id: 501, amount: 250, reason: 'Receipt 4901', source: 'staff', actor: 'gm1', createdAt: '2026-12-16T01:00:00Z' }]));
+  await flush();
+  assert.equal(dom.node('donate-receipt').textContent, receiptText);
+  assert.match(dom.node('donate-refresh-status').textContent, /alice/);
+  assert.equal(calls.filter(c => c.method === 'POST').length, 1);
 
-    // Same-account refresh fails -> refresh status shows error, receipt is STILL preserved, no extra POST
-    dom.node('donate-lookup').dispatch('submit');
-    calls[3].d.reject(new Error('db busy'));
-    await flush();
-    assert.equal(dom.node('donate-refresh-status').textContent, 'db busy');
-    assert.equal(dom.node('donate-receipt').textContent, receiptText);
-    assert.equal(calls.filter(c => c.method === 'POST').length, 1);
+  // Same-account refresh fails -> refresh status shows error, receipt is STILL preserved, no extra POST
+  dom.node('donate-lookup').dispatch('submit');
+  calls[3].d.reject(new Error('db busy'));
+  await flush();
+  assert.equal(dom.node('donate-refresh-status').textContent, 'db busy');
+  assert.equal(dom.node('donate-receipt').textContent, receiptText);
+  assert.equal(calls.filter(c => c.method === 'POST').length, 1);
 
-    // Reload alice and record a replay receipt (replayed: true)
-    dom.node('donate-lookup').dispatch('submit');
-    calls[4].d.resolve(makeDonateAccount('alice', 250));
-    await flush();
-    dom.node('donate-amount').value = '500';
-    dom.node('donate-reason').value = 'Receipt 4902';
-    dom.node('donate-form').dispatch('submit');
-    calls[5].d.resolve({ code: 'ok', creditId: 502, replayed: true });
-    await flush();
-    assert.match(dom.node('donate-receipt').textContent, /#502/);
-    assert.match(dom.node('donate-receipt').textContent, lang === 'en' ? /replay: yes/ : /replay: sim/);
-    calls[6].d.resolve(makeDonateAccount('alice', 250));
-    await flush();
-    assert.match(dom.node('donate-receipt').textContent, /#502/);
+  // Reload alice and record a replay receipt (replayed: true)
+  dom.node('donate-lookup').dispatch('submit');
+  calls[4].d.resolve(makeDonateAccount('alice', 250));
+  await flush();
+  dom.node('donate-amount').value = '500';
+  dom.node('donate-reason').value = 'Receipt 4902';
+  dom.node('donate-form').dispatch('submit');
+  calls[5].d.resolve({ code: 'ok', creditId: 502, replayed: true });
+  await flush();
+  assert.match(dom.node('donate-receipt').textContent, /#502/);
+  assert.match(dom.node('donate-receipt').textContent, /replay: sim/);
+  calls[6].d.resolve(makeDonateAccount('alice', 250));
+  await flush();
+  assert.match(dom.node('donate-receipt').textContent, /#502/);
 
-    // Account change clears receipt
-    dom.node('donate-account').value = 'bob';
-    dom.node('donate-lookup').dispatch('submit');
-    assert.equal(dom.node('donate-receipt').textContent, '');
-    calls[7].d.resolve(makeDonateAccount('bob', 100));
-    await flush();
-    assert.equal(dom.node('donate-receipt').textContent, '');
+  // Account change clears receipt
+  dom.node('donate-account').value = 'bob';
+  dom.node('donate-lookup').dispatch('submit');
+  assert.equal(dom.node('donate-receipt').textContent, '');
+  calls[7].d.resolve(makeDonateAccount('bob', 100));
+  await flush();
+  assert.equal(dom.node('donate-receipt').textContent, '');
 
-    // Session reset also clears receipt
-    dom.node('donate-amount').value = '100';
-    dom.node('donate-reason').value = 'Receipt 4903';
-    dom.node('donate-form').dispatch('submit');
-    calls[8].d.resolve({ code: 'ok', creditId: 503, replayed: false });
-    await flush();
-    assert.match(dom.node('donate-receipt').textContent, /#503/);
-    panel.reset();
-    assert.equal(dom.node('donate-receipt').textContent, '');
-  }
+  // Session reset also clears receipt
+  dom.node('donate-amount').value = '100';
+  dom.node('donate-reason').value = 'Receipt 4903';
+  dom.node('donate-form').dispatch('submit');
+  calls[8].d.resolve({ code: 'ok', creditId: 503, replayed: false });
+  await flush();
+  assert.match(dom.node('donate-receipt').textContent, /#503/);
+  panel.reset();
+  assert.equal(dom.node('donate-receipt').textContent, '');
 });
 
 test('L14 operations WEB-50 unified donate account-view reset across switches, failures, logout and session replacement', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   const calls = [];
-  const mod = loadModule(sources.premiumShop, dom);
+  const mod = loadModule('premium-shop', dom);
   const panel = mod.exports.setupPremiumShop(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -811,9 +784,9 @@ test('L14 operations WEB-50 unified donate account-view reset across switches, f
   ));
   await flush();
   assert.equal(dom.node('donate-name').textContent, 'alice');
-  assert.equal(dom.node('donate-balance').textContent, '1,200');
+  assert.equal(dom.node('donate-balance').textContent, '1.200');
   assert.match(dom.node('donate-pending').textContent, /\+300/);
-  assert.match(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1,200/);
+  assert.match(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1\.200/);
   dom.node('donate-amount').value = '999';
   dom.node('donate-reason').value = 'Draft for alice';
 
@@ -827,16 +800,16 @@ test('L14 operations WEB-50 unified donate account-view reset across switches, f
   assert.equal(dom.node('donate-reason').value, '');
   assert.equal(dom.node('donate-fields').disabled, true);
   assert.equal(dom.node('donate-submit').disabled, true);
-  assert.doesNotMatch(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1,200|AliceHero/);
+  assert.doesNotMatch(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1\.200|AliceHero/);
 
-  calls[1].d.reject(new Error('Account not found.'));
+  calls[1].d.reject(new Error('Conta não encontrada.'));
   await flush();
   assert.equal(dom.node('donate-name').textContent, '—');
   assert.equal(dom.node('donate-balance').textContent, '—');
   assert.equal(dom.node('donate-pending').textContent, '—');
   assert.equal(dom.node('donate-fields').disabled, true);
   assert.equal(dom.node('donate-submit').disabled, true);
-  assert.doesNotMatch(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1,200|AliceHero/);
+  assert.doesNotMatch(JSON.stringify(rowTexts(dom.node('donate-ledger'))), /1\.200|AliceHero/);
 
   // Load bob, then simulate expired session / logout / replacement session via reset() while a read is in flight
   dom.node('donate-account').value = 'bob';
@@ -867,84 +840,82 @@ test('L14 operations WEB-50 unified donate account-view reset across switches, f
 });
 
 test('L14 operations WEB-52 sanctions separate durable and live wording for apply, revoke, replay and overlapping restrictions', async () => {
-  for (const lang of ['en', 'pt-BR']) {
-    const dom = createDom(lang);
-    dom.node('sanction-kind').value = 'mute';
-    dom.node('sanction-duration').value = '60';
-    dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hour' }];
+  const dom = createDom();
+  dom.node('sanction-kind').value = 'mute';
+  dom.node('sanction-duration').value = '60';
+  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hora' }];
 
-    let nextPost;
-    let currentView = makeSanctionsView('alice', []);
-    const mod = loadModule(sources.sanctions, dom);
-    const panel = mod.exports.setupSanctions(async (_path, method = 'GET') => {
-      if (method === 'POST') return nextPost();
-      return currentView;
-    }, () => 'Request failed');
+  let nextPost;
+  let currentView = makeSanctionsView('alice', []);
+  const mod = loadModule('sanctions', dom);
+  const panel = mod.exports.setupSanctions(async (_path, method = 'GET') => {
+    if (method === 'POST') return nextPost();
+    return currentView;
+  }, () => 'Request failed');
 
-    panel.open('alice');
+  panel.open('alice');
+  await flush();
+
+  // Apply: applied, offline, pending
+  for (const live of ['applied', 'offline', 'pending']) {
+    dom.node('sanction-reason').value = `Apply ${live}`;
+    nextPost = async () => ({ code: 'ok', replayed: false, live, sanction: makeSanction(10, 'alice', 'mute') });
+    dom.node('sanction-form').dispatch('submit');
     await flush();
-
-    // Apply: applied, offline, pending
-    for (const live of ['applied', 'offline', 'pending']) {
-      dom.node('sanction-reason').value = `Apply ${live}`;
-      nextPost = async () => ({ code: 'ok', replayed: false, live, sanction: makeSanction(10, 'alice', 'mute') });
-      dom.node('sanction-form').dispatch('submit');
+    const msg = dom.node('sanction-message').textContent;
+    assert.match(msg, /Registro permanente:/);
+    assert.match(msg, /Notificação ao vivo:/);
+    if (live === 'pending') {
+      // Resolve live_pending cleanly before next case
+      nextPost = async () => ({ code: 'ok', replayed: true, live: 'applied', sanction: makeSanction(10, 'alice', 'mute') });
+      dom.node('sanction-retry').dispatch('click');
       await flush();
-      const msg = dom.node('sanction-message').textContent;
-      assert.match(msg, lang === 'en' ? /Durable record:/ : /Registro permanente:/);
-      assert.match(msg, lang === 'en' ? /Live notification:/ : /Notificação ao vivo:/);
-      if (live === 'pending') {
-        // Resolve live_pending cleanly before next case
-        nextPost = async () => ({ code: 'ok', replayed: true, live: 'applied', sanction: makeSanction(10, 'alice', 'mute') });
-        dom.node('sanction-retry').dispatch('click');
-        await flush();
-      }
     }
+  }
 
-    // Overlapping restrictions: two active mutes (#11 and #12); revoking #11 leaves #12 active in authoritative view
-    const mute11 = makeSanction(11, 'alice', 'mute', { reason: 'Spam 1' });
-    const mute12 = makeSanction(12, 'alice', 'mute', { reason: 'Spam 2' });
-    for (const [live, replayed] of [['applied', false], ['offline', false], ['pending', false], ['applied', true]]) {
-      currentView = makeSanctionsView('alice', [mute11, mute12]);
-      panel.refresh();
+  // Overlapping restrictions: two active mutes (#11 and #12); revoking #11 leaves #12 active in authoritative view
+  const mute11 = makeSanction(11, 'alice', 'mute', { reason: 'Spam 1' });
+  const mute12 = makeSanction(12, 'alice', 'mute', { reason: 'Spam 2' });
+  for (const [live, replayed] of [['applied', false], ['offline', false], ['pending', false], ['applied', true]]) {
+    currentView = makeSanctionsView('alice', [mute11, mute12]);
+    panel.refresh();
+    await flush();
+    const revokeBtn = dom.document.querySelectorAll('.sanction-revoke')[1];
+    nextPost = async () => {
+      currentView = makeSanctionsView('alice', [
+        { ...mute11, active: false, revokedAt: '2026-12-16T01:10:00Z', revokedBy: 'gm1', revokeReason: 'Verified staff reason' },
+        mute12,
+      ]);
+      return { code: 'ok', replayed, live, sanction: { ...mute11, active: false, revokedAt: '2026-12-16T01:10:00Z' } };
+    };
+    revokeBtn.dispatch('click');
+    await flush();
+    const msg = dom.node('sanction-message').textContent;
+    assert.match(msg, /Registro permanente:/);
+    assert.match(msg, /Notificação ao vivo:/);
+    // Must NEVER claim removed sanction applies at next login
+    assert.doesNotMatch(msg, /the sanction applies at its next login|the stored sanction still applies|sanção salva (entra em vigor|continua valendo)/i);
+    // Must avoid claiming all restrictions are cleared when the loaded view still reports mute active (#12)
+    assert.doesNotMatch(msg, /no restrictions remain|account is unmuted|sem restrições/i);
+    assert.match(dom.node('sanction-status').textContent, /Silenciamentos ativos: 1/);
+    if (replayed) {
+      assert.match(msg, /já estava revogado/);
+    }
+    if (live === 'pending') {
+      assert.equal(dom.node('sanction-retry').hidden, false);
+      nextPost = async () => ({ code: 'ok', replayed: true, live: 'applied', sanction: { ...mute11, active: false } });
+      dom.node('sanction-retry').dispatch('click');
       await flush();
-      const revokeBtn = dom.document.querySelectorAll('.sanction-revoke')[1];
-      nextPost = async () => {
-        currentView = makeSanctionsView('alice', [
-          { ...mute11, active: false, revokedAt: '2026-12-16T01:10:00Z', revokedBy: 'gm1', revokeReason: 'Verified staff reason' },
-          mute12,
-        ]);
-        return { code: 'ok', replayed, live, sanction: { ...mute11, active: false, revokedAt: '2026-12-16T01:10:00Z' } };
-      };
-      revokeBtn.dispatch('click');
-      await flush();
-      const msg = dom.node('sanction-message').textContent;
-      assert.match(msg, lang === 'en' ? /Durable record:/ : /Registro permanente:/);
-      assert.match(msg, lang === 'en' ? /Live notification:/ : /Notificação ao vivo:/);
-      // Must NEVER claim removed sanction applies at next login
-      assert.doesNotMatch(msg, /the sanction applies at its next login|the stored sanction still applies|sanção salva (entra em vigor|continua valendo)/i);
-      // Must avoid claiming all restrictions are cleared when the loaded view still reports mute active (#12)
-      assert.doesNotMatch(msg, /no restrictions remain|account is unmuted|sem restrições/i);
-      assert.match(dom.node('sanction-status').textContent, lang === 'en' ? /Active mutes: 1/ : /Silenciamentos ativos: 1/);
-      if (replayed) {
-        assert.match(msg, lang === 'en' ? /already revoked/ : /já estava revogado/);
-      }
-      if (live === 'pending') {
-        assert.equal(dom.node('sanction-retry').hidden, false);
-        nextPost = async () => ({ code: 'ok', replayed: true, live: 'applied', sanction: { ...mute11, active: false } });
-        dom.node('sanction-retry').dispatch('click');
-        await flush();
-      }
     }
   }
 });
 
 test('L14 operations WEB-53 sanctions explicit recovery for apply and revoke, replay, concurrent updates, selection change and expired session', async () => {
-  const dom = createDom('en');
-  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hour' }];
+  const dom = createDom();
+  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hora' }];
 
   const calls = [];
-  const mod = loadModule(sources.sanctions, dom);
+  const mod = loadModule('sanctions', dom);
   const panel = mod.exports.setupSanctions(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -981,8 +952,8 @@ test('L14 operations WEB-53 sanctions explicit recovery for apply and revoke, re
   calls.shift().d.resolve(makeSanctionsView('alice', [makeSanction(20, 'alice', 'ban'), makeSanction(21, 'alice', 'mute')]));
   await flush();
   assert.equal(dom.node('sanction-retry').hidden, true);
-  assert.match(dom.node('sanction-message').textContent, /already saved.*no duplicate record created/i);
-  assert.match(dom.node('sanction-message').textContent, /online sessions were updated immediately/i);
+  assert.match(dom.node('sanction-message').textContent, /já estava salvo.*nenhum registro duplicado foi criado/i);
+  assert.match(dom.node('sanction-message').textContent, /sessões online foram atualizadas imediatamente/i);
 
   // 2. Revoke returns live: 'pending' -> recovery resubmits exact revocation target without a second durable change
   const revokeBtn = dom.document.querySelectorAll('.sanction-revoke')[1];
@@ -1005,8 +976,8 @@ test('L14 operations WEB-53 sanctions explicit recovery for apply and revoke, re
   calls.shift().d.resolve(makeSanctionsView('alice', [makeSanction(21, 'alice', 'mute')]));
   await flush();
   assert.equal(dom.node('sanction-retry').hidden, true);
-  assert.match(dom.node('sanction-message').textContent, /already revoked.*no second durable change/i);
-  assert.match(dom.node('sanction-message').textContent, /will not take effect at next login/i);
+  assert.match(dom.node('sanction-message').textContent, /já estava revogado.*nenhuma segunda alteração permanente/i);
+  assert.match(dom.node('sanction-message').textContent, /não entrará em vigor no próximo login/i);
 
   // 3. Identity change stops live_pending recovery
   const muteRevokeBtn = dom.document.querySelectorAll('.sanction-revoke')[0];
@@ -1039,9 +1010,9 @@ test('L14 operations WEB-53 sanctions explicit recovery for apply and revoke, re
 });
 
 test('L14 operations WEB-56 notice cancellation binding, combined receipt/view validation, refresh gate and replacement session', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   const calls = [];
-  const mod = loadModule(sources.staffNotices, dom);
+  const mod = loadModule('staff-notices', dom);
   const panel = mod.exports.setupStaffNotices(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -1131,10 +1102,10 @@ test('L14 operations WEB-56 notice cancellation binding, combined receipt/view v
 });
 
 test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, manual reconciliation and next target', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   let confirmReply = false;
   const posts = [];
-  const mod = loadModule(sources.staffNotices, dom, { confirm: () => confirmReply });
+  const mod = loadModule('staff-notices', dom, { confirm: () => confirmReply });
   const panel = mod.exports.setupStaffNotices(async (path, method = 'GET', body) => {
     const d = deferred();
     posts.push({ path, method, body, d });
@@ -1165,7 +1136,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   assert.equal(mod.confirms.length, confirmsBefore + 1);
   assert.equal(panel.selectPlayer(bob, 'bad-epoch'), false);
   assert.equal(mod.confirms.length, confirmsBefore + 1);
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-text').value, 'Stay outside the arena');
 
   // Submit to alice, block switch while in flight, then suffer late timeout
@@ -1179,7 +1150,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   posts[0].d.reject(new Error('timeout'));
   await flush();
   assert.equal(posts.length, 1);
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-text').value, 'Stay outside the arena');
   assert.match(dom.node('player-message-status').textContent, new RegExp(op1));
   assert.equal(dom.node('player-message-settings').disabled, true);
@@ -1190,7 +1161,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   // Declining manual reconciliation preserves target, draft and unresolved pointer
   confirmReply = false;
   dom.node('player-message-reconcile').dispatch('click');
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-text').value, 'Stay outside the arena');
   assert.match(dom.node('player-message-status').textContent, new RegExp(op1));
   assert.equal(dom.node('player-message-reconcile').hidden, false);
@@ -1204,7 +1175,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   assert.equal(dom.node('player-message-reconcile').disabled, true);
   assert.equal(dom.node('player-message-text').value, '');
   assert.equal(dom.node('player-message-status').textContent, '');
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-settings').disabled, false);
   assert.equal(dom.node('player-message-submit').disabled, false);
 
@@ -1212,7 +1183,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   const confirmsBeforeNext = mod.confirms.length;
   assert.equal(panel.selectPlayer(bob, VALID_EPOCH), true);
   assert.equal(mod.confirms.length, confirmsBeforeNext);
-  assert.match(dom.node('player-message-target').textContent, /bob · session 303/);
+  assert.match(dom.node('player-message-target').textContent, /bob · sessão 303/);
   dom.node('player-message-text').value = 'Move to Armia';
   dom.node('player-message-text').dispatch('input');
   dom.node('player-message-form').dispatch('submit');
@@ -1235,7 +1206,7 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
   dom.node('player-message-text').dispatch('input');
   oldSessionPost.d.reject(new Error('late timeout'));
   await flush();
-  assert.match(dom.node('player-message-target').textContent, /alice · session 101/);
+  assert.match(dom.node('player-message-target').textContent, /alice · sessão 101/);
   assert.equal(dom.node('player-message-text').value, 'Fresh session draft');
   assert.equal(dom.node('player-message-status').textContent, '');
   assert.equal(dom.node('player-message-reconcile').hidden, true);
@@ -1243,12 +1214,12 @@ test('L14 revision WEB-38 initial controls, player draft, choice, late timeout, 
 });
 
 test('L14 revision notice send and cancel cross-form overlap, retry serialization, refresh and draft protections', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('notice-delay').value = '5';
   dom.node('notice-count').value = '2';
   dom.node('notice-every').value = '15';
   const calls = [];
-  const mod = loadModule(sources.staffNotices, dom);
+  const mod = loadModule('staff-notices', dom);
   const panel = mod.exports.setupStaffNotices(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -1279,7 +1250,7 @@ test('L14 revision notice send and cancel cross-form overlap, retry serializatio
   await flush();
   assert.equal(dom.node('notice-submit').disabled, true);
   assert.equal(dom.document.querySelectorAll('.notice-cancel').every(b => b.disabled), true);
-  assert.match(dom.node('notice-message-status').textContent, /Waiting for server confirmation/);
+  assert.match(dom.node('notice-message-status').textContent, /Aguardando a? ?confirmação do servidor/);
 
   // 2. Failed send -> edited draft + pending retry preserved; in-flight cancel blocks retry and new submit
   send1.d.reject(new Error('timeout'));
@@ -1336,7 +1307,7 @@ test('L14 revision notice send and cancel cross-form overlap, retry serializatio
   assert.equal(dom.node('notice-message').value, 'Edited next notice');
   assert.equal(dom.node('notice-delay').value, '10');
   assert.equal(dom.node('notice-every').value, '20');
-  assert.match(dom.node('notice-message-status').textContent, /Receipt recovered/);
+  assert.match(dom.node('notice-message-status').textContent, /Resultado recuperado/);
 
   // 4. In-flight cancel when idle blocks fresh notice submit without prompting confirm
   dom.document.querySelectorAll('.notice-cancel')[0].dispatch('click');
@@ -1352,13 +1323,13 @@ test('L14 revision notice send and cancel cross-form overlap, retry serializatio
 });
 
 test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with empty live, mismatched removal and live pending recovery', async () => {
-  const dom = createDom('en');
+  const dom = createDom();
   dom.node('sanction-kind').value = 'ban';
   dom.node('sanction-duration').value = '60';
-  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hour' }];
+  dom.node('sanction-duration').selectedOptions = [{ textContent: '1 hora' }];
 
   const calls = [];
-  const mod = loadModule(sources.sanctions, dom);
+  const mod = loadModule('sanctions', dom);
   const panel = mod.exports.setupSanctions(async (path, method = 'GET', body) => {
     const d = deferred();
     calls.push({ path, method, body, d });
@@ -1403,7 +1374,7 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
   assert.equal(dom.node('sanction-retry').hidden, true);
   assert.equal(dom.node('sanction-retry').disabled, true);
   assert.equal(panel.unresolvedAccount(), undefined);
-  assert.match(dom.node('sanction-message').textContent, /already used for a different sanction/i);
+  assert.match(dom.node('sanction-message').textContent, /já foi usado para outra punição/i);
   calls.shift().d.resolve(makeSanctionsView('alice', [mute11, mute12]));
   await flush();
 
@@ -1414,7 +1385,7 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
   assert.equal(dom.node('sanction-retry').hidden, true);
   assert.equal(dom.node('sanction-retry').disabled, true);
   assert.equal(panel.unresolvedAccount(), undefined);
-  assert.match(dom.node('sanction-message').textContent, /no longer exists/i);
+  assert.match(dom.node('sanction-message').textContent, /não existe mais/i);
   calls.shift().d.resolve(makeSanctionsView('alice', [mute11, mute12]));
   await flush();
 
@@ -1438,7 +1409,7 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
   assert.equal(dom.node('sanction-retry').hidden, false);
   assert.equal(panel.unresolvedAccount(), 'alice');
   assert.equal(dom.node('sanction-reason').value, 'Strict receipt check');
-  assert.match(dom.node('sanction-message').textContent, /Outcome not confirmed/);
+  assert.match(dom.node('sanction-message').textContent, /Resultado não confirmado/);
   assert.equal(calls.length, 0);
 
   for (const receipt of badApplyReceipts.slice(1)) {
@@ -1450,7 +1421,7 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
     assert.equal(dom.node('sanction-retry').hidden, false);
     assert.equal(panel.unresolvedAccount(), 'alice');
     assert.equal(dom.node('sanction-reason').value, 'Strict receipt check');
-    assert.match(dom.node('sanction-message').textContent, /Outcome not confirmed/);
+    assert.match(dom.node('sanction-message').textContent, /Resultado não confirmado/);
     assert.equal(calls.length, 0);
   }
 
@@ -1491,7 +1462,7 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
   assert.equal(dom.node('sanction-retry').hidden, false);
   assert.equal(dom.node('sanction-retry').disabled, false);
   assert.equal(panel.unresolvedAccount(), 'alice');
-  assert.match(dom.node('sanction-message').textContent, /Revocation not confirmed for sanction #11/);
+  assert.match(dom.node('sanction-message').textContent, /Revogação não confirmada para a punição #11/);
   assert.equal(calls.length, 0);
   assert.equal(panel.open('bob'), false);
 
@@ -1507,83 +1478,78 @@ test('L14 revision WEB-52/53 sanctions setup controls, definite rejections with 
   await flush();
   assert.equal(dom.node('sanction-retry').hidden, true);
   assert.equal(panel.unresolvedAccount(), undefined);
-  assert.match(dom.node('sanction-message').textContent, /Mute #11 revoked in PostgreSQL/);
+  assert.match(dom.node('sanction-message').textContent, /Silenciamento #11 revogado no PostgreSQL/);
   calls.shift().d.resolve(makeSanctionsView('alice', [mute12]));
   await flush();
   assert.equal(panel.open('bob'), true);
 });
 
-for (const lang of ['en', 'pt-BR']) {
-  test(`WEB-52 pending revocation keeps history separate from older active bans (${lang})`, async () => {
-    const dom = createDom(lang);
-    const mod = loadModule(sources.sanctions, dom);
-    const mute = makeSanction(88, 'alice', 'mute', { durationMinutes: 120, expiresAt: '2026-12-16T02:00:00Z' });
-    const ban = makeSanction(1, 'alice', 'ban', { durationMinutes: 0, expiresAt: null });
-    const revoked = { ...mute, active: false, revokedAt: '2026-12-16T01:10:00Z', revokedBy: 'gm1' };
-    let writes = 0;
-    const panel = mod.exports.setupSanctions(async (_path, method = 'GET') => {
-      if (method === 'POST') {
-        writes++;
-        return { code: 'ok', replayed: writes > 1, live: 'pending', sanction: revoked };
-      }
-      const recent = Array.from({ length: 49 }, (_, i) => makeSanction(87 - i, 'alice', 'mute', { active: false }));
-      return { ...makeSanctionsView('alice', [writes ? revoked : mute, ...recent]),
-        asOf: writes ? '2026-12-16T01:11:00Z' : '2026-12-16T01:00:00Z',
-        active: writes ? [ban] : [mute, ban], activeBans: 1 };
-    }, String);
-    panel.open('alice');
-    await flush();
-    dom.document.querySelectorAll('.sanction-revoke')[0].dispatch('click');
-    for (const expected of [1, 2]) {
-      await flush();
-      assert.equal(writes, expected);
-      const message = dom.node('sanction-message').textContent;
-      assert.match(message, /#88/);
-      assert.match(message, lang === 'en' ? /remains in the history.*will not apply/ : /permanece no histórico.*não valerá/);
-      assert.doesNotMatch(message, /removed from storage|removido do banco/i);
-      assert.match(dom.node('sanction-status').textContent, lang === 'en'
-        ? /Active bans: 1 · Active mutes: 0/ : /Banimentos ativos: 1 · Silenciamentos ativos: 0/);
-      assert.equal(dom.document.querySelectorAll('.sanction-revoke').length, 1);
-      if (expected === 1) dom.node('sanction-retry').dispatch('click');
+test(`WEB-52 pending revocation keeps history separate from older active bans`, async () => {
+  const dom = createDom();
+  const mod = loadModule('sanctions', dom);
+  const mute = makeSanction(88, 'alice', 'mute', { durationMinutes: 120, expiresAt: '2026-12-16T02:00:00Z' });
+  const ban = makeSanction(1, 'alice', 'ban', { durationMinutes: 0, expiresAt: null });
+  const revoked = { ...mute, active: false, revokedAt: '2026-12-16T01:10:00Z', revokedBy: 'gm1' };
+  let writes = 0;
+  const panel = mod.exports.setupSanctions(async (_path, method = 'GET') => {
+    if (method === 'POST') {
+      writes++;
+      return { code: 'ok', replayed: writes > 1, live: 'pending', sanction: revoked };
     }
-  });
-}
-
-test('WEB-51 active pages keep older restrictions actionable beyond expired history', async () => {
-  for (const lang of ['en', 'pt-BR']) {
-    const dom = createDom(lang);
-    const mod = loadModule(sources.sanctions, dom);
-    const history = Array.from({ length: 50 }, (_, i) => makeSanction(101 - i, 'alice', 'ban', { active: false }));
-    const active = Array.from({ length: 51 }, (_, i) => makeSanction(51 - i, 'alice', 'mute'));
-    const calls = [];
-    mod.exports.setupSanctions(async path => {
-      calls.push(path);
-      const page = { ...makeSanctionsView('alice', history), activeMutes: 51 };
-      if (path.endsWith('?activeBefore=2')) return { ...page, active: active.slice(50) };
-      return { ...page, active: active.slice(0, 50), nextActiveBefore: 2 };
-    }, String);
-    dom.node('sanction-account').value = 'alice';
-    dom.node('sanction-lookup').dispatch('submit');
+    const recent = Array.from({ length: 49 }, (_, i) => makeSanction(87 - i, 'alice', 'mute', { active: false }));
+    return { ...makeSanctionsView('alice', [writes ? revoked : mute, ...recent]),
+      asOf: writes ? '2026-12-16T01:11:00Z' : '2026-12-16T01:00:00Z',
+      active: writes ? [ban] : [mute, ban], activeBans: 1 };
+  }, String);
+  panel.open('alice');
+  await flush();
+  dom.document.querySelectorAll('.sanction-revoke')[0].dispatch('click');
+  for (const expected of [1, 2]) {
     await flush();
-    assert.match(dom.node('sanction-status').textContent, lang === 'en' ? /Active mutes: 51/ : /Silenciamentos ativos: 51/);
-    const buttons = cls => dom.document.querySelectorAll(cls);
-    assert.equal(buttons('.sanction-revoke').length, 50);
-    const next = buttons('.sanction-page')[0];
-    next.dispatch('click');
-    next.dispatch('click');
-    await flush();
-    assert.deepEqual(calls, ['/staff/accounts/alice/sanctions', '/staff/accounts/alice/sanctions?activeBefore=2']);
-    assert.equal(buttons('.sanction-revoke').length, 1);
-    buttons('.sanction-page')[0].dispatch('click');
-    await flush();
-    assert.equal(buttons('.sanction-revoke').length, 50);
+    assert.equal(writes, expected);
+    const message = dom.node('sanction-message').textContent;
+    assert.match(message, /#88/);
+    assert.match(message, /permanece no histórico.*não valerá/);
+    assert.doesNotMatch(message, /removido do banco/i);
+    assert.match(dom.node('sanction-status').textContent, /Banimentos ativos: 1 · Silenciamentos ativos: 0/);
+    assert.equal(dom.document.querySelectorAll('.sanction-revoke').length, 1);
+    if (expected === 1) dom.node('sanction-retry').dispatch('click');
   }
 });
 
-test('WEB-51 an old page cannot revoke after refresh and an incomplete active view fails closed', async () => {
-  const dom = createDom('en');
+test('WEB-51 active pages keep older restrictions actionable beyond expired history', async () => {
+  const dom = createDom();
+  const mod = loadModule('sanctions', dom);
+  const history = Array.from({ length: 50 }, (_, i) => makeSanction(101 - i, 'alice', 'ban', { active: false }));
+  const active = Array.from({ length: 51 }, (_, i) => makeSanction(51 - i, 'alice', 'mute'));
   const calls = [];
-  const mod = loadModule(sources.sanctions, dom, { prompt: () => 'Appeal accepted' });
+  mod.exports.setupSanctions(async path => {
+    calls.push(path);
+    const page = { ...makeSanctionsView('alice', history), activeMutes: 51 };
+    if (path.endsWith('?activeBefore=2')) return { ...page, active: active.slice(50) };
+    return { ...page, active: active.slice(0, 50), nextActiveBefore: 2 };
+  }, String);
+  dom.node('sanction-account').value = 'alice';
+  dom.node('sanction-lookup').dispatch('submit');
+  await flush();
+  assert.match(dom.node('sanction-status').textContent, /Silenciamentos ativos: 51/);
+  const buttons = cls => dom.document.querySelectorAll(cls);
+  assert.equal(buttons('.sanction-revoke').length, 50);
+  const next = buttons('.sanction-page')[0];
+  next.dispatch('click');
+  next.dispatch('click');
+  await flush();
+  assert.deepEqual(calls, ['/staff/accounts/alice/sanctions', '/staff/accounts/alice/sanctions?activeBefore=2']);
+  assert.equal(buttons('.sanction-revoke').length, 1);
+  buttons('.sanction-page')[0].dispatch('click');
+  await flush();
+  assert.equal(buttons('.sanction-revoke').length, 50);
+});
+
+test('WEB-51 an old page cannot revoke after refresh and an incomplete active view fails closed', async () => {
+  const dom = createDom();
+  const calls = [];
+  const mod = loadModule('sanctions', dom, { prompt: () => 'Appeal accepted' });
   let snapshot = makeSanctionsView('alice', [makeSanction(11, 'alice', 'ban'), makeSanction(52, 'alice', 'mute')]);
   const panel = mod.exports.setupSanctions(async path => {
     calls.push(path);
@@ -1606,66 +1572,64 @@ test('WEB-51 an old page cannot revoke after refresh and an incomplete active vi
 });
 
 test('WEB-47 pages list credit IDs, isolate changed accounts and discard late reads', async () => {
-  for (const lang of ['pt-BR', 'en']) {
-    const dom = createDom(lang);
-    const calls = [];
-    const mod = loadModule(sources.premiumShop, dom);
-    const panel = mod.exports.setupPremiumShop(async path => {
-      const d = deferred();
-      calls.push({ path, d });
-      return d.promise;
-    }, () => 'Unavailable');
-    const lookup = name => {
-      dom.node('donate-account').value = name;
-      dom.node('donate-lookup').dispatch('submit');
-    };
-    const credits = Array.from({ length: 51 }, (_, i) => ({ id: 201 + i, amount: 3000, actor: 'operator', source: 'staff' }));
-    const first = { ...makeDonateAccount('alice', 30, credits.slice(0, 50)), nextPending: 'alice.250' };
-    const next = dom.node('donate-next');
-    const start = dom.node('donate-first');
-    const status = dom.node('donate-page-status');
-    const list = dom.node('donate-pending');
-    lookup('alice');
-    calls.shift().d.resolve(first);
-    await flush();
-    assert.equal(start.hidden, true);
-    assert.equal(next.hidden, false);
-    assert.match(status.textContent, lang === 'en' ? /Partial list/ : /Lista parcial/);
-    assert.match(list.textContent, lang === 'en' ? /#201 · \+3,000/ : /#201 · \+3\.000/);
-    assert.match(list.textContent, /#250 /);
-    next.dispatch('click');
-    next.dispatch('click');
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].path, '/staff/accounts/alice/donate?pendingCursor=alice.250');
-    calls.shift().d.resolve(makeDonateAccount('alice', 40, credits.slice(50)));
-    await flush();
-    assert.match(list.textContent, /^#251 /);
-    assert.equal(next.hidden, true);
-    assert.equal(start.hidden, false);
-    assert.equal(dom.node('donate-balance').textContent, '40');
-    start.dispatch('click');
-    assert.equal(calls[0].path, '/staff/accounts/alice/donate');
-    calls.shift().d.resolve(first);
-    await flush();
-    next.dispatch('click');
-    const late = calls.shift();
-    lookup('bob');
-    assert.equal(next.hidden, true);
-    assert.equal(list.textContent, '—');
-    assert.equal(calls[0].path, '/staff/accounts/bob/donate');
-    calls.shift().d.resolve(makeDonateAccount('bob', 80));
-    await flush();
-    late.d.resolve(makeDonateAccount('alice', 40, credits.slice(50)));
-    await flush();
-    assert.equal(dom.node('donate-name').textContent, 'bob');
-    assert.equal(status.textContent, '');
-    assert.doesNotMatch(list.textContent, /#251/);
-    lookup('bob');
-    calls.shift().d.resolve({ ...first, account: 'bob' });
-    await flush();
-    assert.equal(next.hidden, true);
-    assert.equal(list.textContent, '—');
-    panel.reset();
-    assert.equal(start.hidden, true);
-  }
+  const dom = createDom();
+  const calls = [];
+  const mod = loadModule('premium-shop', dom);
+  const panel = mod.exports.setupPremiumShop(async path => {
+    const d = deferred();
+    calls.push({ path, d });
+    return d.promise;
+  }, () => 'Indisponível');
+  const lookup = name => {
+    dom.node('donate-account').value = name;
+    dom.node('donate-lookup').dispatch('submit');
+  };
+  const credits = Array.from({ length: 51 }, (_, i) => ({ id: 201 + i, amount: 3000, actor: 'operator', source: 'staff' }));
+  const first = { ...makeDonateAccount('alice', 30, credits.slice(0, 50)), nextPending: 'alice.250' };
+  const next = dom.node('donate-next');
+  const start = dom.node('donate-first');
+  const status = dom.node('donate-page-status');
+  const list = dom.node('donate-pending');
+  lookup('alice');
+  calls.shift().d.resolve(first);
+  await flush();
+  assert.equal(start.hidden, true);
+  assert.equal(next.hidden, false);
+  assert.match(status.textContent, /Lista parcial/);
+  assert.match(list.textContent, /#201 · \+3\.000/);
+  assert.match(list.textContent, /#250 /);
+  next.dispatch('click');
+  next.dispatch('click');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/staff/accounts/alice/donate?pendingCursor=alice.250');
+  calls.shift().d.resolve(makeDonateAccount('alice', 40, credits.slice(50)));
+  await flush();
+  assert.match(list.textContent, /^#251 /);
+  assert.equal(next.hidden, true);
+  assert.equal(start.hidden, false);
+  assert.equal(dom.node('donate-balance').textContent, '40');
+  start.dispatch('click');
+  assert.equal(calls[0].path, '/staff/accounts/alice/donate');
+  calls.shift().d.resolve(first);
+  await flush();
+  next.dispatch('click');
+  const late = calls.shift();
+  lookup('bob');
+  assert.equal(next.hidden, true);
+  assert.equal(list.textContent, '—');
+  assert.equal(calls[0].path, '/staff/accounts/bob/donate');
+  calls.shift().d.resolve(makeDonateAccount('bob', 80));
+  await flush();
+  late.d.resolve(makeDonateAccount('alice', 40, credits.slice(50)));
+  await flush();
+  assert.equal(dom.node('donate-name').textContent, 'bob');
+  assert.equal(status.textContent, '');
+  assert.doesNotMatch(list.textContent, /#251/);
+  lookup('bob');
+  calls.shift().d.resolve({ ...first, account: 'bob' });
+  await flush();
+  assert.equal(next.hidden, true);
+  assert.equal(list.textContent, '—');
+  panel.reset();
+  assert.equal(start.hidden, true);
 });

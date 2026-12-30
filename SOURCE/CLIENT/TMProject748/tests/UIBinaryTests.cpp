@@ -1,6 +1,7 @@
 #include "../internal/ui/UIBinary.h"
 #include "../internal/ui/RCControlTransaction.h"
 #include "../internal/core/WYD748Assets.h"
+#include "TestFixturePath.h"
 #include <climits>
 #include <limits>
 #include <filesystem>
@@ -209,17 +210,7 @@ void Append(std::vector<unsigned char>& bytes, int type, const Record& record)
 
 std::filesystem::path FindRuntime()
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        if (std::filesystem::is_directory(current / "SOURCE/CLIENT/client748" / "UI"))
-            return current / "SOURCE/CLIENT/client748";
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable("SOURCE/CLIENT/client748/UI/UITextureSetList.txt").parent_path().parent_path();
 }
 }
 

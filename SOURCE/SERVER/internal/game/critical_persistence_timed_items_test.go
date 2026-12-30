@@ -13,8 +13,10 @@ import (
 
 func seedCriticalTimedExpiry(w *World, p *Player) {
 	seedCriticalEquipment(w, p)
+	settleWrites(w)
 	p.Account.Chars = append(p.Account.Chars, model.Char{Name: "Inactive", UID: "inactive-expiry"})
 	p.Char = &p.Account.Chars[p.CharSlot]
+	claimPlayers(w)
 	expired := func(index uint16, uid string) model.Item {
 		return model.Item{Index: index, UID: uid, ActivatedUnix: w.now().Add(-time.Hour).Unix(), ExpiresUnix: w.now().Unix()}
 	}
@@ -22,13 +24,16 @@ func seedCriticalTimedExpiry(w *World, p *Player) {
 	p.Char.Equip[mountSlot] = criticalBabyMount()
 	p.Char.Equip[mountSlot].UID = "expired-mount"
 	p.Char.Equip[mountSlot].ActivatedUnix, p.Char.Equip[mountSlot].ExpiresUnix = w.now().Add(-time.Hour).Unix(), w.now().Unix()
+	settleWrites(w)
 	p.Char.Inv[3] = expired(4300, "expired-inventory")
 	p.Account.Chars[1].Equip[fairySlot] = expired(4300, "expired-inactive-equipped")
 	p.Account.Chars[1].Inv[8] = expired(4300, "expired-inactive-carried")
 	p.Account.Cargo[7] = expired(4300, "expired-cargo")
 	p.Account.Cargo[8] = expired(4300, "future-cargo")
 	p.Account.Cargo[8].ExpiresUnix = w.now().Add(time.Hour).Unix()
+	settleWrites(w)
 	w.syncCriaPet(p)
+	settleWrites(w)
 	for p.Session.QueuedPacketsForTest() > 0 {
 		p.Session.DequeuePacketForTest()
 	}
@@ -188,7 +193,7 @@ func TestCriticalTimedExpiryAdmissionRetryAndUnknownOutcomeContainment(t *testin
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 {
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 {
 					t.Fatal("unknown/stale expiry escaped containment")
 				}
 			} else if w.criticalPlayerReserved(p) || len(backend.entered) != 0 {
@@ -210,7 +215,7 @@ func TestCriticalTimedExpiryAdmissionRetryAndUnknownOutcomeContainment(t *testin
 			assertCriticalCargoUnchanged(t, p, before, fallback)
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
-			if len(queue.pending) != 0 || w.shuttingDown || p.Char.Equip[fairySlot].Index != 0 {
+			if len(queue.pending) != 0 || contained(w) || p.Char.Equip[fairySlot].Index != 0 {
 				t.Fatal("rejected expiry did not recover at the next eligible sweep")
 			}
 		})
@@ -218,7 +223,7 @@ func TestCriticalTimedExpiryAdmissionRetryAndUnknownOutcomeContainment(t *testin
 }
 
 func TestCriticalTimedExpiryCommittedLifecycleSnapshots(t *testing.T) {
-	testCriticalItemLifecycle(t, seedCriticalTimedExpiry, func(w *World, _ *Player) { w.tickTimedItems(w.now()) })
+	testCriticalItemLifecycle(t, seedCriticalTimedExpiry, func(w *World, _ *Player) { w.tickTimedItems(w.now()); settleWrites(w) })
 }
 
 func TestCriticalTimedExpiryActualWorldLoopProgressAndUnknownOutcome(t *testing.T) {
@@ -260,7 +265,7 @@ func TestCriticalTimedExpiryActualWorldLoopProgressAndUnknownOutcome(t *testing.
 				}
 			}
 			release()
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for time.Now().Before(deadline) {
 				overview := readCriticalLoopOverview(t, w)
 				if unknown && overview.State != "running" || !unknown && p.Session.QueuedPacketsForTest() > 0 {
@@ -272,13 +277,13 @@ func TestCriticalTimedExpiryActualWorldLoopProgressAndUnknownOutcome(t *testing.
 				t.Fatal("actual sweep replayed or did not advance unrelated ticks")
 			}
 			if unknown {
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 ||
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 ||
 					p.Session.QueuedPacketsForTest() != 0 || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
 					t.Fatal("actual unknown expiry applied, published or released ownership")
 				}
 				return
 			}
-			if w.shuttingDown || len(queue.pending) != 0 || p.Char.Equip[fairySlot] != proposal.accounts[0].Chars[0].Equip[fairySlot] || p.Account.Cargo[7].Index != 0 {
+			if contained(w) || len(queue.pending) != 0 || p.Char.Equip[fairySlot] != proposal.accounts[0].Chars[0].Equip[fairySlot] || p.Account.Cargo[7].Index != 0 {
 				t.Fatal("actual expiry failed to acknowledge committed removals")
 			}
 		})

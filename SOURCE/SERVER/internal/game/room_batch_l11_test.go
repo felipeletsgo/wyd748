@@ -166,7 +166,9 @@ func BenchmarkL11SpaceLookup(b *testing.B) {
 						if batch {
 							var ids roomMembers
 							w.collectRoomMembers(&ids)
+							settleWrites(w)
 							space := w.batchSpace(ps[0], &ids)
+							settleWrites(w)
 							for _, p := range ps[1:] {
 								if w.batchSpace(p, &ids) != space {
 									b.Fatal("private")
@@ -245,6 +247,7 @@ func BenchmarkL11PatrolObservers(b *testing.B) {
 					if batch {
 						var ids roomMembers
 						w.collectRoomMembers(&ids)
+						settleWrites(w)
 						for _, p := range ps {
 							if !w.mobVisibleInBatch(p, m, &ids) {
 								b.Fatal("hidden")

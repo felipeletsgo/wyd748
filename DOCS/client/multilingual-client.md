@@ -10,7 +10,7 @@ on October 25; a subsequent caption candidate is built locally only (see below).
 The production native launcher and its language extension
 are unchanged. The launcher keeps the site's existing `update.htm`/ZIP protocol.
 Actual launcher installation and gameplay validation remain pending.
-See the [patch receipt](launcher.md#published-patch-748003-2026-10-24) and
+See the [patch receipt](launcher-history.md#published-patch-748003-2026-10-24) and
 [active server receipt](../current-state.md). This is the client portion of the
 [bilingual channels plan](../bilingual-channels-plan.md); it does not implement
 channels, citizenship, server translation, or guild-war isolation.
@@ -31,6 +31,9 @@ the same preference when started directly. It applies on the next launch.
 The game caches the preference for text, confirmations and initial Premium Nell pages.
 The shop language buttons affect only that page.
 Language does not select a channel or change citizenship.
+
+Client code holds no text in two languages. A new text is a row of `UIString`,
+with an English and a Portuguese value.
 
 Missing, malformed or oversized preferences default to English. Surrounding
 ASCII whitespace is accepted. Arbitrary preference values never become paths.
@@ -284,7 +287,7 @@ is not `CLIENT_TESTED` and does not close unrelated skill-icon issues.
   The subsequent revision-3 rebuild was published as patch 48003 before the
   paired server activation. Published executable SHA-256:
   `882F11E6CBA65E6B290DA0C8DF7920485982F5A9F1E49005D31823D76881BBE6`.
-  See the [release receipt](launcher.md#published-patch-748003-2026-10-24).
+  See the [release receipt](launcher-history.md#published-patch-748003-2026-10-24).
   No local install, commit or push occurred; visual gameplay remains pending.
 
 The focused native evidence validator passes. Automatic execution review
@@ -378,7 +381,7 @@ Build and research-validation diagnostics remain in `build/ui-text-fit/`.
 The 7.48.001 full client (game, both resource folders, launcher EXE and its DLL)
 established the published baseline and reset feed. Patch 7.48.002 and its server
 gate are now active, as recorded in the
-[launcher release receipt](launcher.md#published-patch-748002-2026-10-24). The legacy patch
+[launcher release receipt](launcher-history.md#published-patch-748002-2026-10-24). The legacy patch
 installer cannot replace its own running executable or loaded DLL, and the
 patch builder refuses both files. The obsolete source launcher's separate
 manifest/self-update implementation was removed at the owner's request.

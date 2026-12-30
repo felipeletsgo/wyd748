@@ -80,6 +80,7 @@ func TestL5DuePlayerRecast(t *testing.T) {
 	w, _, caster, _ := bmSummonPvPWorld(t, 2000)
 	target, _ := networkedTestPlayer(4, "Victim", caster.X, caster.Y)
 	w.players[target.Session] = target
+	claimPlayers(w)
 	now := w.now()
 	skill := model.SkillDef{Index: 40, AffectType: 20, AffectValue: 5}
 	applyHostilePlayerSkillAffects(caster, target, skill, 1, now.Add(-32*time.Second))
@@ -91,6 +92,7 @@ func TestL5DuePlayerRecast(t *testing.T) {
 		t.Fatal("lost outgoing pulse")
 	}
 	w.tickPlayerAffects(now)
+	settleWrites(w)
 	if target.pendingPoison != nil || a.Value != 11 || !a.NextTick.Equal(now.Add(8*time.Second)) {
 		t.Fatal("replacement not released")
 	}

@@ -1,4 +1,5 @@
 #include "../internal/game/entities/MountRiderOffset.h"
+#include "TestFixturePath.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,21 +12,7 @@
 namespace {
 std::string ReadRiderSource(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        std::ifstream input(current / "SOURCE/CLIENT/TMProject748" / relative, std::ios::binary);
-        if (input) {
-            std::string source{std::istreambuf_iterator<char>(input), {}};
-            source.erase(std::remove(source.begin(), source.end(), '\r'), source.end());
-            return source;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource(relative);
 }
 
 struct RiderCase {

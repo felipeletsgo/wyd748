@@ -412,27 +412,23 @@ func (w *World) commitTrade(a, b *Player) {
 		(a.Trade.id != 0 && b.Trade.id != 0 && a.Trade.id != b.Trade.id) {
 		return
 	}
-	if w.criticalWrites != nil {
-		if w.shuttingDown || a.Account == nil || b.Account == nil || a.Session == nil || b.Session == nil ||
-			a.Session.IsClosed() || b.Session.IsClosed() || a.PersistencePoisoned || b.PersistencePoisoned ||
-			w.criticalTradeReserved(a) || w.criticalTradeReserved(b) || !w.tradeRequestValid(a, b) {
-			return
-		}
-		if tradeActiveExpired(a.Trade, b.Trade, w.now()) {
-			w.cancelTrade(a, "timed out")
-			return
-		}
-		for _, p := range []*Player{a, b} {
-			if err := w.validateTradableItems(p.Trade.Items); err != nil {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, err.Error())))
-				w.cancelTrade(a, "item cannot be traded at final validation")
-				return
-			}
-		}
-	} else if tradeActiveExpired(a.Trade, b.Trade, w.now()) {
+	if w.shuttingDown || a.Account == nil || b.Account == nil || a.Session == nil || b.Session == nil ||
+		a.Session.IsClosed() || b.Session.IsClosed() || a.PersistencePoisoned || b.PersistencePoisoned ||
+		w.criticalTradeReserved(a) || w.criticalTradeReserved(b) || !w.tradeRequestValid(a, b) {
+		return
+	}
+	if tradeActiveExpired(a.Trade, b.Trade, w.now()) {
 		w.cancelTrade(a, "timed out")
 		return
 	}
+	for _, p := range []*Player{a, b} {
+		if err := w.validateTradableItems(p.Trade.Items); err != nil {
+			p.Session.Send(wire.MessagePanel(w.trFor(p, err.Error())))
+			w.cancelTrade(a, "item cannot be traded at final validation")
+			return
+		}
+	}
+
 	if err := w.validateTradeCapsules(a.Account, a.Trade.Items); err != nil {
 		a.Session.Send(wire.MessagePanel(w.trFor(a, err.Error())))
 		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Other_Players_Spirits_Seal_Invalid")))
@@ -457,64 +453,19 @@ func (w *World) commitTrade(a, b *Player) {
 	}
 	if aGold == a.Char.Gold && bGold == b.Char.Gold &&
 		a.Trade.Items == ([maxTradeItems]model.Item{}) && b.Trade.Items == ([maxTradeItems]model.Item{}) {
-		if w.criticalWrites != nil && (!bindCriticalPlayer(a).current(w) || !bindCriticalPlayer(b).current(w)) {
+		if !bindCriticalPlayer(a).current(w) || !bindCriticalPlayer(b).current(w) {
 			w.cancelTrade(a, "participant identity changed")
 			return
 		}
 		w.finishTrade(a, b)
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueTrade(a, b, aInv, bInv, aGold, bGold); err != nil {
-			log.Printf("TRADE submit accounts %q/%q: %v", a.Account.Name, b.Account.Name, err)
-			a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_Trade_Could_Not_Saved_No_Items")))
-			b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Trade_Could_Not_Saved_No_Items")))
-			w.cancelTrade(a, "persistence admission rejected")
-		}
-		return
+	if err := w.queueTrade(a, b, aInv, bInv, aGold, bGold); err != nil {
+		log.Printf("TRADE submit accounts %q/%q: %v", a.Account.Name, b.Account.Name, err)
+		a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_Trade_Could_Not_Saved_No_Items")))
+		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Trade_Could_Not_Saved_No_Items")))
+		w.cancelTrade(a, "persistence admission rejected")
 	}
-
-	oldAInv, oldBInv := a.Char.Inv, b.Char.Inv
-	oldAGold, oldBGold := a.Char.Gold, b.Char.Gold
-	oldACapsules := append([]model.CelestialCapsule(nil), a.Account.CelestialCapsules...)
-	oldBCapsules := append([]model.CelestialCapsule(nil), b.Account.CelestialCapsules...)
-	a.Char.Inv, b.Char.Inv = aInv, bInv
-	a.Char.Gold, b.Char.Gold = aGold, bGold
-	if err := w.transferTradeCapsules(a, b, a.Trade.Items); err != nil {
-		a.Char.Inv, b.Char.Inv = oldAInv, oldBInv
-		a.Char.Gold, b.Char.Gold = oldAGold, oldBGold
-		a.Account.CelestialCapsules = oldACapsules
-		b.Account.CelestialCapsules = oldBCapsules
-		log.Printf("TRADE transfer capsules %q/%q: %v", a.Account.Name, b.Account.Name, err)
-		a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_Spirits_Seal_Could_Not_Transferred")))
-		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Spirits_Seal_Could_Not_Transferred")))
-		w.cancelTrade(a, "Celestial capsule transfer failed")
-		return
-	}
-	if err := w.transferTradeCapsules(b, a, b.Trade.Items); err != nil {
-		a.Char.Inv, b.Char.Inv = oldAInv, oldBInv
-		a.Char.Gold, b.Char.Gold = oldAGold, oldBGold
-		a.Account.CelestialCapsules = oldACapsules
-		b.Account.CelestialCapsules = oldBCapsules
-		log.Printf("TRADE transfer capsules %q/%q: %v", b.Account.Name, a.Account.Name, err)
-		a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_Spirits_Seal_Could_Not_Transferred")))
-		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Spirits_Seal_Could_Not_Transferred")))
-		w.cancelTrade(a, "Celestial capsule transfer failed")
-		return
-	}
-	if err := w.saveTradeAccounts(a.Account, b.Account); err != nil {
-		a.Char.Inv, b.Char.Inv = oldAInv, oldBInv
-		a.Char.Gold, b.Char.Gold = oldAGold, oldBGold
-		a.Account.CelestialCapsules = oldACapsules
-		b.Account.CelestialCapsules = oldBCapsules
-		log.Printf("TRADE save accounts %q/%q: %v", a.Account.Name, b.Account.Name, err)
-		a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_Save_Failed_Trade_Was_Not_Applied")))
-		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_Save_Failed_Trade_Was_Not_Applied")))
-		w.cancelTrade(a, "persistence failed")
-		return
-	}
-
-	w.finishTrade(a, b)
 }
 
 func (w *World) finishTrade(a, b *Player) {
@@ -594,35 +545,6 @@ func (w *World) transferTradeCapsules(sender, recipient *Player, offered [maxTra
 		recipient.Account.CelestialCapsules = append(recipient.Account.CelestialCapsules, moved)
 	}
 	return nil
-}
-
-type tradeBatchStore interface {
-	SaveAccounts(accounts ...*model.Account) error
-}
-
-func (w *World) saveTradeAccounts(accounts ...*model.Account) error {
-	if err := w.syncPersistenceAllowed("trade accounts"); err != nil {
-		return err
-	}
-	snapshots := w.durableAccounts(accounts...)
-	if batch, ok := w.store.(tradeBatchStore); ok {
-		return batch.SaveAccounts(snapshots...)
-	}
-	if len(snapshots) > 1 {
-		return errors.New("store lacks multi-account transactions; trade rejected")
-	}
-	for _, account := range snapshots {
-		if err := w.store.SaveAccount(account); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (w *World) onCloseTrade(s *net.Session) {
-	if p := w.players[s]; p != nil && !w.criticalTradeReserved(p) {
-		w.cancelTrade(p, "canceled by player")
-	}
 }
 
 func (w *World) cancelTrade(p *Player, reason string) {

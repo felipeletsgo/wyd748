@@ -13,8 +13,11 @@ import (
 func addPvPTestPlayer(w *World, id uint16, name string, x, y uint16) *Player {
 	p, _ := networkedTestPlayer(id, name, x, y)
 	w.players[p.Session], w.playersByID[p.ID] = p, p
+	claimPlayers(w)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	return p
 }
 
@@ -183,7 +186,7 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 				assertRejectedKeptOnline(t, w, queue, fighters...)
 			}
 			if outcome == "indeterminate" {
-				if !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) || len(queue.pending) != 1 {
+				if !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) || len(queue.pending) != 1 {
 					t.Fatal("unknown outcome lost its retained transaction")
 				}
 				return

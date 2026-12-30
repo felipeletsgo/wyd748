@@ -20,18 +20,8 @@ type globalDropState struct {
 	status   control.GlobalDropStatus
 	reserved int
 }
-type globalDropReceipt struct {
-	command control.GlobalDropCommand
-	result  control.GlobalDropResult
-	at      time.Time
-}
-type globalDropRequest struct {
-	ctx       context.Context
-	actor     string
-	command   *control.GlobalDropCommand
-	authorize func() bool
-	reply     chan control.GlobalDropResult
-}
+type globalDropReceipt = commandReceipt[control.GlobalDropCommand, control.GlobalDropResult]
+type globalDropRequest = actorRequest[control.GlobalDropCommand, control.GlobalDropResult]
 
 func (w *World) GlobalDropStatus(ctx context.Context) (control.GlobalDropStatus, error) {
 	r, err := w.enqueueGlobalDrop(&globalDropRequest{ctx: ctx})
@@ -44,34 +34,11 @@ func (w *World) GlobalDropCommand(ctx context.Context, actor string, cmd control
 	return w.enqueueGlobalDrop(&globalDropRequest{ctx: ctx, actor: actor, command: &cmd, authorize: authorize})
 }
 func (w *World) enqueueGlobalDrop(req *globalDropRequest) (control.GlobalDropResult, error) {
-	if err := req.ctx.Err(); err != nil {
-		return control.GlobalDropResult{}, err
-	}
-	if !w.globalDropPending.CompareAndSwap(false, true) {
-		return control.GlobalDropResult{}, control.ErrBusy
-	}
 	req.reply = make(chan control.GlobalDropResult, 1)
-	select {
-	case w.commands <- command{globalDrop: req, queuedAt: time.Now()}:
-	default:
-		w.globalDropPending.Store(false)
-		return control.GlobalDropResult{}, control.ErrBusy
-	}
-	select {
-	case result := <-req.reply:
-		return result, nil
-	case <-req.ctx.Done():
-		return control.GlobalDropResult{}, req.ctx.Err()
-	}
+	return askActor(w, req.ctx, &w.globalDropPending, command{globalDrop: req}, req.reply)
 }
 func (w *World) globalDropSnapshot() control.GlobalDropStatus {
-	if w.globalDropEpoch == "" {
-		var b [16]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			panic(err)
-		}
-		w.globalDropEpoch = hex.EncodeToString(b[:])
-	}
+	ensureEpoch(&w.globalDropEpoch)
 	if !w.shuttingDown {
 		w.tickGlobalDrop(w.now())
 	}
@@ -96,12 +63,8 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 	c := *req.command
 	result.OperationID = c.OperationID
 	finish := func(code string) { result.Code = code; req.reply <- result }
-	if c.Validate() != nil {
-		finish("invalid_command")
-		return
-	}
-	if req.actor == "" || req.authorize == nil || !req.authorize() {
-		finish("capability_required")
+	if refusal := staffCommandRefusal(c, req.actor, req.authorize); refusal != "" {
+		finish(refusal)
 		return
 	}
 	if req.ctx.Err() != nil {
@@ -116,32 +79,23 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 		return
 	}
 	key := req.actor + ":" + c.OperationID
-	if receipt, exists := w.globalDropReceipts[key]; exists {
-		if receipt.command != c {
-			finish("operation_conflict")
-			return
-		}
-		result = receipt.result
-		result.Replayed = true
-		// Return current state, not a stale copy from before later kills/stops.
-		result.Status = w.globalDropSnapshot()
-		req.reply <- result
+	previous, repeated, conflict := repeatedCommand(w.globalDropReceipts, key, c, w.now())
+	if conflict {
+		finish("operation_conflict")
+		return
+	}
+	if repeated {
+		// Return the current state, not a copy from before later changes.
+		previous.Replayed, previous.Status = true, w.globalDropSnapshot()
+		req.reply <- previous
 		return
 	}
 	// Exhausting the bounded receipt cache must never prevent stopping the
 	// current event. This permits at most one extra receipt until restart.
 	canStop := c.Action == "stop" && result.Status.Active && c.ExpectedEventID == result.Status.EventID
-	if len(w.globalDropReceipts) >= 1024 && !canStop {
-		now := w.now()
-		for k, entry := range w.globalDropReceipts {
-			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
-				delete(w.globalDropReceipts, k)
-			}
-		}
-		if len(w.globalDropReceipts) >= 1024 {
-			finish("operation_capacity")
-			return
-		}
+	if !canStop && !receiptRoom(w.globalDropReceipts, w.now()) {
+		finish("operation_capacity")
+		return
 	}
 	code := "ok"
 	switch {
@@ -164,7 +118,7 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 			break
 		}
 		s := control.GlobalDropStatus{EventID: hex.EncodeToString(eventID[:]), Active: true, ItemID: c.ItemID, ItemName: item.Name,
-			RatePercent: c.RatePercent, MaxDrops: c.MaxDrops, StartedAt: &now, Actor: req.actor}
+			RatePercent: c.RatePercent, MaxDrops: c.MaxDrops, StartedAt: &now, Actor: req.actor, OperationID: c.OperationID}
 		if c.DurationSeconds > 0 {
 			end := now.Add(time.Duration(c.DurationSeconds) * time.Second)
 			s.EndsAt = &end
@@ -174,10 +128,8 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 		w.endGlobalDrop("manual")
 	}
 	result.Code, result.Status = code, w.globalDropSnapshot()
-	if w.globalDropReceipts == nil {
-		w.globalDropReceipts = make(map[string]globalDropReceipt)
-	}
-	w.globalDropReceipts[key] = globalDropReceipt{command: c, result: result, at: w.now()}
+
+	keepReceipt(&w.globalDropReceipts, key, c, result, w.now())
 	log.Printf("[web-admin] global-drop actor=%q operation=%q action=%q reason=%q result=%q item=%d rate=%d max=%d seconds=%d", req.actor, c.OperationID, c.Action, c.Reason, code, c.ItemID, c.RatePercent, c.MaxDrops, c.DurationSeconds)
 	req.reply <- result
 }

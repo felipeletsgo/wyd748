@@ -26,6 +26,7 @@ func TestRemovingMainWeaponPromotesOffhandWeapon(t *testing.T) {
 			p.Char.Inv[0] = model.Item{}
 
 			w.onSwapItem(p.Session, criticalCargoSwapRequest(p, placeEquip, 6, placeInv, 0))
+			settleWrites(w)
 
 			if p.Char.Inv[0].UID != "main" {
 				t.Fatalf("main weapon was not unequipped: %+v", p.Char.Inv[0])
@@ -46,6 +47,7 @@ func TestRemovingOffhandKeepsMainWeapon(t *testing.T) {
 	p.Char.Equip[6] = model.Item{Index: 2493, UID: "main"}
 	p.Char.Equip[7] = model.Item{Index: 2493, UID: "offhand"}
 	w.onSwapItem(p.Session, criticalCargoSwapRequest(p, placeEquip, 7, placeInv, 0))
+	settleWrites(w)
 	if p.Char.Equip[6].UID != "main" || p.Char.Equip[7].Index != 0 || p.Char.Inv[0].UID != "offhand" {
 		t.Fatal("removing one of two identical weapons changed the wrong identity")
 	}
@@ -60,6 +62,7 @@ func TestOffhandPromotionRollsBackFailedSave(t *testing.T) {
 	before := accountStateSnapshot(p.Account)
 	backend.err = errors.New("save unavailable")
 	w.onSwapItem(p.Session, criticalCargoSwapRequest(p, placeEquip, 6, placeInv, 0))
+	settleWrites(w)
 	if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || backend.saves != 1 {
 		t.Fatal("failed promotion did not restore both hands and the inventory")
 	}
@@ -122,7 +125,7 @@ func TestCriticalOffhandPromotionSettlement(t *testing.T) {
 				assertCriticalCargoUnchanged(t, p, before, fallback)
 				// W1: a certified rejection keeps the session and releases only
 				// this operation; both slots are resent from live state.
-				if w.shuttingDown || p.PersistencePoisoned || p.Session.IsClosed() || w.criticalPlayerReserved(p) || len(queue.pending) != 0 {
+				if contained(w) || p.PersistencePoisoned || p.Session.IsClosed() || w.criticalPlayerReserved(p) || len(queue.pending) != 0 {
 					t.Fatal("rejected promotion disconnected the player or kept its reservation")
 				}
 				assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeEquip, 6, p.Char.Equip[6]))
@@ -134,7 +137,7 @@ func TestCriticalOffhandPromotionSettlement(t *testing.T) {
 			} else {
 				assertCriticalCargoUnchanged(t, p, before, fallback)
 				// An unknown outcome keeps the conservative containment policy.
-				if !w.shuttingDown || !p.PersistencePoisoned || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 {
+				if !contained(w) || !p.PersistencePoisoned || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("failed promotion was not contained without publication")
 				}
 			}

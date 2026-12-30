@@ -97,31 +97,12 @@ func (it Item) WireEqual(other Item) bool {
 // counter and stays globally unique across Windows, VPS and backup restores.
 // The store still checks for collisions/duplicates before persisting.
 func NewItemUID() (string, error) {
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return "", fmt.Errorf("generate item UID: %w", err)
-	}
-	// UUID v4 variant/version; stored without hyphens to keep the JSON short.
-	raw[6] = raw[6]&0x0f | 0x40
-	raw[8] = raw[8]&0x3f | 0x80
-	return hex.EncodeToString(raw[:]), nil
+	return newPersistentUID()
 }
 
 // NormalizeItemUID validates and canonicalizes a persisted UID.
 func NormalizeItemUID(uid string) (string, error) {
-	if uid == "" {
-		return "", nil
-	}
-	uid = strings.ToLower(uid)
-	if len(uid) != ItemUIDHexLength {
-		return "", fmt.Errorf("UID %q has %d characters; expected %d",
-			uid, len(uid), ItemUIDHexLength)
-	}
-	raw, err := hex.DecodeString(uid)
-	if err != nil || len(raw) != 16 {
-		return "", fmt.Errorf("invalid UID %q", uid)
-	}
-	return uid, nil
+	return normalizePersistentUID(uid, ItemUIDHexLength, "UID")
 }
 
 // NewCharacterUID creates the persistent server-side identity of a character.
@@ -141,6 +122,7 @@ func newPersistentUID() (string, error) {
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", fmt.Errorf("generate UID: %w", err)
 	}
+	// UUID v4 variant/version; stored without hyphens to keep the JSON short.
 	raw[6] = raw[6]&0x0f | 0x40
 	raw[8] = raw[8]&0x3f | 0x80
 	return hex.EncodeToString(raw[:]), nil
@@ -487,60 +469,6 @@ type Char struct {
 	LastNightmareUnix int64  `json:"lastNightmareUnix,omitempty"`
 }
 
-// charEquip is the character's 16 equipment slots as a NAMED OBJECT, keeping the full Item type.
-type charEquip struct {
-	Rosto      Item `json:"rosto"`      // 0
-	Elmo       Item `json:"elmo"`       // 1
-	Armadura   Item `json:"armadura"`   // 2
-	Calca      Item `json:"calca"`      // 3
-	Luva       Item `json:"luva"`       // 4
-	Bota       Item `json:"bota"`       // 5
-	Arma       Item `json:"arma"`       // 6
-	Escudo     Item `json:"escudo"`     // 7
-	Acessorio1 Item `json:"acessorio1"` // 8
-	Acessorio2 Item `json:"acessorio2"` // 9
-	Acessorio3 Item `json:"acessorio3"` // 10
-	Acessorio4 Item `json:"acessorio4"` // 11
-	Acessorio5 Item `json:"acessorio5"` // 12
-	Acessorio6 Item `json:"acessorio6"` // 13
-	Montaria   Item `json:"montaria"`   // 14
-	Capa       Item `json:"capa"`       // 15
-}
-
-func (e charEquip) array() [16]Item {
-	return [16]Item{
-		e.Rosto, e.Elmo, e.Armadura, e.Calca, e.Luva, e.Bota,
-		e.Arma, e.Escudo,
-		e.Acessorio1, e.Acessorio2, e.Acessorio3, e.Acessorio4,
-		e.Acessorio5, e.Acessorio6, e.Montaria, e.Capa,
-	}
-}
-
-func toCharEquip(inv [16]Item) charEquip {
-	return charEquip{
-		Rosto:      inv[0],
-		Elmo:       inv[1],
-		Armadura:   inv[2],
-		Calca:      inv[3],
-		Luva:       inv[4],
-		Bota:       inv[5],
-		Arma:       inv[6],
-		Escudo:     inv[7],
-		Acessorio1: inv[8],
-		Acessorio2: inv[9],
-		Acessorio3: inv[10],
-		Acessorio4: inv[11],
-		Acessorio5: inv[12],
-		Acessorio6: inv[13],
-		Montaria:   inv[14],
-		Capa:       inv[15],
-	}
-}
-
-// MarshalJSON writes the equipment as a NAMED object and the inventory with ALL
-// 64 slots (untrimmed) -- save and load are symmetric and every slot is visible.
-// The embedded alias avoids duplicating scalar fields (the outer equip/inv at
-// depth 0 win over the alias ones at depth 1 because they share the json tag).
 // IsEmpty reports whether a character slot is really empty. It replaces a direct
 // comparison with Char{}, impossible since QuestsDone became a slice (a struct
 // with a slice is not comparable in Go).
@@ -582,6 +510,10 @@ func (c Char) equalsZero() bool {
 		!c.MysticLandStarted && !c.MysticLandEligible && !c.MysticLandRewardClaimed
 }
 
+// MarshalJSON writes the equipment as a NAMED object and the inventory with ALL
+// 64 slots (untrimmed) -- save and load are symmetric and every slot is visible.
+// The embedded alias avoids duplicating scalar fields (the outer equip/inv at
+// depth 0 win over the alias ones at depth 1 because they share the json tag).
 func (c Char) MarshalJSON() ([]byte, error) {
 	if c.IsEmpty() {
 		return []byte("null"), nil
@@ -600,11 +532,11 @@ func (c Char) MarshalJSON() ([]byte, error) {
 
 	return json.Marshal(struct {
 		alias
-		Equip charEquip `json:"equip"`
-		Inv   []Item    `json:"inv"`
+		Equip Equip  `json:"equip"`
+		Inv   []Item `json:"inv"`
 	}{
 		alias: encoded,
-		Equip: toCharEquip(c.Equip),
+		Equip: equipFrom(c.Equip),
 		Inv:   c.Inv[:], // all 64 slots
 	})
 }
@@ -623,9 +555,9 @@ func (c *Char) UnmarshalJSON(b []byte) error {
 	}
 	aux := struct {
 		alias
-		Equip       charEquip `json:"equip"`
-		Inv         []Item    `json:"inv"`
-		LegacyChaos *uint32   `json:"chaos,omitempty"`
+		Equip       Equip   `json:"equip"`
+		Inv         []Item  `json:"inv"`
+		LegacyChaos *uint32 `json:"chaos,omitempty"`
 	}{
 		alias: alias(*c),
 	}
@@ -699,7 +631,7 @@ func (c *Char) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("character %q has %d inventory slots; expected %d",
 			c.Name, len(aux.Inv), len(c.Inv))
 	}
-	c.Equip = aux.Equip.array()
+	c.Equip = aux.Equip.Items()
 	for i := range c.Inv {
 		c.Inv[i] = aux.Inv[i]
 	}
@@ -982,7 +914,8 @@ func (a *Account) Validate() error {
 	return nil
 }
 
-// Equip keeps the complete STRUCT_ITEM of the mob's 16 slots. The effects are
+// Equip names the 16 equipment slots of a character, a mob or a creation file.
+// It keeps the complete STRUCT_ITEM of each slot. The effects are
 // needed for the refine/color/mount visual code. In the 7.54 ABI the mount is
 // slot 14 and the cape slot 15.
 type Equip struct {
@@ -1010,6 +943,15 @@ func (e Equip) Items() [16]Item {
 		e.Arma, e.Escudo, e.Acessorio1, e.Acessorio2,
 		e.Acessorio3, e.Acessorio4, e.Acessorio5, e.Acessorio6,
 		e.Montaria, e.Capa,
+	}
+}
+
+func equipFrom(items [16]Item) Equip {
+	return Equip{
+		Rosto: items[0], Elmo: items[1], Armadura: items[2], Calca: items[3],
+		Luva: items[4], Bota: items[5], Arma: items[6], Escudo: items[7],
+		Acessorio1: items[8], Acessorio2: items[9], Acessorio3: items[10], Acessorio4: items[11],
+		Acessorio5: items[12], Acessorio6: items[13], Montaria: items[14], Capa: items[15],
 	}
 }
 

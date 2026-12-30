@@ -174,7 +174,7 @@ func TestWorldGeneratorSchedulingAndWalkableFallbacks(t *testing.T) {
 		t.Fatalf("normalized name=%q", got)
 	}
 	for i := 0; i < 20; i++ {
-		x, y := (&World{}).scatter(100, 100, 0)
+		x, y := (inlineWorld(&World{})).scatter(100, 100, 0)
 		if x != 100 || y != 100 {
 			t.Fatalf("zero-radius scatter moved to (%d,%d)", x, y)
 		}

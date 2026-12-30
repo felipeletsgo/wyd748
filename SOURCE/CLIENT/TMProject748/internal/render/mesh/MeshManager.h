@@ -35,7 +35,8 @@ struct stBoneAni
 	unsigned int numBoneBytes;
 };
 
-constexpr auto MAX_SKIN_MESH_LIST = 1024;
+// The cache never evicts, so it must hold every mesh file of the client (1,597).
+constexpr auto MAX_SKIN_MESH_LIST = 2048;
 constexpr auto MAX_BONE_ANIMATION_LIST = 100;
 
 constexpr auto MAX_ANI_CLASS = 6;

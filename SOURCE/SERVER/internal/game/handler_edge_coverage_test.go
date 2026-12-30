@@ -17,6 +17,7 @@ func TestOnSwapItemRejectsExpiredTimedEquipmentWithoutMutation(t *testing.T) {
 	p.Char.Inv[0] = expired
 
 	w.onSwapItem(session, timedSwapPacket(placeInv, 0, placeEquip, fairySlot))
+	settleWrites(w)
 	if p.Char.Inv[0] != expired || p.Char.Equip[fairySlot] != (model.Item{}) || store.saves != 0 {
 		t.Fatalf("expired item changed inventory/equipment or persisted: inv=%+v equip=%+v saves=%d",
 			p.Char.Inv[0], p.Char.Equip[fairySlot], store.saves)
@@ -39,5 +40,5 @@ func TestClientEquipProjectionReturnsEmptyEquipmentForNilCharacter(t *testing.T)
 }
 
 func TestFinalizeIronSpearSecondaryIgnoresMissingPlayerTarget(t *testing.T) {
-	(&World{}).publishIronSpearSecondary(ironSpearSecondaryResult{ok: true})
+	(inlineWorld(&World{})).publishIronSpearSecondary(ironSpearSecondaryResult{ok: true})
 }

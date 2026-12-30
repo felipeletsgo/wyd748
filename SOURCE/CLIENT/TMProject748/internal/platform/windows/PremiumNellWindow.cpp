@@ -40,6 +40,23 @@ static bool EmbedArt(HMODULE module, std::string& html)
     }
     return true;
 }
+// The page reads item icons from UI/NellIcons through a host name that only
+// this view resolves. An item without an icon shows its number.
+static void MapIconFolder(ICoreWebView2* view)
+{
+    wchar_t path[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring folder(path, length < MAX_PATH ? length : 0);
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    folder += L"UI\\NellIcons";
+    ComPtr<ICoreWebView2_3> hosts;
+    HRESULT mapped = view->QueryInterface(IID_PPV_ARGS(&hosts));
+    if (SUCCEEDED(mapped))
+        mapped = hosts->SetVirtualHostNameToFolderMapping(L"nell-icons.example", folder.c_str(),
+            COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
+    if (FAILED(mapped))
+        WYD748_DiagnosticsLog("Premium Nell icons unavailable hr=0x%08lX\r\n", static_cast<unsigned long>(mapped));
+}
 struct Window::State
 {
     HWND Handle = nullptr;
@@ -268,6 +285,7 @@ bool Window::Open(void* owner, bool portuguese, const char* account)
                         ComPtr<ICoreWebView2Settings3> keyboard;
                         if (SUCCEEDED(settings.As(&keyboard))) keyboard->put_AreBrowserAcceleratorKeysEnabled(FALSE);
                     }
+                    MapIconFolder(current->View.Get());
                     EventRegistrationToken token{};
                     current->View->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
                         [weak](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT

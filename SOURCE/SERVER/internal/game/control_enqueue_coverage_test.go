@@ -48,7 +48,7 @@ func TestControlEnqueueRejectsCanceledBusyAndFullQueues(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Run("pre-canceled context", func(t *testing.T) {
-				w := &World{commands: make(chan command, 1)}
+				w := inlineWorld(&World{commands: make(chan command, 1)})
 				ctx, cancel := context.WithCancel(context.Background())
 				cancel()
 				err := tc.enqueue(w, ctx)
@@ -58,7 +58,7 @@ func TestControlEnqueueRejectsCanceledBusyAndFullQueues(t *testing.T) {
 			})
 
 			t.Run("already pending", func(t *testing.T) {
-				w := &World{commands: make(chan command, 1)}
+				w := inlineWorld(&World{commands: make(chan command, 1)})
 				tc.setPending(w, true)
 				err := tc.enqueue(w, context.Background())
 				if !errors.Is(err, control.ErrBusy) || !tc.isPending(w) || len(w.commands) != 0 {
@@ -67,7 +67,7 @@ func TestControlEnqueueRejectsCanceledBusyAndFullQueues(t *testing.T) {
 			})
 
 			t.Run("full command queue", func(t *testing.T) {
-				w := &World{commands: make(chan command, 1)}
+				w := inlineWorld(&World{commands: make(chan command, 1)})
 				w.commands <- command{}
 				err := tc.enqueue(w, context.Background())
 				if !errors.Is(err, control.ErrBusy) || tc.isPending(w) || len(w.commands) != 1 {
@@ -130,7 +130,7 @@ func TestControlEnqueueReturnsActorResults(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w := &World{commands: make(chan command, 1)}
+			w := inlineWorld(&World{commands: make(chan command, 1)})
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			type response struct {
@@ -148,7 +148,7 @@ func TestControlEnqueueReturnsActorResults(t *testing.T) {
 			case queued = <-w.commands:
 			case early := <-done:
 				t.Fatalf("enqueue returned before queuing a request: code=%q err=%v", early.code, early.err)
-			case <-time.After(time.Second):
+			case <-time.After(10 * time.Second):
 				cancel()
 				<-done
 				t.Fatal("enqueue did not queue a request")

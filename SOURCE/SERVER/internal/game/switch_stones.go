@@ -108,23 +108,11 @@ func (w *World) sendLoginCharacterList(s *net.Session, p *Player, afterSnapshot 
 	failed := func() {
 		publish(w.msg("_WG_Name_Exchange_Could_Not_Saved"))
 	}
-	if w.criticalWrites != nil {
-		images := criticalPreimages(p)
-		applySwitchStones(acc, master, slave)
-		if err := w.queueCriticalLiveMutation("exchange stones", images, done,
-			criticalLiveMutationOptions{reject: failed}); err != nil {
-			log.Printf("[#%d] exchange stones admission rejected: %v", s.ID, err)
-			failed()
-		}
-		return
-	}
-	before := accountStateSnapshot(acc)
+	images := criticalPreimages(p)
 	applySwitchStones(acc, master, slave)
-	if err := w.saveAccount(acc); err != nil {
-		installAccountInPlace(acc, before)
-		log.Printf("[#%d] save exchange stones: %v", s.ID, err)
+	if err := w.queueCriticalLiveMutation("exchange stones", images, done,
+		criticalLiveMutationOptions{reject: failed}); err != nil {
+		log.Printf("[#%d] exchange stones admission rejected: %v", s.ID, err)
 		failed()
-		return
 	}
-	done()
 }

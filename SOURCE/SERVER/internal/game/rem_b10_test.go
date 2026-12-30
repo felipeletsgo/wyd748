@@ -66,11 +66,11 @@ func TestRemB10ValidAdvancedCombineStacks(t *testing.T) {
 }
 
 func TestRemB10MountCustomCapAndAdvanceStage(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		mounts: model.MountCatalog{Types: map[int]model.MountStats{
 			model.MountType(2360): {MaxHP: 7891},
 		}},
-	}
+	})
 	mount := model.Item{Index: 2360}
 	mount.SetMountHP(7800)
 	mount.SetMountFood(10)

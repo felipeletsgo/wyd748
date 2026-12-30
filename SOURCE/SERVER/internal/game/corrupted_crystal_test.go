@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ func newCrystalTestWorld(t *testing.T) (*World, *fakeClock) {
 		t.Fatal(err)
 	}
 	WithCorruptedCrystal(config)(w)
+	settleWrites(w)
 	if err := w.prepareCorruptedCrystal(); err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +45,7 @@ func crystalTestWorld(t *testing.T) (*World, *fakeClock, *Mob) {
 	w, clock := newCrystalTestWorld(t)
 	clock.Advance(time.Second)
 	w.tickCorruptedCrystal(clock.Now())
+	settleWrites(w)
 	if len(w.corruptedCrystal.live) != 1 {
 		t.Fatal("the configured origin did not spawn a crystal")
 	}
@@ -194,7 +197,8 @@ func TestCorruptedCrystalEncounter(t *testing.T) {
 		small.HP = 0
 		w.killMobState(player, small, smallHP, smallHP)
 		checkDrop(small, 1)
-		w.onCrystalMobKilled(small, true, clock.Now()) // Ignore repeated finalization.
+		w.onCrystalMobKilled(small, true, clock.Now())
+		settleWrites(w) // Ignore repeated finalization.
 	}
 	w.tickCorruptedCrystal(clock.Now())
 	if len(w.groundItems) != 60 || event.phase != crystalLarge || len(event.live) != 0 || len(event.drops) != 0 {
@@ -243,6 +247,13 @@ func TestCorruptedCrystalWeeklyStart(t *testing.T) {
 	if len(event.live) != 0 {
 		t.Fatal("crystal spawned without a completed claim")
 	}
+	completion <- crystalClaimResult{err: errors.New("database unavailable")}
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 || !event.nextStart.Equal(start) || event.claim != nil || !event.due.After(clock.Now()) {
+		t.Fatal("a database failure must keep this week's start and retry it")
+	}
+	clock.Advance(crystalRetryDelay)
+	event.claim = completion
 	completion <- crystalClaimResult{claimed: false}
 	w.tickCorruptedCrystal(clock.Now())
 	if len(event.live) != 0 || !event.nextStart.Equal(start.AddDate(0, 0, 7)) {

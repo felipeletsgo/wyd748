@@ -50,7 +50,7 @@ func odinSecretStoneDeferredAttempt(t *testing.T, runes [7]uint16, gold uint32, 
 	}
 	placeItems(p.Char, items, pos)
 	pkt := buildCombinePacket(items, pos)
-	return p, st, func() { w.onCombineOdin(session, pkt) }
+	return p, st, func() { w.onCombineOdin(session, pkt); settleWrites(w) }
 }
 
 func TestOdinRandomSevenRunesCanYieldEverySecretStone(t *testing.T) {

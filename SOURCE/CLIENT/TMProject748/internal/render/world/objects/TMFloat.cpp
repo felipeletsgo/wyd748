@@ -63,7 +63,7 @@ int TMFloat::Render()
 {
     if (g_bHideBackground == 1)
         return 0;
-    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
         return 0;
 
     if (m_pSkinMesh && m_bVisible == 1)
@@ -83,7 +83,7 @@ int TMFloat::Render()
 
 int TMFloat::FrameMove(unsigned int dwServerTime)
 {
-    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
+    if (!InCameraSector())
         return 0;
 
     const auto scene = g_pCurrentScene;
@@ -148,12 +148,6 @@ void TMFloat::RestoreDeviceObjects()
         if (g_pTimerManager)
             m_pSkinMesh->m_dwStartOffset = g_pTimerManager->GetServerTime() - 300 * (rand() % 10);
     }
-}
-
-void TMFloat::InvalidateDeviceObjects()
-{
-    if (m_pSkinMesh && m_dwObjType == 3)
-        m_pSkinMesh->InvalidateDeviceObjects();
 }
 
 void TMFloat::InitPosition(float fX, float fY, float fZ)

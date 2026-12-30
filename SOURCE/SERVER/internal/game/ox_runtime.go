@@ -57,6 +57,12 @@ func (w *World) startOXEvent() string {
 	if len(questions) == 0 {
 		return "questions_unavailable"
 	}
+	// Change the question order and keep the reward of each round.
+	for i := len(questions) - 1; i > 0; i-- {
+		j := w.intn(i + 1)
+		questions[i], questions[j] = questions[j], questions[i]
+		questions[i].RewardExp, questions[j].RewardExp = questions[j].RewardExp, questions[i].RewardExp
+	}
 	w.ox = &oxRuntime{phase: "enrollment", deadline: w.now().Add(oxEnrollmentDuration), questions: questions,
 		members: make(map[*Player]oxMember), admitting: make(map[*Player]bool), results: make(map[string]string)}
 	w.oxQuizMode = true
@@ -182,21 +188,10 @@ func (w *World) captureOXAnswers(now time.Time) {
 // A crowded lobby must never move an eliminated player back into the arena.
 // Reservations participate in collision checks until the exit is committed.
 func (w *World) findOXExit(p *Player) (uint16, uint16, bool) {
-	for distance := 0; distance <= 32; distance++ {
-		for dy := -distance; dy <= distance; dy++ {
-			for dx := -distance; dx <= distance; dx++ {
-				if absInt(dx) != distance && absInt(dy) != distance {
-					continue
-				}
-				x, y := uint16(oxExitX+dx), uint16(oxExitY+dy)
-				if !oxArena.contains(x, y) && w.terrain.HeightCompatible(oxExitX, oxExitY, x, y) &&
-					!w.positionOccupiedExcept(x, y, nil, p) {
-					return x, y, true
-				}
-			}
-		}
-	}
-	return 0, 0, false
+	return ringSearch(oxExitX, oxExitY, 0, 32, func(x, y uint16) bool {
+		return !oxArena.contains(x, y) && w.terrain.HeightCompatible(oxExitX, oxExitY, x, y) &&
+			!w.positionOccupiedExcept(x, y, nil, p)
+	})
 }
 
 func (w *World) guardOXArena() {

@@ -30,9 +30,6 @@ CSoundManager::CSoundManager()
 	m_pDS = nullptr;
 	m_nSoundVolume = 0;
 
-	m_bMute = 0;
-	m_pDSListener = nullptr;
-
 	for (int i = 0; i < 512; ++i)
 	{
 		memset(m_stSoundDataList[i].szFileName, 0, sizeof m_stSoundDataList[i].szFileName);
@@ -44,7 +41,6 @@ CSoundManager::CSoundManager()
 CSoundManager::~CSoundManager()
 {
 	if (g_pSoundManager == this) g_pSoundManager = nullptr;
-	SAFE_RELEASE(m_pDSListener);
 
 	for (int i = 0; i < 512; ++i)
 	{
@@ -99,7 +95,6 @@ HRESULT CSoundManager::Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryC
 {
 	if (g_pSoundManager == this)
 		g_pSoundManager = nullptr;
-	SAFE_RELEASE(m_pDSListener);
 	for (auto& sound : m_stSoundDataList)
 	{
 		SAFE_DELETE(sound.pSoundData);
@@ -126,17 +121,8 @@ HRESULT CSoundManager::Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryC
 		LOG_WRITEERROR(1u);
 	if (SUCCEEDED(hr))
 		hr = SetPrimaryBufferFormat(dwPrimaryChannels, dwPrimaryFreq, dwPrimaryBitRate);
-	if (SUCCEEDED(hr))
-		hr = Get3DListenerInterface(&m_pDSListener);
-	if (SUCCEEDED(hr))
-	{
-		m_dsListenerParams = {};
-		m_dsListenerParams.dwSize = sizeof m_dsListenerParams;
-		hr = m_pDSListener ? m_pDSListener->GetAllParameters(&m_dsListenerParams) : E_FAIL;
-	}
 	if (FAILED(hr))
 	{
-		SAFE_RELEASE(m_pDSListener);
 		SAFE_RELEASE(m_pDS);
 		return hr;
 	}
@@ -178,39 +164,6 @@ HRESULT CSoundManager::SetPrimaryBufferFormat(DWORD dwPrimaryChannels, DWORD dwP
 		return hra;
 
 	return S_OK;
-}
-
-HRESULT CSoundManager::Get3DListenerInterface(LPDIRECTSOUND3DLISTENER* ppDSListener)
-{
-	IDirectSoundBuffer* pDSBPrimary = nullptr;
-
-	if (!ppDSListener)
-		return E_INVALIDARG;
-
-	*ppDSListener = nullptr;
-	if (!m_pDS)
-		return DDERR_NOTINITIALIZED;
-
-	_DSBUFFERDESC dsbdesc{};
-
-	memset(&dsbdesc, 0, sizeof _DSBUFFERDESC);
-	dsbdesc.dwSize = 36;
-	dsbdesc.dwFlags = DSBCAPS_CTRL3D | DSBCAPS_PRIMARYBUFFER;
-	
-	HRESULT hr = m_pDS->CreateSoundBuffer(&dsbdesc, &pDSBPrimary, nullptr);
-	if (FAILED(hr))
-		return hr;
-
-	HRESULT hra = pDSBPrimary->QueryInterface(IID_IDirectSound3DListener, (void**)ppDSListener);
-	if (SUCCEEDED(hra))
-	{
-		SAFE_RELEASE(pDSBPrimary);
-
-		return S_OK;
-	}
-
-	SAFE_RELEASE(pDSBPrimary);
-	return hra;
 }
 
 HRESULT CSoundManager::Create(CSound** ppSound, LPTSTR strWaveFileName, DWORD dwCreationFlags, GUID guid3DAlgorithm, DWORD dwNumBuffers)
@@ -490,12 +443,10 @@ LPDIRECTSOUNDBUFFER CSound::GetBuffer(DWORD dwIndex)
 	return nullptr;
 }
 
-HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, LONG lVolume, LONG lFrequency, LONG lPan)
+HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags)
 {
 	if (!g_pSoundManager)
 		return DDERR_NOTINITIALIZED;
-	if (g_pSoundManager->m_bMute == 1)
-		return S_OK;
 
 	if (!m_apDSBuffer)
 		return DDERR_NOTINITIALIZED;

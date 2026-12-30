@@ -1,8 +1,8 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el } from './panel';
 
 type Zone = components['schemas']['ZoneInfo'];
 type Snapshot = components['schemas']['MapSnapshot'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 export type LiveMobCategory = 'boss' | 'monster' | 'npc';
 export type LiveCategoryTotals = {
@@ -83,16 +83,16 @@ export function classifyLiveMob(mob: Pick<Snapshot['mobs'][number], 'boss' | 'np
 
 export function zoneRows(zone: Zone): [string, string][] {
   const rows: [string, string][] = [
-    ['Cell', `${zone.x}, ${zone.y}`],
-    ['Terrain', zone.terrainLoaded ? `height ${zone.height} · attribute 0x${zone.attribute.toString(16).padStart(2, '0')}` : 'not loaded'],
-    ['Movement', zone.blocked ? 'Blocked' : zone.walkable ? 'Walkable' : 'Not walkable'],
+    ['Célula', `${zone.x}, ${zone.y}`],
+    ['Terreno', zone.terrainLoaded ? `altura ${zone.height} · atributo 0x${zone.attribute.toString(16).padStart(2, '0')}` : 'não carregado'],
+    ['Movimento', zone.blocked ? 'Bloqueado' : zone.walkable ? 'Livre' : 'Não dá para andar'],
   ];
-  const flags = [zone.teleportActivation && 'client teleport attribute', zone.newbieZone && 'newbie field'].filter(Boolean);
-  if (flags.length) rows.push(['Flags', flags.join(' · ')]);
-  if (zone.teleports.length) rows.push(['Portal', zone.teleports.map(t => `${t.name || 'unnamed'} → ${t.destX}, ${t.destY}${t.price ? ` (${t.price} gold)` : ''}`).join(' · ')]);
-  if (zone.questZones.length) rows.push(['Quest zones', zone.questZones.join(', ')]);
-  if (zone.clearAreas.length) rows.push(['Clear areas', zone.clearAreas.join(', ')]);
-  if (zone.instances.length) rows.push(['Instance areas', zone.instances.map(i => i.name || i.id).join(', ')]);
+  const flags = [zone.teleportActivation && 'atributo de teleporte do client', zone.newbieZone && 'campo de iniciante'].filter(Boolean);
+  if (flags.length) rows.push(['Marcas', flags.join(' · ')]);
+  if (zone.teleports.length) rows.push(['Portal', zone.teleports.map(t => `${t.name || 'sem nome'} → ${t.destX}, ${t.destY}${t.price ? ` (${t.price} gold)` : ''}`).join(' · ')]);
+  if (zone.questZones.length) rows.push(['Áreas de missão', zone.questZones.join(', ')]);
+  if (zone.clearAreas.length) rows.push(['Áreas limpas', zone.clearAreas.join(', ')]);
+  if (zone.instances.length) rows.push(['Áreas de instância', zone.instances.map(i => i.name || i.id).join(', ')]);
   return rows;
 }
 
@@ -115,16 +115,13 @@ function isZoneEmpty(zone: Zone): boolean {
   );
 }
 
-export function setupWorldMap(api: API, explain: (error: unknown) => string, onPlayer?: (uid: string) => void) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+export function setupWorldMap(api: API, explain: Explain, onPlayer?: (uid: string) => void) {
   const canvas = el<HTMLCanvasElement>('world-canvas');
-  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language]
-    .some(lang => lang?.toLowerCase().startsWith('pt'));
-  const locale = portuguese ? 'pt-BR' : 'en-US';
+  const locale = 'pt-BR';
 
   const plural = (n: number, singular: string, pluralWord: string) => `${n} ${n === 1 ? singular : pluralWord}`;
 
-  const copy = portuguese ? {
+  const copy = {
     noSelection: 'Nenhuma célula selecionada.',
     invalidCell: 'Informe uma célula de 0 a 4095.',
     inspecting: (s: Selection) => `Inspecionando (${s.x}, ${s.y}) ±${s.radius}…`,
@@ -147,7 +144,7 @@ export function setupWorldMap(api: API, explain: (error: unknown) => string, onP
     liveEmpty: (s: Selection, time: string) =>
       `Ao vivo (${s.x}, ${s.y}) ±${s.radius}: vazio (0 jogadores, 0 monstros, 0 NPCs) · ${time}`,
     liveLoaded: (s: Selection, totals: LiveCategoryTotals, truncated: boolean, time: string) => {
-      const bossNote = totals.bosses > 0 ? ` (incl. ${plural(totals.bosses, 'boss', 'bosses')})` : '';
+      const bossNote = totals.bosses > 0 ? ` (incl. ${plural(totals.bosses, 'chefe', 'chefes')})` : '';
       const counts = `${plural(totals.players, 'jogador', 'jogadores')}, ${plural(totals.monsters, 'monstro', 'monstros')}${bossNote}, ${plural(totals.npcs, 'NPC', 'NPCs')}`;
       return truncated
         ? `Ao vivo (${s.x}, ${s.y}) ±${s.radius}: carregado (contagens parciais, lista limitada) — ${counts} exibidos · ${time}`
@@ -157,41 +154,7 @@ export function setupWorldMap(api: API, explain: (error: unknown) => string, onP
     nothingOnline: 'Nada online nesta área.',
     playerRow: (p: Snapshot['players'][number]) => `Jogador ${p.name} · ${p.account} · nível ${p.level} · ${p.x}, ${p.y}`,
     mobRow: (kind: LiveMobCategory, m: Snapshot['mobs'][number]) =>
-      `${kind === 'boss' ? 'Boss' : kind === 'npc' ? 'NPC' : 'Monstro'} ${m.name} #${m.id} · ${m.hp}/${m.maxHp} HP · ${m.x}, ${m.y}`,
-  } : {
-    noSelection: 'No cell selected.',
-    invalidCell: 'Enter a cell from 0 to 4095.',
-    inspecting: (s: Selection) => `Inspecting (${s.x}, ${s.y}) ±${s.radius}…`,
-    pendingSelection: (current: Selection, next: Selection) =>
-      `Inspecting (${current.x}, ${current.y}) ±${current.radius} · pending latest selection: (${next.x}, ${next.y}) ±${next.radius}.`,
-    selected: (s: Selection) => `Selection (${s.x}, ${s.y}) · radius ${s.radius}.`,
-    terrainNotLoaded: 'Terrain: not loaded.',
-    terrainLoading: 'Terrain: loading…',
-    terrainLoaded: 'Terrain: loaded.',
-    terrainUnavailable: 'Terrain: unavailable. Check permissions or the panel connection.',
-    zoneNotQueried: 'Zone: not queried.',
-    zoneLoading: (s: Selection) => `Zone (${s.x}, ${s.y}): loading…`,
-    zoneQueued: (s: Selection) => `Zone (${s.x}, ${s.y}): waiting for pending selection…`,
-    zoneLoaded: (s: Selection) => `Zone (${s.x}, ${s.y}): loaded.`,
-    zoneEmpty: (s: Selection) => `Zone (${s.x}, ${s.y}): empty (no terrain or static rules loaded).`,
-    zoneUnavailable: (s: Selection, reason: string) => `Zone (${s.x}, ${s.y}): unavailable — ${reason}`,
-    liveNotQueried: 'Live: not queried.',
-    liveLoading: (s: Selection) => `Live (${s.x}, ${s.y}) ±${s.radius}: loading…`,
-    liveQueued: (s: Selection) => `Live (${s.x}, ${s.y}) ±${s.radius}: waiting for pending selection…`,
-    liveEmpty: (s: Selection, time: string) =>
-      `Live (${s.x}, ${s.y}) ±${s.radius}: empty (0 players, 0 monsters, 0 NPCs) · ${time}`,
-    liveLoaded: (s: Selection, totals: LiveCategoryTotals, truncated: boolean, time: string) => {
-      const bossNote = totals.bosses > 0 ? ` (incl. ${plural(totals.bosses, 'boss', 'bosses')})` : '';
-      const counts = `${plural(totals.players, 'player', 'players')}, ${plural(totals.monsters, 'monster', 'monsters')}${bossNote}, ${plural(totals.npcs, 'NPC', 'NPCs')}`;
-      return truncated
-        ? `Live (${s.x}, ${s.y}) ±${s.radius}: loaded (partial counts, list capped) — ${counts} shown · ${time}`
-        : `Live (${s.x}, ${s.y}) ±${s.radius}: loaded — ${counts} · ${time}`;
-    },
-    liveUnavailable: (s: Selection, reason: string) => `Live (${s.x}, ${s.y}) ±${s.radius}: unavailable — ${reason}`,
-    nothingOnline: 'Nothing online in this area.',
-    playerRow: (p: Snapshot['players'][number]) => `Player ${p.name} · ${p.account} · level ${p.level} · ${p.x}, ${p.y}`,
-    mobRow: (kind: LiveMobCategory, m: Snapshot['mobs'][number]) =>
-      `${kind === 'boss' ? 'Boss' : kind === 'npc' ? 'NPC' : 'Monster'} ${m.name} #${m.id} · ${m.hp}/${m.maxHp} HP · ${m.x}, ${m.y}`,
+      `${kind === 'boss' ? 'Chefe' : kind === 'npc' ? 'NPC' : 'Monstro'} ${m.name} #${m.id} · ${m.hp}/${m.maxHp} HP · ${m.x}, ${m.y}`,
   };
 
   let terrain: HTMLImageElement | undefined;
@@ -199,13 +162,11 @@ export function setupWorldMap(api: API, explain: (error: unknown) => string, onP
   let source: Snapshot | undefined;
   const groupField = el('world-group-field');
   const groupSelect = el<HTMLSelectElement>('world-group');
-  const groupLabel = el('world-group-label');
-  if (groupLabel) groupLabel.textContent = portuguese ? 'Espaço nesta consulta' : 'Space in this snapshot';
 
   function spaceName(group: number) {
-    if (group === undefined) return portuguese ? 'Espaço desconhecido' : 'Unknown space';
-    if (group === 0) return portuguese ? 'Público' : 'Public';
-    return (portuguese ? 'Privado ' : 'Private ') + group;
+    if (group === undefined) return 'Espaço desconhecido';
+    if (group === 0) return 'Público';
+    return 'Privado ' + group;
   }
 
   function resetGroups() {

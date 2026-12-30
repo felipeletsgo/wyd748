@@ -2,7 +2,6 @@ package game
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"time"
 
@@ -143,38 +142,6 @@ type timedItemRemoval struct {
 	slot      byte
 }
 
-type timedAccountItemsSnapshot struct {
-	equip [][model.MaxEquipSlots]model.Item
-	inv   [][model.MaxCarry]model.Item
-	cargo [model.MaxCargo]model.Item
-}
-
-func snapshotTimedAccountItems(account *model.Account) timedAccountItemsSnapshot {
-	snapshot := timedAccountItemsSnapshot{}
-	if account == nil {
-		return snapshot
-	}
-	snapshot.equip = make([][model.MaxEquipSlots]model.Item, len(account.Chars))
-	snapshot.inv = make([][model.MaxCarry]model.Item, len(account.Chars))
-	for i := range account.Chars {
-		snapshot.equip[i] = account.Chars[i].Equip
-		snapshot.inv[i] = account.Chars[i].Inv
-	}
-	snapshot.cargo = account.Cargo
-	return snapshot
-}
-
-func restoreTimedAccountItems(account *model.Account, snapshot timedAccountItemsSnapshot) {
-	if account == nil || len(snapshot.equip) != len(account.Chars) || len(snapshot.inv) != len(account.Chars) {
-		return
-	}
-	for i := range account.Chars {
-		account.Chars[i].Equip = snapshot.equip[i]
-		account.Chars[i].Inv = snapshot.inv[i]
-	}
-	account.Cargo = snapshot.cargo
-}
-
 // expireTimedAccountItems consumes every expired UID in the live account,
 // except paused fairies carried or stored in Cargo. The caller
 // owns the save/rollback boundary and must not publish these removals first.
@@ -227,38 +194,8 @@ func applyTimedItemRemovals(account *model.Account, removals []timedItemRemoval)
 	}
 }
 
-func (w *World) prepareTimedEquipmentForEnter(p *Player, now time.Time) error {
-	if w == nil || p == nil || p.Char == nil || p.Account == nil {
-		return nil
-	}
-	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
-		return conflict.busy()
-	}
-	snapshot := snapshotTimedAccountItems(p.Account)
-	changed, err := w.planTimedEquipmentForEnter(p, now)
-	if err != nil {
-		restoreTimedAccountItems(p.Account, snapshot)
-		return err
-	}
-	if !changed {
-		return nil
-	}
-	// This synchronous API cannot confirm a queued save. Staged entry uses the
-	// detached planner and its identity-bound continuation instead.
-	if w.criticalWrites != nil {
-		restoreTimedAccountItems(p.Account, snapshot)
-		return errCriticalPersistenceUnsupported
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		restoreTimedAccountItems(p.Account, snapshot)
-		return fmt.Errorf("persist timed equipment: %w", err)
-	}
-	return nil
-}
-
-// planTimedEquipmentForEnter operates on the caller's supplied private state.
-// The synchronous legacy wrapper restores it on error; staged entry never
-// exposes the proposal until its durable write is acknowledged.
+// planTimedEquipmentForEnter changes only the private proposal of the caller.
+// Entry publishes it after its durable write.
 func (w *World) planTimedEquipmentForEnter(p *Player, now time.Time) (bool, error) {
 	changed := len(expireTimedAccountItems(p.Account, now)) != 0
 	// Migrate still-live carried fairies from the former wall-clock policy.
@@ -416,24 +353,9 @@ func (w *World) tickTimedItems(now time.Time) {
 				p.Session.Send(wire.SendItem(p.ID, placeEquip, byte(slot), item))
 			}
 		}
-		if w.criticalWrites != nil {
-			if err := w.queueTimedItemExpiry(p, now); err != nil {
-				log.Printf("[#%d] failed to submit timed item expiry: %v", p.ID, err)
-			}
-			continue
+		if err := w.queueTimedItemExpiry(p, now); err != nil {
+			log.Printf("[#%d] failed to submit timed item expiry: %v", p.ID, err)
 		}
-		removals := findExpiredTimedAccountItems(p.Account, now)
-		if len(removals) == 0 {
-			continue
-		}
-		snapshot := snapshotTimedAccountItems(p.Account)
-		applyTimedItemRemovals(p.Account, removals)
-		if err := w.saveAccount(p.Account); err != nil {
-			restoreTimedAccountItems(p.Account, snapshot)
-			log.Printf("[#%d] failed to expire timed equipment: %v", p.ID, err)
-			continue
-		}
-		w.publishTimedItemExpiry(p, removals)
 	}
 }
 

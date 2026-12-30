@@ -141,7 +141,6 @@ func TestDeferredHellGatePostgresRestoresUnpaidClaimsAfterLostReceipt(t *testing
 	}
 	queue := newCriticalTestQueue(t, hellGateLostReceiptStore{backend}, 1, 2)
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
-	w.criticalAccountContainment = true
 	if err := w.deliverDeferredHellGateExperience(clock.Now()); err != nil {
 		t.Fatal(err)
 	}

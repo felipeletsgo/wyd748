@@ -18,7 +18,7 @@ func transKnightSkillChar(learned uint32) *model.Char {
 // Official TMSRVIN BASE_GetSkillDamage (sub_4C3DE0) uses the server skill
 // order: 7.48 Double Swing (16) is server skill 2, in tree 0.
 func TestTransKnightSkillDamageUsesServerSkillOrder(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	swing := model.SkillDef{Index: 16, InstanceType: 1, InstanceValue: 13}
 	// (100/2 + Special[1] 40 + 13 + 100/4 + 100/40) * 5/4 = 162.
 	if got := w.baseSkillDamage(transKnightSkillChar(0), swing); got != 162 {
@@ -34,7 +34,7 @@ func TestTransKnightSkillDamageUsesServerSkillOrder(t *testing.T) {
 }
 
 func TestTransKnightPassivesFollowOfficialServer(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := &model.Char{Class: 0, LearnedSkill: 1<<7 | 1<<15, Score: testScore(model.Score{
 		Attack: 100, Defense: 200, ResistHoly: 90,
 	})}
@@ -58,7 +58,7 @@ func TestTransKnightNativeBuffs(t *testing.T) {
 	ch := &model.Char{Class: 0, Score: testScore(model.Score{Defense: 200})}
 	ch.Affects[0] = model.Affect{Type: 31, ClientType: affectCriticalArmorClientType,
 		Level: 120, Value: 100, ExpiresAt: now.Add(time.Minute)}
-	(&World{}).applyAffectStats(ch)
+	(inlineWorld(&World{})).applyAffectStats(ch)
 	// Defense +(7 + 120/50)% = 109%; critical +(3 + 2)% = 50 tenths.
 	if e := effectiveScore(ch); e.Defense != 218 || e.Critical != 50 {
 		t.Fatalf("Critical Armor buff=%+v", e)
@@ -66,16 +66,16 @@ func TestTransKnightNativeBuffs(t *testing.T) {
 	coin := &model.Char{Class: 3, Score: testScore(model.Score{Defense: 200})}
 	coin.Affects[0] = model.Affect{Type: 31, ClientType: 31, Level: 120, Value: 100,
 		ExpiresAt: now.Add(time.Minute)}
-	(&World{}).applyAffectStats(coin)
+	(inlineWorld(&World{})).applyAffectStats(coin)
 	if e := effectiveScore(coin); e.Defense != 312 || e.Critical != 0 {
 		t.Fatalf("Coin Armor changed=%+v", e)
 	}
 
 	plain := &model.Char{Class: 0, Score: testScore(model.Score{})}
-	base := (&World{}).applyAffectStats(plain)
+	base := (inlineWorld(&World{})).applyAffectStats(plain)
 	berserk := &model.Char{Class: 0, Score: testScore(model.Score{})}
 	berserk.Affects[0] = model.Affect{Type: 8, Level: 120, Value: 10, ExpiresAt: now.Add(time.Minute)}
-	if got := (&World{}).applyAffectStats(berserk) - base; got != 22 {
+	if got := (inlineWorld(&World{})).applyAffectStats(berserk) - base; got != 22 {
 		t.Fatalf("Berserk attack speed=%d, want 10 + 120/10", got)
 	}
 }
@@ -113,7 +113,7 @@ func TestTransKnightAffectsUseServerSkillBits(t *testing.T) {
 		w.applyAffectStats(ch)
 		return effectiveScore(ch)
 	}
-	w := &World{}
+	w := inlineWorld(&World{})
 	// Assault + 5 with Critical Armor.
 	if e := apply(w, 1<<15, model.Affect{Type: 13, Level: 40, Value: 7}, false); e.Attack != 116 {
 		t.Fatalf("Assault with Critical Armor attack=%d, want 116", e.Attack)
@@ -129,7 +129,7 @@ func TestTransKnightAffectsUseServerSkillBits(t *testing.T) {
 		t.Fatalf("Growth with Speed Up CON=%d, want 100", e.Con)
 	}
 	// Rescue with a shield and Critical Armor: (AC + Level) * 140%, resist +30.
-	shieldWorld := &World{items: map[uint16]model.ItemDef{900: {Index: 900, Pos: 128}}}
+	shieldWorld := inlineWorld(&World{items: map[uint16]model.ItemDef{900: {Index: 900, Pos: 128}}})
 	e = apply(shieldWorld, 1<<15, model.Affect{Type: 24, Level: 40}, true)
 	if e.Defense != 196 || e.ResistFire != 30 || e.ResistThunder != 30 {
 		t.Fatalf("Rescue with shield=%+v", e)

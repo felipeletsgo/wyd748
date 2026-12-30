@@ -54,7 +54,6 @@ func TestL7IncubationPayment(t *testing.T) {
 	for _, outcome := range []string{"commit", "reject", "unknown"} {
 		t.Run(outcome, func(t *testing.T) {
 			w, p, _, clock := incubationWorld(t, 3, 0)
-			w.criticalAccountContainment = true
 			if !w.claimAccountSession(p.Session, p.Account.Name) {
 				t.Fatal("session")
 			}
@@ -133,6 +132,7 @@ func TestL7TimedMountPowderPostgres(t *testing.T) {
 	w.criticalWrites = newCriticalPersistenceOwner(q)
 	before := *p.Char
 	w.onUseItem(p.Session, incubationUsePacket(0))
+	settleWrites(w)
 	if p.Char.Equip != before.Equip || p.Char.Inv != before.Inv || w.criticalAccountReserved(p.Account.Name) {
 		t.Fatal("timed mount consumed powder")
 	}
@@ -152,6 +152,7 @@ func TestL7TimedMountPowderPostgres(t *testing.T) {
 		return saved
 	}
 	w.onUseItem(p.Session, l7ArmorPacket())
+	settleWrites(w)
 	saved := settle()
 	if saved.Equip[mountSlot] != before.Equip[mountSlot] || itemStackAmount(saved.Inv[0]) != 2 || itemSanc(saved.Equip[2]) != 1 || saved.Equip[2].UID != before.Equip[2].UID {
 		t.Fatal("wrong eligible charge")
@@ -198,6 +199,7 @@ func TestL7MountExpiryAcrossArmorWritePostgres(t *testing.T) {
 	w.criticalWrites = newCriticalPersistenceOwner(q)
 	before := *p.Char
 	w.onUseItem(p.Session, incubationUsePacket(0))
+	settleWrites(w)
 	if w.criticalAccountReserved(p.Account.Name) || p.Char.Inv != before.Inv || p.Char.Equip != before.Equip {
 		t.Fatal("mount admitted")
 	}
@@ -283,6 +285,7 @@ func TestL7MountedArmorAndCargoPostgres(t *testing.T) {
 	w.criticalWrites = newCriticalPersistenceOwner(q)
 	before := *p.Char
 	w.onUseItem(p.Session, incubationUsePacket(0))
+	settleWrites(w)
 	if w.criticalAccountReserved(p.Account.Name) || p.Char.Inv != before.Inv || p.Char.Equip != before.Equip {
 		t.Fatal("mount admitted")
 	}

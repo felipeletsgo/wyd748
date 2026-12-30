@@ -109,50 +109,6 @@ func accountSnapshotKeys(snapshots []*accountSnapshot) []string {
 	return keys
 }
 
-// fenceAccountSnapshots orders a new account write and drops the unchanged
-// marks of its accounts (postgres_unchanged_writes.go).
-func (s *PostgresStore) fenceAccountSnapshots(seq uint64, snapshots []*accountSnapshot) {
-	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
-	s.orderAccountSnapshots(seq, snapshots)
-}
-
-func (s *PostgresStore) orderAccountSnapshots(seq uint64, snapshots []*accountSnapshot) {
-	if seq == 0 || len(snapshots) == 0 {
-		return
-	}
-	s.orderMu.Lock()
-	defer s.orderMu.Unlock()
-	if s.latestAccountSeq == nil {
-		s.latestAccountSeq = make(map[string]uint64)
-	}
-	for _, key := range accountSnapshotKeys(snapshots) {
-		if seq > s.latestAccountSeq[key] {
-			s.latestAccountSeq[key] = seq
-		}
-	}
-}
-
-func (s *PostgresStore) fenceCharStates(seq uint64, uids ...string) {
-	s.forgetUnchanged(nil, uids)
-	s.orderCharStates(seq, uids...)
-}
-
-func (s *PostgresStore) orderCharStates(seq uint64, uids ...string) {
-	if seq == 0 || len(uids) == 0 {
-		return
-	}
-	s.orderMu.Lock()
-	defer s.orderMu.Unlock()
-	if s.latestStateSeq == nil {
-		s.latestStateSeq = make(map[string]uint64)
-	}
-	for _, uid := range uids {
-		if uid != "" && seq > s.latestStateSeq[uid] {
-			s.latestStateSeq[uid] = seq
-		}
-	}
-}
-
 func postgresStateFenceKey(uid string) (string, error) {
 	normalized, err := model.NormalizeCharacterUID(uid)
 	if err != nil {

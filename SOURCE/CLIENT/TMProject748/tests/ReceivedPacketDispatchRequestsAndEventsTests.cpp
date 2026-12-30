@@ -12,19 +12,6 @@ int RunReceivedPacketDispatchRequestsAndEventsTests(int& checks)
         }
     };
 
-    MSG_BuyToto toto{};
-    toto.Header.Type = MSG_BuyToto_Opcode;
-    toto.Header.Size = sizeof(toto);
-    toto.TargetID = 7;
-    toto.TargetCarryPos = 14;
-    toto.MyCarryPos = 3;
-    toto.Coin = 0x7FFFFFFF;
-    toto.Gindex = 80;
-    toto.A_Score = 127;
-    toto.B_Score = 0;
-    check(sizeof(toto) == 36 && toto.TargetID == 7 && toto.MyCarryPos == 3 &&
-        toto.Header.Type == 0x3CE && toto.Header.Size == 36,
-        "TOTO preserves the C-S intention layout and fields");
     MSG_ApplyBonus applyBonus{};
     applyBonus.Header.Type = MSG_ApplyBonus_Opcode;
     applyBonus.Header.Size = sizeof(applyBonus);
@@ -112,25 +99,6 @@ int RunReceivedPacketDispatchRequestsAndEventsTests(int& checks)
     mobKill[21] = 0x33;
     mobKill[22] = 0x22;
     mobKill[23] = 0x11;
-    int mobKillCalls = 0;
-    const auto receiveMobKill = [&](const PacketView& view) {
-        ++mobKillCalls;
-        check(view.data == mobKill.data() && view.size == 24,
-            "mob-kill preserves the 24-byte frame");
-    };
-    for (std::size_t n = 0; n < 24; n += 3)
-        check(!received_packet::Dispatch({0x338, mobKill.data(), n}, receiveMobKill),
-            "truncated mob-kill rejected");
-    check(!received_packet::Dispatch({0x338, mobKill.data(), 25}, receiveMobKill),
-        "oversized mob-kill rejected");
-    check(!received_packet::Dispatch({0x338, nullptr, 24}, receiveMobKill),
-        "null mob-kill rejected");
-    mobKill[0] = 23;
-    check(!received_packet::Dispatch({0x338, mobKill.data(), 24}, receiveMobKill),
-        "mismatched mob-kill Size rejected");
-    mobKill[0] = 24;
-    check(received_packet::Dispatch({0x338, mobKill.data(), 24}, receiveMobKill) && mobKillCalls == 1,
-        "valid mob-kill delivered once");
     MSG_CNFMobKill decodedKill{};
     std::memcpy(&decodedKill, mobKill.data(), sizeof(decodedKill));
     check(decodedKill.FakeExp == 1234 && decodedKill.KilledMob == 0x1234 &&
@@ -152,25 +120,6 @@ int RunReceivedPacketDispatchRequestsAndEventsTests(int& checks)
     updateEtc[28] = 3;
     updateEtc[30] = 4;
     updateEtc[32] = 5;
-    int updateEtcCalls = 0;
-    const auto receiveUpdateEtc = [&](const PacketView& view) {
-        ++updateEtcCalls;
-        check(view.data == updateEtc.data() && view.size == 36,
-            "UpdateEtc preserves the compact frame");
-    };
-    for (std::size_t n = 0; n < 36; n += 4)
-        check(!received_packet::Dispatch({0x337, updateEtc.data(), n}, receiveUpdateEtc),
-            "truncated UpdateEtc rejected");
-    check(!received_packet::Dispatch({0x337, updateEtc.data(), 37}, receiveUpdateEtc),
-        "oversized UpdateEtc rejected");
-    check(!received_packet::Dispatch({0x337, nullptr, 36}, receiveUpdateEtc),
-        "null UpdateEtc rejected");
-    updateEtc[0] = 35;
-    check(!received_packet::Dispatch({0x337, updateEtc.data(), 36}, receiveUpdateEtc),
-        "mismatched UpdateEtc Size rejected");
-    updateEtc[0] = 36;
-    check(received_packet::Dispatch({0x337, updateEtc.data(), 36}, receiveUpdateEtc) && updateEtcCalls == 1,
-        "valid UpdateEtc delivered once");
     MSG_UpdateEtc decodedEtc{};
     std::memcpy(&decodedEtc, updateEtc.data(), sizeof(decodedEtc));
     check(decodedEtc.Hold == 1234 && decodedEtc.Exp == 0x11223344u &&

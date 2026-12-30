@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"log"
 
 	"wydgo/internal/model"
@@ -69,6 +68,9 @@ func (w *World) queueEquipmentConsumable(p *Player, slot byte, req useItemReques
 		message = "Set refined!"
 	} else {
 		if rule.Action == "refine" {
+			if req.dstType == placeInv && req.dstPos < model.PlayerCarrySlots && ch.Inv[req.dstPos].Index != 0 {
+				return reject("Equip the item to refine it.")
+			}
 			target, targetType, targetPos = w.destRefineTarget(detached, req)
 		} else {
 			target, targetType, targetPos = w.destItemTarget(detached, req)
@@ -185,15 +187,6 @@ func (w *World) queueEquipmentConsumable(p *Player, slot byte, req useItemReques
 
 func (w *World) admitEquipmentConsumable(p *Player, slot byte, req useItemRequest, rule model.VolatileRule) {
 	if err := w.queueEquipmentConsumable(p, slot, req, rule); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
-		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
+		w.refuseConsumable(p, slot, err, rule.Action, "_WG_Item_Use_Unavailable_Please_Try_Again")
 	}
 }

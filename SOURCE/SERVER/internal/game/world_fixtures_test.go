@@ -28,8 +28,8 @@ func fixtureWorld(t *testing.T) (*World, *fakeClock) {
 		t.Fatal(err)
 	}
 	clock := newFakeClock(time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
-	w := &World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000,
-		initItems: objects, terrain: terrain, clock: clock}
+	w := inlineWorld(&World{groundItems: map[uint16]*GroundItem{}, items: catalog.Items, nextItemID: 10000,
+		initItems: objects, terrain: terrain, clock: clock})
 	if err := w.spawnInitItems(); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,8 @@ func fixtureAt(w *World, index, x, y uint16) *GroundItem {
 // a player standing in its collision mask.
 func TestKeyOpenedGateRelocksAfterTenSeconds(t *testing.T) {
 	w, clock := fixtureWorld(t)
-	gate := fixtureAt(w, 458, 2075, 2015) // training field First_Gate (KEYID 2)
+	gate := fixtureAt(w, 458, 2075, 2015)
+	settleWrites(w) // training field First_Gate (KEYID 2)
 	if gate == nil || gate.State != gateClosed {
 		t.Fatal("the training field gate is not locked at startup")
 	}

@@ -1,4 +1,3 @@
-#include "../internal/platform/windows/AdapterQuirks.h"
 #include "../internal/platform/windows/FrameRateSampler.h"
 #include "../internal/render/FrameBrightness.h"
 #include "../internal/platform/windows/SoundPlayback.h"
@@ -7,9 +6,8 @@
 #include "../internal/render/mesh/MsaLoad.h"
 #include "../internal/render/mesh/SkinMeshLoad.h"
 #include "../internal/render/mesh/SkinAnimationIndex.h"
-#include "../internal/render/mesh/FallbackCostumeTable.h"
-#include "../internal/render/mesh/ScopeRestore.h"
 #include "SourceMethod.h"
+#include "TestFixturePath.h"
 #include <dsound.h>
 #include <cstdio>
 #include <cstring>
@@ -34,27 +32,9 @@ struct Row {
     char szFileName[255];
 };
 
-std::filesystem::path FindRuntimeFrom(std::filesystem::path current)
-{
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        if (std::filesystem::is_regular_file(current / "SOURCE/CLIENT/client748/Mesh/MeshList.txt"))
-            return current / "SOURCE/CLIENT/client748";
-        if (current == current.parent_path()) break;
-        current = current.parent_path();
-    }
-    return {};
-}
-
-// Searches upward from the executable, then from the working directory.
 std::filesystem::path FindRuntime()
 {
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length != 0 && length < MAX_PATH) {
-        auto runtime = FindRuntimeFrom(std::filesystem::path(executable).parent_path());
-        if (!runtime.empty()) return runtime;
-    }
-    return FindRuntimeFrom(std::filesystem::current_path());
+    return test_fixture::FindFromExecutable("SOURCE/CLIENT/client748/Mesh/MeshList.txt").parent_path().parent_path();
 }
 
 std::vector<char> ReadAll(const std::filesystem::path& path)
@@ -112,26 +92,6 @@ int RunDeviceResourceSafetyTests(int& checks)
             std::fprintf(stderr, "FAIL: DeviceResourceSafety: %s\n", name);
         }
     };
-
-    // A18-06: the 512-byte adapter description is classified in place.
-    {
-        char description[512];
-        std::memset(description, 'x', sizeof(description));
-        std::memcpy(description + sizeof(description) - 9, "Intel 810", 9); // no terminator
-        const std::string before(description, sizeof(description));
-        const auto detected = adapter_quirks::Classify(description, sizeof(description));
-        check(detected.intel && std::string(description, sizeof(description)) == before,
-            "long legacy description classified without copy or mutation");
-        const auto bounded = adapter_quirks::Classify(description, sizeof(description) - 1);
-        check(!bounded.intel, "classification never reads past its capacity");
-        const auto mx = adapter_quirks::Classify("NVIDIA GeForce4 MX 440", 64);
-        const auto gtx = adapter_quirks::Classify("NVIDIA GeForce GTX 1060", 64);
-        const auto radeon = adapter_quirks::Classify("AMD Radeon RX 580", 64);
-        const auto other = adapter_quirks::Classify("Microsoft Basic Render Driver", 64);
-        check(mx.vgaId == 0 && mx.nvidia && gtx.vgaId == 1 && radeon.vgaId == 2 && !radeon.nvidia &&
-            other.vgaId == -1 && !other.intel, "legacy vendor classification is preserved");
-        check(adapter_quirks::Classify(nullptr, 16).vgaId == -1, "missing description is unclassified");
-    }
 
     // A19-06: frame-rate samples continue across the timeGetTime wrap.
     {
@@ -267,10 +227,6 @@ int RunDeviceResourceSafetyTests(int& checks)
         const char unterminated[3] = {'a', 'b', 'c'};
         check(msa_load::CopyStem(stem, sizeof(stem), unterminated, 3) && std::strcmp(stem, "abc") == 0,
             "unterminated texture field bounded");
-        check(msa_load::UvAnimatable(true, 530, 40, 3), "loaded RDVERTEX2 mesh is animatable");
-        check(!msa_load::UvAnimatable(false, 530, 40, 3), "failed load without buffer is not animatable");
-        check(!msa_load::UvAnimatable(true, 274, 32, 3) && !msa_load::UvAnimatable(true, 530, 32, 3),
-            "other layouts are not rewritten");
     }
 
     // A23-07: shader palette budget and declaration stride.
@@ -308,42 +264,6 @@ int RunDeviceResourceSafetyTests(int& checks)
             "CS-086 reject an offset outside its cut and a cut outside storage");
     }
 
-    // A23-06: one restore pass advances the part cycle; each restore restarts it.
-    {
-        const auto& costume = fallback_costume::kCostumes[0];
-        const auto pass = [&](int& part) {
-            std::string meshes;
-            char texture[64]{};
-            char mesh[64]{};
-            for (int i = 0; i < 8; ++i) {
-                fallback_costume::Apply(costume, part, texture, mesh);
-                meshes += mesh;
-                meshes += ';';
-            }
-            return meshes;
-        };
-        int part = 1;
-        const std::string first = pass(part);
-        check(part != 1, "a full restore leaves the cycle away from part 1");
-        int restarted = 1;
-        check(pass(restarted) == first, "restarting the cycle reproduces the first pairing");
-        check(pass(part) != first, "continuing the cycle re-pairs parts (defect trigger)");
-    }
-
-    // A23-08: failure paths restore the skinning pipeline exactly once.
-    {
-        int restores = 0;
-        const auto draw = [&](bool fail) {
-            scope_restore::Guard guard([&] { ++restores; });
-            if (fail) return false;
-            ++restores; // normal path restores inline
-            guard.Dismiss();
-            return true;
-        };
-        check(!draw(true) && restores == 1, "early return restores state");
-        check(draw(false) && restores == 2, "normal path restores once");
-    }
-
     // Whole shipped corpus satisfies the new loader limits.
     {
         const auto runtime = FindRuntime();
@@ -353,7 +273,7 @@ int RunDeviceResourceSafetyTests(int& checks)
             const auto directShowBytes = ReadAll(platform / "DirShow.cpp");
             const std::string directShow(directShowBytes.begin(), directShowBytes.end());
             const auto music = source_contract::Method(directShow,
-                "int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)");
+                "int DS_SOUND_MANAGER::PlayBGM(const char* path)");
             check(source_contract::Before(music, "if (!MultiByteToWideChar(", "if (!playback.CleanGraph())") &&
                 source_contract::Before(music, "dirshow_graph::ReleaseAll(pPin, temp_filter)", "playback.RunLoop(") &&
                 source_contract::Before(music, "playback.RunLoop(", "playback.CleanGraph();"),
@@ -363,10 +283,9 @@ int RunDeviceResourceSafetyTests(int& checks)
             const std::string directSound(directSoundBytes.begin(), directSoundBytes.end());
             const auto initialize = source_contract::Method(directSound,
                 "HRESULT CSoundManager::Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate)");
-            const auto setup = source_contract::From(initialize, "GetAllParameters(");
-            check(source_contract::Before(setup, "SAFE_RELEASE(m_pDSListener)", "g_pSoundManager = this") &&
-                source_contract::Before(setup, "SAFE_RELEASE(m_pDS)", "g_pSoundManager = this"),
-                "DirectSound releases a partial device and publishes after listener setup");
+            const auto setup = source_contract::From(initialize, "SetPrimaryBufferFormat(");
+            check(source_contract::Before(setup, "SAFE_RELEASE(m_pDS)", "g_pSoundManager = this"),
+                "DirectSound releases a partial device and publishes after the setup");
             const auto stop = source_contract::Method(directSound, "HRESULT CSound::Stop()");
             const auto reset = source_contract::Method(directSound, "HRESULT CSound::Reset()");
             constexpr char firstError[] = "if (SUCCEEDED(hr) && FAILED(result)) hr = result";

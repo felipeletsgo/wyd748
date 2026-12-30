@@ -8,6 +8,7 @@
 #include "ModelTextureDirectory.h"
 #include "../mesh/CostumeTable.generated.h"
 #include "../../application/CCModePolicy.h"
+#include "../../application/InventoryTrash.h"
 #include "../../application/WrappedTexture.h"
 #include "../d3d11/FrameRenderer11.h"
 #include "../d3d11/TextureUpload11.h"
@@ -144,6 +145,11 @@ int TextureManager::InitUITextureList()
 		strcpy_s(m_stUITextureList[cc_mode::TextureSlot].szFileName, "UI\\CC759.wyt");
 		m_stUITextureList[cc_mode::TextureSlot].cAlpha = 'A';
 	}
+	if (m_stUITextureList[inventory_trash::TextureSlot].szFileName[0] == '\0')
+	{
+		strcpy_s(m_stUITextureList[inventory_trash::TextureSlot].szFileName, inventory_trash::TextureFile);
+		m_stUITextureList[inventory_trash::TextureSlot].cAlpha = 'A';
+	}
 	return 1;
 }
 
@@ -216,6 +222,16 @@ int TextureManager::InitUITextureSetList()
 		for (int state = 0; state < 4; ++state)
 			set.pTextureCoord[state] = {cc_mode::TextureSlot, ccX[i], i == 9 ? 23 : 98,
 				i == 9 ? 30 : 29, i == 9 ? 30 : 29, 0, 0};
+	}
+	if (auto& set = m_UITextureSetList[inventory_trash::TextureSet]; !set.pTextureCoord)
+	{
+		set.nCount = 4;
+		set.pTextureCoord = new ControlTextureCoord[4];
+		// The states are normal, over, pressed and selected.
+		for (int state = 0; state < 4; ++state)
+			set.pTextureCoord[state] = {inventory_trash::TextureSlot,
+				state == 1 || state == 2 ? inventory_trash::Tile : 0, 0,
+				inventory_trash::Tile, inventory_trash::Tile, 0, 0};
 	}
 	return 1;
 }

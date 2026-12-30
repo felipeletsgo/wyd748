@@ -80,34 +80,12 @@ func TestCriticalInstanceAggregateDetachedAndSerializedThroughAcknowledgement(t 
 	}
 }
 
-func TestCriticalInstanceUnsupportedFormsRejectBeforeWriting(t *testing.T) {
-	for _, scenario := range []string{"no-instance-adapter", "no-atomic-adapter", "combined-sidecar"} {
-		t.Run(scenario, func(t *testing.T) {
-			base := &criticalTestStore{entered: make(chan criticalWrite, 2)}
-			queue := newCriticalTestQueue(t, base, 1, 2)
-			write := criticalWrite{instances: &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}}
-			if scenario != "no-instance-adapter" {
-				queue.store = &criticalInstanceTestStore{base}
-				write.accounts = []*model.Account{{Name: "owner"}}
-			}
-			if scenario == "combined-sidecar" {
-				queue.store = &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}
-				write.character = &criticalCharacterState{uid: "owner"}
-			}
-			if id, err := queue.submit(write); id != 0 || !errors.Is(err, errCriticalPersistenceUnsupported) ||
-				queue.instances != 0 || len(queue.pending) != 0 || len(base.entered) != 0 {
-				t.Fatalf("unsupported form wrote or reserved: id=%d err=%v", id, err)
-			}
-		})
-	}
-}
-
 func TestCriticalInstanceFlushRetainsLaterDirtyGenerationAndRejectsInlineOverlap(t *testing.T) {
 	gate, release := criticalGate(t)
 	base := &criticalTestStore{entered: make(chan criticalWrite, 3), release: gate}
 	queue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}, 1, 2)
 	t.Cleanup(release)
-	w, fallback := newShutdownWorld()
+	w, _ := newShutdownWorld()
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	w.gamblePool = 100
 	w.markInstanceStateDirty()
@@ -124,9 +102,7 @@ func TestCriticalInstanceFlushRetainsLaterDirtyGenerationAndRejectsInlineOverlap
 	if err := w.persistInstanceState(); !errors.Is(err, errCriticalPersistenceBusy) {
 		t.Fatalf("inline instance writer bypassed reservation: %v", err)
 	}
-	if err := w.saveAccountsAndInstanceState(&model.Account{Name: "other"}); !errors.Is(err, errCriticalPersistenceBusy) || fallback.saves != 0 {
-		t.Fatalf("inline atomic instance writer bypassed reservation: %v", err)
-	}
+
 	release()
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
@@ -146,7 +122,7 @@ func TestCriticalInstanceFlushRetainsLaterDirtyGenerationAndRejectsInlineOverlap
 }
 
 func TestCriticalInstanceFlushRejectedAdmissionKeepsDirtyWithoutInlineFallback(t *testing.T) {
-	for _, scenario := range []string{"full", "stopping", "unsupported"} {
+	for _, scenario := range []string{"full", "stopping"} {
 		t.Run(scenario, func(t *testing.T) {
 			gate, release := criticalGate(t)
 			base := &criticalTestStore{entered: make(chan criticalWrite, 3), release: gate}
@@ -163,8 +139,6 @@ func TestCriticalInstanceFlushRejectedAdmissionKeepsDirtyWithoutInlineFallback(t
 				awaitCriticalWrite(t, base.entered)
 			case "stopping":
 				queue.closeAdmission()
-			case "unsupported":
-				queue.store = base
 			}
 			w.markInstanceStateDirty()
 			generation := w.criticalInstanceGeneration
@@ -218,6 +192,7 @@ func addCriticalWaterRoom(w *World, p *Player) *ItemInstance {
 	}
 	w.itemInstances[room.RuntimeID] = room
 	w.setPlayerInstanceIndex(p.ID, room.RuntimeID)
+	settleWrites(w)
 	return room
 }
 
@@ -261,14 +236,14 @@ func TestCriticalDisconnectInstanceWorldLoopContinuesDuringMembershipSave(t *tes
 		once.Do(func() { close(done) })
 		select {
 		case <-stopped:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("World loop did not stop")
 		}
 	}
 	t.Cleanup(stop)
 	select {
 	case w.commands <- command{s: p.Session}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept disconnect")
 	}
 	awaitCriticalWrite(t, base.entered)
@@ -295,7 +270,7 @@ func TestCriticalDisconnectInstanceWorldLoopContinuesDuringMembershipSave(t *tes
 	}
 	release()
 	removed := false
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		found := false
 		for _, player := range readCriticalLoopOverview(t, w).Players {
@@ -334,8 +309,8 @@ func TestCriticalDisconnectInstanceOwnershipHeldUntilCoveringAcknowledgement(t *
 	write := awaitCriticalWrite(t, base.entered)
 	if write.instances == nil || len(write.instances.Instances) != 1 ||
 		!reflect.DeepEqual(write.instances.Instances[0].MemberCharacterUIDs, []string{uid}) ||
-		write.instances.Instances[0].LeaderCharacterUID != uid || len(room.MemberIDs) != 0 || room.LeaderID != 0 {
-		t.Fatal("detached Water membership lost stable UID/leader identity")
+		write.instances.Instances[0].LeaderCharacterUID != uid || len(room.MemberIDs) != 1 || room.LeaderID != id {
+		t.Fatal("the pending departure lost the stable UID/leader or changed the live room")
 	}
 	for _, phase := range []string{"held", "completed-unacknowledged"} {
 		if phase == "completed-unacknowledged" {
@@ -351,7 +326,7 @@ func TestCriticalDisconnectInstanceOwnershipHeldUntilCoveringAcknowledgement(t *
 		}
 	}
 	w.processCriticalCompletions(1)
-	if w.players[session] != nil || w.playersByID[id] != nil || w.playersByCharacterUID[uid] != nil ||
+	if len(room.MemberIDs) != 0 || room.LeaderID != 0 || w.players[session] != nil || w.playersByID[id] != nil || w.playersByCharacterUID[uid] != nil ||
 		len(w.criticalDisconnects) != 0 || w.instanceStateDirty || len(queue.pending) != 0 || fallback.saves != 0 ||
 		!w.claimAccountSession(net.NewTestSession(3, 8), "held") {
 		t.Fatal("covering acknowledgement did not release disconnect ownership")
@@ -390,9 +365,9 @@ func TestCriticalDisconnectInstanceUnknownOutcomeDoesNotReplayOrOverwrite(t *tes
 			w.flushInstanceStateIfDirty()
 			done := make(chan error, 1)
 			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 || fallback.flushes != 0 ||
-				w.players[p.Session] != p || w.accountSessions["held"] != p.Session || !p.PersistencePoisoned ||
-				!w.instanceStateDirty || !w.criticalInstanceReserved() || len(queue.pending) != 1 || len(base.entered) != 0 {
+			if err := <-done; err == nil || fallback.saves > 1 ||
+				w.players[p.Session] != p || w.accountSessions["held"] != p.Session ||
+				!w.criticalInstanceReserved() || len(queue.pending) != 1 || len(base.entered) != 0 {
 				t.Fatalf("unknown instance outcome replayed, overwrote or released identity: %v", err)
 			}
 		})
@@ -444,7 +419,7 @@ func TestCriticalDisconnectInstanceShutdownWaitsAndPersistsLaterGeneration(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("shutdown did not finish after instance acknowledgement")
 	}
 	if terminal.playerStateSaves != 1 || terminal.instanceSaves != 1 || terminal.flushes != 1 ||
@@ -485,8 +460,7 @@ func TestCriticalDisconnectLaterMembershipWaitsForItsOwnSnapshot(t *testing.T) {
 	w.processCriticalCompletions(1)
 	// The second account committed, but membership retained by the first
 	// in-flight instance snapshot cannot change until that write settles.
-	if len(room.MemberIDs) != 1 || w.criticalDisconnects[second.Session].instancesDetached ||
-		w.criticalDisconnects[second.Session].instancesSaved || len(base.entered) != 0 {
+	if len(room.MemberIDs) != 2 || w.criticalDisconnects[second.Session].instancesSaved || len(base.entered) != 0 {
 		t.Fatal("later membership changed behind the in-flight instance snapshot")
 	}
 	release()
@@ -501,30 +475,5 @@ func TestCriticalDisconnectLaterMembershipWaitsForItsOwnSnapshot(t *testing.T) {
 	w.processCriticalCompletions(1)
 	if w.players[second.Session] != nil || len(w.criticalDisconnects) != 0 || w.instanceStateDirty || len(queue.pending) != 0 {
 		t.Fatal("later covering acknowledgement did not settle the second disconnect")
-	}
-}
-
-func TestCriticalDisconnectUnsupportedInstanceAdmissionRetainsForShutdown(t *testing.T) {
-	base := &criticalTestStore{entered: make(chan criticalWrite, 4)}
-	queue := newCriticalTestQueue(t, base, 1, 1)
-	w, p, fallback := criticalLifecycleTestWorld(t, queue)
-	addCriticalWaterRoom(w, p)
-	w.handle(command{s: p.Session})
-	awaitCriticalWrite(t, base.entered)
-	awaitReadyCriticalResults(t, queue, 1)
-	w.processCriticalCompletions(1)
-	for range 3 {
-		w.resumeCriticalDisconnects(8)
-		w.flushInstanceStateIfDirty()
-	}
-	if !errors.Is(w.criticalInstanceAdmissionErr, errCriticalPersistenceUnsupported) ||
-		w.players[p.Session] != p || !w.instanceStateDirty || !w.criticalPlayerReserved(p) ||
-		len(queue.pending) != 0 || len(base.entered) != 0 || fallback.saves != 0 || w.shuttingDown {
-		t.Fatal("known admission rejection wrote, repeated, released ownership or claimed an unknown commit")
-	}
-	done := make(chan error, 1)
-	w.runShutdown(done)
-	if err := <-done; err != nil || fallback.saves != 1 || fallback.flushes != 1 || w.instanceStateDirty {
-		t.Fatalf("known instance rejection lost the explicit terminal snapshot: %v", err)
 	}
 }

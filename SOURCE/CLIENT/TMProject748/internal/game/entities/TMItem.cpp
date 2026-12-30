@@ -123,39 +123,8 @@ void TMItem::InitItem(STRUCT_ITEM stItem)
         m_bBonusEffect = 1;
     }
 
-    switch (BASE_GetItemColorEffect(&stItem))
-    {
-    case 116:
-        m_sLegendType = 116;
-        break;
-    case 117:
-        m_sLegendType = 117;
-        break;
-    case 118:
-        m_sLegendType = 118;
-        break;
-    case 119:
-        m_sLegendType = 119;
-        break;
-    case 120:
-        m_sLegendType = 120;
-        break;
-    case 121:
-        m_sLegendType = 121;
-        break;
-    case 122:
-        m_sLegendType = 122;
-        break;
-    case 123:
-        m_sLegendType = 123;
-        break;
-    case 124:
-        m_sLegendType = 124;
-        break;
-    case 125:
-        m_sLegendType = 125;
-        break;
-    }
+    if (const int color = BASE_GetItemColorEffect(&stItem); color >= 116 && color <= 125)
+        m_sLegendType = static_cast<unsigned char>(color);
     if ((g_pItemList[m_stItem.sIndex].nUnique == 51 || m_sLegendType) && m_sLegendType <= 4 && m_sMultiTexture > 9)
     {
         if (const auto color = BASE_GetItemTenColor(&stItem))
@@ -238,209 +207,30 @@ int TMItem::InitObject()
         m_pEffectSpecial->m_nFade = 2;
         m_pEffectSpecial->m_fLocalHeight = 0.1f;
 
-        if (m_nItemType > 0 && m_nItemType <= 5)
+        const int item = m_stItem.sIndex;
+        const auto typeGlow = ground_item_view::TypeGlow(m_nItemType, item, BASE_GetItemAbility(&m_stItem, 4) > 0);
+        auto glow = typeGlow ? typeGlow : ground_item_view::ItemGlow(item);
+        if (!typeGlow && item >= 5110 && item <= 5133)
         {
-            switch (m_nItemType)
-            {
-            case 1:
-                if (BASE_GetItemAbility(&m_stItem, 4) <= 0)
-                    m_pEffectSpecial->SetColor(0xFF000066);
-                else
-                {
-                    if (m_stItem.sIndex == 1739)
-                        m_pEffectSpecial->SetColor(0xFFAA8888);
-                    else
-                        m_pEffectSpecial->SetColor(0xFF660000);
-                }
-                break;
-            case 2:
-                m_pEffectSpecial->SetColor(0xFF666600);
-                break;
-            case 3:
-                m_pEffectSpecial->SetColor(0xFF666600);
-                break;
-            case 4:
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-                m_pEffectSpecial->SetColor(0xFF774400);
-                break;
-            case 5:
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-                m_pEffectSpecial->SetColor(0xFF440077);
-                break;
-            }
-
-            pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
+            m_pEffectSpecial->m_vertex[0].position = { -0.5f, 0.0f, -0.8f };
+            m_pEffectSpecial->m_vertex[1].position = { 0.9f, 0.0f, -0.8f };
+            m_pEffectSpecial->m_vertex[2].position = { 0.9f, 0.0f, 0.5f };
+            m_pEffectSpecial->m_vertex[3].position = { -0.5f, 0.0f, 0.5f };
+            m_pEffectSpecial->m_fLocalHeight = -0.03f;
         }
-        else if (m_nItemType == 10)
+        if (!glow)
         {
-            m_pEffectSpecial->SetColor(0xFF006600);
-            pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
+            glow = ground_item_view::Glow{ m_bBonusEffect == 1 ? ground_item_view::BonusGlow(item, dwTextColor) : 0, dwTextColor };
+            if (m_bBonusEffect == 1 && item != 419 && item != 420 && item != 753)
+                m_pEffectSpecial->m_fLocalHeight = 0.05f;
         }
-        else if (m_stItem.sIndex == 747)
+        if (glow->nameColor && m_pNameLabel)
+            m_pNameLabel->SetTextColor(glow->nameColor);
+        if (glow->color)
         {
-            if (m_pNameLabel)
-                m_pNameLabel->SetTextColor(0xFFFFAA00);
-            m_pEffectSpecial->SetColor(0xFF884400);
+            m_pEffectSpecial->m_vecScale = { glow->scale, glow->scale, glow->scale };
+            m_pEffectSpecial->SetColor(glow->color);
             pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-        }
-        else if (m_stItem.sIndex >= 777 && m_stItem.sIndex <= 784
-            || m_stItem.sIndex >= 3170 && m_stItem.sIndex <= 3199)
-        {
-            m_pEffectSpecial->SetColor(0xFF660000);
-            pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            if (m_pNameLabel)
-                m_pNameLabel->SetTextColor(0xFFFFFFAA);
-        }
-        else if (m_stItem.sIndex != 3914 && m_stItem.sIndex != 3915)
-        {
-            if (m_stItem.sIndex >= 3310 && m_stItem.sIndex <= 3550)
-            {
-                m_pEffectSpecial->SetColor(0xFF664466);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex == 5135)
-            {
-                m_pEffectSpecial->SetColor(0xFF664466);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex >= 4012 && m_stItem.sIndex <= 4050)
-            {
-                m_pEffectSpecial->SetColor(0xFF666644);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex == 5316)
-            {
-                m_pEffectSpecial->SetColor(0xFF444488);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex >= 4101 && m_stItem.sIndex < 4150 && m_stItem.sIndex != 4143)
-            {
-                m_pEffectSpecial->SetColor(0xFF444488);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex >= 4300 && m_stItem.sIndex < 4420)
-            {
-                m_pEffectSpecial->SetColor(0xFF444488);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex >= 4010 && m_stItem.sIndex <= 4011)
-            {
-                m_pEffectSpecial->SetColor(0xFF666666);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                if (m_pNameLabel)
-                    m_pNameLabel->SetTextColor(0xFFFFFFAA);
-            }
-            else if (m_stItem.sIndex == 785)
-            {
-                m_pEffectSpecial->SetColor(0xFF555533);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex >= 788 && m_stItem.sIndex <= 794)
-            {
-                m_pEffectSpecial->SetColor(0xFF555533);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex == 661)
-            {
-                m_pEffectSpecial->SetColor(0xFF660000);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex == 662)
-            {
-                m_pEffectSpecial->SetColor(0xFF000066);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex == 663)
-            {
-                m_pEffectSpecial->SetColor(0xFF006600);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex == 667)
-            {
-                m_pEffectSpecial->m_vecScale.x = 1.4f;
-                m_pEffectSpecial->m_vecScale.y = 1.4f;
-                m_pEffectSpecial->m_vecScale.z = 1.4f;
-                m_pEffectSpecial->SetColor(0xFF000066);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex >= 436 && m_stItem.sIndex <= 441)
-            {
-                m_pEffectSpecial->m_vecScale.x = 1.4f;
-                m_pEffectSpecial->m_vecScale.y = 1.4f;
-                m_pEffectSpecial->m_vecScale.z = 1.4f;
-                if (m_stItem.sIndex >= 439)
-                    m_pEffectSpecial->SetColor(0xFF660000);
-                else
-                    m_pEffectSpecial->SetColor(0xFF000066);
-                pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-            }
-            else if (m_stItem.sIndex < 1744 || m_stItem.sIndex > 1751)
-            {
-                if (m_stItem.sIndex >= 5110 && m_stItem.sIndex <= 5133)
-                {
-                    m_pEffectSpecial->m_vertex[0].position = { -0.5f, 0.0f, -0.8f };
-                    m_pEffectSpecial->m_vertex[1].position = { 0.89999998f, 0.0f, -0.8f };
-                    m_pEffectSpecial->m_vertex[2].position = { 0.89999998f, 0.0f, 0.5f };
-                    m_pEffectSpecial->m_vertex[3].position = { -0.5f, 0.0f, 0.5f };
-                    m_pEffectSpecial->m_vecScale.x = 1.0f;
-                    m_pEffectSpecial->m_vecScale.y = 1.0f;
-                    m_pEffectSpecial->m_vecScale.z = 1.0f;
-                    m_pEffectSpecial->m_fLocalHeight = -0.029999999f;
-                    m_pEffectSpecial->SetColor(0xFF774400);
-                    pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                }
-                else if (m_bBonusEffect == 1)
-                {
-                    switch (m_stItem.sIndex)
-                    {
-                    case 419:
-                        m_pEffectSpecial->SetColor(0xFF774400);
-                        pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                        break;
-                    case 420:
-                        m_pEffectSpecial->SetColor(0xFF440077);
-                        pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                        break;
-                    case 753:
-                        m_pEffectSpecial->SetColor(0xFF660000);
-                        pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                        break;
-                    default:
-                        m_pEffectSpecial->m_fLocalHeight = 0.05f;
-                        unsigned int dwEffectColor = 0xFF003300;
-                        if (dwTextColor == 0xFFFFFFAA)
-                            dwEffectColor = 0xFF555533;
-                        else if (dwTextColor == 0xFFFFAA00)
-                            dwEffectColor = 0xFF884400;
-
-                        m_pEffectSpecial->SetColor(dwEffectColor);
-                        pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
-                        break;
-                    }
-                    if (m_pNameLabel)
-                        m_pNameLabel->SetTextColor(dwTextColor);
-                }
-                else
-                {
-                    if (m_pNameLabel)
-                        m_pNameLabel->SetTextColor(dwTextColor);
-                    SAFE_DELETE(m_pEffectSpecial);
-                }
-            }
         }
     }
     // Branches without a special effect (for example items 3914/3915 and
@@ -524,80 +314,8 @@ int TMItem::Render()
         auto pMesh = g_pMeshManager->GetCommonMeshData(m_dwObjType, 0, 180000);
         if (pMesh)
         {
-            float fHeight = 0.0f;
-            float fAxisAngle = WydToRadian(90);
-            if (m_nItemType == 4 || m_nItemType == 5)
-                fAxisAngle = 0.0f;
-            if (BASE_GetItemAbility(&m_stItem, 38) == 2 || BASE_GetItemAbility(&m_stItem, 38) == 1)
-                fAxisAngle = 0.0f;
-            if (nMeshIndex == 45)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex == 419 || m_stItem.sIndex == 420)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex == 747)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 1701 && m_stItem.sIndex <= 1712)
-                fAxisAngle = -WydToRadian(90);
-            else if (m_stItem.sIndex == 1727)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 1733 && m_stItem.sIndex <= 1736)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex == 1752 || m_stItem.sIndex >= 1760 && m_stItem.sIndex <= 1763)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = 0.1f;
-            }
-            else if (m_stItem.sIndex >= 1744 && m_stItem.sIndex <= 1751)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = 0.3f;
-            }
-            else if (m_stItem.sIndex >= 2300 && m_stItem.sIndex <= 2329)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = 0.3f;
-            }
-            else if (m_stItem.sIndex >= 2330 && m_stItem.sIndex <= 2359)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 2360 && m_stItem.sIndex <= 2389)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 2390 && m_stItem.sIndex <= 2449)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 2960 && m_stItem.sIndex <= 2999)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 5110 && m_stItem.sIndex <= 5133)
-                fAxisAngle = -WydToRadian(90);
-            else if (m_stItem.sIndex == 3443 || m_stItem.sIndex == 3444 || m_stItem.sIndex == 5135)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = -0.13f;
-            }
-            else if (m_stItem.sIndex >= 3197 && m_stItem.sIndex <= 3199)
-                fAxisAngle = -WydToRadian(90);
-            else if (m_stItem.sIndex >= 3500 && m_stItem.sIndex <= 3502)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 3140 && m_stItem.sIndex <= 3550)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 3980 && m_stItem.sIndex <= 3999)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex == 4013)
-                fAxisAngle = -WydToRadian(90);
-            else if (m_stItem.sIndex >= 4106 && m_stItem.sIndex <= 4109)
-                fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex == 5338)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = -0.15f;
-            }
-            else if (m_stItem.sIndex == 5134)
-            {
-                fAxisAngle = 0.0f;
-                fHeight = -0.1f;
-            }
-            else if (m_stItem.sIndex == 5137)
-                fAxisAngle = -WydToRadian(90);
-            if (m_dwObjType == 405 || m_dwObjType == 1607)
-                fAxisAngle = 0.0f;
+            const auto pose = ground_item_view::RestingPose(m_stItem.sIndex, m_nItemType,
+                BASE_GetItemAbility(&m_stItem, 38), nMeshIndex, m_dwObjType);
 
             int nIndexTexture = definition.nIndexTexture;
             if (nMeshIndex == 27)
@@ -638,8 +356,8 @@ int TMItem::Render()
             }
             else
                 style.minAlpha = 0;
-            const auto world = pMesh->WorldTransform(m_vecPosition.x, m_fHeight + fHeight, m_vecPosition.y,
-                m_fAngle, fAxisAngle, 0);
+            const auto world = pMesh->WorldTransform(m_vecPosition.x, m_fHeight + pose.height, m_vecPosition.y,
+                m_fAngle, static_cast<float>(pose.quarterTurns) * WydToRadian(90), 0);
             renderer->DrawEffectMesh(*pMesh, world, style, *g_pDevice);
         }
         return 1;
@@ -678,66 +396,24 @@ int TMItem::IsMouseOver()
         return 0;
     }
 
-    WydVECTOR3 vPickRayDir;
-    WydVECTOR3 vPickRayOrig;
-    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+    PickRay ray;
+    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(ray.origin, ray.direction))
     {
         ClearMouseOver();
         return 0;
     }
 
-    auto pOldOverItem = g_pCurrentScene->m_pMouseOverItem;
-    auto pFocusedObject = (TMObject*)g_pCurrentScene->m_pMyHuman;
-
-    bool bMouseOver = false;
-    float fRadius = 0.60000002f;
-    float fRadius2 = 0.69999999f;
-
-    if (m_dwObjType == 1607)
-        fRadius = 1.0f;
+    float fRadius = m_dwObjType == 1607 ? 1.0f : 0.6f;
+    float fTop = 0.7f;
     if (m_stItem.sIndex >= 3145 && m_stItem.sIndex <= 3149)
-    {
-        fRadius = 3.0f;
-        fRadius2 = 3.0f;
-    }
+        fRadius = fTop = 3.0f;
 
-    WydVECTOR3 v0{ m_vecPosition.x - fRadius, m_fHeight + fRadius2, m_vecPosition.y };
-    WydVECTOR3 v1{ m_vecPosition.x + fRadius, m_fHeight + fRadius2, m_vecPosition.y };
-    WydVECTOR3 v2( m_vecPosition.x - fRadius, m_fHeight, m_vecPosition.y);
-    WydVECTOR3 v3{ m_vecPosition.x + fRadius, m_fHeight, m_vecPosition.y };
-
-    if (WydIntersectTri(&v0, &v2, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-    {
-        if (!pFocusedObject)
-            g_pCurrentScene->m_pMouseOverItem = this;
-        bMouseOver = 1;
-    }
-    if (!bMouseOver && WydIntersectTri(&v2, &v3, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-    {
-        if (!pFocusedObject)
-            g_pCurrentScene->m_pMouseOverItem = this;
-        bMouseOver = 1;
-    }
-
-    v0 = { m_vecPosition.x, m_fHeight + fRadius2, m_vecPosition.y - fRadius };
-    v1 = { m_vecPosition.x, m_fHeight + fRadius2, m_vecPosition.y + fRadius };
-    v2 = { m_vecPosition.x, m_fHeight, m_vecPosition.y - fRadius };
-    v3 = { m_vecPosition.x, m_fHeight, m_vecPosition.y + fRadius };
-
-    if (!bMouseOver && WydIntersectTri(&v0, &v2, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-    {
-        if (!pFocusedObject)
-            g_pCurrentScene->m_pMouseOverItem = this;
-        bMouseOver = 1;
-    }
-    if (!bMouseOver && WydIntersectTri(&v2, &v3, &v1, &vPickRayOrig, &vPickRayDir, 0, 0, 0) == 1)
-    {
-        if (!pFocusedObject)
-            g_pCurrentScene->m_pMouseOverItem = this;
-        bMouseOver = 1;
-    }
-
-    if (pFocusedObject && bMouseOver == 1 && !pOldOverItem)
+    const float x = m_vecPosition.x, z = m_vecPosition.y, low = m_fHeight, high = m_fHeight + fTop;
+    // Two vertical planes that cross at the item.
+    const bool bMouseOver =
+        ray.HitsQuad({ x - fRadius, high, z }, { x + fRadius, high, z }, { x - fRadius, low, z }, { x + fRadius, low, z }) ||
+        ray.HitsQuad({ x, high, z - fRadius }, { x, high, z + fRadius }, { x, low, z - fRadius }, { x, low, z + fRadius });
+    if (bMouseOver && (!g_pCurrentScene->m_pMyHuman || !g_pCurrentScene->m_pMouseOverItem))
         g_pCurrentScene->m_pMouseOverItem = this;
 
     m_bMouseOver = bMouseOver;
@@ -849,10 +525,10 @@ void TMItem::LabelPosition()
                 m_pNameLabel->SetVisible(0);
             else
             {
-                int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)) / 2.0f);
-                int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)) / 2.0f);
-                if (vPosInX <= 0 || vPosInX >= (int)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift) || 
-                    vPosInY <= 0 || vPosInY >= (int)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift))
+                int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth)) / 2.0f);
+                int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight)) / 2.0f);
+                if (vPosInX <= 0 || vPosInX >= (int)(g_pDevice->m_dwScreenWidth) ||
+                    vPosInY <= 0 || vPosInY >= (int)(g_pDevice->m_dwScreenHeight))
                     m_pNameLabel->SetVisible(0);
                 else
                 {

@@ -35,7 +35,7 @@ func (h *Handler) activity(w http.ResponseWriter, r *http.Request) {
 	view, err := h.cfg.Activity.Activity(ctx, account)
 	if err != nil {
 		h.refund(quota)
-		staffOpsTransportError(w, err)
+		staffTransportError(w, err)
 		return
 	}
 	writeJSON(w, 200, view)

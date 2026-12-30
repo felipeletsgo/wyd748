@@ -281,11 +281,7 @@ func (w *World) noPrizeGambleStops() [3]byte {
 	return [3]byte{}
 }
 
-func (w *World) rollGamble(kind uint32, bet uint32) gambleOutcome {
-	return w.rollGambleWithJackpot(kind, bet, w.gambleJackpot)
-}
-
-func (w *World) rollGambleWithJackpot(kind uint32, bet, jackpot uint32) gambleOutcome {
+func (w *World) rollGambleWithJackpot(bet, jackpot uint32) gambleOutcome {
 	var stops [3]byte
 	if w.intn(100) < gambleNoPrizeChance {
 		stops = w.noPrizeGambleStops()
@@ -374,61 +370,10 @@ func (w *World) onDoJackpotBet(s *gameNet.Session, pkt []byte) {
 		w.sendGambleAdmissionRejection(p, rej)
 		return
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueValidatedGamble(p, kind, bet); err != nil {
-			log.Printf("[#%d] Gamble admission rejected: %v", s.ID, err)
-			w.sendGambleRejection(p, "_WG_Gamble_Temporarily_Unavailable")
-		}
-		return
-	}
-	if _, ok := w.store.(instanceRuntimeTransactionStore); !ok {
-		log.Printf("[#%d] Gamble unavailable: store lacks account+state transactions", s.ID)
+	if err := w.queueValidatedGamble(p, kind, bet); err != nil {
+		log.Printf("[#%d] Gamble admission rejected: %v", s.ID, err)
 		w.sendGambleRejection(p, "_WG_Gamble_Temporarily_Unavailable")
-		return
 	}
-
-	oldGold, oldInv := p.Char.Gold, p.Char.Inv
-	oldJackpot, oldPool := w.gambleJackpot, w.gamblePool
-	if p.Trade != nil {
-		w.cancelTrade(p, "Gamble bet")
-	}
-	poolAdd := uint64((bet / 100) * 3)
-	if w.gamblePool >= gamblePoolMax || poolAdd >= gamblePoolMax-w.gamblePool {
-		w.gamblePool = gamblePoolMax
-	} else {
-		w.gamblePool += poolAdd
-	}
-	outcome := w.rollGamble(kind, bet)
-	w.gambleJackpot = gambleJackpotAfterSpin(w.gambleJackpot, bet, outcome)
-	poolDebit := uint64(outcome.prize / 1000)
-	if poolDebit > w.gamblePool {
-		w.gamblePool = 0
-	} else {
-		w.gamblePool -= poolDebit
-	}
-
-	total := uint64(goldAfterCost(p.Char.Gold, bet)) + uint64(outcome.prize)
-	newGold, payoutIndexes := gamblePayoutItems(total)
-	p.Char.Gold = newGold
-	if _, err := materializeGamblePayout(p.Char, payoutIndexes); err != nil {
-		p.Char.Gold, p.Char.Inv = oldGold, oldInv
-		w.gambleJackpot, w.gamblePool = oldJackpot, oldPool
-		w.sendGambleRejection(p, "_WG_Free_More_Inventory_Slots_Before_Playing")
-		return
-	}
-
-	if err := w.saveAccountsAndInstanceState(p.Account); err != nil {
-		p.Char.Gold, p.Char.Inv = oldGold, oldInv
-		w.gambleJackpot, w.gamblePool = oldJackpot, oldPool
-		log.Printf("[#%d] Failed to persist Gamble: %v", s.ID, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Gamble_Bet_Could_Not_Completed")))
-		return
-	}
-
-	s.Send(wire.ResultGamble(p.ID, outcome.result, outcome.stops, int32(outcome.prize), w.gambleJackpot))
-	s.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
-	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	log.Printf("[#%d] Gamble type=%d bet=%d prize=%d jackpot=%d", s.ID, kind, bet, outcome.prize, w.gambleJackpot)
 }
 
 func (w *World) sendGambleAdmissionRejection(p *Player, rej gambleAdmissionRejection) {

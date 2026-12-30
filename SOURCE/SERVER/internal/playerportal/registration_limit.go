@@ -23,7 +23,8 @@ type registrationRule struct {
 
 // Quotas count admitted attempts, including malformed JSON, validation failures,
 // duplicates and backend failures. Windows start at the first admitted attempt,
-// not at a wall-clock boundary; they are not rolling windows. State is bounded,
+// not at a wall-clock boundary; they are not rolling windows. The total quota is
+// durable and applies after the human verification (authlimit). State is bounded,
 // process-local and resets on restart. This is not volumetric DDoS protection.
 type registrationLimiter struct {
 	mu        sync.Mutex
@@ -31,13 +32,10 @@ type registrationLimiter struct {
 	nextSweep time.Time
 }
 
-func registrationRules(network string) [5]registrationRule {
-	return [5]registrationRule{
+func registrationRules(network string) [2]registrationRule {
+	return [2]registrationRule{
 		{"network:" + network + ":hour", 5, time.Hour},
 		{"network:" + network + ":day", 10, 24 * time.Hour},
-		{"global:minute", 30, time.Minute},
-		{"global:hour", 300, time.Hour},
-		{"global:day", 1000, 24 * time.Hour},
 	}
 }
 
@@ -62,7 +60,7 @@ func (l *registrationLimiter) admit(network string, now time.Time) time.Duration
 		l.nextSweep = now.Add(time.Minute)
 	}
 	rules := registrationRules(network)
-	var pending [5]registrationBucket
+	var pending [2]registrationBucket
 	var wait time.Duration
 	missing := 0
 	for i, rule := range rules {
@@ -82,25 +80,15 @@ func (l *registrationLimiter) admit(network string, now time.Time) time.Duration
 		return wait
 	}
 	if len(l.buckets)+missing > registrationBucketCapacity {
-		return time.Minute // Fail closed; never evict active quotas to admit traffic.
+		// Never evict active quotas. Traffic from many networks must not stop
+		// the registrations: the human verification and the durable quota remain.
+		return 0
 	}
 	for i, rule := range rules {
 		pending[i].count++
 		l.buckets[rule.key] = pending[i]
 	}
 	return 0
-}
-
-func limitNetwork(peer string) string {
-	ip, err := netip.ParseAddr(peer)
-	if err != nil {
-		return "unknown"
-	}
-	ip = ip.WithZone("").Unmap()
-	if ip.Is4() {
-		return ip.String()
-	}
-	return netip.PrefixFrom(ip, 64).Masked().String()
 }
 
 func localHealthProbe(r *http.Request) bool {

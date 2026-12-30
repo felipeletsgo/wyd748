@@ -27,7 +27,7 @@ func TestEnterWorldFailsClosedWhenCharStateLoadFails(t *testing.T) {
 	if p.InWorld || p.Char != nil || p.CharSlot != -1 || p.ID != 0 {
 		t.Fatalf("character entered without authoritative state: %+v", p)
 	}
-	assertCharacterEntryRejection(t, w, p, "_WG_Character_State_Could_Not_Loaded_Try")
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
 }
 
 func TestEnterWorldPublishesAllShortcutsInBothSnapshots(t *testing.T) {
@@ -93,6 +93,7 @@ func newEnterWorldPlayer(t *testing.T, curHP, maxHP uint32) (*World, *Player, *n
 	}}}
 	p := &Player{Session: session, Account: acc, CharSlot: -1, Visible: map[uint16]struct{}{}}
 	w.players[session] = p
+	claimPlayers(w)
 	return w, p, session
 }
 
@@ -197,6 +198,7 @@ func TestEnterWorldMigratesUnsupportedEquipmentToCarry(t *testing.T) {
 	store.Chars[0].Equip[9] = legacy
 
 	w.onEnterWorld(s, enterWorldPacket(0))
+	settleWrites(w)
 
 	if !p.InWorld || p.Char.Equip[9].Index != 0 || p.Char.Inv[0] != legacy {
 		t.Fatalf("misplaced equipment did not migrate to Carry: equip9=%+v inv0=%+v",
@@ -214,12 +216,13 @@ func TestEnterWorldRollsBackUnsupportedEquipmentMigrationOnSaveFailure(t *testin
 	w.store = &craftStore{err: errors.New("disk")}
 
 	w.onEnterWorld(s, enterWorldPacket(0))
+	settleWrites(w)
 
-	if !p.InWorld || p.Char.Equip[9] != legacy || p.Char.Inv[0].Index != 0 {
+	if p.InWorld || p.Account.Chars[0].Equip[9] != legacy || p.Account.Chars[0].Inv[0].Index != 0 {
 		t.Fatalf("save failure did not restore equipment: equip9=%+v inv0=%+v",
-			p.Char.Equip[9], p.Char.Inv[0])
+			p.Account.Chars[0].Equip[9], p.Account.Chars[0].Inv[0])
 	}
-	if clientEquipProjection(p.Char)[9] != legacy {
+	if clientEquipProjection(&p.Account.Chars[0])[9] != legacy {
 		t.Fatal("rollback lost the retained equipment in the client projection")
 	}
 }
@@ -233,6 +236,7 @@ func TestEnterWorldMigratesUnsupportedEquipmentToCargoWhenCarryIsFull(t *testing
 	}
 
 	w.onEnterWorld(s, enterWorldPacket(0))
+	settleWrites(w)
 
 	if !p.InWorld || p.Char.Equip[9].Index != 0 || p.Account.Cargo[0] != legacy {
 		t.Fatalf("misplaced equipment did not migrate to Cargo: equip9=%+v cargo0=%+v",
@@ -243,6 +247,7 @@ func TestEnterWorldMigratesUnsupportedEquipmentToCargoWhenCarryIsFull(t *testing
 func TestLoadtestAccountUsesConfiguredNoatumSpawn(t *testing.T) {
 	w, p, s := newEnterWorldPlayer(t, 742, 1000)
 	p.Account.Name = "bot0001"
+	claimPlayers(w)
 	w.loadtestAccountPrefix = "bot"
 	w.loadtestSpawn = model.CharacterSpawn{X: 1162, Y: 1700}
 

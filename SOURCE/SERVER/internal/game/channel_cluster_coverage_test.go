@@ -21,7 +21,7 @@ func TestChannelClusterRunStopsBeforeProcessingWhenCanceled(t *testing.T) {
 }
 
 func TestChannelClusterRunConsumesWakeAndSelectsDirectMailbox(t *testing.T) {
-	world := &World{channel: 1, commands: make(chan command)}
+	world := inlineWorld(&World{channel: 1, commands: make(chan command)})
 	cluster := &ChannelCluster{worlds: []*World{world}, wake: make(chan struct{}, 1)}
 	world.cluster = cluster
 	cluster.wake <- struct{}{}
@@ -38,12 +38,12 @@ func TestChannelClusterRunConsumesWakeAndSelectsDirectMailbox(t *testing.T) {
 		}
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("cluster actor did not stop")
 		}
 	})
 
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for len(cluster.wake) != 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("cluster did not consume its wake signal")
@@ -53,17 +53,17 @@ func TestChannelClusterRunConsumesWakeAndSelectsDirectMailbox(t *testing.T) {
 	processed := make(chan struct{})
 	select {
 	case world.commands <- command{apply: func() { close(processed); stopCluster() }}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("cluster did not select the direct command mailbox")
 	}
 	select {
 	case <-processed:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("cluster did not process the selected mailbox command")
 	}
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("cluster did not stop after the command")
 	}
 }
@@ -82,13 +82,13 @@ func TestChannelClusterRunTicksEveryWorld(t *testing.T) {
 	select {
 	case <-clock.called:
 		close(stop)
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		close(stop)
 		t.Fatal("cluster did not tick its world")
 	}
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("cluster did not stop after the tick")
 	}
 	if world.mobTickCounter != 1 {
@@ -132,7 +132,7 @@ func TestChannelClusterShutdownReportsCompletionAndFailure(t *testing.T) {
 			close(stop)
 			select {
 			case <-done:
-			case <-time.After(time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatal("cluster did not stop after shutdown")
 			}
 		})

@@ -44,6 +44,7 @@ func TestOwnerExitRemovesSummonsAndNotifiesObservers(t *testing.T) {
 				for _, id := range []uint16{2, 3} {
 					observer, _ := networkedTestPlayer(id, "Observer", owner.X+id, owner.Y)
 					w.players[observer.Session], w.playersByID[id] = observer, observer
+					claimPlayers(w)
 					w.updatePlayerSpatial(observer)
 					observers = append(observers, observer)
 				}
@@ -87,9 +88,11 @@ func TestOwnerExitRemovesSummonsAndNotifiesObservers(t *testing.T) {
 				}
 				if selection {
 					w.onCharacterLogout(owner.Session, inboundPacket(wire.OpCharacterLogout, 12))
+					settleWrites(w)
 				} else {
 					owner.Session.Close()
 					w.onDisconnect(owner.Session)
+					settleWrites(w)
 				}
 				if staged {
 					awaitCriticalWrite(t, backend.entered)
@@ -185,9 +188,11 @@ func TestOwnerExitSummonCleanupStaysInOwningChannel(t *testing.T) {
 				cluster.inWorld(w, func() {
 					if selection {
 						w.onCharacterLogout(owner.Session, inboundPacket(wire.OpCharacterLogout, 12))
+						settleWrites(w)
 					} else {
 						owner.Session.Close()
 						w.onDisconnect(owner.Session)
+						settleWrites(w)
 					}
 				})
 				if w.playersByID[1] != nil || w.summons[1450] != nil || w.mobsByID[1450] != nil || !summons[source].Dead {

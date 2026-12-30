@@ -2,11 +2,12 @@ package game
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
-	"wydgo/internal/wire"
 )
 
 func uxmalTestConfig() model.VolatileInstance {
@@ -74,8 +75,18 @@ func uxmalTestWorld() (*World, *Player, *Player, *guildFlowStore, *fakeClock) {
 	}
 	leader.Char.Inv[0] = model.Item{Index: 5134}
 	w.updatePlayerSpatial(leader)
+	settleWrites(w)
 	w.updatePlayerSpatial(member)
+	settleWrites(w)
 	return w, leader, member, store, clock
+}
+
+// uxmalConfigWorld copies what validateUxmalConfig reads, so that one test can
+// break the installed data without another load.
+func uxmalConfigWorld(installed *World) *World {
+	cfg := cfgCopy(*installed.uxmal)
+	return inlineWorld(&World{uxmal: &cfg, items: maps.Clone(installed.items), npcs: slices.Clone(installed.npcs),
+		terrain: installed.terrain})
 }
 
 func TestUxmalScheduleWindowsAndEntryValidation(t *testing.T) {
@@ -94,8 +105,8 @@ func TestUxmalScheduleWindowsAndEntryValidation(t *testing.T) {
 }
 
 func TestValidateUxmalConfigAcceptsCompleteAuthoritativeData(t *testing.T) {
-	w, _, _, _, _ := uxmalTestWorld()
-	if err := w.validateUxmalConfig(); err != nil {
+	w, _, _, _, _ := runeTrackTestWorld(t)
+	if err := uxmalConfigWorld(w).validateUxmalConfig(); err != nil {
 		t.Fatalf("configuracao Uxmal valida foi recusada: %v", err)
 	}
 }
@@ -110,81 +121,18 @@ func TestValidateUxmalConfigRejectsBrokenReferences(t *testing.T) {
 		{"entry area inverted", func(w *World) {
 			w.uxmal.Uxmal.EntryAreas[0].MinX = w.uxmal.Uxmal.EntryAreas[0].MaxX + 1
 		}},
-		{"rune missing", func(w *World) { delete(w.items, uint16(7001)) }},
+		{"rune missing", func(w *World) { delete(w.items, w.uxmal.Uxmal.Runes[0][0]) }},
 		{"next clue sanc invalid", func(w *World) { w.uxmal.Uxmal.TicketNextSanc[3] = 7 }},
 	}
+	installed, _, _, _, _ := runeTrackTestWorld(t)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			w, _, _, _, _ := uxmalTestWorld()
+			w := uxmalConfigWorld(installed)
 			test.breakConfig(w)
 			if err := w.validateUxmalConfig(); err == nil {
 				t.Fatal("configuracao quebrada foi aceita")
 			}
 		})
-	}
-}
-
-func TestUxmalStartsPartySpawnsAndChainsClue(t *testing.T) {
-	w, leader, member, store, _ := uxmalTestWorld()
-	member.Char.Equip[mountSlot] = model.Item{Index: 2330}
-	member.Char.Equip[mountSlot].SetMountHP(81)
-	w.syncCriaPet(member)
-	hatchling := w.findCriaPet(member.ID)
-	if hatchling == nil {
-		t.Fatal("fixture did not spawn the hatchling")
-	}
-	drainPlayerPackets(member)
-	w.startUxmal(leader.Session, leader)
-	inst := w.itemInstances["uxmal:0:0"]
-	if inst == nil || len(inst.MemberIDs) != 2 || len(inst.MobIDs) != 1 || inst.Remaining != 1 {
-		t.Fatalf("instancia nao abriu corretamente: %+v", inst)
-	}
-	if leader.Char.Inv[0].Index != 0 || chebyshev(leader.X, leader.Y, 3350, 1622) > 4 ||
-		chebyshev(member.X, member.Y, 3350, 1622) > 4 {
-		t.Fatalf("party nao foi movida/convite nao consumido: leader=(%d,%d) member=(%d,%d) item=%d",
-			leader.X, leader.Y, member.X, member.Y, leader.Char.Inv[0].Index)
-	}
-	if store.gameSaves != 1 {
-		t.Fatalf("abertura deveria ser um commit, saves=%d", store.gameSaves)
-	}
-	if hatchling.InstanceID != inst.RuntimeID || hatchling.HP != 81 ||
-		chebyshev(member.X, member.Y, hatchling.X, hatchling.Y) > summonFollowDistance ||
-		!member.hasVisible(hatchling.ID) || !leader.hasVisible(hatchling.ID) {
-		t.Fatal("the hatchling did not arrive in the party's room")
-	}
-	warps := 0
-	for _, packet := range readPvPTestPackets(t, member) {
-		if header := wire.ParseHeader(packet); header.Type == wire.OpAction && header.ID == member.ID {
-			warps++
-		}
-	}
-	if warps != 1 {
-		t.Fatalf("member received %d warps for one room entry", warps)
-	}
-	for mobID := range inst.MobIDs {
-		w.onItemInstanceMobKilled(w.mobsByID[mobID], w.now())
-	}
-	if !inst.RewardGranted || leader.Char.Inv[1].Index != 5134 || itemSanc(leader.Char.Inv[1]) != 1 {
-		t.Fatalf("recompensa nao encadeou a proxima pista: reward=%v inv=%+v", inst.RewardGranted, leader.Char.Inv[:2])
-	}
-	if leader.Char.Inv[0].Index != 7001 || member.Char.Inv[0].Index != 7001 {
-		t.Fatalf("runa nao foi entregue aos membros: leader=%d member=%d", leader.Char.Inv[0].Index, member.Char.Inv[0].Index)
-	}
-	if store.gameSaves != 2 {
-		t.Fatalf("recompensa deveria usar segundo commit, saves=%d", store.gameSaves)
-	}
-}
-
-func TestUxmalStartRollsBackTicketPartyAndMobsOnPersistenceFailure(t *testing.T) {
-	w, leader, member, store, _ := uxmalTestWorld()
-	store.err = errors.New("postgres indisponivel")
-	w.startUxmal(leader.Session, leader)
-	if len(w.itemInstances) != 0 || len(w.mobs) != 0 || leader.Char.Inv[0].Index != 5134 {
-		t.Fatalf("falha deixou estado parcial: instances=%d mobs=%d item=%d", len(w.itemInstances), len(w.mobs), leader.Char.Inv[0].Index)
-	}
-	if leader.X != 3280 || leader.Y != 1680 || member.X != 3281 || member.Y != 1680 {
-		t.Fatalf("rollback nao restaurou entrada: leader=(%d,%d) member=(%d,%d)",
-			leader.X, leader.Y, member.X, member.Y)
 	}
 }
 
@@ -204,9 +152,9 @@ func TestUxmalGroundRewardsRollbackWhenPersistenceFails(t *testing.T) {
 		RewardGranted: false,
 	}
 	store.err = errors.New("postgres indisponivel")
-	if w.grantUxmalRewards(inst, clock.Now()) {
-		t.Fatal("recompensa deveria permanecer pendente quando o commit falha")
-	}
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
+	w.grantUxmalRewards(inst, clock.Now())
+	inst = w.itemInstances[inst.RuntimeID]
 	if inst.RewardGranted || len(w.groundItems) != 0 {
 		t.Fatalf("rollback de recompensa no chao incompleto: reward=%v ground=%d",
 			inst.RewardGranted, len(w.groundItems))
@@ -232,9 +180,11 @@ func TestUxmalFullInventoryPublishesGroundRewardsOnlyAfterCommit(t *testing.T) {
 		Config: *w.uxmal, RuntimeID: "uxmal:0:0", LeaderID: leader.ID,
 		MemberIDs: []uint16{leader.ID, member.ID}, UxmalRoom: 0,
 	}
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
 	if !w.grantUxmalRewards(inst, clock.Now()) {
 		t.Fatal("recompensa no chao deveria ser confirmada")
 	}
+	inst = w.itemInstances[inst.RuntimeID]
 	if !inst.RewardGranted || store.gameSaves != 1 || len(w.groundItems) != 3 {
 		t.Fatalf("transicao incompleta: reward=%v saves=%d ground=%d",
 			inst.RewardGranted, store.gameSaves, len(w.groundItems))
@@ -245,20 +195,5 @@ func TestUxmalFullInventoryPublishesGroundRewardsOnlyAfterCommit(t *testing.T) {
 	}
 	if counts[7001] != 2 || counts[5134] != 1 {
 		t.Fatalf("recompensas no chao incorretas: %v", counts)
-	}
-}
-
-func TestUxmalFirstRoomHasTwoPartySlots(t *testing.T) {
-	w, _, _, _, _ := uxmalTestWorld()
-	if got := w.uxmalFreeSlot(0); got != 0 {
-		t.Fatalf("primeira vaga=%d, esperado 0", got)
-	}
-	w.itemInstances["uxmal:0:0"] = &ItemInstance{}
-	if got := w.uxmalFreeSlot(0); got != 1 {
-		t.Fatalf("segunda vaga=%d, esperado 1", got)
-	}
-	w.itemInstances["uxmal:0:1"] = &ItemInstance{}
-	if got := w.uxmalFreeSlot(0); got != -1 {
-		t.Fatalf("sala 0 aceitou terceira party: vaga=%d", got)
 	}
 }

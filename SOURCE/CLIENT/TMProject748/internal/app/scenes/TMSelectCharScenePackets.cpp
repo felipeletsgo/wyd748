@@ -15,38 +15,10 @@
 #include "TMEffectSkinMesh.h"
 #include "ClientDiagnostics.h"
 #include "WYD748Assets.h"
-#include "../../platform/windows/SocketTransport.h"
-#include "../../application/RequestCharacterLogin.h"
 #include "../../application/BoundedText.h"
 #include "../../application/CatalogItemSlots.h"
 #include "../../game/entities/HumanPacketPolicy.h"
-#include "../../wire/CharacterLoginSender.h"
-
-bool TMSelectCharScene::HandleJudgementEffect(char* buf)
-{
-	if (buf == nullptr)
-		return false;
-
-	MSG_STANDARDPARM2* parameters = reinterpret_cast<MSG_STANDARDPARM2*>(buf);
-	const int index = parameters->Parm1;
-	if (index < 0 || index > 3)
-		return true;
-
-	TMVector3 position{};
-	if (index < 2)
-		position = TMVector3(m_vecSelPos.x, 0.0f,
-			(static_cast<float>(m_vecSelPos.y) - 2.8f) + static_cast<float>(index) * 1.4f);
-	else
-		position = TMVector3(m_vecSelPos.x - static_cast<float>(index - 1) * 1.4f,
-			0.0f, m_vecSelPos.y);
-
-	if (m_pEffectContainer)
-	{
-		TMSkillJudgement* effect = new TMSkillJudgement(position, 1, 0.1f);
-		m_pEffectContainer->AddChild(effect);
-	}
-	return true;
-}
+#include "../../wire/CharacterLoginPacket.h"
 
 void TMSelectCharScene::HandleCharacterLogin(char* buf)
 {
@@ -118,11 +90,6 @@ void TMSelectCharScene::ShowCharacterOperationMessage(int messageIndex)
 	m_pMessagePanel->SetVisible(1, 1);
 }
 
-void TMSelectCharScene::HandleMoveServerNotification()
-{
-	g_bMoveServer = 1;
-}
-
 int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 {
 	if (TMScene::OnPacketEvent(dwCode, buf) == 1)
@@ -135,8 +102,6 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 
 	switch (pStd->Type)
 	{
-	case 0x3B4:
-		return HandleJudgementEffect(buf) ? 1 : 0;
 	case MSG_CNFNewCharacter_Opcode:
 		HandleCharacterCreated(buf);
 	return 1;
@@ -146,9 +111,6 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	return 1;
 	case MSG_CNFDeleteCharacter_Opcode:
 		HandleCharacterDeleted(buf);
-	return 1;
-	case 0x11B:
-		ShowCharacterOperationMessage(20);
 	return 1;
 	case MSG_CNFCharacterLogin_Opcode:
 		HandleCharacterLogin(buf);
@@ -162,9 +124,6 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		}
 		return 1;
 	}
-	case 0x7A9:
-		HandleMoveServerNotification();
-	return 1;
 	case MSG_ReqTransper_Opcode:
 	{
 		MSG_ReqTransper* pReqTransper = (MSG_ReqTransper*)pStd;
@@ -264,13 +223,6 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[204], 3500);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-	}
-	return 1;
-	case MSG_InitGuldName_Opcode:
-	{
-		MSG_INITGULDNAME* pGuildName = (MSG_INITGULDNAME*)pStd;
-		// The server-supplied slot cannot select memory outside the name table.
-		bounded_text::CopyIndexedField(g_pObjectManager->m_strGuildName, pGuildName->Parm, pGuildName->GuildName);
 	}
 	return 1;
 	}

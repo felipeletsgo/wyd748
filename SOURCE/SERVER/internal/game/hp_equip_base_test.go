@@ -13,7 +13,7 @@ import (
 // O valor vivo e o do runtime, e ele sobrevive porque recalcExtendedPlayer
 // captura oldHP/wasFullHP a partir do RUNTIME, nao do base.
 func TestClampDoBaseNaoReduzOHPEmJogo(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	const baseMax, efetivoMax = uint32(1_000_000), uint32(1_202_183)
 
 	ch := &model.Char{

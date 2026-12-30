@@ -37,7 +37,7 @@ func testSavedSubCelestialDatabase(t *testing.T, ctx context.Context, writer *st
 	}
 	state := func(uid string, fame uint32) {
 		t.Helper()
-		if err := writer.SaveCharState(uid, &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": fame, "private-counter": 999}}); err != nil {
+		if err := writer.SavePlayerState(nil, account, uid, &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": fame, "private-counter": 999}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,7 +167,7 @@ func testSavedSubCelestialDatabase(t *testing.T, ctx context.Context, writer *st
 		t.Fatal("displayed Fame crossed account ownership")
 	}
 	save()
-	if err := writer.SaveCharState(character.UID, nil); err != nil {
+	if err := writer.SavePlayerState(nil, account, character.UID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r := read().SubCelestialAscension; r.RequirementsMet || r.Checks[2].Met {

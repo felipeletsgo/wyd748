@@ -32,14 +32,7 @@ func (w *World) noatumBattleActive(now time.Time) bool {
 }
 
 func (w *World) commitNoatum(change func(*model.GuildRegistry) error, publish func()) error {
-	if w.criticalWrites != nil {
-		return w.queueScheduledGuildChange(change, publish)
-	}
-	if err := w.warCommit(func() error { return change(w.guilds) }); err != nil {
-		return err
-	}
-	publish()
-	return nil
+	return w.queueScheduledGuildChange(change, publish)
 }
 
 func (w *World) tickNoatum(now time.Time) error {
@@ -271,7 +264,7 @@ func (w *World) defeatNoatumActor(p *Player, m *Mob, applied uint32) {
 		reg.Wars.Castle.Breaches |= bit
 		return nil
 	}, func() { w.syncNoatumActors(w.now()) }); err != nil {
-		w.sendToMobViewProtocol(m, func(_ *Player) []byte { return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, 0, 0) })
+		w.sendToMobView(m, func() []byte { return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP, 0, 0) })
 	}
 }
 

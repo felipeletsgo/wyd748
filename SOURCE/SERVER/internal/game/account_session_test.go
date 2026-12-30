@@ -8,7 +8,7 @@ import (
 )
 
 func TestAccountSessionIsExclusiveCaseInsensitive(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	first := &netpkg.Session{ID: 1}
 	second := &netpkg.Session{ID: 2}
 	if !w.claimAccountSession(first, "Felipe") {
@@ -23,7 +23,7 @@ func TestAccountSessionIsExclusiveCaseInsensitive(t *testing.T) {
 }
 
 func TestAccountSessionReleaseOnlyByOwner(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	owner := &netpkg.Session{ID: 1}
 	other := &netpkg.Session{ID: 2}
 	acc := &model.Account{Name: "felipe"}
@@ -39,7 +39,7 @@ func TestAccountSessionReleaseOnlyByOwner(t *testing.T) {
 }
 
 func TestAccountSessionRetainsClosedSocketUntilDisconnectCommand(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	owner := netpkg.NewTestSession(1, 1)
 	other := netpkg.NewTestSession(2, 1)
 	if !w.claimAccountSession(owner, "Felipe") {

@@ -31,7 +31,6 @@ public:
     void RestoreDeviceObjects() override;
 
     // Invalida recursos Direct3D da skin mesh antes da perda do dispositivo.
-    void InvalidateDeviceObjects() override;
 
     // Atualiza a posicao base e a posicao dos billboards associados.
     void InitPosition(float fX, float fY, float fZ) override;

@@ -34,6 +34,7 @@ func TestQuestPartyExperienceInstalledItems(t *testing.T) {
 			leader := addZonePlayer(w, 2, 3500, 3100, 500)
 			member := addZonePlayer(w, 3, 2101, 2101, 500)
 			leader.Account.Name, member.Account.Name = "leader", "member"
+			claimPlayers(w)
 			leader.Char.Score.Level, leader.Char.Evolution = 349, "mortal"
 			leader.Char.Exp = mortalNextLevel[349]
 			member.Char.Score.Level = 10
@@ -47,6 +48,7 @@ func TestQuestPartyExperienceInstalledItems(t *testing.T) {
 			st := &killAuditStore{session: owner.Session}
 			w.store = st
 			w.onUseItem(owner.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if st.saves != 1 || len(st.saved) != 3 || st.queuedAtSave != 0 ||
 				owner.Char.Exp != before+10*share || owner.Char.Gold != rule.Gold || itemStackAmount(owner.Char.Inv[0]) != 1 {
 				t.Fatal("one use must retain the full personal reward and commit a single batch")
@@ -71,6 +73,7 @@ func TestQuestPartyExperienceLimitsAndRate(t *testing.T) {
 	for id := uint16(2); id <= 11; id++ {
 		p := addZonePlayer(w, id, 2101, 2101, 500)
 		p.Account.Name = fmt.Sprintf("member%d", id)
+		claimPlayers(w)
 		group = append(group, p)
 	}
 	joinQuestParty(group...)
@@ -89,7 +92,8 @@ func TestQuestPartyExperienceLimitsAndRate(t *testing.T) {
 	w.playerInstance = map[uint16]string{private.ID: "room"}
 	w.itemInstances = map[string]*ItemInstance{"room": {RuntimeID: "room", MemberIDs: []uint16{private.ID}}}
 	owner.Party.Members = append(owner.Party.Members, normal)
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if len(st.saved) != 3 || owner.Char.Exp != 15000 || normal.Char.Exp != 750 || normal.Char.Gold != 0 {
 		t.Fatalf("accounts=%d owner=%d member=%d", len(st.saved), owner.Char.Exp, normal.Char.Exp)
 	}
@@ -102,7 +106,8 @@ func TestQuestPartyExperienceLimitsAndRate(t *testing.T) {
 		}
 	}
 	owner.Char.Inv[0] = model.Item{Index: 4117}
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if len(st.saved) != 2 || capped.Char.Exp != mortalNextLevel[350] || normal.Char.Exp != 1500 {
 		t.Fatal("another item shared past the cap or missed a member")
 	}
@@ -120,9 +125,11 @@ func TestQuestPartyExperiencePackets(t *testing.T) {
 		w.language, w.store = tc.language, &batchGameStore{}
 		member := addZonePlayer(w, 2, 2101, 2100, 500)
 		member.Account.Name = "recipient"
+		claimPlayers(w)
 		member.Char.Score.Level, member.Char.Exp = 349, mortalNextLevel[350]-7
 		joinQuestParty(owner, member)
-		w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+		w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+		settleWrites(w)
 		var notices, updates int
 		for packet, ok := member.Session.DequeuePacketForTest(); ok; packet, ok = member.Session.DequeuePacketForTest() {
 			if !wire.Decrypt(packet) {
@@ -153,11 +160,13 @@ func TestQuestPartyExperienceOtherItemAndRollback(t *testing.T) {
 	w, owner, _ := questRewardTestPlayer(t, 39)
 	member := addZonePlayer(w, 2, 2100, 2100, 500)
 	member.Account.Name = "other"
+	claimPlayers(w)
 	joinQuestParty(owner, member)
 	st := &killAuditStore{session: owner.Session}
 	w.store = st
 	owner.Char.Inv[0] = model.Item{Index: 4116}
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if owner.Char.Exp != 5000 || member.Char.Exp != 0 || len(st.saved) != 1 {
 		t.Fatal("unlisted quest reward shared EXP")
 	}
@@ -165,7 +174,8 @@ func TestQuestPartyExperienceOtherItemAndRollback(t *testing.T) {
 	before, other := accountStateSnapshot(owner.Account), accountStateSnapshot(member.Account)
 	st.err = errors.New("batch rejected")
 	packets := member.Session.QueuedPacketsForTest()
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if len(st.saved) != 2 || !reflect.DeepEqual(before, accountStateSnapshot(owner.Account)) ||
 		!reflect.DeepEqual(other, accountStateSnapshot(member.Account)) || member.Session.QueuedPacketsForTest() != packets {
 		t.Fatal("a failed save published a partial reward")
@@ -179,12 +189,14 @@ func TestQuestPartyExperienceCriticalSettlement(t *testing.T) {
 			peer := criticalTinyTradePeer(t, w, owner)
 			member, _ := networkedTestPlayer(3, "Third", 3100, 3200)
 			w.players[member.Session], w.playersByID[member.ID] = member, member
+			claimPlayers(w)
 			w.indexPlayerCharacter(member)
 			if !w.claimAccountSession(member.Session, member.Account.Name) {
 				t.Fatal("member admission failed")
 			}
 			outsider, _ := networkedTestPlayer(4, "Trader", 3101, 3200)
 			w.players[outsider.Session], w.playersByID[outsider.ID] = outsider, outsider
+			claimPlayers(w)
 			member.Trade = &TradeState{OpponentID: outsider.ID}
 			outsider.Trade = &TradeState{OpponentID: member.ID}
 			joinQuestParty(peer, member, owner)
@@ -201,7 +213,7 @@ func TestQuestPartyExperienceCriticalSettlement(t *testing.T) {
 				backend.failure = errors.New("unknown commit outcome")
 			}
 			before := accountStateSnapshotsForTest([]*model.Account{owner.Account, peer.Account, member.Account})
-			use := func() { w.onUseItem(owner.Session, useItemPacket(0, 0)) }
+			use := func() { w.onUseItem(owner.Session, useItemPacket(0, 0)); settleWrites(w) }
 			use()
 			write := awaitCriticalWrite(t, backend.entered)
 			if len(write.accounts) != 3 || itemStackAmount(write.accounts[0].Chars[0].Inv[0]) != 1 ||
@@ -221,7 +233,12 @@ func TestQuestPartyExperienceCriticalSettlement(t *testing.T) {
 				}
 			}
 			w.applyCriticalCompletion(result)
-			if member.Trade == nil || outsider.Trade == nil || outsider.Session.QueuedPacketsForTest() != 0 {
+			// An unknown outcome ends the recipient's session, and with it the trade.
+			if outcome == "unknown" {
+				if member.Trade != nil || outsider.Trade != nil || outsider.PersistencePoisoned || outsider.Session.IsClosed() {
+					t.Fatal("containment kept a trade open or reached the outside partner")
+				}
+			} else if member.Trade == nil || outsider.Trade == nil || outsider.Session.QueuedPacketsForTest() != 0 {
 				t.Fatal("the owner's item use cancelled a recipient's unrelated trade")
 			}
 			for i, p := range []*Player{owner, peer, member} {
@@ -234,9 +251,12 @@ func TestQuestPartyExperienceCriticalSettlement(t *testing.T) {
 						t.Fatalf("player %d did not receive the committed result", p.ID)
 					}
 				} else if !reflect.DeepEqual(accountStateSnapshot(p.Account), before[i]) ||
-					p != owner && p.Session.QueuedPacketsForTest() != 0 || peer.Trade == nil || owner.Trade == nil {
+					p == peer && p.Session.QueuedPacketsForTest() != 0 || peer.Trade == nil || owner.Trade == nil {
 					t.Fatal("failed save changed the offer or a participant")
 				}
+			}
+			if outcome == "unknown" {
+				return
 			}
 			for packet, ok := member.Session.DequeuePacketForTest(); ok; packet, ok = member.Session.DequeuePacketForTest() {
 				if !wire.Decrypt(packet) || wire.ParseHeader(packet).Type == wire.OpCloseTrade {
@@ -269,7 +289,7 @@ func TestQuestPartyExperiencePostgres(t *testing.T) {
 	joinQuestParty(member, owner)
 	queue := newCriticalTestQueue(t, st, 2, 4)
 	w.store, w.criticalWrites = st, newCriticalPersistenceOwner(queue)
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
 	result := awaitCriticalResult(t, queue)
 	if result.err != nil {
 		t.Fatal(result.err)
@@ -297,6 +317,7 @@ func TestQuestNewsOnePointBoundary(t *testing.T) {
 	for id := uint16(2); id <= 5; id++ {
 		p := addZonePlayer(w, id, 2101, 2101, 500)
 		p.Account.Name = fmt.Sprintf("news%d", id)
+		claimPlayers(w)
 		group = append(group, p)
 	}
 	joinQuestParty(group...)
@@ -306,7 +327,8 @@ func TestQuestNewsOnePointBoundary(t *testing.T) {
 	full.Char.Score.Level, full.Char.Exp = 350, capExp
 	w.playerInstance = map[uint16]string{private.ID: "newsroom"}
 	w.itemInstances = map[string]*ItemInstance{"newsroom": {RuntimeID: "newsroom", MemberIDs: []uint16{private.ID}}}
-	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	w.admitItemExperience(owner, 0, wisdomBoxRule(), 191)
+	settleWrites(w)
 	if normal.Char.Exp != 625 || edge.Char.Exp != capExp || edge.Char.Score.Level != 350 || full.Char.Exp != capExp || private.Char.Exp != 0 {
 		t.Fatalf("ordinary=%d one-point=%d full=%d instance=%d", normal.Char.Exp, edge.Char.Exp, full.Char.Exp, private.Char.Exp)
 	}

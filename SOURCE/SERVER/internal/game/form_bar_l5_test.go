@@ -108,7 +108,6 @@ func TestFormBarRoundTripAcrossCelestialSwitchesPostgres(t *testing.T) {
 			var backend store.Store = pg
 			if mode.lost {
 				backend = formSwitchLostReceiptStore{pg}
-				w.criticalAccountContainment = true
 			}
 			w.store = backend
 			queue := newCriticalTestQueue(t, backend, 1, 3)

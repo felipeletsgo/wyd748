@@ -11,8 +11,8 @@ import (
 // allocation plan. Entity IDs are not published or inserted into World here.
 func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.VolatileInstanceStage,
 	at time.Time, tiles map[criticalTeleportTile]*Player, owner *Player) ([]*Mob, error) {
-	if hellGateVersion2(inst) && inst.State == "preparing" {
-		setInstanceCombatDeadline(inst, inst.HardDeadline)
+	if isHellGate(inst) && inst.State == "preparing" {
+		inst.CombatDeadline = inst.HardDeadline
 		return nil, nil
 	}
 	space := itemInstanceGameplaySpace(inst)
@@ -23,32 +23,12 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 		}
 	}
 	findFree := func(baseX, baseY uint16, radius int) (uint16, uint16, bool) {
-		if radius < 4 {
-			radius = 4
-		}
-		for distance := 0; distance <= radius; distance++ {
-			for dy := -distance; dy <= distance; dy++ {
-				for dx := -distance; dx <= distance; dx++ {
-					if distance > 0 && absInt(dx) != distance && absInt(dy) != distance {
-						continue
-					}
-					nx, ny := int(baseX)+dx, int(baseY)+dy
-					if nx <= 0 || ny <= 0 || nx > 65535 || ny > 65535 {
-						continue
-					}
-					x, y := uint16(nx), uint16(ny)
-					if (stage.AreaX != 0 || stage.AreaY != 0) && !instanceStageContains(stage, x, y) {
-						continue
-					}
-					tile := criticalTile(x, y, space)
-					if tiles[tile] != nil || w.positionOccupiedInGameplaySpace(x, y, space, nil, nil, ignored) {
-						continue
-					}
-					return x, y, true
-				}
+		return ringSearch(baseX, baseY, 0, max(4, radius), func(x, y uint16) bool {
+			if (stage.AreaX != 0 || stage.AreaY != 0) && !instanceStageContains(stage, x, y) {
+				return false
 			}
-		}
-		return 0, 0, false
+			return tiles[criticalTile(x, y, space)] == nil && !w.positionOccupiedInGameplaySpace(x, y, space, nil, nil, ignored)
+		})
 	}
 	created := make([]*Mob, 0)
 	ids := make(map[uint16]struct{})
@@ -92,8 +72,8 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 	}
 	inst.CurrentStage, inst.Remaining = 0, len(created)
 	inst.MobIDs = ids
-	inst.TransitionAt, inst.TransitionDeadline = time.Time{}, time.Time{}
-	inst.QuizAt, inst.QuizDeadline = time.Time{}, time.Time{}
+	inst.TransitionAt = time.Time{}
+	inst.QuizAt = time.Time{}
 	inst.BossSpawned = false
 	var deadline time.Time
 	if _, hellGate := hellGateInstance(inst); hellGate && inst.Config.ActiveDurationSeconds > 0 {
@@ -107,7 +87,7 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 	if !inst.HardDeadline.IsZero() && inst.HardDeadline.Before(deadline) {
 		deadline = inst.HardDeadline
 	}
-	setInstanceCombatDeadline(inst, deadline)
+	inst.CombatDeadline = deadline
 	if duration := stageDuration(inst.Config, stage); privateCombatClock(inst) && duration > 0 {
 		if err := w.preparePrivateClock(inst, duration, inst.Config.TotalDurationSeconds, false); err != nil {
 			return nil, err

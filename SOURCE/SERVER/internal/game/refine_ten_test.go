@@ -66,6 +66,7 @@ func TestLacRefinesTenToElevenThroughUseItem(t *testing.T) {
 			binary.LittleEndian.PutUint32(pkt[20:24], placeEquip)
 
 			w.onUseItem(p.Session, pkt)
+			settleWrites(w)
 
 			if p.Char.Equip[6].Eff[1] != tc.wantRaw || p.Char.Inv[0].Index != 0 {
 				t.Fatalf("raw=%d powder=%+v, want raw %d and the powder consumed",
@@ -83,6 +84,7 @@ func TestLacRefinesTenToElevenThroughUseItem(t *testing.T) {
 	pkt := useItemPacket(0, 6)
 	binary.LittleEndian.PutUint32(pkt[20:24], placeEquip)
 	w.onUseItem(p.Session, pkt)
+	settleWrites(w)
 	if p.Char.Equip[6].Eff[1] != 9 || p.Char.Inv[0].Index != 100 {
 		t.Fatal("Lac refined +9 to +10 outside the Aylin composition")
 	}

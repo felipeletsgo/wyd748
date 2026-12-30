@@ -31,26 +31,6 @@ type criticalPlayerBinding struct {
 	lifecycle  *criticalPlayerLifecycle
 }
 
-// submitCriticalWrite is the identity-bound admission path for gameplay
-// producers. The low-level owner.submit is not a lifecycle-safe producer API.
-// Proposed account copies may differ from live state but must match exactly one
-// authenticated participant per account. No rejection installs a lifecycle token.
-func (w *World) submitCriticalWrite(write criticalWrite, participants []*Player, apply func(criticalPersistenceResult) error) (uint64, error) {
-	return w.submitCriticalWriteBound(write, participants, false, apply)
-}
-
-// Only a retained physical disconnect may admit a closed transport. Gameplay
-// producers must continue to reject closed sessions through the public wrapper.
-func (w *World) submitCriticalWriteBound(write criticalWrite, participants []*Player, disconnect bool, apply func(criticalPersistenceResult) error) (uint64, error) {
-	return w.submitCriticalWritePhased(write, participants, disconnect, apply, nil)
-}
-
-// Both phases are actor-owned and bound to the same authenticated identities.
-// afterAck runs before completion delivery yields to any lifecycle consumer.
-func (w *World) submitCriticalWritePhased(write criticalWrite, participants []*Player, disconnect bool, apply, afterAck func(criticalPersistenceResult) error) (uint64, error) {
-	return w.submitCriticalWriteWithRejection(write, participants, disconnect, apply, afterAck, nil)
-}
-
 // Shared gameplay objects must retain their reservations if settlement fails,
 // even when the transaction only writes accounts. Never recover these writes
 // by discarding account sessions alone.
@@ -299,7 +279,6 @@ type criticalDisconnect struct {
 	player              *Player
 	saved               bool
 	committedRecovery   bool
-	instancesDetached   bool
 	instancesSaved      bool
 	instanceRowsPending bool
 	admissionErr        error
@@ -378,20 +357,9 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 		var applyGhostShopHonor func()
 		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(player.Account)}, economy: economy(model.EconomyReasonSession, "disconnect")}
 		if player.InWorld && player.Char != nil {
-			_, atomic := w.criticalWrites.queue.store.(playerStateStore)
-			if !atomic {
-				_, atomic = w.criticalWrites.queue.store.(playerStateBatchStore)
-			}
-			if atomic {
-				state := buildCharState(player, w.now())
-				applyGhostShopHonor = w.prepareGhostShopDisconnectHonor(player, state)
-				write.character = &criticalCharacterState{uid: player.Char.UID, state: state}
-			} else if _, sidecar := w.criticalWrites.queue.store.(charStateStore); sidecar {
-				// Never replace an atomic aggregate with two independent writes.
-				retained.admissionErr = errCriticalPersistenceUnsupported
-				log.Printf("[#%d] final disconnect admission failed; retaining ownership: %v", session.ID, retained.admissionErr)
-				continue
-			}
+			state := buildCharState(player, w.now())
+			applyGhostShopHonor = w.prepareGhostShopDisconnectHonor(player, state)
+			write.character = &criticalCharacterState{uid: player.Char.UID, state: state}
 		}
 		_, err := w.submitCriticalWriteWithRejection(write, []*Player{player}, true, func(criticalPersistenceResult) error {
 			if w.criticalDisconnects[session] != retained {
@@ -433,10 +401,6 @@ func (w *World) resumeCriticalDisconnectInstances(retained *criticalDisconnect) 
 	if retained.instanceRowsPending {
 		return
 	}
-	if retained.instancesDetached {
-		w.flushInstanceStateIfDirty()
-		return
-	}
 	member := false
 	if p.ID != 0 {
 		for id, inst := range w.itemInstances {
@@ -453,20 +417,11 @@ func (w *World) resumeCriticalDisconnectInstances(retained *criticalDisconnect) 
 		retained.instancesSaved = true
 		return
 	}
-	if _, keyed := w.criticalWrites.queue.store.(criticalInstanceRowsStore); keyed {
-		if err := w.queueDisconnectInstanceRows(retained); err != nil &&
-			!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
-			retained.admissionErr = err
-			log.Printf("[#%d] disconnect membership admission failed; retaining ownership: %v", p.Session.ID, err)
-		}
-		return
+	if err := w.queueDisconnectInstanceRows(retained); err != nil &&
+		!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
+		retained.admissionErr = err
+		log.Printf("[#%d] disconnect membership admission failed; retaining ownership: %v", p.Session.ID, err)
 	}
-	if w.criticalInstanceReserved() {
-		return
-	}
-	w.detachPlayerFromItemInstances(p.ID, w.now())
-	retained.instancesDetached = true
-	w.flushInstanceStateIfDirty()
 }
 
 func (w *World) queueDisconnectInstanceRows(retained *criticalDisconnect) error {

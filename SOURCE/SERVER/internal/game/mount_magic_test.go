@@ -24,7 +24,7 @@ func TestMountMagicAmplifiesScoreAndSpellsAtEveryLevel(t *testing.T) {
 	if err != nil || len(catalog.Types) != 30 {
 		t.Fatalf("mount catalog: count=%d err=%v", len(catalog.Types), err)
 	}
-	w := &World{mounts: catalog}
+	w := inlineWorld(&World{mounts: catalog})
 	skill := model.SkillDef{Index: 24, InstanceType: 1, InstanceValue: 60}
 	for kind, stats := range catalog.Types {
 		for level := 1; level <= 120; level++ {
@@ -61,7 +61,7 @@ func TestMountMagicAmplifiesScoreAndSpellsAtEveryLevel(t *testing.T) {
 }
 
 func TestMountMagicRequiresLivingAdultInCanonicalSlot(t *testing.T) {
-	w := &World{mounts: model.MountCatalog{Types: map[int]model.MountStats{19: {Magic: 100}}}}
+	w := inlineWorld(&World{mounts: model.MountCatalog{Types: map[int]model.MountStats{19: {Magic: 100}}}})
 	plain := mountMagicChar()
 	w.recalcPlayer(plain)
 	skill := model.SkillDef{Index: 24, InstanceType: 1, InstanceValue: 60}
@@ -110,7 +110,7 @@ func TestMountMagicRequiresLivingAdultInCanonicalSlot(t *testing.T) {
 
 func TestPremiumMountMagicAlsoAppliesToSpells(t *testing.T) {
 	now := time.Unix(1700000000, 0)
-	w := &World{items: map[uint16]model.ItemDef{4200: premiumTestDef(4200, mountSlot)}, clock: newFakeClock(now)}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{4200: premiumTestDef(4200, mountSlot)}, clock: newFakeClock(now)})
 	plain, mounted := mountMagicChar(), mountMagicChar()
 	mounted.Equip[mountSlot] = model.Item{Index: 4200, ActivatedUnix: now.Unix(), ExpiresUnix: now.Add(time.Hour).Unix()}
 	w.recalcPlayer(plain)
@@ -136,7 +136,7 @@ func TestPremiumAndKRMountMagicWithProductionCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1700000000, 0)
-	w := &World{items: catalog.Items, mounts: mounts, clock: newFakeClock(now)}
+	w := inlineWorld(&World{items: catalog.Items, mounts: mounts, clock: newFakeClock(now)})
 	for index := uint16(3980); index <= 6014; index++ {
 		if index > 3989 && index < 6000 {
 			continue

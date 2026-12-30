@@ -71,6 +71,7 @@ type premiumMountStats struct {
 	evasion      int
 	resist       int
 	runSpeed     int
+	riderDamage  int
 }
 
 func (w *World) premiumMountBonus(ch *model.Char, now time.Time) premiumMountStats {
@@ -87,7 +88,8 @@ func (w *World) premiumMountBonus(ch *model.Char, now time.Time) premiumMountSta
 	// mirrors the client g_pMountBonus2 table so score and tooltip agree.
 	if stats, ok := w.mounts.PremiumStats(item.Index); ok {
 		return premiumMountStats{attack: stats.Attack, magicPercent: stats.MagicPercent,
-			evasion: stats.Evasion, resist: stats.Resist, runSpeed: stats.Speed}
+			evasion: stats.Evasion, resist: stats.Resist, runSpeed: stats.Speed,
+			riderDamage: stats.RiderDamagePct}
 	}
 	return premiumMountStats{
 		attack:       staticAbility(def, "EF_DAMAGE"),
@@ -355,33 +357,13 @@ func (w *World) tickEquippedEggIncubation(p *Player, now time.Time) {
 	if hours > remaining {
 		hours = remaining
 	}
-	if w.criticalWrites != nil {
-		w.submitEggIncubationHours(p, hours)
-		return
-	}
-	oldEgg := *egg
-	if !setEggDelay(egg, remaining-hours) {
-		return
-	}
-	if p.Account != nil {
-		if err := w.saveAccount(p.Account); err != nil {
-			*egg = oldEgg
-			log.Printf("[#%d] save egg %d incubation hour: %v", p.ID, egg.Index, err)
-			return
-		}
-	}
-	p.NextEggIncubationTick = p.NextEggIncubationTick.Add(time.Duration(hours) * eggIncubationHour)
-	if eggDelay(*egg) == 0 {
-		w.resetEggIncubationClock(p)
-	}
-	w.publishEggIncubationHours(p)
+	w.submitEggIncubationHours(p, hours)
 }
 
 // Keep item state and the fractional clock unchanged until World acknowledges
-// the persisted whole hours. Rejections never fall back to an inline save.
+// the persisted whole hours.
 func (w *World) submitEggIncubationHours(p *Player, hours int) {
-	if p.Account == nil || p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
-		p.Char != &p.Account.Chars[p.CharSlot] {
+	if p.Account == nil || !p.holdsCharSlot() {
 		log.Printf("Egg incubation rejected: %v", errCriticalPersistenceIdentity)
 		return
 	}
@@ -440,122 +422,8 @@ func (w *World) incubateEgg(p *Player, s *net.Session, powder *model.Item, powde
 	if p == nil || p.Char == nil || w.criticalPlayerReserved(p) {
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitMountConsumable(p, powderSlot, model.VolatileRule{},
-			useItemRequest{dstType: eggType, dstPos: eggSlot}, true)
-		return
-	}
-	resend := func() { s.Send(wire.SendItem(p.ID, placeInv, powderSlot, *powder)) }
-	if eggDelay(*egg) > 0 {
-		resend()
-		s.Send(wire.MessagePanel(w.msg("_WG_Egg_Still_Incubating_D_Hour_S", eggDelay(*egg))))
-		return
-	}
-	def, ok := w.items[egg.Index]
-	if !ok {
-		resend()
-		return
-	}
-	threshold := staticAbility(def, "EF_INCUBATE")
-	if threshold < 0 || threshold > 15 {
-		resend()
-		return
-	}
-	progressBefore := eggProgress(*egg)
-	roll := w.rollPercent(refineChance(progressBefore))
-	success := roll.Success
-	oldEgg, oldPowder := *egg, *powder
-	hatched := success && progressBefore >= threshold
-	if hatched {
-		egg.Index += model.MountTypeCount // 2300 -> 2330 (hatchling).
-		egg.Eff = [6]byte{}
-		w.initFreshMount(egg)
-	} else {
-		if success && !setEggProgress(egg, progressBefore+1) {
-			*egg = oldEgg
-			resend()
-			s.Send(wire.MessagePanel(w.msg("_WG_Egg_Has_No_Free_Effect_Slot")))
-			return
-		}
-		delay := eggHatchDelayMinHours + w.intn(eggHatchDelayMaxHours-eggHatchDelayMinHours+1)
-		if !setEggDelay(egg, delay) {
-			*egg = oldEgg
-			resend()
-			s.Send(wire.MessagePanel(w.msg("_WG_Egg_Has_No_Free_Effect_Slot")))
-			return
-		}
-	}
-	consumeOne(powder) // Refinement consumes Ori/Lac on both success and failure.
-	if err := w.saveAccount(p.Account); err != nil {
-		*egg, *powder = oldEgg, oldPowder
-		log.Printf("[#%d] save incubation: %v", s.ID, err)
-		resend()
-		s.Send(wire.SendItem(p.ID, byte(eggType), byte(eggSlot), *egg))
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Reconnect_Reload_Authoritative_State")))
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "egg incubation", err)
-		return
-	}
-	resend()
-	s.Send(wire.SendItem(p.ID, byte(eggType), byte(eggSlot), *egg))
-	s.Send(wire.MessagePanel(w.tr(roll.message())))
-	switch {
-	case hatched:
-		w.resetEggIncubationClock(p)
-		w.recalcPlayer(p.Char)
-		w.syncCriaPet(p)
-		w.refreshAppearance(p)
-		s.Send(wire.MessagePanel(w.msg("_WG_Egg_Hatched_Hatchling_Was_Born")))
-	case success:
-		w.startEggIncubationClock(p, egg, w.now())
-		s.Send(wire.MessagePanel(w.msg("_WG_Egg_Incubation_Advanced_D_Wait_D", eggProgress(*egg), eggDelay(*egg))))
-	default:
-		w.startEggIncubationClock(p, egg, w.now())
-		s.Send(wire.MessagePanel(w.msg("_WG_Refinement_Failed_Wait_D_Hour_S", eggDelay(*egg))))
-	}
-	log.Printf("[#%d] incubation vol=%d egg->%d progress=+%d threshold=%d wait=%dh hatched=%v roll=%d/%d",
-		s.ID, vol, egg.Index, eggProgress(*egg), threshold, eggDelay(*egg), hatched, roll.Roll, roll.Chance)
-}
-
-// accelerateHatch (Vol 196, item 3438) immediately hatches an equipped egg.
-// Consumption and transformation are confirmed in the same save.
-func (w *World) accelerateHatch(p *Player, s *net.Session, item *model.Item, invSlot byte,
-	req useItemRequest) {
-	if p == nil || p.Char == nil || w.criticalPlayerReserved(p) {
-		return
-	}
-	if w.criticalWrites != nil {
-		w.admitMountConsumable(p, invSlot, model.VolatileRule{MountAction: "hatch"}, req, false)
-		return
-	}
-	resend := func() { s.Send(wire.SendItem(p.ID, placeInv, invSlot, *item)) }
-	egg, eggType, eggSlot := w.destEggTarget(p, req)
-	if egg == nil {
-		resend()
-		s.Send(wire.MessagePanel(w.msg("_WG_Use_Hatch_Accelerator_Equipped_Egg")))
-		return
-	}
-	oldItem, oldEgg := *item, *egg
-	egg.Index += model.MountTypeCount
-	egg.Eff = [6]byte{}
-	w.initFreshMount(egg)
-	consumeOne(item)
-	if err := w.saveAccount(p.Account); err != nil {
-		*item, *egg = oldItem, oldEgg
-		log.Printf("[#%d] save egg %d hatch accelerator: %v", s.ID, oldEgg.Index, err)
-		resend()
-		s.Send(wire.SendItem(p.ID, byte(eggType), byte(eggSlot), *egg))
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Accelerator_Was_Not_Consumed")))
-		return
-	}
-	w.resetEggIncubationClock(p)
-	w.recalcPlayer(p.Char)
-	resend()
-	s.Send(wire.SendItem(p.ID, byte(eggType), byte(eggSlot), *egg))
-	s.Send(playerScorePacket(p))
-	w.syncCriaPet(p)
-	w.refreshAppearance(p)
-	s.Send(wire.MessagePanel(w.msg("_WG_Hatch_Accelerator_Transformed_Egg_Into_Hatchling")))
-	log.Printf("[#%d] accelerator hatched egg %d -> hatchling %d", s.ID, oldEgg.Index, egg.Index)
+	w.admitMountConsumable(p, powderSlot, model.VolatileRule{},
+		useItemRequest{dstType: eggType, dstPos: eggSlot}, true)
 }
 
 // Hatchling follower pets.
@@ -644,8 +512,9 @@ func (w *World) spawnCriaPet(p *Player, cria *model.Item) {
 	log.Printf("[#%d] hatchling pet spawned face=%d", p.ID, face)
 }
 
-// removeCriaPet removes the pet from the scene. Lifecycle callers own ordering.
-func (w *World) removeCriaPet(m *Mob) {
+// despawnMob removes a follower or a skill object from every screen and from
+// the World. Lifecycle callers own ordering.
+func (w *World) despawnMob(m *Mob) {
 	for _, viewer := range w.players {
 		w.hideMob(viewer, m, 0)
 	}
@@ -654,8 +523,8 @@ func (w *World) removeCriaPet(m *Mob) {
 }
 
 // syncCriaPet reconciles the follower with the equipped living hatchling.
-// Reserved owners cannot spawn, remove or rebind pets. Future asynchronous
-// mount continuations must explicitly order reconciliation with acknowledgement.
+// Reserved owners cannot spawn, remove or rebind pets. Their
+// mount changes reconcile after the acknowledgement.
 func (w *World) syncCriaPet(p *Player) {
 	if p == nil || p.Char == nil || !p.InWorld || w.criticalPlayerReserved(p) {
 		return
@@ -697,7 +566,7 @@ func (w *World) syncCriaPet(p *Player) {
 			w.publishMobAffects(existing)
 		}
 	case !hasCria && existing != nil:
-		w.removeCriaPet(existing)
+		w.despawnMob(existing)
 	}
 }
 
@@ -715,10 +584,6 @@ type mountHuntUpdate struct {
 	level   int
 	changed bool
 	evolved bool
-}
-
-func (w *World) grantMountHuntExp(p *Player, m *Mob) {
-	w.publishMountHuntUpdate(w.applyMountHuntExp(p, m))
 }
 
 func (w *World) eligibleHatchling(p *Player, m *Mob) (*model.Item, int) {
@@ -815,13 +680,17 @@ func loseMountLongevity(mount *model.Item, intn func(int) int) {
 // absorbMountDamage uses the adult mount's type-specific rider damage share
 // (65..75 in g_pMountBonus[30][6]). Zero mount HP removes stat bonuses and
 // 0..3 longevity. The return value is rider damage. The KR level-120 bonus
-// remains unassigned at this boundary without flow evidence.
+// remains unassigned at this boundary without flow evidence. A timed horse has
+// no HP and only reduces the damage.
 func (w *World) absorbMountDamage(target *Player, incoming int) int {
 	if incoming <= 0 || target == nil || target.Char == nil {
 		return incoming
 	}
 	if w.criticalPlayerReserved(target) {
 		return 0
+	}
+	if pct := w.premiumMountBonus(target.Char, w.now()).riderDamage; pct > 0 {
+		return max(incoming*pct/100, 1)
 	}
 	mount, mslot := equippedMount(target.Char)
 	if mount == nil || !model.IsMountAdult(mount.Index) || mount.MountHP() <= 0 {
@@ -908,88 +777,7 @@ func (w *World) applyMountItem(p *Player, s *net.Session, item *model.Item, invS
 	if p == nil || p.Char == nil || w.criticalPlayerReserved(p) {
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitMountConsumable(p, invSlot, rule, req, false)
-		return
-	}
-	resend := func() { s.Send(wire.SendItem(p.ID, placeInv, invSlot, *item)) }
-
-	if rule.MountAction == "hatch" {
-		w.accelerateHatch(p, s, item, invSlot, req)
-		return
-	}
-
-	mount, mslot := equippedMount(p.Char)
-	if mount == nil {
-		resend()
-		s.Send(wire.MessagePanel(w.msg("_WG_Equip_Mount_Use")))
-		return
-	}
-
-	old, oldItem := *mount, *item
-	usedIndex := item.Index // Consumption may clear Index; log the original value.
-	var ok bool
-	var msg string
-	var rolls []percentRoll
-	switch rule.MountAction {
-	case "essence":
-		var outcome mountEssenceOutcome
-		outcome = w.mountEssence(mount, item.Index)
-		ok, msg, rolls = outcome.OK, outcome.Message, outcome.Rolls
-	case "feed":
-		ok, msg = w.mountFeed(mount, item.Index)
-	case "longevity":
-		ok, msg = mountLongevityRecoverWithRNG(mount, w.intn)
-	case "longevity_restore":
-		ok, msg = mountLongevityRestore(mount, rule.Amount)
-	case "level_set":
-		ok, msg = mountSetLevel(mount, rule.MountMinLevel, rule.Amount)
-	case "growth":
-		ok, msg = w.mountGrowth(mount, item.Index)
-	default:
-		resend()
-		log.Printf("[#%d] unknown mountAction %q item=%d", s.ID, rule.MountAction, item.Index)
-		return
-	}
-	if !ok {
-		*mount = old
-		resend()
-		if msg != "" {
-			s.Send(wire.MessagePanel(w.tr(msg)))
-		}
-		return
-	}
-	if rule.Consume {
-		consumeOne(item)
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		*mount, *item = old, oldItem
-		log.Printf("[#%d] save mount %s: %v", s.ID, rule.MountAction, err)
-		resend()
-		s.Send(wire.SendItem(p.ID, placeEquip, byte(mslot), *mount))
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Reconnect_Reload_Authoritative_State")))
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "mount item", err)
-		return
-	}
-	w.recalcPlayer(p.Char)
-	resend()
-	s.Send(wire.SendItem(p.ID, placeEquip, byte(mslot), *mount))
-	s.Send(playerScorePacket(p))
-	w.syncPlayerVitals(p)
-	w.refreshAppearance(p)
-	w.syncCriaPet(p) // Remove an evolved hatchling or retain its follower.
-	for i, roll := range rolls {
-		message := roll.message()
-		if i > 0 {
-			message = roll.namedMessage("Penalty")
-		}
-		s.Send(wire.MessagePanel(w.tr(message)))
-	}
-	if msg != "" {
-		s.Send(wire.MessagePanel(w.tr(msg)))
-	}
-	log.Printf("[#%d] mount %s item=%d mount=%d lvl=%d hp=%d food=%d longevity=%d",
-		s.ID, rule.MountAction, usedIndex, mount.Index, mount.MountLevel(), mount.MountHP(), mount.MountFood(), mount.MountLongev())
+	w.admitMountConsumable(p, invSlot, rule, req, false)
 }
 
 // mountEssenceOutcome retains percent rolls until persistence succeeds.
@@ -1156,7 +944,10 @@ func (w *World) mountFeed(mount *model.Item, feedIndex uint16) (bool, string) {
 // Zero or maximum longevity is rejected.
 func mountLongevityRecoverWithRNG(mount *model.Item, intn func(int) int) (bool, string) {
 	long := mount.MountLongev()
-	if long < 1 || long >= model.MountMaxLongevity {
+	if long < 1 {
+		return false, "This mount has no remaining life points."
+	}
+	if long >= model.MountMaxLongevity {
 		return false, "Mount longevity is already at maximum."
 	}
 	long += intn(3) + 1
@@ -1165,10 +956,6 @@ func mountLongevityRecoverWithRNG(mount *model.Item, intn func(int) int) (bool, 
 	}
 	mount.SetMountLongev(long)
 	return true, "Mount longevity restored."
-}
-
-func mountLongevityRecover(mount *model.Item) (bool, string) {
-	return mountLongevityRecoverWithRNG(mount, realRNG{}.Intn)
 }
 
 // mountLongevityRestore (item 3315) restores LP, not HP or invulnerability.
@@ -1215,10 +1002,6 @@ func mountGrowthWithRNG(mount *model.Item, potionIndex uint16, intn func(int) in
 	}
 	advanceMountStage(mount, 20, intn)
 	return true, "Your mount grew to the next stage!"
-}
-
-func mountGrowth(mount *model.Item, potionIndex uint16) (bool, string) {
-	return mountGrowthWithRNG(mount, potionIndex, realRNG{}.Intn)
 }
 
 func (w *World) mountGrowth(mount *model.Item, potionIndex uint16) (bool, string) {

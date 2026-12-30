@@ -1,4 +1,5 @@
 #include "../internal/ui/ListBoxItems.h"
+#include "TestFixturePath.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -23,16 +24,7 @@ void Destroy(Item* item)
 
 std::string ReadListBoxSource()
 {
-    wchar_t executable[MAX_PATH]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (!length || length == MAX_PATH) return {};
-    auto directory = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !directory.empty(); ++depth) {
-        std::ifstream input(directory / "SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp", std::ios::binary);
-        if (input) return {std::istreambuf_iterator<char>(input), {}};
-        directory = directory.parent_path();
-    }
-    return {};
+    return test_fixture::ReadClientSource("internal/ui/controls/SListBox.cpp");
 }
 }
 

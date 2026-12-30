@@ -45,7 +45,7 @@ func TestRoomKillWaitsForRoomWrite(t *testing.T) {
 			if action == "departure" {
 				inst.MemberIDs = append(inst.MemberIDs, member.ID)
 			}
-			setInstanceCombatDeadline(inst, inst.HardDeadline)
+			inst.CombatDeadline = inst.HardDeadline
 			w.itemInstances[inst.RuntimeID] = inst
 			w.rebuildPlayerInstanceIndex()
 			for _, p := range []*Player{leader, member} {
@@ -73,7 +73,8 @@ func TestRoomKillWaitsForRoomWrite(t *testing.T) {
 			if action == "departure" {
 				w.onDisconnect(member.Session)
 				awaitReadyCriticalResults(t, q, 1)
-				w.processCriticalCompletions(1) // the final save; the room row follows
+				w.processCriticalCompletions(1)
+				settleWrites(w) // the final save; the room row follows
 			} else if err := w.queueCriticalInstanceTicket(member, 0, rule, ""); err != nil {
 				t.Fatal(err)
 			}
@@ -110,7 +111,7 @@ func TestRoomKillWaitsForRoomWrite(t *testing.T) {
 func roomWriteFixture(t *testing.T, w *World, players ...*Player) (*criticalPersistence, *roomKillStore) {
 	t.Helper()
 	claimCriticalTestPlayers(t, w, players...)
-	w.criticalAccountContainment = true
+	settleWrites(w)
 	backend := &roomKillStore{&criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{
 		&criticalTestStore{entered: make(chan criticalWrite, 8)}}}}, make(chan struct{}, 8)}
 	q := newCriticalTestQueue(t, backend, 2, 8)
@@ -123,7 +124,9 @@ func roomWriteFixture(t *testing.T, w *World, players ...*Player) (*criticalPers
 func queueRoomRow(t *testing.T, w *World, inst *ItemInstance) {
 	t.Helper()
 	w.markInstanceRuntimeDirty(inst.RuntimeID)
+	settleWrites(w)
 	w.flushInstanceStateIfDirty()
+	settleWrites(w)
 	if !w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		t.Fatal("the room has no pending write")
 	}

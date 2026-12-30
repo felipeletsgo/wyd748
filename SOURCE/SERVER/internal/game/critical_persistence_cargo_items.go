@@ -10,7 +10,7 @@ import (
 // Cargo never equips items directly. The World validates slots, locks, and
 // banker access before preparing this write. Trade closes on acknowledgement.
 func (w *World) queueCargoItemSwap(p *Player, st, sp, dt, dp byte, targetID uint16) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
+	if !p.holdsCharSlot() ||
 		(st != placeStorage && dt != placeStorage) || st == placeEquip || dt == placeEquip {
 		return errCriticalPersistenceIdentity
 	}

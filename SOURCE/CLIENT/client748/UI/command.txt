@@ -23,8 +23,6 @@ FFFFFF BeastMaster summons and inventory
 33FFFF /unsummon | /dispensar
 AAFFAA Dismiss all your BeastMaster summons.
 AAFFAA Cast any learned summon to call one of each learned type.
-33FFFF /clearinv | /limparinv
-AAFFAA WARNING: permanently delete all items in your inventory!
 FFFFFF
 FFFFFF Guild management
 33FFFF /create <guild> | /criar <guild>

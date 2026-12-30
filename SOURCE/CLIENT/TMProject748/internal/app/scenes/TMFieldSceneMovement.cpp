@@ -107,7 +107,7 @@ void TMFieldScene::UpdateAutoRun()
 	const auto direction = g_pObjectManager->m_pCamera->GetCameraLookatDir();
 	const auto target = field_interaction::AutoRunDestination(m_pMyHuman->m_vecPosition.x,
 		m_pMyHuman->m_vecPosition.y, direction.x, direction.z,
-		m_pMyHuman->m_fMaxSpeed, m_bReverse != 0);
+		m_pMyHuman->m_fMaxSpeed);
 	// Check bounds before BASE_GetAttr, which assumes valid map coordinates.
 	if (!field_interaction::AutoRunCellAllowed(target.x, target.y, 0) ||
 		!field_interaction::AutoRunCellAllowed(target.x, target.y, BASE_GetAttr(target.x, target.y)))
@@ -240,11 +240,12 @@ int TMFieldScene::UpdateTeleportPrompt()
                         {
                             const auto& route = g_TeleportTable[nPosIndex];
                             const bool pt = client_language::Session() == client_language::Language::Portuguese;
-                            sprintf_s(szGoto, pt ? "Ir para %s?" : "Go to %s?", pt ? route.pt : route.en);
+                            bounded_text::Format(szGoto, ui_text::RowOr(g_UIString, ui_text::kTravelPrompt, "Go to %s?"),
+                                pt ? route.pt : route.en);
                             const char* cost = route.ticket ?
-                                (pt ? "%d de ouro + 1 entrada" : "%d gold + 1 entry") :
-                                (pt ? "%d de ouro" : "%d gold");
-                            sprintf_s(szPrice, cost, route.nPrice);
+                                ui_text::RowOr(g_UIString, ui_text::kGoldAndEntry, "%u gold + 1 entry") :
+                                ui_text::RowOr(g_UIString, ui_text::kGoldAmount, "%u gold");
+                            bounded_text::Format(szPrice, cost, static_cast<unsigned int>(route.nPrice));
                             pPrompt = szGoto;
                         }
                         if (pPrompt)
@@ -416,25 +417,6 @@ void TMFieldScene::MobStop(WydVECTOR3 vec)
 
 	m_pMyHuman->m_cLastMoveStop = 0;
 	m_pMyHuman->m_dwOldMovePacketTime = g_pTimerManager->GetServerTime();
-}
-
-int TMFieldScene::OnPacketReqSummon(MSG_ReqSummon* pStd)
-{
-	if (!pStd || !m_pHelpSummon)
-		return 0;
-	pStd->Name[15] = 0;
-
-	m_pHelpSummon->SetVisible(1);
-
-	bounded_text::Copy(m_szSummoner, pStd->Name, sizeof(pStd->Name));
-	return 1;
-}
-
-int TMFieldScene::OnPacketCancelSummon(MSG_STANDARD* pStd)
-{
-	if (m_pHelpSummon)
-		m_pHelpSummon->SetVisible(0);
-	return 1;
 }
 
 namespace

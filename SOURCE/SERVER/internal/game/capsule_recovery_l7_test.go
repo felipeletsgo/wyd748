@@ -106,7 +106,6 @@ func TestL7SealSaleAndExtractionPostgres(t *testing.T) {
 	w, _ := economyWorld(a, b)
 	w.items[model.CelestialSealItem] = model.ItemDef{Index: model.CelestialSealItem}
 	w.charSpawn = model.CharacterSpawn{X: 2100, Y: 2100}
-	w.charNames = map[string]struct{}{"l7seller": {}, "l7buyer": {}}
 	seal := tradeCapsuleFixture(t, a, 7, 5)
 	capsule := &a.Account.CelestialCapsules[0]
 	capsule.Character.Name = "OldCel"
@@ -208,7 +207,7 @@ func TestL7SelectionCustodyPostgres(t *testing.T) {
 	selectPacket := inboundPacket(wire.OpSealSelectionV1, 28)
 	selectPacket[12], selectPacket[16] = 1, 44
 	wire.PutItem(selectPacket, 20, seal)
-	send := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}) }
+	send := func(pkt []byte) { w.handle(command{s: p.Session, pkt: pkt}); settleWrites(w) }
 	refuse := func() {
 		send(selectPacket)
 		if p.sealSelection.token != 0 || len(q.pending) != 0 {

@@ -28,6 +28,7 @@ func airMoveTestWorld(t *testing.T) (*World, *Player, *fakeClock) {
 		Score: &model.Score{Merchant: 7},
 	}}
 	w.registerMobSpatial(m)
+	settleWrites(w)
 	p.show(m.ID)
 	return w, p, clock
 }
@@ -43,6 +44,7 @@ func TestAirMoveCompletesOnlyMatchingNativeRouteAfterFlight(t *testing.T) {
 			}
 			clock.Advance(airMoveMinimumDuration)
 			w.handle(command{s: p.Session, pkt: airMovePacket(p.ID, uint32(route), 2)})
+			settleWrites(w)
 			if p.AirMoveActive || p.X != destination.x || p.Y != destination.y {
 				t.Fatalf("fim nao publicou destino %v: active=%v pos=(%d,%d)",
 					destination, p.AirMoveActive, p.X, p.Y)
@@ -112,7 +114,7 @@ func TestAirMoveBlocksGameplayUntilEndAndClearsOnTeleport(t *testing.T) {
 	if !p.AirMoveActive {
 		t.Fatal("outro pacote cancelou estado de voo")
 	}
-	if !w.teleportPlayer(p, 2112, 2051) || p.AirMoveActive {
+	if !teleportNow(w, p, 2112, 2051) || p.AirMoveActive {
 		t.Fatal("teleporte externo nao limpou o voo")
 	}
 }

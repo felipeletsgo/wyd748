@@ -81,7 +81,6 @@ $prefix = $Matches[1]
 if ($clientContract -notmatch 'Prefix\s*=\s*(0x[0-9a-f]+)\s*;' -or $Matches[1] -ine $prefix) { throw 'Client build prefix differs from the server minimum' }
 $release = Join-Path $stage 'release'
 New-Item -ItemType Directory -Path "$release/game/data", "$release/web", "$stage/config" -Force | Out-Null
-Copy-Item -LiteralPath "$source/tools/deployment/vps/data-layout.version" -Destination "$release/game/data-layout.version"
 foreach ($file in $inventory.Files) {
     $relative = $file.Substring('SOURCE/SERVER/data/'.Length)
     $target = Join-Path "$release/game/data" $relative
@@ -139,8 +138,6 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Payment API cross-build failed' }
         go build -mod=readonly -buildvcs=false -trimpath -o "$release/game/wyd-log-reader" ./cmd/log-reader
         if ($LASTEXITCODE -ne 0) { throw 'Log reader cross-build failed' }
-        go test -mod=readonly -buildvcs=false -trimpath -c -o "$stage/playerportal.test" ./internal/playerportal
-        if ($LASTEXITCODE -ne 0) { throw 'Database test cross-build failed' }
         }
     } finally { Pop-Location }
 } finally {
@@ -176,10 +173,6 @@ $payloadPaths = @(Get-ChildItem -LiteralPath $release -File -Recurse | ForEach-O
 $configPaths = @(Get-ChildItem -LiteralPath "$stage/config" -File -Recurse | ForEach-Object {
     [IO.Path]::GetRelativePath($stage, $_.FullName).Replace([char]92, '/')
 })
-$databaseTest = $null
-if (!$GameOnly) {
-    $databaseTest = @(Get-InputRecords @('playerportal.test') $stage)[0]
-}
 $manifest = [ordered]@{
     version = 3; releaseId = $ReleaseId
     mode = 'committed-source'
@@ -190,7 +183,6 @@ $manifest = [ordered]@{
     sources = $sourceRecords; removedRuntimeInputs = @($inventory.Removed)
     payload = @(Get-InputRecords $payloadPaths $release)
     configuration = @(Get-InputRecords $configPaths $stage)
-    databaseTest = $databaseTest
     archive = [ordered]@{ path = 'release.tar.gz'; size = (Get-Item -LiteralPath "$stage/release.tar.gz").Length; sha256 = $hash }
 }
 [IO.File]::WriteAllText("$stage/release-manifest.json", (ConvertTo-Json -InputObject $manifest -Depth 8), [Text.UTF8Encoding]::new($false))

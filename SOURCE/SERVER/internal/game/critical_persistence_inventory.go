@@ -23,8 +23,7 @@ func (w *World) queueCriticalSlotWrite(p *Player, proposed *model.Account, opera
 // validates and materializes items once before admission; persistence and live
 // delivery use those exact values, never regenerating a split UID on completion.
 func (w *World) queueInventorySlotChanges(p *Player, operation string, changes ...criticalInventorySlotChange) error {
-	if p == nil || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if p == nil || p.Account == nil || p.Char == nil || !p.holdsCharSlot() {
 		return errCriticalPersistenceIdentity
 	}
 	if len(changes) < 1 || len(changes) > 2 {

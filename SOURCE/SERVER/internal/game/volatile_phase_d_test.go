@@ -53,7 +53,7 @@ func TestMagicalPillBonusEntersAuthoritativeBudget(t *testing.T) {
 func TestAffect35AddsTenPercentWithoutAccumulating(t *testing.T) {
 	ch := &model.Char{Score: &model.Score{Version: model.ScoreVersion, MaxHP: 1000, CurHP: 1000}}
 	ch.Affects[0] = model.Affect{Type: 35, Value: 10, ExpiresAt: time.Now().Add(time.Hour)}
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.applyExtendedAffectStats(ch)
 	if ch.RuntimeScore.MaxHP != 1100 {
 		t.Fatalf("primeiro maxHP=%d", ch.RuntimeScore.MaxHP)

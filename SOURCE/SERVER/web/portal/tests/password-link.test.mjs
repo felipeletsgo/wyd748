@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
-const source = ts.transpileModule(readFileSync(new URL('../src/scripts/password-link.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const page = readFileSync(new URL('../src/components/PasswordLink.astro', import.meta.url), 'utf8');
 
 function setup(api) {
@@ -17,9 +13,8 @@ function setup(api) {
       addEventListener(name, fn) { this.handlers[name] = fn; }, reset() { get('password-link-account').value = ''; get('password-link-pin').value = ''; } });
     return elements.get(id);
   };
-  const context = { exports: {}, document: { getElementById: get }, Date, Error, encodeURIComponent };
-  vm.runInNewContext(source, context);
-  const panel = context.exports.setupPasswordLink(api, error => error.message);
+  const exports = loadPanel('password-link', { document: { getElementById: get } });
+  const panel = exports.setupPasswordLink(api, error => error.message);
   const submit = (account = 'Player') => {
     get('password-link-account').value = account;
     get('password-link-pin').value = '123456';

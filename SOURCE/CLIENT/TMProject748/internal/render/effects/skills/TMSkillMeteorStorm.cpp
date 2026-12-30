@@ -322,9 +322,6 @@ void TMSkillMeteorStorm::SpawnImpact()
 			pBill4->m_vecStartPos = pBill4->m_vecPosition;
 			pBill4->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
 			
-			if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-				pBill4->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
 			pBill4->SetColor(0xFFFFFFFF);
 			g_pCurrentScene->m_pEffectContainer->AddChild(pBill4);
 		}
@@ -355,9 +352,6 @@ void TMSkillMeteorStorm::SpawnImpact()
 				pBill->m_vecPosition = {center.x, center.y + 1.0f, center.z};
 				pBill->m_vecStartPos = pBill->m_vecPosition;
 				pBill->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
-				if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-					pBill->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
 				pBill->SetColor(0xFFFFFFFF);
 				g_pCurrentScene->m_pEffectContainer->AddChild(pBill);
 			}
@@ -588,9 +582,6 @@ int TMSkillMeteorStorm::FrameMove(unsigned int dwServerTime)
 					{
 						pChild->m_vecPosition = { m_vecPosition.x - 0.0099999998f, m_vecPosition.y - 0.69999999f, m_vecPosition.z - 0.0099999998f };
 						pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
-
-						if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-							pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
 						pChild->m_bStickGround = 1;
 						pChild->SetColor(0xFFFFFFFF);

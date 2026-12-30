@@ -242,12 +242,11 @@ func TestEconomyHistoryFailureFailsTheSave(t *testing.T) {
 	first := economyRows(t, ctx, st.pool, "true")
 	for _, failure := range []struct {
 		name, inject, repair string
-		rejected             bool
 	}{
 		{"constraint", `ALTER TABLE game_events ADD CONSTRAINT injected CHECK (reason <> 'consumable') NOT VALID`,
-			`ALTER TABLE game_events DROP CONSTRAINT injected`, true},
+			`ALTER TABLE game_events DROP CONSTRAINT injected`},
 		{"missing table", `ALTER TABLE game_events RENAME TO game_events_lost`,
-			`ALTER TABLE game_events_lost RENAME TO game_events`, true},
+			`ALTER TABLE game_events_lost RENAME TO game_events`},
 	} {
 		if _, err := st.pool.Exec(ctx, failure.inject); err != nil {
 			t.Fatal(err)
@@ -262,8 +261,8 @@ func TestEconomyHistoryFailureFailsTheSave(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: the save reported success without its history", failure.name)
 		}
-		if IsWriteRejected(err) != failure.rejected {
-			t.Fatalf("%s: certified rejection = %v: %v", failure.name, !failure.rejected, err)
+		if !IsWriteRejected(err) {
+			t.Fatalf("%s: the failure has no certified rejection: %v", failure.name, err)
 		}
 		after, loadErr := st.LoadAccount(owner.Name)
 		if loadErr != nil || after.Chars[0].Gold != before.Chars[0].Gold {
@@ -455,12 +454,13 @@ func TestEconomyHistoryShowsDirectPayloadEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	unknown := metricEconomyUnknown.Value()
 	if err := st.SaveCriticalAccounts(loaded); err != nil {
 		t.Fatal(err)
 	}
-	unknown := metricEconomyUnknown.Value()
+	unknown = metricEconomyUnknown.Value() - unknown
 	rows := economyRows(t, ctx, st.pool, "id>$1", last)
-	if economyKinds(rows) != "gold" || rows[0].Delta != 900 || rows[0].Reason != "unknown" || unknown == 0 {
+	if economyKinds(rows) != "gold" || rows[0].Delta != 900 || rows[0].Reason != "unknown" || unknown != 1 {
 		t.Fatalf("payload edit recorded %+v", rows)
 	}
 	verifyEconomyHistory(t, ctx, st.pool)

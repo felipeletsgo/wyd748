@@ -142,16 +142,16 @@ WydVECTOR3 TMGround::GetPickPos()
                                 WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
                                 if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
                                 {
-                                    int vPosInX = g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift;
+                                    int vPosInX = g_pDevice->m_dwScreenWidth;
                                     vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)vPosInX) / 2.0f);
-                                    int vPosInY = g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift;
+                                    int vPosInY = g_pDevice->m_dwScreenHeight;
                                     vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)vPosInY) / 2.0f);
 
                                     if ((float)vPosInX > (float)(-100.0f * RenderDevice::m_fWidthRatio)
-                                        && (float)((float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)
+                                        && (float)((float)(g_pDevice->m_dwScreenWidth)
                                             + (float)(100.0f * RenderDevice::m_fWidthRatio)) > (float)vPosInX
                                         && (float)vPosInY > (float)(-100.0f * RenderDevice::m_fHeightRatio)
-                                        && (float)((float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)
+                                        && (float)((float)(g_pDevice->m_dwScreenHeight)
                                             + (float)(100.0 * RenderDevice::m_fHeightRatio)) > (float)vPosInY)
                                     {
                                         bVisible = 1;
@@ -176,17 +176,17 @@ WydVECTOR3 TMGround::GetPickPos()
 
                                 if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
                                 {
-                                    int vPosInX = g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift;
+                                    int vPosInX = g_pDevice->m_dwScreenWidth;
                                     vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)vPosInX) / 2.0f);
-                                    int vPosInY = g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift;
+                                    int vPosInY = g_pDevice->m_dwScreenHeight;
                                     vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)vPosInY) / 2.0f);
 
 
                                     if ((float)vPosInX > (float)(-100.0f * RenderDevice::m_fWidthRatio)
-                                        && (float)((float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)
+                                        && (float)((float)(g_pDevice->m_dwScreenWidth)
                                             + (float)(100.0f * RenderDevice::m_fWidthRatio)) > (float)vPosInX
                                         && (float)vPosInY > (float)(-100.0f * RenderDevice::m_fHeightRatio)
-                                        && (float)((float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)
+                                        && (float)((float)(g_pDevice->m_dwScreenHeight)
                                             + (float)(100.0f * RenderDevice::m_fHeightRatio)) > (float)vPosInY)
                                     {
                                         bVisible = 1;

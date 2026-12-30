@@ -61,6 +61,7 @@ func TestCriticalHellStorePurchaseProposesOnceAndPublishesAfterCommit(t *testing
 					p.Account.Chars = append(p.Account.Chars, cloneCharacterState(p.Char))
 					p.CharSlot, p.Char = 1, &p.Account.Chars[1]
 					p.Char.UID += "-second"
+					claimPlayers(w)
 					delete(w.playersByCharacterUID, oldUID)
 					w.indexPlayerCharacter(p)
 				}
@@ -259,49 +260,36 @@ func TestCriticalHellStoreReservedTradeCounterpartIsNotCancelledOrRerolled(t *te
 }
 
 func TestHellStoreFailedPurchaseRetainsBothTradeOffers(t *testing.T) {
-	for _, coordinated := range []bool{false, true} {
-		t.Run(fmt.Sprintf("coordinated-%t", coordinated), func(t *testing.T) {
-			w, p, fallback, merchant, backend, queue, rng, release := criticalHellStoreFixture(t)
-			peer := criticalTinyTradePeer(t, w, p)
-			trade, other := p.Trade, peer.Trade
-			offer, otherOffer := *trade, *other
-			before := accountStateSnapshot(p.Account)
-			checkOffers := func() {
-				t.Helper()
-				if p.Trade != trade || peer.Trade != other || *trade != offer || *other != otherOffer ||
-					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || peer.Session.QueuedPacketsForTest() != 0 {
-					t.Fatal("failed purchase changed a trade offer, a balance or inventory")
-				}
-			}
-			if coordinated {
-				backend.failure = criticalCertifiedRejection(t)
-			} else {
-				w.criticalWrites = nil
-				fallback.err = errors.New("write rejected")
-			}
-			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID+1, hellStoreAmulet, 7))
-			checkOffers()
-			if rng.calls != 0 || len(queue.pending) != 0 || fallback.saves != 0 {
-				t.Fatal("stale merchant rolled an item or started persistence")
-			}
-			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7))
-			if coordinated {
-				proposal := awaitCriticalWrite(t, backend.entered)
-				if len(proposal.accounts) != 2 || !w.criticalTradeReserved(peer) {
-					t.Fatal("pending purchase did not reserve both accounts")
-				}
-				release()
-				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
-			} else if fallback.saves != 1 {
-				t.Fatal("purchase did not reach the synchronous store")
-			}
-			checkOffers()
-			for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
-				if !wire.Decrypt(packet) || wire.ParseHeader(packet).Type == wire.OpCloseTrade {
-					t.Fatal("purchase failure closed the buyer's trade")
-				}
-			}
-		})
+	w, p, fallback, merchant, backend, queue, rng, release := criticalHellStoreFixture(t)
+	peer := criticalTinyTradePeer(t, w, p)
+	trade, other := p.Trade, peer.Trade
+	offer, otherOffer := *trade, *other
+	before := accountStateSnapshot(p.Account)
+	checkOffers := func() {
+		t.Helper()
+		if p.Trade != trade || peer.Trade != other || *trade != offer || *other != otherOffer ||
+			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || peer.Session.QueuedPacketsForTest() != 0 {
+			t.Fatal("failed purchase changed a trade offer, a balance or inventory")
+		}
+	}
+	backend.failure = criticalCertifiedRejection(t)
+	w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID+1, hellStoreAmulet, 7))
+	checkOffers()
+	if rng.calls != 0 || len(queue.pending) != 0 || fallback.saves != 0 {
+		t.Fatal("stale merchant rolled an item or started persistence")
+	}
+	w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7))
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if len(proposal.accounts) != 2 || !w.criticalTradeReserved(peer) {
+		t.Fatal("pending purchase did not reserve both accounts")
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	checkOffers()
+	for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
+		if !wire.Decrypt(packet) || wire.ParseHeader(packet).Type == wire.OpCloseTrade {
+			t.Fatal("purchase failure closed the buyer's trade")
+		}
 	}
 }
 
@@ -367,7 +355,7 @@ func TestCriticalHellStoreUnknownOutcomeRetainsIdentityWithoutFinalOverwrite(t *
 			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7))
 			w.resumeCriticalDisconnects(8)
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 ||
-				!w.shuttingDown || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || len(queue.pending) != 1 ||
+				!contained(w) || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || len(queue.pending) != 1 ||
 				len(backend.entered) != 0 || w.players[p.Session] != p || p.Session.QueuedPacketsForTest() != 0 ||
 				w.claimAccountSession(gameNet.NewTestSession(3, 8), p.Account.Name) {
 				t.Fatal("unknown purchase granted, charged, confirmed, replayed or released ownership")
@@ -429,7 +417,7 @@ func TestCriticalHellStoreActualDispatchKeepsWorldResponsiveDuringCommit(t *test
 	request := hellStorePacket(p.ID, 1102, hellStoreAmulet, 7)
 	select {
 	case w.commands <- command{s: p.Session, pkt: request}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept the Hell Gate purchase")
 	}
 	proposal := awaitCriticalWrite(t, backend.entered)
@@ -448,7 +436,7 @@ func TestCriticalHellStoreActualDispatchKeepsWorldResponsiveDuringCommit(t *test
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() < 2 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -522,7 +510,7 @@ func TestCriticalHellStoreShutdownPersistsCommittedItemAndGoldAfterDrain(t *test
 	}
 }
 
-func TestCriticalHellStoreActualDispatchUnknownOutcomeEntersMaintenance(t *testing.T) {
+func TestCriticalHellStoreActualDispatchUnknownOutcomeIsolatesAccount(t *testing.T) {
 	items, volatiles := hellStoreCatalog(t)
 	w, p, _, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, errors.New("commit acknowledgement lost"),
 		func(w *World, p *Player) {
@@ -534,33 +522,34 @@ func TestCriticalHellStoreActualDispatchUnknownOutcomeEntersMaintenance(t *testi
 	request := hellStorePacket(p.ID, 1102, hellStoreAmulet, 7)
 	select {
 	case w.commands <- command{s: p.Session, pkt: request}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept the purchase intention")
 	}
 	awaitCriticalWrite(t, backend.entered)
 	release()
-	deadline := time.Now().Add(2 * time.Second)
-	maintenance := false
+	deadline := time.Now().Add(10 * time.Second)
+	isolated := false
 	for time.Now().Before(deadline) {
-		if readCriticalLoopOverview(t, w).State == "maintenance" {
-			maintenance = true
+		readCriticalLoopOverview(t, w)
+		if p.Session.IsClosed() {
+			isolated = true
 			break
 		}
 	}
-	if !maintenance {
+	if !isolated {
 		t.Fatal("actual loop did not contain the uncertain purchase outcome")
 	}
 	select {
 	case w.commands <- command{s: p.Session, pkt: request}:
-	case <-time.After(time.Second):
-		t.Fatal("World did not accept the rejected-after-maintenance command")
+	case <-time.After(10 * time.Second):
+		t.Fatal("World did not accept the rejected-after-isolated command")
 	}
 	deliverCriticalLoopTick(t, ticks)
 	readCriticalLoopOverview(t, w)
 	stop()
 	if p.Char.Inv[7].Index != 0 || p.Char.Gold != 20_000_000 || p.Session.QueuedPacketsForTest() != 0 ||
 		!p.PersistencePoisoned || !p.Session.IsClosed() || len(queue.pending) != 1 || len(backend.entered) != 0 ||
-		!errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) || w.mobTickCounter != 0 {
-		t.Fatal("unknown purchase granted, charged, published, replayed, released ownership or advanced gameplay")
+		!errors.Is(containedError(w), errCriticalPersistenceIndeterminate) || w.mobTickCounter != 1 {
+		t.Fatal("unknown purchase granted, charged, published, replayed, released ownership or stopped healthy ticks")
 	}
 }

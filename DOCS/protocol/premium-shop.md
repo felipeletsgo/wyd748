@@ -457,8 +457,8 @@ document, retain navigation/message-origin restrictions, and expose stage and
 HRESULT diagnostics. The temporary prefix allowance was a causal experiment,
 not a production security policy. A real Win32 host regression and game
 acceptance are required; page-only JavaScript tests did not cover this boundary.
-Purchases, focus/lifecycle behavior and both locales remain pending. Detailed
-bounded transcripts are in `.agents/research/release-748006.json`.
+Purchases, focus/lifecycle behavior and both locales remain pending. See the
+[7.48.006 record](../../.agents/research/release-history.md#release-748006-and-premium-nell-diagnosis--2026-10-26).
 
 ## Host navigation correction — client 7.48.007
 
@@ -481,7 +481,7 @@ policy`), with no detailed reason. The earlier runtime diagnosis remains
 causal evidence, not actual execution of the corrected production client.
 Opening/closing the updated game shop, purchases, observer-independent
 focus/lifecycle behavior and both locales remain pending client acceptance.
-Publication and activation are recorded in `.agents/research/release-748007.json`.
+Publication and activation are recorded in the [release history](../../.agents/research/release-history.md#release-748007--2026-10-26-published-and-activated).
 The mandatory patch was verified over public HTTP/HTTPS before activating
 `/srv/wyd-go/releases/20261026T222350Z` at 22:23:53 UTC on 2026-10-26.
 Both channels now require revision 7; synthetic nonexistent-account probes
@@ -670,16 +670,21 @@ an additive optional `category` field; omitted values default to Featured.
 Existing database JSON needs no migration. The server validates values 0
 through 3, persists them with the existing optimistic catalog version, and
 copies them to the staff response and v4 player snapshot. No existing item
-is automatically reassigned to a town. The selector label and options support
-EN/PT; the surrounding pre-existing staff editor is still English-only.
+is automatically reassigned to a town. The staff
+panel shows the selector in Portuguese only, like the rest of the panel.
 
 The local page contains no copied official authentication, checkout, tracking
 pixel, third-party script or captured purchase link. CSP forbids external
-scripts, frames, forms and fetch requests. Item thumbnails alone use the
-fixed public pattern `https://wydmisc.raidhut.com/icons/global_prod/{id}.gif`
-for numeric IDs 1 through 6499, without a referrer. Failed images show the
-item ID. Thumbnail availability and modern-to-7.48 icon identity are external
-dependencies; the renderer does not infer item stats or products from them.
+scripts, frames, forms and fetch requests. The page makes no network request.
+Item icons are files of the client, in `SOURCE/CLIENT/client748/UI/NellIcons/`.
+The page reads them through `nell-icons.example`, a host name that only this
+view resolves. `sameIcon` in `PremiumNell.html` lists the items that use the
+icon file of another item. An item without an icon shows its ID.
+
+The owner authorized the icon download on 2026-12-29. The source was
+`https://wydmisc.raidhut.com/icons/global_prod/{id}.gif`. Of 3,148 catalog
+items, 2,592 have an icon. Equal images share one file: 979 files, 6.1 MB.
+Skill books, monster faces and some old items have no icon at the source.
 Frames, controls and flags are embedded as RCDATA/data URLs, so they do not
 depend on a live official page. Catalog, prices, item effects, Donate and
 settlement continue to come from this project's server and staff panel.
@@ -727,7 +732,7 @@ and disconnection authorization. Both channels reject revision 7 and admit
 revision 8 to credential validation. The old revision-7 client cannot consume
 a v4 categorized open. Actual embedded display, input/focus, resize/close/reopen
 and purchases with the updated catalog remain pending client acceptance. See
-the [release receipt](../client/launcher.md#published-patch-748008-2026-10-26).
+the [release receipt](../client/launcher-history.md#published-patch-748008-2026-10-26).
 
 Initial private Release candidate (`Build-Client.ps1 -Configuration Release
 -NoDeploy`): `build/temporary/client-build/TMProject748/Release/WYD.exe`, 2,071,040 bytes,
@@ -768,7 +773,7 @@ updates, every truncated v4 prefix, oversized/null/unaligned frames, mismatched
 opcodes and header size, wrong versions/kinds, invalid categories and reserved
 bytes. Before the correction, the test executable exited 1 with three failures:
 v4 delivery, purchasing from the delivered catalog and unaligned v4 delivery.
-The canonical revision-9 client build and all client gates pass, as do the Go wire tests. The uploaded server/site archive matches all 7,797 file hashes; all 1,157 runtime data files are unchanged. Publication and activation are tracked in `.agents/research/release-748009.json`. Real embedded-client acceptance remains pending.
+The canonical revision-9 client build and all client gates pass, as do the Go wire tests. The uploaded server/site archive matches all 7,797 file hashes; all 1,157 runtime data files are unchanged. Publication and activation are tracked in the [release history](../../.agents/research/release-history.md#release-748009--2026-10-27-published-and-activated). Real embedded-client acceptance remains pending.
 
 Automatic approval review rejected the exact-path cleanup command with
 `blocked by policy`; no alternate deletion method was attempted. Current

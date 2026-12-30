@@ -25,6 +25,7 @@ func odinLevel40Attempt(t *testing.T, recipe [7]uint16, fame uint32) (*Player, *
 	}
 	placeItems(p.Char, items, pos)
 	w.onCombineOdin(session, buildCombinePacket(items, pos))
+	settleWrites(w)
 	return p, st
 }
 

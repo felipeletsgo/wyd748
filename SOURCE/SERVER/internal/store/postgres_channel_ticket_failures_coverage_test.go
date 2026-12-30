@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestChannelTicketMethodsRejectEmptyAccountsBeforeStorage(t *testing.T) {
@@ -26,7 +27,7 @@ func TestChannelTicketMethodsRejectEmptyAccountsBeforeStorage(t *testing.T) {
 }
 
 func TestChannelTicketMethodsReportClosedPoolFailures(t *testing.T) {
-	st := &PostgresStore{pool: closedPostgresPoolForCoverage(t)}
+	st := &PostgresStore{pool: dbtest.ClosedPool(t)}
 	token := make([]byte, 32)
 	account := "coverage-ticket-user"
 

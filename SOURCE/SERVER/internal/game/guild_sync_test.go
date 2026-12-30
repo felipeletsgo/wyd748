@@ -39,7 +39,7 @@ func TestGuildReloadRepairsConnectedMembers(t *testing.T) {
 }
 
 func TestRequestGuildRefreshLaterCoalescesRowsAndFullRefresh(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	w.requestGuildRefreshLater([]uint16{7, 8, 7}, false)
 	w.requestGuildRefreshLater([]uint16{9}, true)
 	w.requestGuildRefreshLater(nil, false)

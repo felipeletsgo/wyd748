@@ -5,6 +5,10 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
 )
 
 // Staff operations contract (DOCS/server/staff-operations.md):
@@ -40,6 +44,13 @@ func validOperationID(id string) bool {
 	}) < 0
 }
 
+// validEpoch accepts the hexadecimal identity of one server start.
+func validEpoch(epoch string) bool {
+	return len(epoch) == 32 && strings.IndexFunc(epoch, func(r rune) bool {
+		return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f')
+	}) < 0
+}
+
 // ValidAccountKey accepts the canonical lowercase account name.
 func ValidAccountKey(account string) bool {
 	return len(account) >= 1 && len(account) <= 12 && strings.IndexFunc(account, func(r rune) bool {
@@ -47,12 +58,14 @@ func ValidAccountKey(account string) bool {
 	}) < 0
 }
 
-// ValidNoticeText accepts printable ASCII only: the 7.48 client renders these
-// packets with its legacy code page, and a multibyte sequence could be cut.
+// ValidNoticeText accepts printable Windows-1252 text: the 7.48 client renders
+// these packets with that code page, one byte for each character.
 func ValidNoticeText(message string) bool {
 	trimmed := strings.TrimSpace(message)
-	return trimmed == message && len(message) >= 1 && len(message) <= MaxNoticeBytes &&
-		strings.IndexFunc(message, func(r rune) bool { return r < 0x20 || r > 0x7e }) < 0
+	encoded, err := charmap.Windows1252.NewEncoder().String(message)
+	return err == nil && utf8.ValidString(message) && trimmed == message &&
+		len(encoded) >= 1 && len(encoded) <= MaxNoticeBytes &&
+		strings.IndexFunc(message, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
 }
 
 // SanctionCommand records a ban or chat mute. RequestID makes a retry

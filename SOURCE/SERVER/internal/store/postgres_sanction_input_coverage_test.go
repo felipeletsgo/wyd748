@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"wydgo/internal/control"
+	"wydgo/internal/disposabledb/dbtest"
 )
 
 func TestPostgresSanctionMethodsRejectInvalidInputBeforeStorage(t *testing.T) {
@@ -63,7 +64,7 @@ func TestPostgresSanctionMethodsRejectInvalidInputBeforeStorage(t *testing.T) {
 }
 
 func TestPostgresSanctionMethodsReportClosedPoolFailures(t *testing.T) {
-	st := &PostgresStore{pool: closedPostgresPoolForCoverage(t)}
+	st := &PostgresStore{pool: dbtest.ClosedPool(t)}
 	ctx := context.Background()
 	cmd := control.SanctionCommand{Version: 1, RequestID: "request-000000002", Account: "player",
 		Kind: control.SanctionBan, Reason: "confirmed abuse"}

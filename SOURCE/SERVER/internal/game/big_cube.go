@@ -32,8 +32,7 @@ func (w *World) startBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	if quiz == nil || quiz.DurationSeconds <= 0 || len(inst.MemberIDs) == 0 {
 		return false
 	}
-	// Legacy entry can return from synchronous persistence with an older tick
-	// timestamp. Admission latency must not shorten the answer window either.
+	// The wait for the durable entry must not shorten the answer window.
 	if committedAt := w.now(); now.Before(committedAt) {
 		now = committedAt
 	}
@@ -119,8 +118,7 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 		delete(w.instanceQuizAnswers, inst)
 		inst.MemberIDs = nil
 		inst.QuizAt = time.Time{}
-		inst.QuizDeadline = time.Time{}
-		setInstanceCombatDeadline(inst, now)
+		inst.CombatDeadline = now
 		w.markInstanceRuntimeDirty(inst.RuntimeID)
 		return true
 	}
@@ -135,12 +133,10 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	inst.MemberIDs = survivors
 	ensureItemInstanceLeader(inst)
 	inst.QuizAt = time.Time{}
-	inst.QuizDeadline = time.Time{}
 	inst.TransitionAt = time.Time{}
-	inst.TransitionDeadline = time.Time{}
 	lastQuestion := inst.CurrentStage+1 >= len(stages)
 	if len(survivors) == 0 {
-		setInstanceCombatDeadline(inst, now)
+		inst.CombatDeadline = now
 	} else if lastQuestion {
 		// completeItemInstance uses HardDeadline as the absolute safety limit;
 		// leaving CombatDeadline empty allows the final answer to award normally.
@@ -151,7 +147,6 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 			delay = 0
 		}
 		inst.TransitionAt = now.Add(time.Duration(delay) * time.Second)
-		inst.TransitionDeadline = inst.TransitionAt
 	}
 	published := make([]bigCubeResult, 0, len(results))
 	for _, current := range results {
@@ -225,12 +220,6 @@ func (w *World) publishBigCubeAnswer(inst *ItemInstance, results []bigCubeResult
 	}
 	if lastQuestion {
 		w.completeItemInstance(inst, now)
-		// Big Cube ends immediately after the answer; unlike Water/Cube, there
-		// is no next ticket to consume during an exit grace window.
-		if inst.Config.RewardItem == 0 && !inst.ExitAt.IsZero() {
-			inst.ExitAt = now
-			inst.ExitDeadline = now
-		}
 		return !inst.ExitAt.IsZero()
 	}
 	return true

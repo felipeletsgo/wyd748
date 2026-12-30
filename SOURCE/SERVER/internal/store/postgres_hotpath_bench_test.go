@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
@@ -69,47 +69,9 @@ func BenchmarkUnchangedBatchLoadedAccounts(b *testing.B) {
 
 func openHotpathBenchmarkPool(b *testing.B, tracer pgx.QueryTracer) (context.Context, *pgxpool.Pool) {
 	b.Helper()
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		b.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	b.Cleanup(cancel)
-
-	schema := fmt.Sprintf("wyd_bench_%x", time.Now().UnixNano())
-	adminCfg, err := pgx.ParseConfig(url)
-	if err != nil {
-		b.Fatal("parse test database configuration")
-	}
-	admin, err := pgx.ConnectConfig(ctx, adminCfg)
-	if err != nil {
-		b.Fatal("connect test database")
-	}
-	b.Cleanup(func() { _ = admin.Close(context.Background()) })
-
-	ident := pgx.Identifier{schema}.Sanitize()
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+ident); err != nil {
-		b.Fatalf("create isolated schema: %v", err)
-	}
-	b.Cleanup(func() {
-		if _, err := admin.Exec(context.Background(), "DROP SCHEMA "+ident+" CASCADE"); err != nil {
-			b.Error(err)
-		}
-	})
-
-	poolCfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		b.Fatal("parse pool configuration")
-	}
-	poolCfg.ConnConfig.RuntimeParams["search_path"] = schema
-	poolCfg.ConnConfig.Tracer = tracer
-	poolCfg.MaxConns = 2
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		b.Fatal("open pool")
-	}
-	b.Cleanup(pool.Close)
-
+	pool := dbtest.Pool(b, dbtest.Schema(b), 2, func(config *pgxpool.Config) { config.ConnConfig.Tracer = tracer })
 	if err := applyPostgresSchema(ctx, pool, 0); err != nil {
 		b.Fatalf("apply schema: %v", err)
 	}

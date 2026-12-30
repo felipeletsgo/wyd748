@@ -96,9 +96,9 @@ func TestSanctionRefreshDiscardsOutOfOrderReads(t *testing.T) {
 				}
 				return tc.latest, nil
 			}}
-			w := &World{commands: make(chan command, 4)}
+			w := inlineWorld(&World{commands: make(chan command, 4)})
 			stop, stopped := make(chan struct{}), make(chan struct{})
-			go func() { defer close(stopped); runStaffQueue(w, stop) }()
+			go func() { defer close(stopped); runStaffQueue(w, stop); settleWrites(w) }()
 			defer func() { close(stop); <-stopped }()
 			oldResult := make(chan string, 1)
 			go func() { oldResult <- w.pushSanctionState(ctx, backend, "Player", "") }()
@@ -149,9 +149,9 @@ func TestSanctionRefreshVersionsAreAccountScoped(t *testing.T) {
 		}
 		return store.SanctionState{}, nil
 	}}
-	w := &World{commands: make(chan command, 4)}
+	w := inlineWorld(&World{commands: make(chan command, 4)})
 	stop, stopped := make(chan struct{}), make(chan struct{})
-	go func() { defer close(stopped); runStaffQueue(w, stop) }()
+	go func() { defer close(stopped); runStaffQueue(w, stop); settleWrites(w) }()
 	defer func() { close(stop); <-stopped }()
 	result := make(chan string, 1)
 	go func() { result <- w.pushSanctionState(ctx, backend, "player", "") }()
@@ -185,7 +185,7 @@ func TestLoginResultDiscardsSanctionsChangedDuringAuthentication(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			stop, stopped := make(chan struct{}), make(chan struct{})
-			go func() { defer close(stopped); runStaffQueue(w, stop) }()
+			go func() { defer close(stopped); runStaffQueue(w, stop); settleWrites(w) }()
 			defer func() { close(stop); <-stopped }()
 			// Authentication already holds an active sanction snapshot when a
 			// revocation is refreshed through the real asynchronous World queue.

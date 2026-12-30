@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/lang"
 	"wydgo/internal/net"
 	"wydgo/internal/store"
 	"wydgo/internal/wire"
@@ -25,7 +26,7 @@ const (
 	// Each operation kind has its own receipt budget, so heavy notice use can
 	// never block a shutdown. A receipt only serves retries of the same
 	// request; past staffReceiptTTL it may be evicted to make room.
-	maxStaffReceiptsPerKind = 1024
+	maxStaffReceiptsPerKind = staffCommandReceiptLimit
 	staffReceiptTTL         = 24 * time.Hour
 	maxScheduledNotices     = 32
 	staffNoticeSender       = "[Staff]"
@@ -77,6 +78,9 @@ type staffOpsState struct {
 	// World-owned generations fence database reads and pending authentication
 	// independently per normalized account, including revocation tombstones.
 	sanctionVersions map[string]uint64
+	// recheckAt and rechecking pace the periodic check (sanction_recheck.go).
+	recheckAt        time.Time
+	rechecking       atomic.Bool
 	notices          []*staffNotice
 	noticeSeq        int64
 	shutdown         *shutdownPlan
@@ -147,7 +151,7 @@ func (w *World) handleStaff(req *staffRequest) {
 // conflict reports an operation ID reused for a different command.
 func (w *World) staffReceiptFor(kind, actor, operation, fingerprint string) (result any, replayed, conflict bool) {
 	receipt, ok := w.staffOps.receipts[kind+":"+actor+":"+operation]
-	if !ok {
+	if !ok || receiptExpired(receipt.at, w.now()) {
 		return nil, false, false
 	}
 	if receipt.fingerprint != fingerprint {
@@ -196,7 +200,7 @@ func (w *World) sanctionUntilText(until time.Time) string {
 	if !until.Before(store.PermanentSanction) {
 		return w.msg("_WG_Sanction_Permanent")
 	}
-	return w.msg("_WG_Sanction_Until", until.UTC().Format("2006-01-02 15:04"))
+	return w.msg("_WG_Sanction_Until", until.Local().Format("2006-01-02 15:04"))
 }
 
 func activeUntil(entries map[string]time.Time, account string, now time.Time) (time.Time, bool) {
@@ -442,8 +446,10 @@ func (w *World) RevokeSanction(ctx context.Context, actor string, id int64, cmd 
 
 // ---- Notices ----
 
-// staffBroadcast delivers staff-authored text unchanged to every channel.
+// staffBroadcast delivers staff-authored text to every channel. The clients use
+// Windows-1252.
 func (w *World) staffBroadcast(message string) int {
+	message = lang.Encode(message)
 	w.outbox.publish(outboxStaffNotice, outboxPayload{Message: message})
 	return w.staffNotice(func(*World) string { return message })
 }
@@ -591,7 +597,6 @@ func (w *World) deliverPlayerMessage(actor string, cmd control.PlayerMessageComm
 	case !remote && cmd.Epoch != w.moderationEpoch():
 		result.Code = "stale_target"
 		return result
-
 	}
 	result.Code = "stale_target"
 	for _, p := range w.globalPlayers() {
@@ -608,7 +613,8 @@ func (w *World) deliverPlayerMessage(actor string, cmd control.PlayerMessageComm
 			return result
 		}
 		result.Code = "recipient_busy"
-		if queueChat(s, wire.MessagePanel(cmd.Message), wire.MessageWhisper(0, staffNoticeSender, cmd.Message, 7)) {
+		text := lang.Encode(cmd.Message)
+		if queueChat(s, wire.MessagePanel(text), wire.MessageWhisper(0, staffNoticeSender, text, 7)) {
 			result.Code = "ok"
 		}
 		break

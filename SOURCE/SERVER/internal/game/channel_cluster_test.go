@@ -14,7 +14,7 @@ import (
 )
 
 func TestChannelGuildPromotionSettlesInOwningWorld(t *testing.T) {
-	f := criticalGuildJoinFixture(t, false)
+	f := criticalGuildJoinFixture(t, 0)
 	w := f.w
 	// Reuse a numeric entity ID in another world: shared guild operations must
 	// retain the target session, never resolve it through the initiator's IDs.
@@ -212,7 +212,7 @@ func TestChannelClusterRunDispatchesEachWorldOnItsActor(t *testing.T) {
 		close(stop)
 		select {
 		case <-done:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("cluster did not stop")
 		}
 	}()
@@ -222,7 +222,7 @@ func TestChannelClusterRunDispatchesEachWorldOnItsActor(t *testing.T) {
 			if !owned {
 				t.Fatal("cluster dispatched a command outside its owning world")
 			}
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("cluster did not dispatch both world commands")
 		}
 	}
@@ -230,7 +230,7 @@ func TestChannelClusterRunDispatchesEachWorldOnItsActor(t *testing.T) {
 
 func TestChannelInstanceSnapshotsPreserveOtherWorld(t *testing.T) {
 	c := &ChannelCluster{}
-	a, b := &World{cluster: c, channel: 1}, &World{cluster: c, channel: 2}
+	a, b := inlineWorld(&World{cluster: c, channel: 1}), inlineWorld(&World{cluster: c, channel: 2})
 	one := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion, NightmarePartyRuns: map[string]int{"one": 1}}
 	two := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion, NightmarePartyRuns: map[string]int{"two": 2}}
 	a.committedChannelInstances(a.persistedChannelInstances(one))
@@ -264,6 +264,10 @@ func TestChannelAdministrationRoutesBySessionAcrossWorlds(t *testing.T) {
 	if err := c.attach(second); err != nil {
 		t.Fatal(err)
 	}
+	c.owner, second.criticalWrites = first.criticalWrites, first.criticalWrites // one queue for each process
+	clear(first.accountSessions)
+	claimPlayers(first)
+	claimPlayers(second)
 	c.enter(first)
 	query := &controlRequest{ctx: context.Background(), reply: make(chan control.Overview, 1)}
 	first.handleControl(query)

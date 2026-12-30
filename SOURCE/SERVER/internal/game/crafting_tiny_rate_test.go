@@ -36,12 +36,12 @@ func TestTinyChanceFromServer759Table(t *testing.T) {
 }
 
 func TestTinyRecipeUsesDonorTierAndRefinement(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		2722: {Index: 2722, Grade: 5, Pos: 64},
 		2723: {Index: 2723, Grade: 5, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_MOBTYPE", Value: 1}}},
 		2727: {Index: 2727, Grade: 5, Pos: 64},
 		702:  {Index: 702, Grade: 5, Pos: 1},
-	}}
+	}})
 	main, donor, catalyst := model.Item{Index: 2723}, model.Item{Index: 2727}, model.Item{Index: 702}
 	setItemSanc(&main, 9)
 	setItemSanc(&catalyst, 9)

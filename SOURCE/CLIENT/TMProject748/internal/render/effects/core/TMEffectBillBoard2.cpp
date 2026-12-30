@@ -70,10 +70,7 @@ void TMEffectBillBoard2::SetColor(unsigned int dwColor)
 	for (int i = 0; i < 4; ++i)
 		m_vertex[i].diffuse = dwColor;
 
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = ((unsigned int)0xFF0000 & dwColor) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = static_cast<unsigned char>(dwColor);
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMEffectBillBoard2::FrameMove(unsigned int dwServerTime)
@@ -114,52 +111,18 @@ int TMEffectBillBoard2::FrameMove(unsigned int dwServerTime)
 		}
 	}
 
-	switch (m_nFade)
+	if (m_nFade >= 1 && m_nFade <= 4)
 	{
-	case 1:
-	{
-		DWORD dwA = (unsigned int)((float)m_dwA * fabsf(sinf(m_fProgress * WydToRadian(180))));
-		DWORD dwR = (unsigned int)((float)m_dwR * fabsf(sinf(m_fProgress * WydToRadian(180))));
-		DWORD dwG = (unsigned int)((float)m_dwG * fabsf(sinf(m_fProgress * WydToRadian(180))));
-		DWORD dwB = (unsigned int)((float)m_dwB * fabsf(sinf(m_fProgress * WydToRadian(180))));
-
-		for (int i = 0; i < 4; ++i)
+		float fade = fabsf(sinf(m_fProgress * WydToRadian(180)));
+		if (m_nFade != 1)
 		{
-			m_vertex[i].diffuse = (unsigned int)(dwB | (dwG << 8) | (dwR << 16) | (dwA << 24));
+			const float fVel = (float)((dwServerTime + 200 * ((unsigned int)this % 100)) % 5000) / 5000.0f;
+			const float base = m_nFade == 2 ? 0.8f : 0.2f;
+			fade = ((m_nFade == 2 ? 0.2f : 0.8f) * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + base;
 		}
-	}
-	break;
-	case 2:
-	{
-		float fVel = (float)((dwServerTime + 200 * ((unsigned int)this % 100)) % 5000) / 5000.0f;
-
-		DWORD dwA = (unsigned int)(((0.2f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.80000001f) * (float)m_dwA);
-		DWORD dwR = (unsigned int)(((0.2f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.80000001f) * (float)m_dwR);
-		DWORD dwG = (unsigned int)(((0.2f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.80000001f) * (float)m_dwG);
-		DWORD dwB = (unsigned int)(((0.2f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.80000001f) * (float)m_dwB);
-
-		for (int j = 0; j < 4; ++j)
-		{
-			m_vertex[j].diffuse = (unsigned int)(dwB | (dwG << 8) | (dwR << 16) | (dwA << 24));
-		}
-	}
-	break;
-	case 3:
-	case 4:
-	{
-		float fVel = (float)((dwServerTime + 200 * ((unsigned int)this % 100)) % 5000) / 5000.0f;
-
-		DWORD dwA = (unsigned int)(((0.80000001f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.2f) * (float)m_dwA);
-		DWORD dwR = (unsigned int)(((0.80000001f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.2f) * (float)m_dwR);
-		DWORD dwG = (unsigned int)(((0.80000001f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.2f) * (float)m_dwG);
-		DWORD dwB = (unsigned int)(((0.80000001f * fabsf(sinf((fVel * WydToRadian(180)) * 2.0f))) + 0.2f) * (float)m_dwB);
-
-		for (int k = 0; k < 4; ++k)
-		{
-			m_vertex[k].diffuse = (unsigned int)(dwB | (dwG << 8) | (dwR << 16) | (dwA << 24));
-		}
-	}
-	break;
+		const unsigned int faded = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, fade);
+		for (auto& vertex : m_vertex)
+			vertex.diffuse = faded;
 	}
 
 	if (m_dwRotVel)

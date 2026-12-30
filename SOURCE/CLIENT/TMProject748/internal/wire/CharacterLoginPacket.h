@@ -9,8 +9,7 @@ struct MSG_CharacterLogin
 {
     MSG_STANDARD Header;
     int Slot;
-    // Force ocupa os quatro bytes entre Slot e a prova de sessao; omiti-lo
-    // reduziria o packet a 32 bytes e deslocaria SecretCode.
+    // Force holds the four bytes between Slot and the session proof.
     int Force;
     char SecretCode[16];
 };
@@ -20,3 +19,12 @@ static_assert(offsetof(MSG_CharacterLogin, Header) == 0, "Header offset changed"
 static_assert(offsetof(MSG_CharacterLogin, Slot) == 12, "Slot offset changed");
 static_assert(offsetof(MSG_CharacterLogin, Force) == 16, "Force offset changed");
 static_assert(offsetof(MSG_CharacterLogin, SecretCode) == 20, "SecretCode offset changed");
+
+// The request has only the opcode and the slot. The other bytes are zero.
+inline MSG_CharacterLogin MakeCharacterLogin(int slot)
+{
+    MSG_CharacterLogin request{};
+    request.Header.Type = MSG_CharacterLogin_Opcode;
+    request.Slot = slot;
+    return request;
+}

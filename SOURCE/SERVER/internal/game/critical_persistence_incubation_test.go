@@ -14,15 +14,20 @@ func criticalIncubationFixture(t *testing.T, failure error) (*World, *Player, *c
 	w, p, _, backend, queue, release := criticalRecoveryFixture(t, failure)
 	p.Char.CP = 0
 	p.NextCPRecovery = w.now().Add(time.Hour)
+	settleWrites(w)
 	p.Char.Equip[mountSlot] = model.Item{Index: model.MountEggBase, UID: "incubating-egg"}
 	setEggDelay(&p.Char.Equip[mountSlot], 3)
 	p.EggIncubationUID, p.NextEggIncubationTick = "incubating-egg", w.now().Add(-time.Second)
+	settleWrites(w)
 	// This stale follower must not be reconciled during the same tick that
 	// reserves the egg. It is removed by the next eligible tick after commit.
 	pet := criticalSummonFixture(w, p)
+	settleWrites(w)
 	pet.SummonKind, pet.Def.Equip.Rosto.Index = summonKindMount, criaPetFaceBase
 	w.registerMobSpatial(pet)
+	settleWrites(w)
 	p.NextMountTick = w.now().Add(time.Hour)
+	settleWrites(w)
 	return w, p, backend, queue, release
 }
 
@@ -89,6 +94,7 @@ func TestCriticalEggAdmissionRejectionPreservesProposalAndClocks(t *testing.T) {
 				delete(w.accountSessions, accountSessionKey(p.Account.Name))
 			case "missing-account":
 				p.Account = nil
+				claimPlayers(w)
 			}
 			before, deadline, foodDeadline, pending := cloneCharacterState(p.Char), p.NextEggIncubationTick, p.NextMountTick, len(queue.pending)
 			// The direct producer boundary is being rejected. An unreserved
@@ -116,7 +122,7 @@ func TestCriticalEggUnknownCommitRetainsCountdownAndOwnership(t *testing.T) {
 	if !reflect.DeepEqual(*p.Char, before) || !p.NextEggIncubationTick.Equal(deadline) ||
 		!p.NextMountTick.Equal(foodDeadline) || w.findCriaPet(p.ID) != pet || pet.Dead ||
 		p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != 1 || !w.criticalPlayerReserved(p) ||
-		!p.PersistencePoisoned || !p.Session.IsClosed() || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+		!p.PersistencePoisoned || !p.Session.IsClosed() || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 		t.Fatal("unknown incubation commit confirmed, retried, reconciled or released ownership")
 	}
 }

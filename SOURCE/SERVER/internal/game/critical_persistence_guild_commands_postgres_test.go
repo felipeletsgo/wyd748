@@ -20,9 +20,7 @@ func TestCriticalGuildCreatePostgresCommitAndRejection(t *testing.T) {
 }
 
 func TestCriticalGuildJoinPostgresCommitAndRejection(t *testing.T) {
-	for _, operation := range []string{"accept", "recruit"} {
-		t.Run(operation, func(t *testing.T) { criticalGuildCommandPostgres(t, operation) })
-	}
+	criticalGuildCommandPostgres(t, "recruit")
 }
 
 func criticalGuildCommandPostgres(t *testing.T, operation string) {
@@ -66,20 +64,22 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 			})
 			w, p, fallback := handlerTestWorld(t)
 			w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
-			p.Char.GuildID, p.Char.GuildRank = 0, 0
+			p.Char.GuildID, p.Char.GuildRank, p.Char.Citizenship = 0, 0, 1
 			w.warConfig.Enabled = false
 			w.clock = newFakeClock(time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC))
 			var target *Player
 			if operation != "create" {
 				configureCriticalTreasury(w, p, 100)
+				settleWrites(w)
 				p.Char.Gold = guildInviteCost + 100
 				target, _ = networkedTestPlayer(2, "JoinPG", p.X, p.Y)
 				w.players[target.Session], w.playersByID[target.ID] = target, target
 				w.updatePlayerSpatial(target)
-				target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(guildInviteTTL))
+				settleWrites(w)
 			}
 			suffix := time.Now().UTC().Format("150405.000000000")
 			p.Account.Name, p.Char.Name = "guildcreatepg"+suffix, "CreatePG"
+			claimPlayers(w)
 			if target != nil {
 				// Keep canonical membership aligned with the fixture's unique names.
 				w.guilds.Guilds[0].Members[0].Character = p.Char.Name
@@ -87,9 +87,11 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 			}
 			delete(w.playersByCharacterUID, p.Char.UID)
 			p.Char.UID = ""
+			claimPlayers(w)
 			players := []*Player{p}
 			if target != nil {
 				target.Account.Name, target.Char.UID = "guildjoinpg"+suffix, ""
+				claimPlayers(w)
 				players = append(players, target)
 			}
 			foreign := &model.Account{Name: "guildforeign" + suffix, PasswordHash: "hash", Chars: []model.Char{{
@@ -116,11 +118,13 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 			}
 			for _, player := range players {
 				w.indexPlayerCharacter(player)
+				settleWrites(w)
 				if !w.claimAccountSession(player.Session, player.Account.Name) {
 					t.Fatal("PostgreSQL guild command account admission failed")
 				}
 			}
 			retained, before := w.criticalGuildSnapshot(), accountStateSnapshot(p.Account)
+			settleWrites(w)
 			baseline := []*model.Account{before}
 			if target != nil {
 				baseline = append(baseline, accountStateSnapshot(target.Account))
@@ -163,10 +167,15 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 				switch operation {
 				case "create":
 					w.guildCommandCreate(p.Session, p, "Created")
-				case "accept":
-					w.guildCommandAccept(target.Session, target, "")
+					settleWrites(w)
 				case "recruit":
-					w.onInviteGuild(p.Session, criticalGuildTestPacket(wire.OpInviteGuild, p.ID, target.ID, 0))
+					if w.criticalPlayerReserved(target) {
+						return
+					}
+					holdGuildInvitation(w, p, target, 0)
+					settleWrites(w)
+					answerGuildInvitation(w, target, wire.GuildInvitationAccept)
+					settleWrites(w)
 				}
 			}
 			request()
@@ -184,40 +193,36 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 				assertDurable(proposal.accounts, proposal.guilds)
 			}
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
-				!w.criticalGuildReserved() || (operation != "accept" && !w.criticalPlayerReserved(p)) || p.Session.QueuedPacketsForTest() != 0 || len(backend.entered) != 0 {
+				!w.criticalGuildReserved() || !w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() != 0 || len(backend.entered) != 0 {
 				t.Fatal("database guild command bypassed actor acknowledgement or replayed automatically")
 			}
 			if target != nil && (!reflect.DeepEqual(accountStateSnapshot(target.Account), baseline[1]) || !w.criticalPlayerReserved(target) ||
-				target.Session.QueuedPacketsForTest() != 0 || target.GuildInviteFrom != 1) {
+				target.Session.QueuedPacketsForTest() != 0 || target.guildInvitation != nil) {
 				t.Fatal("database guild join published or released membership early")
 			}
 			w.applyCriticalCompletion(result)
+			settleWrites(w)
 			if reject {
-				initiator, message := p, "Save failed. The guild was not created."
-				if operation == "accept" {
-					initiator, message = target, "Save failed. You did not join the guild."
-				}
+				message := "Save failed. The guild was not created."
 				if operation == "recruit" {
 					message = "Save failed. The recruitment was not applied."
+					assertCriticalPickupPacket(t, target, wire.MessagePanel("Save failed. You did not join the guild."))
 				}
-				assertCriticalPickupPacket(t, initiator, wire.MessagePanel(message))
+				assertCriticalPickupPacket(t, p, wire.MessagePanel(message))
 				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
 					len(q.pending) != 0 || len(backend.entered) != 0 {
 					t.Fatal("certified guild command rejection changed retained state or replayed automatically")
 				}
-				if target != nil && (!reflect.DeepEqual(accountStateSnapshot(target.Account), baseline[1]) || target.GuildInviteFrom != 1) {
+				if target != nil && (!reflect.DeepEqual(accountStateSnapshot(target.Account), baseline[1]) || target.guildInvitation != nil) {
 					t.Fatal("certified database rejection changed membership or invitation")
 				}
-				w.clock = newFakeClock(w.now().Add(guildInviteCooldown))
 				request()
 				proposal = awaitCriticalWrite(t, backend.entered)
 				w.applyCriticalCompletion(awaitCriticalResult(t, q))
+				settleWrites(w)
 				assertDurable(proposal.accounts, proposal.guilds)
 			}
 			wantPackets := 4
-			if operation == "accept" {
-				wantPackets = 1
-			}
 			if operation == "recruit" {
 				wantPackets = 3
 			}
@@ -227,9 +232,35 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 				t.Fatal("production guild command did not settle one atomic account/guild proposal")
 			}
 			if target != nil && (target.Char.GuildID != 1 || target.Char.GuildRank != model.GuildRankMember || target.Session.QueuedPacketsForTest() != 4 ||
-				(operation == "accept" && target.GuildInviteFrom != 0) || (operation == "recruit" && p.Char.Gold != before.Chars[0].Gold-guildInviteCost)) {
+				p.Char.Gold != before.Chars[0].Gold-guildInviteCost) {
 				t.Fatal("database guild join omitted committed membership/payment")
 			}
 		})
 	}
+}
+
+type criticalHeldTreasuryPostgresStore struct{ *criticalHeldPostgresStore }
+
+func (s *criticalHeldTreasuryPostgresStore) SaveCriticalGameState(guilds *model.GuildRegistry,
+	instances *model.InstanceStateSnapshot, uid string, state *model.CharState, accounts ...*model.Account) error {
+	s.attempts++
+	s.entered <- criticalWrite{accounts: accountStateSnapshotsForTest(accounts), guilds: guilds}
+	<-s.release
+	if s.attempts == 1 && s.foreign.Index != 0 {
+		accounts[0].Chars[0].Inv[0] = s.foreign
+	}
+	return s.PostgresStore.SaveCriticalGameState(guilds, instances, uid, state, accounts...)
+}
+
+// SaveCriticalGameStateRows holds keyed guild writes (W8) the same way.
+func (s *criticalHeldTreasuryPostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry,
+	guildKeys []store.GuildParticipant, instances *model.InstanceStateSnapshot, instanceKeys []store.InstanceParticipant,
+	uid string, state *model.CharState, accounts ...*model.Account) error {
+	s.attempts++
+	s.entered <- criticalWrite{accounts: accountStateSnapshotsForTest(accounts), guilds: guilds, guildKeys: guildKeys}
+	<-s.release
+	if s.attempts == 1 && s.foreign.Index != 0 {
+		accounts[0].Chars[0].Inv[0] = s.foreign
+	}
+	return s.PostgresStore.SaveCriticalGameStateRows(guilds, guildKeys, instances, instanceKeys, uid, state, accounts...)
 }

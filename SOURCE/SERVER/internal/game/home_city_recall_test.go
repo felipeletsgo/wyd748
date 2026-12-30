@@ -29,6 +29,7 @@ func TestRecallScrollUsesBoundCity(t *testing.T) {
 			p.Char.Inv[0] = model.Item{Index: 900, UID: "return-scroll", Eff: [6]byte{61, 2}}
 			before := p.Char.Score.Merchant
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if !recallArea(city).contains(p.X, p.Y) || st.saves != 1 ||
 				p.Char.Inv[0].Index != 900 || p.Char.Inv[0].Eff[1] != 1 ||
 				p.Char.Score.Merchant != before || p.Char.RuntimeScore.Merchant != before {
@@ -67,11 +68,13 @@ func TestRecallGuildTerritoryPriority(t *testing.T) {
 			oldX, oldY := p.X, p.Y
 			st.err = errors.New("save rejected")
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.X != oldX || p.Y != oldY {
 				t.Fatal("rejected recall changed the item, position, or hometown")
 			}
 			st.err = nil
 			w.onUseItem(p.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if p.X != x || p.Y != y || p.Char.Inv[0].Index != 0 ||
 				p.Char.Score.Merchant != 0x185 || p.Char.RuntimeScore.Merchant != 0x187 {
 				t.Fatal("guild return changed the hometown or lost atomic consumption")
@@ -104,7 +107,6 @@ func TestCriticalHomeCityMovementStableSnapshot(t *testing.T) {
 			for _, rejected := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%d/%d/rejected=%v", city, steps, rejected), func(t *testing.T) {
 					w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
-					w.criticalAccountContainment = true
 					if rejected {
 						base.failure = criticalCertifiedRejection(t)
 					}

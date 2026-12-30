@@ -47,15 +47,7 @@
 
 		// Pickup transfers ownership without clearing interaction aliases. A
 		// sale, snapshot replacement, or panel close can invalidate selections.
-		if (SGridControl::m_pLastMouseOverItem == pItem)
-		{
-			SGridControl::m_pLastMouseOverItem = nullptr;
-			SGridControl::m_sLastMouseOverIndex = -1;
-		}
-		if (SGridControl::m_pLastAttachedItem == pItem)
-			SGridControl::m_pLastAttachedItem = nullptr;
-		if (SGridControl::m_pSellItem == pItem)
-			SGridControl::m_pSellItem = nullptr;
+		SGridControl::ForgetItem(pItem);
 		if (g_pCursor && g_pCursor->m_pAttachedItem == pItem)
 			g_pCursor->DetachItem();
 		SAFE_DELETE(pItem);
@@ -376,8 +368,6 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 			m_pCargoPanel->SetPos(
 				g_pDevice->m_dwScreenWidth * 0.5f - m_pCargoPanel->m_nWidth * 0.5f,
 				g_pDevice->m_dwScreenHeight * 0.5f - m_pCargoPanel->m_nHeight * 0.5f);
-		if (g_pDevice)
-			g_pDevice->m_nWidthShift = 0;
 		if (m_pCargoGrid)
 			m_pCargoGrid->m_eGridType = TMEGRIDTYPE::GRID_CARGO;
 		memset(&m_stAutoTrade, 0, sizeof(m_stAutoTrade));
@@ -595,40 +585,36 @@ void TMFieldScene::RefreshShopName(TMHuman* actor)
 void TMFieldScene::SendShopControl(unsigned char action, unsigned short id, unsigned long long serial)
 {
     if (!m_pMyHuman || !id || !serial) return;
-    unsigned char packet[24]{};
-    MSG_STANDARD header{};
-    header.Type = 0xE79;
-    header.ID = m_pMyHuman->m_dwID;
-    memcpy(packet, &header, sizeof(header));
-    packet[12] = 1;
-    packet[13] = action;
-    memcpy(packet + 14, &id, 2);
-    memcpy(packet + 16, &serial, 8);
-    SendOneMessage(reinterpret_cast<char*>(packet), sizeof(packet));
+    shop_control::Packet packet{};
+    packet.Header.Type = shop_control::Opcode;
+    packet.Header.ID = m_pMyHuman->m_dwID;
+    packet.Version = 1;
+    packet.Action = action;
+    packet.Shop = id;
+    packet.Serial = serial;
+    SendOneMessage(reinterpret_cast<char*>(&packet), sizeof(packet));
 }
 
 int TMFieldScene::ReceiveShopControl(MSG_STANDARD* packet)
 {
-    if (!packet || packet->Size != 24) return 0;
-    const auto b = reinterpret_cast<const unsigned char*>(packet);
-    unsigned short id{};
-    unsigned long long serial{};
-    memcpy(&id, b + 14, 2);
-    memcpy(&serial, b + 16, 8);
-    if (b[12] != 1 || !id || !serial) return 0;
-    if (b[13] == 1)
+    if (!packet || packet->Size != sizeof(shop_control::Packet)) return 0;
+    const auto& control = *reinterpret_cast<const shop_control::Packet*>(packet);
+    const unsigned short id = control.Shop;
+    const unsigned long long serial = control.Serial;
+    if (control.Version != 1 || !id || !serial) return 0;
+    if (control.Action == 1)
     {
         m_ownedShop = id;
         m_ownerSerial = serial;
     }
-    else if (b[13] == 3 && m_ownedShop == id && m_ownerSerial == serial)
+    else if (control.Action == 3 && m_ownedShop == id && m_ownerSerial == serial)
     {
         m_ownedShop = 0;
         m_ownerSerial = m_stopSerial = 0;
-        if (m_pMessageBox && m_pMessageBox->m_dwMessage == 0xE79)
+        if (m_pMessageBox && m_pMessageBox->m_dwMessage == shop_control::Opcode)
             CancelFieldConfirmation();
     }
-    else if (b[13] == 5 && m_stAutoTrade.TargetID == id && m_browseSerial == serial)
+    else if (control.Action == 5 && m_stAutoTrade.TargetID == id && m_browseSerial == serial)
     {
         m_browseSerial = 0;
         SetVisibleAutoTrade(0, 0);

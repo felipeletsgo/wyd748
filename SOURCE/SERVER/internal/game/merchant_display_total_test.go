@@ -35,11 +35,11 @@ func TestMerchantDisplayedTotalMatrix(t *testing.T) {
 					q, list := w.buildShopQuote(p, m, stock, kind, wire.ShopList(stock, 0, kind))
 					p.shopQuote = q
 					shown := binary.LittleEndian.Uint32(list[244:])
-					base := uint32(price * (100 - discount) / 100)
-					want := base + base*owner*cityWarTaxRate/100
+					want := uint32(price * (100 - discount) / 100)
 					w.onQuotedBuy(p.Session, fixtureBuy(m.ID, stock[0], shown))
-					if shown != want || uint32(p.Char.Gold)+shown != 200000 || st.gameSaves != int(owner) || p.Char.Inv[0].Index != id {
-						t.Fatalf("selector %d id %d owner %d discount %d got %d want %d gold %d saves %d", selector, id, owner, discount, shown, want, p.Char.Gold, st.gameSaves)
+					settleWrites(w)
+					if shown != want || uint32(p.Char.Gold)+shown != 200000 || st.saves != 1 || p.Char.Inv[0].Index != id {
+						t.Fatalf("selector %d id %d owner %d discount %d got %d want %d gold %d saves %d", selector, id, owner, discount, shown, want, p.Char.Gold, st.saves)
 					}
 					count++
 				}

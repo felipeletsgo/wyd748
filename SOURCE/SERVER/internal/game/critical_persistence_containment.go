@@ -8,20 +8,13 @@ import (
 	"wydgo/internal/store"
 )
 
-// WithCriticalAccountContainment isolates failed persistence operations.
-// Accounts and shared objects retain their fences until reconciliation.
-// Unrelated players and login admission remain available across channels.
-func WithCriticalAccountContainment() WorldOption {
-	return func(w *World) { w.criticalAccountContainment = true }
-}
-
 // A successful adapter result proves the transaction finished. If only its
 // account-local continuation fails, discard RAM rather than quarantine a known
 // commit forever. Never replay the callback or save a final stale snapshot.
 // This runs in the same actor delivery, before another command can claim the
 // account. Shared state, uncertain outcomes and replaced ownership stay fenced.
 func (w *World) recoverCommittedAccountFailure(result criticalPersistenceResult, failure error) bool {
-	if !w.criticalAccountContainment || w.shutdownErr != nil || w.shuttingDown || result.err != nil {
+	if w.shutdownErr != nil || w.shuttingDown || result.err != nil {
 		return false
 	}
 	owner := w.criticalWrites
@@ -84,20 +77,17 @@ func (w *World) recoverCommittedAccountFailure(result criticalPersistenceResult,
 // containCriticalFailureLocally fences failed accounts and shared aggregates.
 // Existing object reservations remain held; callbacks never replay or roll back
 // an uncertain transaction. Quarantine does not stop admission or healthy ticks.
-func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
-	if !w.criticalAccountContainment || w.criticalWrites == nil {
-		return false
-	}
+func (w *World) containCriticalFailureLocally(id uint64, err error) {
 	queue := w.criticalWrites.queue
 	continuation := w.criticalWrites.continuations[id]
 	if continuation == nil || continuation.reservation == nil {
 		// A late or duplicate result has no new authority over live state.
 		log.Printf("critical persistence: ignored unowned completion %d: %v", id, err)
-		return true
+		return
 	}
 	pending := continuation.reservation
 	if pending.quarantined {
-		return true
+		return
 	}
 	// Publication can fail after acknowledge released its original fences.
 	// Restore ownership without overwriting a successor admitted by publication.
@@ -197,5 +187,4 @@ func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
 	_, retained := w.criticalQuarantine[id]
 	log.Printf("CRITICAL: persistence completion %d failed; isolated=%d accounts=%d shared=%t instances=%t guilds=%t admission=%s reconciliation_required=%t accounts_released=%d accounts_reserved=%d error=%v",
 		id, isolated, len(keys), continuation.sharedWorld, pending.instances, pending.guilds, admission, retained, counts.released, counts.reserved, err)
-	return true
 }

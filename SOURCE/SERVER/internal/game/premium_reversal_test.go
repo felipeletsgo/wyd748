@@ -156,7 +156,13 @@ func TestDonateReversalAtDebtLimitDisconnects(t *testing.T) {
 			t.Fatal("no sanction refresh")
 		}
 	}
-	if !p.Session.IsClosed() || len(premium.entered) != 0 {
-		t.Fatalf("closed=%t writes=%d", p.Session.IsClosed(), len(premium.entered))
+	if !p.Session.IsClosed() {
+		t.Fatal("the banned account stayed connected")
+	}
+	// The final save of the disconnect can already be here. The credit cannot.
+	for len(premium.entered) != 0 {
+		if write := <-premium.entered; write.donate != nil {
+			t.Fatalf("the pending credit was written: %+v", write.donate)
+		}
 	}
 }

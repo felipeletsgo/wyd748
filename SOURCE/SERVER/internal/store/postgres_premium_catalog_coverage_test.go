@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/disposabledb/dbtest"
 	"wydgo/internal/model"
 )
 
@@ -22,15 +22,7 @@ func TestSavePremiumCatalogRejectsReadOnlyAndInvalidEntries(t *testing.T) {
 }
 
 func TestSavePremiumCatalogReportsClosedPoolAndVersionExhaustion(t *testing.T) {
-	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool.Close()
+	pool := dbtest.ClosedPool(t)
 	if _, err := (&PostgresStore{pool: pool}).SavePremiumCatalog(context.Background(), 0, nil, "staff"); err == nil {
 		t.Fatal("SavePremiumCatalog accepted a closed pool")
 	}

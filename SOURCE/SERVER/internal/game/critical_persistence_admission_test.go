@@ -17,6 +17,7 @@ func assertCriticalFreshAdmission(t *testing.T, w *World, backend *criticalTestS
 	session := newLoginTestSession(id, 128)
 	account := newShutdownAccount(fmt.Sprintf("fresh%d", id))
 	account.Chars[0].UID = account.Name + "-character"
+	claimPlayers(w)
 	previousStore := w.store
 	w.store = &loginReloadStore{account: account}
 	defer func() { w.store = previousStore }()
@@ -25,15 +26,18 @@ func assertCriticalFreshAdmission(t *testing.T, w *World, backend *criticalTestS
 	}
 	w.authPending[session] = true
 	w.handle(command{s: session, login: &loginResult{accountName: account.Name, account: accountStateSnapshot(account)}})
+	settleWrites(w)
 	p := w.players[session]
 	if p == nil || session.IsClosed() || w.accountSessions[accountSessionKey(account.Name)] != session {
 		t.Fatal("a persistence failure blocked a new authenticated connection")
 	}
 	w.handle(command{s: session, pkt: enterWorldPacket(0)})
+	settleWrites(w)
 	if w.criticalAccountReserved(account.Name) {
 		awaitCriticalWrite(t, backend.entered)
 		awaitReadyCriticalResults(t, w.criticalWrites.queue, 1)
 		w.processCriticalCompletions(1)
+		settleWrites(w)
 	}
 	if !p.InWorld || p.Char == nil || w.playersByID[p.ID] != p || session.IsClosed() || w.shuttingDown {
 		t.Fatal("a new authenticated connection could not enter the world")
@@ -45,7 +49,6 @@ func TestCriticalSharedIdentityFailurePreservesAdmissionAcrossChannels(t *testin
 	other, _ := newShutdownWorld()
 	other.store, other.channel, world.channel = world.store, 2, 1
 	other.criticalWrites = world.criticalWrites
-	other.criticalAccountContainment = true
 	cluster, err := NewChannelCluster(world.store)
 	if err != nil {
 		t.Fatal(err)
@@ -196,10 +199,10 @@ func TestCriticalAggregateFailurePreservesFreshAdmission(t *testing.T) {
 		for _, phase := range []string{"store", "post-ack"} {
 			t.Run(aggregate+"/"+phase, func(t *testing.T) {
 				world, _, bystander, queue, backend, _, release := containedCriticalWorld(t, nil)
-				queue.store = &criticalGameStateTestStore{backend}
+				queue.store = certified(&criticalGameStateTestStore{backend})
 				write := criticalWrite{}
 				if aggregate == "instances" {
-					queue.store = &criticalInstanceTestStore{backend}
+					queue.store = certified(&criticalInstanceTestStore{backend})
 					write.instances = world.instanceStateSnapshot()
 				} else {
 					write.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}

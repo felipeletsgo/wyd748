@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"math/rand"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +16,16 @@ import (
 )
 
 func runOXEvent(w *World, action string, allowed bool) control.OXEventResult {
+	if action == "start" {
+		// The highest draw keeps the configured question order.
+		defer func(rng RNG) { w.rng = rng }(w.rng)
+		w.rng = fixedRNG{value: 1 << 30}
+	}
 	cmd := control.OXEventCommand{Version: 1, OperationID: "operation-" + strings.ReplaceAll(action, "_", "-") + "-000001", Action: action, Reason: "ox event"}
 	req := &oxEventRequest{ctx: context.Background(), actor: "operator", command: &cmd,
 		authorize: func() bool { return allowed }, reply: make(chan control.OXEventResult, 1)}
 	w.handleOXEvent(req)
+	settleWrites(w)
 	return <-req.reply
 }
 
@@ -154,18 +161,57 @@ func TestOXEventPublicAPIRejectsBusyAndCanceledRequests(t *testing.T) {
 
 func oxTestPlayer(w *World, id uint16, x, y uint16) *Player {
 	p := addZonePlayer(w, id, x, y, 500)
+	settleWrites(w)
 	p.Account.Name = fmt.Sprintf("ox-%d", id)
 	p.Char.UID = p.Account.Name
+	claimPlayers(w)
 	p.Char.X, p.Char.Y = x, y
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	w.claimAccountSession(p.Session, p.Account.Name)
+	settleWrites(w)
 	return p
+}
+
+func TestOXShufflesQuestionsAndKeepsRoundRewards(t *testing.T) {
+	w, _ := colosseumWorld(t, time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
+	runOXEvent(w, "start", true)
+	configured := append([]model.VolatileInstanceQuiz(nil), w.ox.questions...)
+	w.rng = rand.New(rand.NewSource(1))
+	if got := w.startOXEvent(); got != "ok" || len(w.ox.questions) != len(configured) {
+		t.Fatalf("start = %q with %d questions", got, len(w.ox.questions))
+	}
+	remaining := make(map[model.VolatileInstanceQuiz]int)
+	for _, question := range configured {
+		question.RewardExp = 0
+		remaining[question]++
+	}
+	moved := 0
+	for i, question := range w.ox.questions {
+		if question.RewardExp != configured[i].RewardExp {
+			t.Fatalf("round %d reward = %d, want %d", i+1, question.RewardExp, configured[i].RewardExp)
+		}
+		if question != configured[i] {
+			moved++
+		}
+		question.RewardExp = 0
+		remaining[question]--
+	}
+	for question, count := range remaining {
+		if count != 0 {
+			t.Fatalf("question %d appears %d time(s) less than configured", question.TextIndex, count)
+		}
+	}
+	if moved == 0 {
+		t.Fatal("the questions kept the configured order")
+	}
 }
 
 func enterOXTest(t *testing.T, w *World, p *Player) {
 	t.Helper()
 	p.Char.Inv[2] = model.Item{Index: 1737, UID: fmt.Sprintf("ticket-%d", p.ID)}
 	w.onUseItem(p.Session, useItemPacket(2, 0))
+	settleWrites(w)
 	if !w.isOXMember(p) || p.Char.Inv[2].Index != 0 {
 		t.Fatal("ticket did not admit the player")
 	}
@@ -175,6 +221,7 @@ func enterOXTest(t *testing.T, w *World, p *Player) {
 func placeOXTest(w *World, p *Player, x, y uint16) {
 	p.X, p.Y, p.Char.X, p.Char.Y = x, y, x, y
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 }
 
 func TestOXTicketInactiveClosedAndWrongAreaAreNotConsumed(t *testing.T) {
@@ -182,6 +229,7 @@ func TestOXTicketInactiveClosedAndWrongAreaAreNotConsumed(t *testing.T) {
 	p := oxTestPlayer(w, 1, 1340, 1460)
 	p.Char.Inv[2] = model.Item{Index: 1737}
 	w.onUseItem(p.Session, useItemPacket(2, 0))
+	settleWrites(w)
 	if p.Char.Inv[2].Index != 1737 || p.Y != 1460 || len(w.itemInstances) != 0 {
 		t.Fatal("inactive ticket was consumed or opened a private instance")
 	}
@@ -191,12 +239,14 @@ func TestOXTicketInactiveClosedAndWrongAreaAreNotConsumed(t *testing.T) {
 	runOXEvent(w, "start", true)
 	placeOXTest(w, p, 2100, 2100)
 	w.onUseItem(p.Session, useItemPacket(2, 0))
+	settleWrites(w)
 	if p.Char.Inv[2].Index != 1737 || !oxNoticeContains(p, "entry area") {
 		t.Fatal("wrong-area admission was not rejected")
 	}
 	placeOXTest(w, p, 1340, 1460)
 	clock.Advance(time.Minute)
 	w.onUseItem(p.Session, useItemPacket(2, 0))
+	settleWrites(w)
 	if p.Char.Inv[2].Index != 1737 || !oxNoticeContains(p, "closed") {
 		t.Fatal("deadline admitted a late ticket")
 	}
@@ -231,7 +281,7 @@ func oxIndexedNotice(p *Player, row int16, param string) bool {
 		if param != "" {
 			params = append(params, param)
 		}
-		want := (&World{}).projectMessage(row, params...)
+		want := (inlineWorld(&World{})).projectMessage(row, params...)
 		if wire.ParseHeader(packet).Type == wire.OpMessagePanel && bytes.Equal(packet[12:107], want[12:107]) {
 			found = true
 		}
@@ -284,6 +334,7 @@ func TestOXAutomaticEnrollmentAnswerAndNextQuestionCadence(t *testing.T) {
 	}
 	clock.Advance(time.Millisecond)
 	w.tickOXEvent(clock.Now())
+	settleWrites(w)
 	if a.Char.Exp != 8000 || b.Char.Exp != 0 || !w.isOXMember(a) || w.isOXMember(b) || oxArena.contains(b.X, b.Y) {
 		t.Fatal("incorrect rewards, survivors or elimination")
 	}
@@ -338,6 +389,7 @@ func TestOXSideOverridesGeometryAndFullWindow(t *testing.T) {
 			}
 			clock.Advance(time.Millisecond)
 			w.tickOXEvent(clock.Now())
+			settleWrites(w)
 			for i, p := range players {
 				wantLose := i == 1 || action == "result_o" && i == 0 || action == "result_x" && i >= 2
 				if (p.Y != 1500) != wantLose || (p.Char.Exp == 0) != wantLose || w.isOXMember(p) == wantLose {
@@ -345,19 +397,6 @@ func TestOXSideOverridesGeometryAndFullWindow(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestClearOXSideMovesOnlyPlayersOnTheRequestedSide(t *testing.T) {
-	w, _ := colosseumWorld(t, time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC))
-	left := oxTestPlayer(w, 1, 1300, 1500)
-	right := oxTestPlayer(w, 2, 1360, 1500)
-	outside := oxTestPlayer(w, 3, 1400, 1500)
-	moved := w.clearOXSide(oxSideO)
-	if moved != 1 || oxArena.contains(left.X, left.Y) || !oxSideX.contains(right.X, right.Y) ||
-		outside.X != 1400 || outside.Y != 1500 {
-		t.Fatalf("clear O side moved=%d positions left=(%d,%d) right=(%d,%d) outside=(%d,%d)",
-			moved, left.X, left.Y, right.X, right.Y, outside.X, outside.Y)
 	}
 }
 
@@ -376,6 +415,7 @@ func TestOXDeadLoserRemovesCorpseAndDoesNotEarnReward(t *testing.T) {
 	w.tickOXEvent(clock.Now())
 	clock.Advance(10 * time.Second)
 	w.tickOXEvent(clock.Now())
+	settleWrites(w)
 	if loser.Char.Exp != 0 || playerCurHP(loser.Char) == 0 || oxArena.contains(loser.X, loser.Y) || !sentRemoveMob(winner, loser.ID, 3) {
 		t.Fatal("dead loser retained reward, arena place or corpse")
 	}
@@ -401,6 +441,7 @@ func TestOXAllQuestionsCompleteAndStopEvacuates(t *testing.T) {
 		placeOXTest(w, p, x, 1500)
 		clock.Advance(10 * time.Second)
 		w.tickOXEvent(clock.Now())
+		settleWrites(w)
 		expected += q.RewardExp
 		if p.Char.Exp != expected {
 			t.Fatalf("round %d EXP=%d want %d", i, p.Char.Exp, expected)
@@ -412,6 +453,7 @@ func TestOXAllQuestionsCompleteAndStopEvacuates(t *testing.T) {
 		t.Fatal("event did not finish after 24 questions")
 	}
 	w.tickOXEvent(clock.Now())
+	settleWrites(w)
 	if oxArena.contains(p.X, p.Y) || w.isOXMember(p) {
 		t.Fatal("completed event left a participant in the arena")
 	}

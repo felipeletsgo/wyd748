@@ -18,6 +18,7 @@ func assertRejectedKeptOnline(t *testing.T, w *World, queue *criticalPersistence
 	for _, p := range players {
 		if p.Session.IsClosed() || p.PersistencePoisoned || w.criticalPlayerReserved(p) {
 			t.Fatalf("player %d closed=%t poisoned=%t reserved=%t", p.ID, p.Session.IsClosed(), p.PersistencePoisoned, w.criticalPlayerReserved(p))
+			settleWrites(w)
 		}
 	}
 }
@@ -27,6 +28,7 @@ func settleRejected(t *testing.T, w *World, backend *criticalTestStore, queue *c
 	awaitCriticalWrite(t, backend.entered)
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
+	settleWrites(w)
 }
 
 func TestCriticalTradeCertifiedRejectionClosesOffersAndKeepsBothOnline(t *testing.T) {
@@ -63,7 +65,7 @@ func TestCriticalDetachedProducersKeepSessionOnCertifiedRejection(t *testing.T) 
 				wire.MessagePanel(w.trFor(p, "Save failed. The inventory was not changed."))}
 		}},
 		{"merchant-sale", func(_ *World, p *Player) { p.Char.Inv[3] = model.Item{Index: 1000, UID: "sold"} }, func(w *World, p *Player) error {
-			return w.queueShopSale(p, 3, 50, 0, 0)
+			return w.queueShopSale(p, 3, 50)
 		}, func(w *World, p *Player) [][]byte {
 			return [][]byte{wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold), wire.UpdateEtc(p.ID, *p.Char),
 				wire.MessagePanel(w.trFor(p, "Save failed. The inventory was not changed."))}

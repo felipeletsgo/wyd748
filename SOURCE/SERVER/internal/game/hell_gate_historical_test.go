@@ -16,7 +16,7 @@ func TestHellGateHistoricalPairProgression(t *testing.T) {
 		for offset := 1; offset <= 3; offset++ {
 			second := (first + offset) % 4
 			t.Run(fmt.Sprintf("rooms-%d-%d", first+1, second+1), func(t *testing.T) {
-				w, inst, _ := hellGateVersion2Test(t)
+				w, inst, _ := hellGateTestRoom(t)
 				inst.Config.HellGate.Version = 3
 				w.rng = &sequenceRNG{values: []int{first % 3, first, offset - 1}}
 				killHellGateTestMob(t, w, inst, hellGatePopulationIDs(inst)[0])
@@ -69,7 +69,7 @@ func TestHellGateHistoricalInstalledPortalReachesPopulatedArena(t *testing.T) {
 	for selected := 1; selected <= 3; selected++ {
 		for _, phase := range []string{"lich_puzzle", "protection"} {
 			t.Run(fmt.Sprintf("selected-%d/%s", selected, phase), func(t *testing.T) {
-				w, inst, _ := hellGateVersion2Test(t)
+				w, inst, _ := hellGateTestRoom(t)
 				inst.Config.HellGate.Version, inst.HellGateVariant = 3, selected
 				if phase == "lich_puzzle" {
 					if !w.spawnHellGateQuadrants(inst, w.now()) {
@@ -84,6 +84,7 @@ func TestHellGateHistoricalInstalledPortalReachesPopulatedArena(t *testing.T) {
 				p.Char.X, p.Char.Y = p.X, p.Y
 				w.updatePlayerSpatial(p)
 				w.onReqTeleport(p.Session, make([]byte, 16))
+				settleWrites(w)
 				if p.X == route.SourceX || chebyshev(p.X, p.Y, route.DestX, route.DestY) > 28 ||
 					w.playerRuntimeInstanceID(p.ID) != inst.RuntimeID || !w.terrain.Walkable(p.X, p.Y) {
 					t.Fatal("selected installed portal failed to enter its populated arena")
@@ -121,6 +122,7 @@ func TestHellGateHistoricalSelectedPortal(t *testing.T) {
 					w.teleports = []model.Teleport{{SourceX: portal.SourceX, SourceY: portal.SourceY, DestX: 1900, DestY: 3600}}
 					before := accountStateSnapshot(p.Account)
 					w.onReqTeleport(p.Session, make([]byte, 16))
+					settleWrites(w)
 					allowed := source == selected && (state == "lich_puzzle" || state == "protection")
 					if allowed {
 						if p.X != portal.DestX || p.Y != portal.DestY || len(store.snapshots) != 1 {
@@ -148,7 +150,7 @@ func TestHellGateHistoricalSelectedPortal(t *testing.T) {
 }
 
 func TestHellGateHistoricalSnapshotPreservesPairAndProgress(t *testing.T) {
-	w, inst, clock := hellGateVersion2Test(t)
+	w, inst, clock := hellGateTestRoom(t)
 	inst.Config.HellGate.Version = 3
 	inst.HellGateVariant = 2
 	inst.HellGateValidLichMask = hellGateBit(1) | hellGateBit(2)
@@ -207,7 +209,7 @@ func TestHellGateHistoricalRestoreVersionAndMaskValidation(t *testing.T) {
 		{"unknown version", 4, 3, 3, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w, inst, _ := hellGateVersion2Test(t)
+			w, inst, _ := hellGateTestRoom(t)
 			w.removeHellGateMobs(inst)
 			inst.Config.HellGate.Version = 3
 			inst.State, inst.HellGateVariant = "lich_puzzle", 1
@@ -226,7 +228,7 @@ func TestHellGateHistoricalRestoreVersionAndMaskValidation(t *testing.T) {
 func TestHellGateHistoricalUpgradeKeepsExistingRunRules(t *testing.T) {
 	for _, version := range []int{0, 2} {
 		t.Run(fmt.Sprintf("saved-version-%d", version), func(t *testing.T) {
-			w, inst, clock := hellGateVersion2Test(t)
+			w, inst, clock := hellGateTestRoom(t)
 			inst.HellGateVariant, inst.HellGateValidLichMask = 1, hellGateBit(2)
 			if !w.spawnHellGateQuadrants(inst, clock.Now()) {
 				t.Fatal("room spawn failed")
@@ -271,7 +273,7 @@ func TestHellGateHistoricalRejectsCorruptProgressAndDowngrade(t *testing.T) {
 		{"cleared Lich never spawned", 3, 1, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w, inst, _ := hellGateVersion2Test(t)
+			w, inst, _ := hellGateTestRoom(t)
 			w.removeHellGateMobs(inst)
 			inst.Config.HellGate.Version = tc.configured
 			inst.HellGateVariant = tc.variant

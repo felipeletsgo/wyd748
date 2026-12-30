@@ -153,5 +153,21 @@ int RunDeviceFrameTests(int& checks)
             "retirement and frame cleanup cannot clear a replacement scene's lists");
         render_control_list::Clear(newScene);
     }
+    {
+        Geometry head, middle, tail;
+        GeometryList lists[2]{};
+        for (Geometry* node : { &head, &middle, &tail })
+            render_control_list::AppendUnique(lists, 2, 0, node);
+        for (Geometry* node : { &head, &middle, &tail })
+            check(!render_control_list::AppendUnique(lists, 2, 0, node) &&
+                !render_control_list::AppendUnique(lists, 2, 1, node),
+                "a listed node is refused in each layer, at each position");
+        check(head.m_pNextGeom == &middle && middle.m_pNextGeom == &tail && !tail.m_pNextGeom,
+            "a refused node keeps its link");
+        for (auto& list : lists) render_control_list::Discard(list);
+        check(render_control_list::AppendUnique(lists, 2, 1, &head) && !head.m_pNextGeom &&
+            render_control_list::AppendUnique(lists, 2, 1, &middle) && head.m_pNextGeom == &middle,
+            "a control that a retired list left with a link enters a new list");
+    }
     return failures;
 }

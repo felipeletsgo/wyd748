@@ -124,16 +124,8 @@ void TMFieldScene::UpdateCompatScoreUI()
 	if (pMobData->CurrentScore.CurMP > pMobData->CurrentScore.MaxMP)
 		pMobData->CurrentScore.CurMP = pMobData->CurrentScore.MaxMP;
 
-	resource_ui::ProjectNativeHpVisual(m_pHPBar,
-		pMobData->CurrentScore.CurHP, pMobData->CurrentScore.MaxHP);
-	resource_ui::ProjectNativeHpVisual(
-		static_cast<SProgressBar*>(m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
-		pMobData->CurrentScore.CurHP, pMobData->CurrentScore.MaxHP);
-	if (m_pMPBar)
-	{
-		m_pMPBar->SetMaxProgress(pMobData->CurrentScore.MaxMP);
-		m_pMPBar->SetCurrentProgress(pMobData->CurrentScore.CurMP);
-	}
+	ProjectHpBars(pMobData->CurrentScore);
+	resource_ui::Project(m_pMPBar, pMobData->CurrentScore.CurMP, pMobData->CurrentScore.MaxMP);
 	// FUN_004431e4 also feeds the translucent MP overlay 1159 (Field+0x27adc),
 	// the MP counterpart of 1158; leaving it unfed froze it at its resource value.
 	resource_ui::Project(
@@ -1152,6 +1144,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 		// 7.59 pointers null makes an unrelated shortcut (for example Inventory)
 		// crash while OnKeySkill probes the closed skill window.
 		m_pInvenPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_INV_PANEL));
+		InitializeInventoryTrash();
 		m_pCPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_CHAR_PANEL));
 		m_pShopPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(1793));
 		m_pCargoPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(1825));
@@ -1378,7 +1371,6 @@ int TMFieldScene::InitializeCompatFieldScene()
 		if (dumpControlTree)
 			WYD748_DumpControlTree(m_pControlContainer, "compat-field-after-hide");
 	}
-	g_pDevice->m_nHeightShift = 0;
 	// Keep bootstrap checkpoints in the client log; this separates resource,
 	// mesh and packet failures when a 7.48 client exits before the first frame.
 	LOG_WRITELOG("Compat Field Scene: bootstrap start\r\n");
@@ -2032,6 +2024,36 @@ void TMFieldScene::SetVisibleCharInfo()
 	return;
 }
 
+void TMFieldScene::ProjectHpBars(const STRUCT_SCORE& score)
+{
+	resource_ui::ProjectNativeHpVisual(m_pHPBar, score.CurHP, score.MaxHP);
+	if (m_pControlContainer)
+		resource_ui::ProjectNativeHpVisual(
+			static_cast<SProgressBar*>(m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
+			score.CurHP, score.MaxHP);
+}
+
+void TMFieldScene::ShowNumber(SText* text, int value)
+{
+	if (!text)
+		return;
+	char number[32]{};
+	sprintf_s(number, "%d", value);
+	text->SetText(number, 0);
+}
+
+// 7.48 writes the bare maximum (FUN_004fff0b "%d"); the "/ " prefix is the later
+// 7.59 layout and overlapped the orb label.
+void TMFieldScene::ShowVitalTexts(char* name, const STRUCT_SCORE& score)
+{
+	if (m_pMainCharName)
+		m_pMainCharName->SetText(name, 0);
+	ShowNumber(m_pCurrentHPText, score.CurHP);
+	ShowNumber(m_pMaxHPText, score.MaxHP);
+	ShowNumber(m_pCurrentMPText, score.CurMP);
+	ShowNumber(m_pMaxMPText, score.MaxMP);
+}
+
 void TMFieldScene::UpdateScoreUI()
 {
 	// The 7.48 HUD has a different control graph.  Its dedicated projector
@@ -2346,7 +2368,6 @@ int TMFieldScene::OpenNativeServerPanel()
 	char body[1024]{};
 	if (CopyServerEndpoint(endpoint, g_pServerList[currentGroup][0]))
 		BASE_GetHttpRequest(endpoint, body, sizeof body, RequiredServerStatusValues(g_pServerList[currentGroup]));
-	const bool portuguese = client_language::Session() == client_language::Language::Portuguese;
 	const ServerStatus status(body);
 
 	m_pServerList->Empty();
@@ -2369,7 +2390,8 @@ int TMFieldScene::OpenNativeServerPanel()
 			sprintf_s(label, g_pMessageStringTable[68], currentGroup + 1, channel);
 
 		const auto capacity = status.Capacity(channel);
-		MarkChannel(label, sizeof(label), capacity.Availability(), portuguese);
+		MarkChannel(label, sizeof(label), capacity.Availability(),
+			ui_text::RowOr(g_UIString, ui_text::kChannelFull, "FULL"));
 		const int texture = dailyChannel == channel ? -2 : 6;
 		m_pServerList->AddItem(new SListBoxServerItem(texture, label, 0xFFFFFFFF, 0.0f, 0.0f,
 			static_cast<float>(g_nChannelWidth), 16.0f, capacity, 0, 0, {currentGroup, channel}));

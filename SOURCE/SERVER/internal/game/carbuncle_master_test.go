@@ -27,6 +27,7 @@ func carbMasterTestWorld(t *testing.T, name string) (*World, *Player, *Mob, *cra
 		Score: &model.Score{Merchant: 43},
 	}}
 	w.registerMobSpatial(master)
+	settleWrites(w)
 	p.show(master.ID)
 	return w, p, master, st
 }
@@ -53,6 +54,7 @@ func TestCarbMasterClickAppliesAuthoritativeSkillDataPackage(t *testing.T) {
 	started := time.Now()
 
 	w.onUseNPC(p.Session, useNPCPacket(master.ID))
+	settleWrites(w)
 
 	if st.saves != 1 {
 		t.Fatalf("saves=%d, esperado 1", st.saves)
@@ -93,6 +95,7 @@ func TestCarbMasterRejectsAdvancedAndOverleveledCharacters(t *testing.T) {
 			p.Char.RuntimeScore = nil
 
 			w.onUseNPC(p.Session, useNPCPacket(master.ID))
+			settleWrites(w)
 
 			if st.saves != 0 {
 				t.Fatalf("recusa persistiu estado: saves=%d", st.saves)
@@ -113,6 +116,7 @@ func TestCarbMasterRollsBackWholePackageWhenSaveFails(t *testing.T) {
 	st.err = errors.New("database unavailable")
 
 	w.onUseNPC(p.Session, useNPCPacket(master.ID))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Affects != before.Affects {
 		t.Fatalf("rollback incompleto: saves=%d affects=%+v", st.saves, p.Char.Affects)

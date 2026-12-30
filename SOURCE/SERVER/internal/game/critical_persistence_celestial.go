@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -41,14 +40,8 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 		}
 		switch strings.ToLower(strings.TrimSpace(ch.Evolution)) {
 		case archEvolution:
-			if ch.Score.Level < model.CelestialMinimumArchLevel {
-				return reject("The Arch must be level 356 or higher.")
-			}
-			if ch.ArchMortalLevel < model.CelestialMinimumMortalLevel {
-				return reject("The respective Mortal must be level 400.")
-			}
-			if ch.Equip[cytheraEquipSlot].Index != 0 {
-				return reject("Remove your helmet before becoming Celestial.")
+			if refusal := celestialRefusal(ch); refusal != "" {
+				return reject(refusal)
 			}
 			tier := celestialArchTier(ch.Score.Level)
 			cytheraIndex := celestialCytheraForTier(tier)
@@ -259,16 +252,7 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 
 func (w *World) admitCelestialConsumable(p *Player, slot byte, action string) {
 	if err := w.queueCelestialConsumable(p, slot, action); err != nil {
-		resyncUsedItem(p.Session, p, slot)
-		var rejection *nativeConsumableRejection
-		if errors.As(err, &rejection) {
-			if rejection.message != "" {
-				p.Session.Send(wire.MessagePanel(w.trFor(p, rejection.message)))
-			}
-			return
-		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Celestial_Item_Use_Unavailable_Please_Try")))
-		log.Printf("[#%d] celestial admission rejected: %v", p.Session.ID, err)
+		w.refuseConsumable(p, slot, err, "celestial", "_WG_Celestial_Item_Use_Unavailable_Please_Try")
 	}
 }
 

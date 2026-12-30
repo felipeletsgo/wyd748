@@ -80,12 +80,8 @@ type DonateCreditCommand struct {
 }
 
 func (c DonateCreditCommand) Validate() error {
-	if c.Version != 1 || len(c.RequestID) < 16 || len(c.RequestID) > 64 ||
-		strings.IndexFunc(c.RequestID, func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-')
-		}) >= 0 ||
-		len(c.Account) < 1 || len(c.Account) > 12 ||
-		strings.IndexFunc(c.Account, func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') }) >= 0 ||
+	if c.Version != 1 || !validOperationID(c.RequestID) ||
+		!ValidAccountKey(c.Account) ||
 		c.Amount == 0 || c.Amount > MaxDonateAmount || !validReason(c.Reason) {
 		return errors.New("invalid_command")
 	}

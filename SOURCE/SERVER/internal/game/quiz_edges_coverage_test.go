@@ -13,6 +13,7 @@ func invokeQuizRequest(w *World, ctx context.Context, actor string, command *con
 	reply := make(chan control.QuizResult, 1)
 	w.quizPending.Store(true)
 	w.handleQuiz(&quizRequest{ctx: ctx, actor: actor, command: command, authorize: authorize, reply: reply})
+	settleWrites(w)
 	select {
 	case result := <-reply:
 		return result, true
@@ -23,6 +24,7 @@ func invokeQuizRequest(w *World, ctx context.Context, actor string, command *con
 
 func validQuizStart(w *World, operationID string) control.QuizCommand {
 	status := w.quizSnapshot()
+	settleWrites(w)
 	return control.QuizCommand{
 		Version: 1, OperationID: operationID, Epoch: status.Epoch, ExpectedEventID: status.EventID,
 		Action: "start", Reason: "coverage test", ItemID: 500, RewardQuantity: 1, DurationSeconds: 60,

@@ -7,7 +7,7 @@ import (
 )
 
 func TestRemA1Mixed(t *testing.T) {
-	ch, w := charComEquip(0, 1, 2, 3, 4, 6), &World{}
+	ch, w := charComEquip(0, 1, 2, 3, 4, 6), inlineWorld(&World{})
 	ch.Equip[1] = model.Item{Index: 500, Eff: [6]byte{43, 76}}
 	ch.Equip[2].Eff = [6]byte{43, 241}
 	ch.Equip[3], ch.Equip[4] = model.Item{Index: 2360}, model.Item{Index: 3989}
@@ -28,6 +28,7 @@ func TestRemA1Stack(t *testing.T) {
 		p.Char.Inv[5] = item
 		wantInv := p.Char.Inv
 		w.onSplitItem(p.Session, splitItemPacket(5, uint32(item.Index), 2))
+		settleWrites(w)
 		if st.saves != 0 || p.Char.Inv != wantInv {
 			t.Fatalf("index %d: saves=%d inv changed=%v", item.Index, st.saves, p.Char.Inv != wantInv)
 		}
@@ -67,7 +68,6 @@ func TestL6CytheraSecondItemAndRollback(t *testing.T) {
 	for _, mode := range []string{"second", "reject", "unknown"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, _, _, backend, q, release := criticalTreasuryFixture(t, 0)
-			w.criticalAccountContainment = true
 			w.items, w.skills, w.volatiles = cat.Items, cat.Skills, vol
 			w.gameplay = model.DefaultGameplayConfig()
 			ch := p.Char

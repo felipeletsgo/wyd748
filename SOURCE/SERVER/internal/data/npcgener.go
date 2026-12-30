@@ -162,10 +162,6 @@ func loadNPCGener(path string, disableOutsideTerrain bool) ([]model.NPCGener, er
 	return out, nil
 }
 
-func setGenerField(g *model.NPCGener, key, value string) error {
-	return setGenerFieldValue(g, key, value, true)
-}
-
 func setGenerFieldValue(g *model.NPCGener, key, value string, strictTerrain bool) error {
 	switch key {
 	case "Leader:":

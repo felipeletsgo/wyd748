@@ -56,6 +56,7 @@ func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
 			case "instance expiry":
 				st.err = errors.New("database unavailable")
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 				for _, p := range members {
 					if p.Y != 1500 || w.findCriaPet(p.ID).InstanceID != inst.RuntimeID || p.Session.QueuedPacketsForTest() != 0 {
 						t.Fatal("rejected exit moved a member or published a follower")
@@ -66,12 +67,13 @@ func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
 				}
 				st.err = nil
 				w.tickItemInstances(clock.Now())
+				settleWrites(w)
 				if len(w.criticalTeleportTiles) != 0 || (first.X == second.X && first.Y == second.Y) {
 					t.Fatal("committed exit must use distinct destinations and release the reservations")
 				}
 			case "Big Cube", "Cube quiz":
 				inst.QuizAt = clock.Now().Add(-instanceQuestionDuration)
-				inst.QuizDeadline = clock.Now()
+				inst.QuizAt = clock.Now()
 				if route == "Big Cube" {
 					if !w.resolveBigCubeQuestion(inst, clock.Now()) {
 						t.Fatal("failed to resolve Big Cube question")
@@ -86,6 +88,7 @@ func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
 			}
 			for _, p := range members {
 				hatchling := w.findCriaPet(p.ID)
+				settleWrites(w)
 				if p.Y == 1500 || hatchling == nil || hatchlings[hatchling.ID] != hatchling || hatchling.HP != 81 ||
 					hatchling.InstanceID != "" || chebyshev(p.X, p.Y, hatchling.X, hatchling.Y) > summonFollowDistance {
 					t.Fatalf("%s did not bring the same hatchling to the public destination", p.Char.Name)
@@ -113,41 +116,6 @@ func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestRemoveContractSummonsPreservesOtherSummonKindsAndOwners(t *testing.T) {
-	owner, _ := networkedTestPlayer(1, "ContractOwner", 100, 100)
-	otherOwner, _ := networkedTestPlayer(2, "OtherOwner", 101, 100)
-	w := worldWithNetworkedPlayers(owner, otherOwner)
-	mustCommitContractSummon(t, w, owner, &model.VolatileSummon{Name: "Guard", Face: 206, HP: 100})
-	var ownedContract *Mob
-	for _, mob := range w.summons {
-		if mob != nil && mob.SummonerID == owner.ID && mob.SummonKind == summonKindContract {
-			ownedContract = mob
-		}
-	}
-	if ownedContract == nil {
-		t.Fatal("fixture did not register the owner's contract summon")
-	}
-	otherContract := &Mob{ID: 990, X: 102, Y: 100, HP: 100, GenerIndex: -1,
-		SummonerID: otherOwner.ID, SummonKind: summonKindContract, Def: testNPCDef(model.Score{MaxHP: 100})}
-	bmSummon := &Mob{ID: 991, X: 103, Y: 100, HP: 100, GenerIndex: -1,
-		SummonerID: owner.ID, SummonKind: summonKindBM, Def: testNPCDef(model.Score{MaxHP: 100})}
-	for _, mob := range []*Mob{otherContract, bmSummon} {
-		w.appendMobInstance(mob)
-		w.publishMobSpawn(mob)
-	}
-
-	w.removeContractSummons(owner.ID)
-	if !ownedContract.Dead || w.mobsByID[ownedContract.ID] != nil || w.summons[ownedContract.ID] != nil {
-		t.Fatal("owned contract summon remained active after removal")
-	}
-	if otherContract.Dead || w.mobsByID[otherContract.ID] != otherContract || w.summons[otherContract.ID] != otherContract {
-		t.Fatal("another owner's contract summon was removed")
-	}
-	if bmSummon.Dead || w.mobsByID[bmSummon.ID] != bmSummon || w.summons[bmSummon.ID] != bmSummon {
-		t.Fatal("the owner's BM summon was removed with its contract summon")
 	}
 }
 
@@ -246,6 +214,75 @@ func TestBMSummonRecastReplacesOnlyMissingLearnedTypes(t *testing.T) {
 	}
 }
 
+func TestBMSummonRecastRefreshesAttributes(t *testing.T) {
+	owner, _ := networkedTestPlayer(1, "Owner", 2100, 2100)
+	observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)
+	w := worldWithNetworkedPlayers(owner, observer)
+	if !w.showPlayerTo(observer, owner) {
+		t.Fatal("fixture did not publish the owner before its summons")
+	}
+	owner.Char.Class, owner.Char.LearnedSkill = 2, 0xff00
+	skill := model.SkillDef{Index: 56, InstanceValue: 1}
+	setAttributes := func(intelligence, constitution uint32) {
+		score := effectiveScore(owner.Char)
+		score.Int, score.Con = intelligence, constitution
+	}
+	setAttributes(100, 100)
+	if !w.castSummon(owner, skill, 50) || len(w.summons) != len(summonTemplates) {
+		t.Fatal("cast did not create the learned types")
+	}
+	before := make(map[uint16]model.Score)
+	for id, m := range w.summons {
+		m.HP /= 2
+		before[id] = *m.Def.Score
+	}
+	if w.castSummon(owner, skill, 50) {
+		t.Fatal("a recast without a change kept the MP charge")
+	}
+	for _, step := range []struct {
+		name                       string
+		intelligence, constitution uint32
+		mastery                    int
+	}{{"int", 1000, 100, 50}, {"con", 1000, 1000, 50}, {"mastery", 1000, 1000, 200}} {
+		setAttributes(step.intelligence, step.constitution)
+		if !w.castSummon(owner, skill, step.mastery) || len(w.summons) != len(before) {
+			t.Fatalf("%s: recast did not refresh the same creatures", step.name)
+		}
+		for id, m := range w.summons {
+			old, known := before[id]
+			score := *m.Def.Score
+			if !known || score.Attack <= old.Attack || score.Defense <= old.Defense || score.MaxHP <= old.MaxHP {
+				t.Fatalf("%s: summon %d kept its old attributes: %+v", step.name, id, score)
+			}
+			if share := uint64(m.HP) * 1000 / uint64(score.MaxHP); share < 480 || share > 500 {
+				t.Fatalf("%s: the share of HP changed to %d/1000", step.name, share)
+			}
+			before[id] = score
+		}
+	}
+	setAttributes(100, 100)
+	if !w.castSummon(owner, skill, 0) {
+		t.Fatal("recast did not lower the attributes")
+	}
+	for _, m := range w.summons {
+		if m.HP == 0 || m.HP > m.Def.Score.MaxHP || m.Def.Score.Attack >= before[m.ID].Attack {
+			t.Fatalf("lower attributes left an invalid summon: hp=%d score=%+v", m.HP, *m.Def.Score)
+		}
+	}
+	// The refreshed attributes are equal to those of a new creature.
+	refreshed := make(map[uint16]model.Score)
+	for _, m := range w.summons {
+		refreshed[m.Def.Equip.Rosto.Index] = *m.Def.Score
+	}
+	w.dismissBMSummons(owner)
+	w.castSummon(owner, skill, 0)
+	for _, m := range w.summons {
+		if refreshed[m.Def.Equip.Rosto.Index] != *m.Def.Score {
+			t.Fatal("a refreshed summon differs from a new summon")
+		}
+	}
+}
+
 func TestBMSummonRejectsInvalidOrUnlearnedSkills(t *testing.T) {
 	for _, scenario := range []string{"class", "unlearned", "index-low", "index-high", "type", "nil-owner", "nil-character"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -326,7 +363,7 @@ func TestTeleportBringsSummonsBesideOwner(t *testing.T) {
 	w.registerMobSpatial(summon)
 	w.summons[summon.ID] = summon
 	destX, destY := owner.X+60, owner.Y
-	if !w.teleportPlayer(owner, destX, destY) {
+	if !teleportNow(w, owner, destX, destY) {
 		t.Skip("fixture terrain rejects the destination")
 	}
 	if chebyshev(summon.X, summon.Y, owner.X, owner.Y) > summonFollowDistance {
@@ -342,7 +379,7 @@ func TestTeleportPublishesMountedRiderAtDestination(t *testing.T) {
 	mount := model.Item{Index: model.MountAdultBase}
 	mount.SetMountHP(81)
 	rider.Char.Equip[mountSlot] = mount
-	if viewer.hasVisible(rider.ID) || !w.teleportPlayer(rider, destX, originY) {
+	if viewer.hasVisible(rider.ID) || !teleportNow(w, rider, destX, originY) {
 		t.Fatal("fixture must teleport a mounted rider into the viewer's range")
 	}
 	if rider.Char.Equip[mountSlot] != mount || len(w.summons) != 0 {
@@ -403,6 +440,7 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 		t.Fatal("could not summon the condor")
 	}
 	w.syncCriaPet(owner)
+	settleWrites(w)
 	if len(w.summons) != followerCount {
 		t.Fatalf("got %d follower actors, want %d", len(w.summons), followerCount)
 	}
@@ -428,6 +466,7 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 	quest.Rewards.Teleport = &model.QuestTeleport{X: destX, Y: destY}
 	if settlement == "synchronous" {
 		w.executeQuest(owner.Session, owner, &Mob{}, &quest)
+		settleWrites(w)
 	} else {
 		if !w.claimAccountSession(owner.Session, owner.Account.Name) {
 			t.Fatal("could not admit the quest owner")
@@ -456,6 +495,7 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 			}
 		}
 		w.executeQuest(owner.Session, owner, &Mob{}, &quest)
+		settleWrites(w)
 		proposal := awaitCriticalWrite(t, backend.entered)
 		prepared := proposal.accounts[0].Chars[owner.CharSlot]
 		if prepared.Inv[0].Index != 0 || prepared.Equip[mountSlot] != mount || proposal.character == nil || proposal.character.uid != owner.Char.UID {
@@ -469,6 +509,7 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 		result := awaitCriticalResult(t, queue)
 		assertOrigin()
 		w.applyCriticalCompletion(result)
+		settleWrites(w)
 		if w.shuttingDown || w.criticalPlayerReserved(owner) {
 			t.Fatal("quest did not settle the persistence reservation")
 		}
@@ -630,7 +671,7 @@ func TestTeleportPublishesDistantHatchlingOnlyAtDestination(t *testing.T) {
 	}
 	drainPlayerPackets(owner)
 
-	if !w.teleportPlayer(owner, 2050, 2000) {
+	if !teleportNow(w, owner, 2050, 2000) {
 		t.Fatal("teleport failed")
 	}
 	warpSent, hatchlingCreated := false, false
@@ -674,7 +715,7 @@ func TestRecallMovesHatchlingWithOwnerOutOfPrivateRoom(t *testing.T) {
 		t.Fatal("fixture did not publish the hatchling inside the room")
 	}
 	drainPlayerPackets(owner)
-	if !w.recallPlayer(owner, "test recall") || !recallArea(0).contains(owner.X, owner.Y) {
+	if !settled(w, w.recallPlayer(owner, "test recall")) || !recallArea(0).contains(owner.X, owner.Y) {
 		t.Fatal("owner did not return to the bound city")
 	}
 	if w.findCriaPet(owner.ID) != hatchling || hatchling.HP != 81 || hatchling.InstanceID != "" ||

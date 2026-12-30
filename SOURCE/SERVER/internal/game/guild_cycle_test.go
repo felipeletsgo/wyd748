@@ -43,12 +43,14 @@ func newGuildCycle(t *testing.T, seed int64, faults bool) *guildCycle {
 		w, _, a, b, _ := scheduledWarWorld(t, start)
 		for _, p := range []*Player{a, b} {
 			w.unregisterPlayerSpatial(p)
+			settleWrites(w)
 			delete(w.players, p.Session)
 			delete(w.playersByID, p.ID)
 			delete(w.playersByCharacterUID, p.Char.UID)
 		}
 		w.channel = 1
 		setupNoatumRehearsal(w)
+		settleWrites(w)
 		w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
 		w.guilds.BindStoredWars(w.channel)
 		for i := range w.terrain.Attribute {
@@ -64,6 +66,7 @@ func newGuildCycle(t *testing.T, seed int64, faults bool) *guildCycle {
 	for i := range cyclePlayers {
 		p, _ := networkedTestPlayer(uint16(i+1), fmt.Sprintf("%s%d", cycleGuildNames[i/cycleTeam], i%cycleTeam), 2100, 2100+uint16(i))
 		p.Char.UID, p.Char.Citizenship = fmt.Sprintf("%032x", p.ID), 1
+		claimPlayers(w)
 		p.Char.Gold = 1_500_000_000
 		p.Char.Equip[model.CapeSlot] = model.Item{Index: uint16(543 + i/cycleTeam%2), UID: fmt.Sprintf("%032x", 0x1000+i)}
 		p.Char.Inv[0] = model.Item{Index: 400, UID: fmt.Sprintf("%032x", 0x2000+i)}
@@ -73,7 +76,9 @@ func newGuildCycle(t *testing.T, seed int64, faults bool) *guildCycle {
 		}
 		applyScore(p.Char)
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 		players = append(players, p)
 	}
 	at, err := time.ParseInLocation("2006-01-02 15:04", start, w.warLocation)
@@ -83,6 +88,7 @@ func newGuildCycle(t *testing.T, seed int64, faults bool) *guildCycle {
 	c := &guildCycle{rng: rand.New(rand.NewSource(seed)), faults: faults, lost: map[string]int{},
 		audit: &cycleAudit{counts: map[string]int{}}}
 	c.warRehearsal = newWarRehearsal(t, w, newFakeClock(at), build, players...)
+	settleWrites(w)
 	c.st.audit = c.audit.examine
 	c.arm()
 	return c
@@ -254,12 +260,14 @@ func (c *guildCycle) found(team int) {
 		recruit := leader + n
 		c.repeat("the recruitment", func() bool { return c.guildOfPlayer(recruit) != nil }, func() {
 			a, b := c.stand(leader, 2100, 2100), c.stand(recruit, 2101, 2100)
+			inviteType := uint32(0)
 			if n == 1 {
-				c.send(leader, wire.StandardParm2(wire.OpInviteGuild, a.ID, uint32(b.ID), 1)) // first sub-leader
-				return
+				inviteType = 1 // first sub-leader
 			}
-			c.say(leader, "/invite "+b.Char.Name)
-			c.say(recruit, "/accept")
+			c.send(leader, wire.StandardParm2(wire.OpInviteGuild, a.ID, uint32(b.ID), inviteType))
+			if invitation := b.guildInvitation; invitation != nil {
+				c.send(recruit, guildInvitationReply(b.ID, a.ID, invitation.id, wire.GuildInvitationAccept))
+			}
 		})
 	}
 }

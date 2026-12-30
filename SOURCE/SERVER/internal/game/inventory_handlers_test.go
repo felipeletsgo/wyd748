@@ -34,6 +34,7 @@ func TestDeleteItemPersistsBeforeConfirmation(t *testing.T) {
 	p.Char.Inv[4] = item
 
 	w.onDeleteItem(p.Session, deleteItemPacket(4, 412))
+	settleWrites(w)
 
 	if st.saves != 1 || p.Char.Inv[4].Index != 0 {
 		t.Fatalf("delete incomplete: saves=%d item=%+v", st.saves, p.Char.Inv[4])
@@ -46,12 +47,14 @@ func TestDeleteItemRollsBackAndRejectsForgedIndex(t *testing.T) {
 	p.Char.Inv[2] = item
 
 	w.onDeleteItem(p.Session, deleteItemPacket(2, 999))
+	settleWrites(w)
 	if st.saves != 0 || p.Char.Inv[2] != item {
 		t.Fatal("forged index changed inventory")
 	}
 
 	st.err = errors.New("postgres unavailable")
 	w.onDeleteItem(p.Session, deleteItemPacket(2, 413))
+	settleWrites(w)
 	if st.saves != 1 || p.Char.Inv[2] != item {
 		t.Fatalf("delete rollback failed: saves=%d item=%+v", st.saves, p.Char.Inv[2])
 	}
@@ -69,6 +72,7 @@ func TestSplitItemCreatesIndependentUIDAndConservesAmount(t *testing.T) {
 	p.Char.Inv[5] = source
 
 	w.onSplitItem(p.Session, splitItemPacket(5, 412, 4))
+	settleWrites(w)
 
 	if st.saves != 1 || itemStackAmount(p.Char.Inv[5]) != 6 ||
 		itemStackAmount(p.Char.Inv[0]) != 4 {
@@ -90,6 +94,7 @@ func TestSplitItemRejectsNonStackAndRollsBackBothSlots(t *testing.T) {
 	p.Char.Inv[3] = model.Item{Index: itemID, UID: "11111111111141118111111111111111"}
 
 	w.onSplitItem(p.Session, splitItemPacket(3, itemID, 1))
+	settleWrites(w)
 	if st.saves != 0 || p.Char.Inv[0].Index != 0 || p.Char.Inv[3].Index != itemID {
 		t.Fatal("item without EF_AMOUNT was split")
 	}
@@ -102,6 +107,7 @@ func TestSplitItemRejectsNonStackAndRollsBackBothSlots(t *testing.T) {
 	p.Char.Inv[3] = stack
 	st.err = errors.New("save failed")
 	w.onSplitItem(p.Session, splitItemPacket(3, itemID, 3))
+	settleWrites(w)
 	if st.saves != 1 || p.Char.Inv[3] != stack || p.Char.Inv[0].Index != 0 {
 		t.Fatalf("split rollback failed: saves=%d source=%+v dest=%+v",
 			st.saves, p.Char.Inv[3], p.Char.Inv[0])
@@ -117,6 +123,7 @@ func TestSplitItemQuantityBoundaries(t *testing.T) {
 					UID: "11111111111141118111111111111111", Eff: [6]byte{effectAmount, total}}
 				before := p.Char.Inv
 				w.onSplitItem(p.Session, splitItemPacket(5, 412, amount))
+				settleWrites(w)
 				valid := total > 1 && amount > 0 && amount < uint32(total)
 				if !valid {
 					if st.saves != 0 || p.Char.Inv != before {
@@ -149,6 +156,7 @@ func TestSplitItemRejectsMalformedRequests(t *testing.T) {
 			p.Char.Inv[5] = model.Item{Index: 412, Eff: [6]byte{effectAmount, 5}}
 			before := p.Char.Inv
 			w.onSplitItem(p.Session, packet)
+			settleWrites(w)
 			if st.saves != 0 || p.Char.Inv != before {
 				t.Fatal("malformed request changed or persisted inventory")
 			}
@@ -164,6 +172,7 @@ func TestSplitItemFullInventoryAndRepeatedRequest(t *testing.T) {
 		}
 		before := p.Char.Inv
 		w.onSplitItem(p.Session, splitItemPacket(5, 412, 3))
+		settleWrites(w)
 		if st.saves != 0 || p.Char.Inv != before {
 			t.Fatal("full inventory split changed or persisted inventory")
 		}
@@ -174,11 +183,13 @@ func TestSplitItemFullInventoryAndRepeatedRequest(t *testing.T) {
 			UID: "11111111111141118111111111111111", Eff: [6]byte{effectAmount, 5}}
 		packet := splitItemPacket(5, 412, 3)
 		w.onSplitItem(p.Session, packet)
+		settleWrites(w)
 		if st.saves != 1 {
 			t.Fatal("initial split was not saved")
 		}
 		before := p.Char.Inv
 		w.onSplitItem(p.Session, packet)
+		settleWrites(w)
 		if st.saves != 1 || p.Char.Inv != before {
 			t.Fatal("repeated request ignored the authoritative remaining quantity")
 		}
@@ -220,7 +231,7 @@ func TestSplitItemOutboundSlotSnapshots(t *testing.T) {
 							t.Fatalf("queued %d packets before persistence completed", queued)
 						}
 						persisted := account.Chars[p.CharSlot].Inv
-						if persisted != p.Char.Inv || itemStackAmount(persisted[sourceSlot]) != 6 ||
+						if p.Char.Inv != before || itemStackAmount(persisted[sourceSlot]) != 6 ||
 							itemStackAmount(persisted[destSlot]) != 4 || persisted[sourceSlot].UID != source.UID ||
 							persisted[destSlot].UID == "" || persisted[destSlot].UID == source.UID {
 							t.Fatal("save did not receive both resulting stacks and independent identities")
@@ -228,7 +239,14 @@ func TestSplitItemOutboundSlotSnapshots(t *testing.T) {
 					}}
 
 					w.onSplitItem(p.Session, splitItemPacket(uint32(sourceSlot), 412, 4))
+					settleWrites(w)
 
+					if failSave {
+						if st.saves != 1 || p.Char.Inv != before || refusalPackets(t, p) == 0 {
+							t.Fatal("a refused split changed the inventory or sent no refusal")
+						}
+						return
+					}
 					if st.saves != 1 || p.Session.QueuedPacketsForTest() != 2 {
 						t.Fatalf("want one save and two confirmations: saves=%d queued=%d",
 							st.saves, p.Session.QueuedPacketsForTest())

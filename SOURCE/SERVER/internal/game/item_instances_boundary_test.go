@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"testing"
 	"time"
 
@@ -74,7 +73,7 @@ func TestResolveItemInstanceQuizRejectsInvalidQuestionState(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if (&World{}).resolveItemInstanceQuiz(tc.inst, time.Unix(1, 0)) {
+			if (inlineWorld(&World{})).resolveItemInstanceQuiz(tc.inst, time.Unix(1, 0)) {
 				t.Fatal("invalid quiz state was accepted")
 			}
 		})
@@ -87,8 +86,8 @@ func TestResolveItemInstanceQuizClearsUnresolvableMembers(t *testing.T) {
 	now := clock.Now()
 	inst := &ItemInstance{
 		RuntimeID: "stale-quiz", MemberIDs: []uint16{leader.ID, 65000},
-		CurrentStage: 0, QuizAt: now, QuizDeadline: now.Add(10 * time.Second),
-		CombatDeadline: now.Add(time.Minute), Deadline: now.Add(time.Minute),
+		CurrentStage: 0, QuizAt: now.Add(10 * time.Second),
+		CombatDeadline: now.Add(time.Minute),
 		Config: model.VolatileInstance{Stages: []model.VolatileInstanceStage{{
 			Quiz: &model.VolatileInstanceQuiz{Answer: true, TrueX: 10, TrueY: 10},
 		}}},
@@ -97,39 +96,14 @@ func TestResolveItemInstanceQuizClearsUnresolvableMembers(t *testing.T) {
 	if !w.resolveItemInstanceQuiz(inst, now) {
 		t.Fatal("quiz with no live members was not retired")
 	}
-	if len(inst.MemberIDs) != 0 || !inst.QuizAt.IsZero() || !inst.QuizDeadline.IsZero() {
+	if len(inst.MemberIDs) != 0 || !inst.QuizAt.IsZero() {
 		t.Fatalf("stale quiz membership or deadline remained: %+v", inst)
 	}
-	if !inst.CombatDeadline.Equal(now) || !inst.Deadline.Equal(now) {
-		t.Fatalf("combat deadline = %v/%v, want %v", inst.CombatDeadline, inst.Deadline, now)
+	if !inst.CombatDeadline.Equal(now) {
+		t.Fatalf("combat deadline = %v, want %v", inst.CombatDeadline, now)
 	}
 	if _, dirty := w.instanceDirtyRuntimes[inst.RuntimeID]; !dirty {
 		t.Fatal("retired quiz did not mark its runtime dirty")
-	}
-}
-
-func TestSaveAccountsAtomicRejectsSynchronousWriteUnderCoordinator(t *testing.T) {
-	w, leader, _, st, _ := instanceTestWorld()
-	w.criticalWrites = &criticalPersistenceOwner{}
-
-	err := w.saveAccountsAtomic(leader.Account)
-	if !errors.Is(err, errSynchronousPersistenceDisabled) {
-		t.Fatalf("saveAccountsAtomic error = %v", err)
-	}
-	if st.gameSaves != 0 {
-		t.Fatalf("blocked synchronous save reached storage %d times", st.gameSaves)
-	}
-}
-
-func TestSaveAccountsAtomicAllowsEmptyLegacyNoOp(t *testing.T) {
-	w, _, _, _, _ := instanceTestWorld()
-	legacy := &craftStore{}
-	w.store = legacy
-	if err := w.saveAccountsAtomic(); err != nil {
-		t.Fatalf("empty save returned an error: %v", err)
-	}
-	if legacy.saves != 0 {
-		t.Fatalf("empty save reached legacy storage %d times", legacy.saves)
 	}
 }
 
@@ -156,10 +130,11 @@ func TestResolveItemInstanceQuizAppliesCelestialLevelMilestone(t *testing.T) {
 			}}},
 		},
 	}
+	w.itemInstances[inst.RuntimeID] = inst
 	leader.X, leader.Y = 2200, 2200
 	leader.Char.X, leader.Char.Y = leader.X, leader.Y
 
-	if !w.resolveItemInstanceQuiz(inst, now) {
+	if !settled(w, w.resolveItemInstanceQuiz(inst, now)) {
 		t.Fatal("correct Celestial quiz answer was not admitted")
 	}
 	if leader.Char.Score.Level != 120 || leader.Char.CelestialCytheraTier != 1 ||
@@ -167,8 +142,8 @@ func TestResolveItemInstanceQuizAppliesCelestialLevelMilestone(t *testing.T) {
 		t.Fatalf("quiz did not commit level and Cythera milestone: level=%d tier=%d item=%+v",
 			leader.Char.Score.Level, leader.Char.CelestialCytheraTier, leader.Char.Equip[1])
 	}
-	if !inst.TransitionAt.Equal(now) || !inst.TransitionDeadline.Equal(now) {
-		t.Fatalf("negative transition delay was not clamped: at=%v deadline=%v want=%v",
-			inst.TransitionAt, inst.TransitionDeadline, now)
+	if !inst.TransitionAt.Equal(now) {
+		t.Fatalf("negative transition delay was not clamped: at=%v want=%v",
+			inst.TransitionAt, now)
 	}
 }

@@ -4,6 +4,7 @@
 #include "TMMesh.h"
 #include "TMSky.h"
 #include "TMGlobal.h"
+#include "MapRegion.h"
 #include "TMCamera.h"
 #include "MeshManager.h"
 #include "TMSun.h"
@@ -52,6 +53,17 @@ const float TMSky::FogList[12][2] =
   {  19.0,  30.0 },
   {  19.0,  70.0 }
 };
+
+namespace
+{
+void SetRegionLight(const WydColorValue& light, const LightingColor& fill, int fogRow)
+{
+    g_pDevice->m_colorLight = light;
+    SetRgb(g_pDevice->m_colorBackLight, fill.r, fill.g, fill.b);
+    g_pDevice->m_fFogStart = TMSky::FogList[fogRow][0];
+    g_pDevice->m_fFogEnd = TMSky::FogList[fogRow][1];
+}
+}
 
 TMSky::TMSky()
 {
@@ -196,73 +208,23 @@ int TMSky::FrameMove(unsigned int dwServerTime)
     g_ClipFar = 70.0f;
     unsigned int dwAlpha = 0x00808080;
 
+    const auto* focus = g_pObjectManager->m_pCamera->m_pFocusedObject;
+    const auto cell = map_region::CellOf(focus ? focus->m_vecPosition : TMVector2(0.0f, 0.0f));
+
     if (RenderDevice::m_bDungeon == 1)
     {
-        const auto* focus = g_pObjectManager->m_pCamera->m_pFocusedObject;
-        const TMVector2 position = focus ? focus->m_vecPosition : TMVector2(0.0f, 0.0f);
-        const int cellX = static_cast<int>(position.x) >> 7;
-        const int cellY = static_cast<int>(position.y) >> 7;
-
-        if (cellX >= 17 && cellX <= 19 && cellY >= 30)
+        g_pDevice->m_dwClearColor = 0;
+        if (map_region::IsKefraCastle(cell))
         {
-            g_pDevice->m_colorLight.r = 1.0f;
-            g_pDevice->m_colorLight.g = 0.8f;
-            g_pDevice->m_colorLight.b = 0.8f;
-            if (cellX != 18 || cellY != 30)
-            {
-                g_pDevice->m_fFogStart = TMSky::FogList[0][0];
-                g_pDevice->m_fFogEnd = TMSky::FogList[0][1];
-            }
-            else
-            {
-                g_pDevice->m_fFogStart = TMSky::FogList[1][0];
-                g_pDevice->m_fFogEnd = TMSky::FogList[1][1];
-            }
-            g_pDevice->m_colorBackLight.r = 0.3f;
-            g_pDevice->m_colorBackLight.g = 0.0;
-            g_pDevice->m_colorBackLight.b = 0.0;
-            g_pDevice->m_colorLight.a = 1.0f;
+            SetRegionLight({ 1.0f, 0.8f, 0.8f, 1.0f }, { 0.3f, 0.0f, 0.0f }, map_region::IsKefraHall(cell) ? 1 : 0);
             g_pDevice->m_dwClearColor = 0x160000;
         }
-        else if (cellX == 31 && cellY == 31)
-        {
-            g_pDevice->m_colorLight.r = 1.0f;
-            g_pDevice->m_colorLight.g = 1.0f;
-            g_pDevice->m_colorLight.b = 1.0f;
-            g_pDevice->m_fFogStart = TMSky::FogList[2][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[2][1];
-            g_pDevice->m_colorBackLight.r = 0.6f;
-            g_pDevice->m_colorBackLight.g = 0.6f;
-            g_pDevice->m_colorBackLight.b = 0.6f;
-            g_pDevice->m_colorLight.a = 1.0f;
-            g_pDevice->m_dwClearColor = 0;
-        }
-        else if (cellX >= 28 && cellX <= 30 && cellY >= 27 && cellY <= 28)
-        {
-            g_pDevice->m_colorLight.r = 0.89f;
-            g_pDevice->m_colorLight.g = 0.89f;
-            g_pDevice->m_colorLight.b = 0.89f;
-            g_pDevice->m_fFogStart = TMSky::FogList[3][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[3][1];
-            g_pDevice->m_colorBackLight.r = 0.0f;
-            g_pDevice->m_colorBackLight.g = 0.0f;
-            g_pDevice->m_colorBackLight.b = 0.0f;
-            g_pDevice->m_colorLight.a = 1.0f;
-            g_pDevice->m_dwClearColor = 0;
-        }
+        else if (cell.x == 31 && cell.y == 31)
+            SetRegionLight({ 1.0f, 1.0f, 1.0f, 1.0f }, { 0.6f, 0.6f, 0.6f }, 2);
+        else if (cell.x >= 28 && cell.x <= 30 && cell.y >= 27 && cell.y <= 28)
+            SetRegionLight({ 0.89f, 0.89f, 0.89f, 1.0f }, { 0.0f, 0.0f, 0.0f }, 3);
         else
-        {
-            g_pDevice->m_colorLight.r = 1.0f;
-            g_pDevice->m_colorLight.g = 1.0f;
-            g_pDevice->m_colorLight.b = 1.0f;
-            g_pDevice->m_colorLight.a = 1.0f;
-            g_pDevice->m_colorBackLight.r = 0.4f;
-            g_pDevice->m_colorBackLight.g = 0.4f;
-            g_pDevice->m_colorBackLight.b = 0.4f;
-            g_pDevice->m_dwClearColor = 0;
-            g_pDevice->m_fFogStart = TMSky::FogList[4][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[4][1];
-        }
+            SetRegionLight({ 1.0f, 1.0f, 1.0f, 1.0f }, { 0.4f, 0.4f, 0.4f }, 4);
 
         if (g_pCurrentScene->m_pSun != nullptr)
             g_pCurrentScene->m_pSun->m_bHide = 1;
@@ -270,58 +232,23 @@ int TMSky::FrameMove(unsigned int dwServerTime)
     else if (RenderDevice::m_bDungeon == 2)
     {
         g_pDevice->m_dwClearColor = 0;
-        g_pDevice->m_fFogStart = TMSky::FogList[5][0];
-        g_pDevice->m_fFogEnd = TMSky::FogList[5][1];
         if (g_pCurrentScene->m_pSun != nullptr)
             g_pCurrentScene->m_pSun->m_bHide = 1;
 
-        // Without a camera focus the region light is skipped (C-23, ENTA-R5).
-        const auto pFocus = g_pObjectManager->m_pCamera->m_pFocusedObject;
-        const TMVector2 vec = pFocus ? pFocus->m_vecPosition : TMVector2(0.0f, 0.0f);
-
-        if (pFocus && ((int)vec.x >> 7 == 13 || (int)vec.x >> 7 == 14) &&
-            (int)vec.y >> 7 == 28)
-        {
-            g_pDevice->m_colorLight.r = 0.8f;
-            g_pDevice->m_colorLight.g = 0.8f;
-            g_pDevice->m_colorLight.b = 0.8f;
-            g_pDevice->m_fFogStart = TMSky::FogList[6][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[6][1];
-            g_pDevice->m_colorBackLight.r = 0.6f;
-            g_pDevice->m_colorBackLight.g = 0.6f;
-            g_pDevice->m_colorBackLight.b = 0.6f;
-            g_pDevice->m_colorLight.a = 1.0f;
-        }
+        if ((cell.x == 13 || cell.x == 14) && cell.y == 28)
+            SetRegionLight({ 0.8f, 0.8f, 0.8f, 1.0f }, { 0.6f, 0.6f, 0.6f }, 6);
         else
-        {
-            g_pDevice->m_colorLight.r = 1.0f;
-            g_pDevice->m_colorLight.g = 1.0f;
-            g_pDevice->m_colorLight.b = 1.0f;
-            g_pDevice->m_colorLight.a = 1.0f;
-            g_pDevice->m_colorBackLight.r = 0.2f;
-            g_pDevice->m_colorBackLight.g = 0.3f;
-            g_pDevice->m_colorBackLight.b = 0.2f;
-        }
+            SetRegionLight({ 1.0f, 1.0f, 1.0f, 1.0f }, { 0.2f, 0.3f, 0.2f }, 5);
     }
     else if (RenderDevice::m_bDungeon == 5)
     {
-        g_pDevice->m_colorLight.r = 1.0f;
-        g_pDevice->m_colorLight.g = 1.0f;
-        g_pDevice->m_colorLight.b = 1.0f;
-        g_pDevice->m_colorLight.a = 1.0f;
-        g_pDevice->m_colorBackLight.r = 0.4f;
-        g_pDevice->m_colorBackLight.g = 0.4f;
-        g_pDevice->m_colorBackLight.b = 0.4f;
+        SetRegionLight({ 1.0f, 1.0f, 1.0f, 1.0f }, { 0.4f, 0.4f, 0.4f }, 4);
         g_pDevice->m_dwClearColor = 0;
-        g_pDevice->m_fFogStart = TMSky::FogList[4][0];
-        g_pDevice->m_fFogEnd = TMSky::FogList[4][1];
     }
     else
     {
         // Open-field fill light (Env/Lighting.txt).
-        g_pDevice->m_colorBackLight.r = g_LightingProfile.fill.r;
-        g_pDevice->m_colorBackLight.g = g_LightingProfile.fill.g;
-        g_pDevice->m_colorBackLight.b = g_LightingProfile.fill.b;
+        SetRgb(g_pDevice->m_colorBackLight, g_LightingProfile.fill.r, g_LightingProfile.fill.g, g_LightingProfile.fill.b);
         // The native client (0x548CC2) sets row 9 for the login scene, but the next
         // tests continue to the open-field profile, which replaces it.
         if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
@@ -332,57 +259,25 @@ int TMSky::FrameMove(unsigned int dwServerTime)
         }
         else
         {
-            // Without a camera focus the open-field profile applies (C-23, ENTA-R5).
-            TMVector2 vec(0.0f, 0.0f);
-            const auto pFocus = g_pObjectManager->m_pCamera->m_pFocusedObject;
-            if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && pFocus)
-                vec = pFocus->m_vecPosition;
-
-            if ((int)vec.x >> 7 > 26 && (int)vec.x >> 7 < 31 &&
-                (int)vec.y >> 7 > 20 && (int)vec.y >> 7 < 25)
+            const bool field = g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD;
+            if (field && map_region::IsSnowField(cell))
             {
-                g_pDevice->m_colorLight.r = 1.0f;
-                g_pDevice->m_colorLight.g = 1.0f;
-                g_pDevice->m_colorLight.b = 1.0f;
-                g_pDevice->m_fFogStart = TMSky::FogList[8][0];
-                g_pDevice->m_fFogEnd = TMSky::FogList[8][1];
-                g_pDevice->m_colorBackLight.r = 0.6f;
-                g_pDevice->m_colorBackLight.g = 0.6f;
-                g_pDevice->m_colorBackLight.b = 0.6f;
-                g_pDevice->m_colorLight.a = 1.0f;
+                SetRegionLight({ 1.0f, 1.0f, 1.0f, 1.0f }, { 0.6f, 0.6f, 0.6f }, 8);
                 m_fScale = 0.89f;
                 // The native limit (90) is shorter than this fog at the field zoom.
                 g_ClipFar = camera_zoom::OutdoorFarClip;
                 g_pDevice->m_dwClearColor = 0xFFFFFFFF;
-                if (((int)vec.x >> 7 == 29 || (int)vec.x >> 7 == 30) &&
-                    (int)vec.y >> 7 == 22 && g_pCurrentScene->m_pSun != nullptr)
-                {
+                if ((cell.x == 29 || cell.x == 30) && cell.y == 22 && g_pCurrentScene->m_pSun != nullptr)
                     g_pCurrentScene->m_pSun->m_bHide = 1;
-                }
             }
             else
             {
+                // The fog comes one position nearer when the camera looks down.
                 g_pDevice->m_fFogStart = TMSky::FogList[7][0];
-                g_pDevice->m_fFogEnd = TMSky::FogList[7][1];
+                g_pDevice->m_fFogEnd = g_pObjectManager->m_pCamera->m_fVerticalAngle <= -0.5f ? 33.0f : TMSky::FogList[7][1];
                 m_fScale = 0.5f;
-                if (g_pObjectManager->m_pCamera->m_fVerticalAngle <= -0.5f)
-                {
-                    if ((int)g_pDevice->m_fFogEnd == 24)
-                        g_pDevice->m_fFogEnd = 24.0f;
-                    else
-                        g_pDevice->m_fFogEnd = 24.0f - ((24.0f - g_pDevice->m_fFogEnd) * 0.9f);
-                }
-                else if ((int)g_pDevice->m_fFogEnd == 34)
-                {
-                    g_pDevice->m_fFogEnd = 34.0f;
-                }
-                else
-                {
-                    g_pDevice->m_fFogEnd = 34.0f - ((34.0f - g_pDevice->m_fFogEnd) * 0.9f);
-                }
 
-                if (!RenderDevice::m_bDungeon && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
-                    !g_pObjectManager->m_pCamera->m_bInWater)
+                if (!RenderDevice::m_bDungeon && field && !g_pObjectManager->m_pCamera->m_bInWater)
                 {
                     g_pDevice->m_fFogStart += camera_zoom::OutdoorFogStartExtension;
                     g_pDevice->m_fFogEnd += camera_zoom::OutdoorFogEndExtension;
@@ -444,9 +339,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                 // so the light does not jump when the transition ends.
                 const WydColorValue lightFrom = SunLight(from);
                 const WydColorValue lightTo = SunLight(to);
-                g_pDevice->m_colorLight.r = fKeep * lightFrom.r + lightTo.r * fProgress;
-                g_pDevice->m_colorLight.g = fKeep * lightFrom.g + lightTo.g * fProgress;
-                g_pDevice->m_colorLight.b = fKeep * lightFrom.b + lightTo.b * fProgress;
+                MixRgb(g_pDevice->m_colorLight, lightFrom, fKeep, lightTo, fProgress);
             }
         }
         else

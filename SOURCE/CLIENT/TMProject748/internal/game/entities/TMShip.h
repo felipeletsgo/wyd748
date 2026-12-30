@@ -15,7 +15,6 @@ public:
 	void InitPosition(float fX, float fY, float fZ) override;
 	void InitAngle(float fYaw, float fPitch, float fRoll) override;
 	void RestoreDeviceObjects() override;
-	void InvalidateDeviceObjects() override;
 
 protected:
 	LOOK_INFO m_stLookInfo;

@@ -69,14 +69,6 @@ func (s *PostgresStore) withCertifiedSerializableTxGate(run func(context.Context
 	return s.certifiedTxWithReconciliationGate(ctx, s.pool.BeginTx, run, postgresReconcileBudget, gate)
 }
 
-// certifiedTxWithReconciliation records each attempt's top-level transaction
-// ID before its callback. Only a COMMIT that may have reached the server stays
-// unknown; its exact ID is then resolved before the result leaves the worker.
-func (s *PostgresStore) certifiedTxWithReconciliation(ctx context.Context, begin postgresCriticalBegin,
-	run func(context.Context, pgx.Tx) error, budget time.Duration) error {
-	return s.certifiedTxWithReconciliationGate(ctx, begin, run, budget, nil)
-}
-
 func (s *PostgresStore) certifiedTxWithReconciliationGate(ctx context.Context, begin postgresCriticalBegin,
 	run func(context.Context, pgx.Tx) error, budget time.Duration, gate *postgresCriticalGate) error {
 	var xid string
@@ -91,11 +83,6 @@ func (s *PostgresStore) certifiedTxWithReconciliationGate(ctx context.Context, b
 		return err
 	}
 	return s.reconcileUnknownCommit(xid, err, budget)
-}
-
-func certifiedSerializableTx(ctx context.Context, begin postgresCriticalBegin,
-	run func(context.Context, pgx.Tx) error) error {
-	return certifiedSerializableTxWithGate(ctx, begin, run, nil)
 }
 
 // criticalTxAttempts bounds the repetition of an aborted transaction. The gate

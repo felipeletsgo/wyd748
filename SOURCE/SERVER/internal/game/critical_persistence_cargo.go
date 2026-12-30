@@ -9,7 +9,7 @@ import (
 // on World. Workers never see the live account, player or continuation. This
 // producer stays staged until NewWorld enables the full persistence migration.
 func (w *World) queueCargoGoldTransfer(p *Player, deposit bool, amount uint32) error {
-	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+	if !p.holdsCharSlot() {
 		return errCriticalPersistenceIdentity
 	}
 	proposed := accountStateSnapshot(p.Account)

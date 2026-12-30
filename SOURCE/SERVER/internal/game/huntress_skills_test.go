@@ -19,7 +19,7 @@ func huntressSkillChar(learned uint32) *model.Char {
 
 // The active 7.48 books define mastery and finisher ownership.
 func TestHuntressSkillDamageUses748TreeOrder(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	knife := model.SkillDef{Index: 94, InstanceType: 1, InstanceValue: 35}
 	// Capture mastery is 90, distinct from Trade 60 and Survival 30.
 	if got := w.baseSkillDamage(huntressSkillChar(0), knife); got != 593 {
@@ -55,7 +55,7 @@ func TestHuntressAffectsFollowOfficialServer(t *testing.T) {
 		})}
 		affect.ExpiresAt = now.Add(time.Minute)
 		ch.Affects[0] = affect
-		(&World{}).applyAffectStats(ch)
+		(inlineWorld(&World{})).applyAffectStats(ch)
 		return effectiveScore(ch)
 	}
 
@@ -150,7 +150,7 @@ func TestEnchantFrostPvPFromCatalog(t *testing.T) {
 					setAffectAt(target.Char, 19, 15, 100, 150, clock.Now())
 				}
 				clock.Advance(time.Second)
-				hp, movement, attack := playerCurHP(target.Char), movementStepInterval(target), attackIntervalFor(target.Char)
+				hp, movement := playerCurHP(target.Char), movementStepInterval(target)
 				if test.hitSkill < 0 {
 					send(wire.AttackHit(caster.ID, target.ID, caster.X, caster.Y, target.X, target.Y, 0, 0, 0, 0), 2000)
 				} else {
@@ -166,11 +166,12 @@ func TestEnchantFrostPvPFromCatalog(t *testing.T) {
 				}
 				if test.wantSlow && (slow.Value != w.skills[36].AffectValue ||
 					slow.ExpiresAt.Sub(clock.Now()) != 8*time.Second || slow.OwnerCharacterUID != caster.Char.UID ||
-					movementStepInterval(target) <= movement || attackIntervalFor(target.Char) != attack) {
+					movementStepInterval(target) <= movement) {
 					t.Fatalf("PvP slow did not use the Blizzard affect: %+v", slow)
 				}
 				clock.Advance(8 * time.Second)
 				w.tickPlayerAffects(clock.Now())
+				settleWrites(w)
 				if hasActiveAffectAt(target.Char, 1, clock.Now()) || movementStepInterval(target) != movement {
 					t.Fatal("expired slow retained its movement penalty")
 				}

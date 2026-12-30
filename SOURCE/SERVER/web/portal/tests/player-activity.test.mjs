@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadPanel } from './panel-script.mjs';
 
-const source = ts.transpileModule(readFileSync(new URL('../src/scripts/player-activity.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function node() {
@@ -18,16 +13,16 @@ function node() {
 function fixture() {
   const elements = new Map(), calls = [], answers = [];
   const element = id => { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); };
-  const context = { exports: {}, URLSearchParams, Date, Error, document: { getElementById: element, createElement: node } };
-  vm.runInNewContext(source, context);
-  const controller = context.exports.setupPlayerActivity(path => new Promise((resolve, reject) => {
+  const page = { URLSearchParams, Date, Error, document: { getElementById: element, createElement: node } };
+  const exports = loadPanel('player-activity', page);
+  const controller = exports.setupPlayerActivity(path => new Promise((resolve, reject) => {
     calls.push(path); answers.push({ resolve, reject });
   }), () => 'Request failed.');
   const submit = account => {
     element('activity-account').value = account;
     element('activity-form').handlers.submit({ preventDefault() {} });
   };
-  return { controller, element, calls, answers, submit, exports: context.exports };
+  return { controller, element, calls, answers, submit, exports };
 }
 
 const words = item => [item.textContent, ...item.children.map(words)].join(' ');
@@ -40,9 +35,9 @@ const view = players => ({ version: 1, asOf: '2026-12-22T10:00:00Z', reviewThres
 
 test('A reason shows its measurement, its limits and its origin', () => {
   const { describeReason } = fixture().exports;
-  assert.equal(describeReason(reason()), 'Attacks while walking: 62.0% · 40/40 points · limits 10.0% to 30.0%');
+  assert.equal(describeReason(reason()), 'Ataques andando: 62.0% · 40/40 pontos · limites de 10.0% a 30.0%');
   assert.match(describeReason(reason({ code: 'no_pause', value: 3.5, unit: 'hours', from: 2, full: 8, points: 3, maximum: 10, supporting: true })),
-    /^Play without a pause: 3\.5 h · 3\/10 points · limits 2\.0 h to 8\.0 h · also normal in automatic combat$/);
+    /^Jogo sem pausa: 3\.5 h · 3\/10 pontos · limites de 2\.0 h a 8\.0 h · também normal no combate automático$/);
 });
 
 test('Players render as text with score, reasons and values', async () => {
@@ -54,11 +49,11 @@ test('Players render as text with score, reasons and values', async () => {
   f.answers[0].resolve(view([player(), player({ state: 'collecting', score: 0, review: false })]));
   await flush();
   const rows = f.element('activity-rows').children;
-  assert.match(words(rows[0]), /<b>Bot<\/b>.*bot0001 · CH1.*70 \/ 100.*Review.*Attacks while walking: 62\.0%.*mean 1,003 ms/);
-  assert.doesNotMatch(words(rows[0]), /skill:/);
-  assert.match(words(rows[1]), /Collecting/);
-  assert.doesNotMatch(words(rows[1]), /Review/);
-  assert.match(f.element('activity-status').textContent, /2 of 9 online players.*Review starts at 60.*A channel did not answer/);
+  assert.match(words(rows[0]), /<b>Bot<\/b>.*bot0001 · CH1.*70 \/ 100.*Olhar.*Ataques andando: 62\.0%.*média 1\.003 ms/);
+  assert.doesNotMatch(words(rows[0]), /Habilidade:/);
+  assert.match(words(rows[1]), /Coletando/);
+  assert.doesNotMatch(words(rows[1]), /Olhar/);
+  assert.match(f.element('activity-status').textContent, /2 de 9 jogadores.*a partir de 60.*Um canal não respondeu/);
 });
 
 test('Relations stay context and show the shared network', async () => {
@@ -74,9 +69,9 @@ test('Relations stay context and show the shared network', async () => {
     partners: [{ account: 'mule', exchanges: 3, itemsIn: 0, itemsOut: 12, goldIn: 0, goldOut: 5000, lastAt: '2026-12-22T09:00:00Z', sameNetwork: true },
       { account: 'offline1', exchanges: 1, itemsIn: 1, itemsOut: 0, goldIn: 0, goldOut: 0, lastAt: '2026-12-20T09:00:00Z', sameNetwork: false }] });
   await flush();
-  assert.match(words(f.element('activity-relations-rows')), /mule.*Same network now.*0 \/ 12.*0 \/ 5,000/);
-  assert.match(words(f.element('activity-relations-rows')), /offline1.*Same address before/);
-  assert.match(f.element('activity-relations-status').textContent, /now: mule.*last 30 days: offline1 \(.*does not change the score/);
+  assert.match(words(f.element('activity-relations-rows')), /mule.*Mesma rede agora.*0 \/ 12.*0 \/ 5\.000/);
+  assert.match(words(f.element('activity-relations-rows')), /offline1.*Mesmo endereço antes/);
+  assert.match(f.element('activity-relations-status').textContent, /agora: mule.*últimos 30 dias: offline1 \(.*não muda a nota/);
 });
 
 test('A sign-out discards older answers and an error is shown', async () => {
@@ -85,7 +80,7 @@ test('A sign-out discards older answers and an error is shown', async () => {
   f.controller.reset();
   f.answers[0].resolve(view([player()]));
   await flush();
-  assert.match(words(f.element('activity-rows')), /No query has been made/);
+  assert.match(words(f.element('activity-rows')), /Nenhuma consulta feita/);
   f.submit('');
   f.answers[1].reject(new Error('offline'));
   await flush();

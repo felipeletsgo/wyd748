@@ -229,8 +229,8 @@ func TestExistingSummonRebindsWhenOwnerEntersPrivateRuntime(t *testing.T) {
 		"water-a": privateTestInstance("water-a", owner.ID),
 	}
 	w.rebuildPlayerInstanceIndex()
-	if w.castSummon(owner, model.SkillDef{Index: 56, InstanceValue: 1}, 0) {
-		t.Fatal("recast should not add a second creature of an existing type")
+	if !w.castSummon(owner, model.SkillDef{Index: 56, InstanceValue: 1}, 0) || len(w.summons) != 1 {
+		t.Fatal("recast should refresh the creature and not add a second one")
 	}
 	if existing.InstanceID != "water-a" {
 		t.Fatalf("summon existente manteve runtime antigo: %q", existing.InstanceID)
@@ -278,13 +278,16 @@ func TestWaterChainSnapshotContainsCharacterOnce(t *testing.T) {
 	w.volatiles.Items[3174] = secondRule
 	w.volatiles.ItemCodes[3174] = 21
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	var mob *Mob
 	for id := range first.MobIDs {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(store.snapshots) < 2 {
 		t.Fatalf("transicao nao persistiu dois snapshots: %d", len(store.snapshots))
 	}

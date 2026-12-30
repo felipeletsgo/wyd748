@@ -42,6 +42,7 @@ func TestEarringLacRefinementToTen(t *testing.T) {
 				packet := useItemPacket(0, 8)
 				binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 				w.onUseItem(p.Session, packet)
+				settleWrites(w)
 				after := p.Char.Equip[8]
 				if tc.wantLevel == 0 {
 					if after != (model.Item{}) || p.Char.Inv[0].Index != 0 || st.saves != 1 {
@@ -56,6 +57,7 @@ func TestEarringLacRefinementToTen(t *testing.T) {
 				}
 				if tc.wantPowder == 0 {
 					w.onUseItem(p.Session, packet)
+					settleWrites(w)
 					if st.saves != 1 || p.Char.Equip[8] != after {
 						t.Fatal("consumed powder replayed")
 					}
@@ -119,6 +121,7 @@ func TestEarringLacRefinementTenToEleven(t *testing.T) {
 			packet := useItemPacket(0, 8)
 			binary.LittleEndian.PutUint32(packet[20:24], placeEquip)
 			w.onUseItem(p.Session, packet)
+			settleWrites(w)
 			after := p.Char.Equip[8]
 			if tc.wantLevel == 0 {
 				if after != (model.Item{}) {

@@ -80,12 +80,12 @@ func TestCriticalInstanceMutationHidesProvisionalState(t *testing.T) {
 					t.Fatal("commit did not install and publish the detached transition")
 				}
 			case "rejected":
-				if published != 0 || rejected != 1 || len(q.pending) != 0 || w.shuttingDown ||
+				if published != 0 || rejected != 1 || len(q.pending) != 0 || contained(w) ||
 					!reflect.DeepEqual(accountStateSnapshot(member.Account), before) || len(inst.MemberIDs) != 1 {
 					t.Fatal("certified rejection did not preserve the original visible state")
 				}
 			case "unknown":
-				if published != 0 || rejected != 0 || !w.shuttingDown || !w.criticalInstanceReserved() ||
+				if published != 0 || rejected != 0 || !contained(w) || !w.criticalInstanceReserved() ||
 					len(q.pending) != 1 || !reflect.DeepEqual(accountStateSnapshot(member.Account), before) || len(inst.MemberIDs) != 1 {
 					t.Fatal("unknown outcome installed, published or released provisional state")
 				}
@@ -141,7 +141,7 @@ func TestCriticalInstanceMutationRejectsChangedPreimage(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, q, 1)
 				w.processCriticalCompletions(1)
-				if !w.shuttingDown || !w.criticalInstanceReserved() || len(q.pending) != 1 || published != 0 || rejected != 0 ||
+				if !contained(w) || !w.criticalInstanceReserved() || len(q.pending) != 1 || published != 0 || rejected != 0 ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), changedAccount) || p.X != changedX || p.Y != changedY ||
 					!reflect.DeepEqual(w.itemInstances[inst.RuntimeID], changedInstance) {
 					t.Fatal("changed retained state was overwritten, published or unfenced")

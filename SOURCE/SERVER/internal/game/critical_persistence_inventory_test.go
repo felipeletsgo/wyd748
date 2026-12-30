@@ -62,8 +62,10 @@ func criticalInventoryRequest(kind string, id uint16, sourceSlot int) []byte {
 func callCriticalInventory(w *World, p *Player, kind string, packet []byte) {
 	if kind == "split" {
 		w.onSplitItem(p.Session, packet)
+		settleWrites(w)
 	} else {
 		w.onDeleteItem(p.Session, packet)
+		settleWrites(w)
 	}
 }
 
@@ -273,7 +275,7 @@ func TestCriticalInventoryUnknownOutcomeNeverPublishesOrOverwrites(t *testing.T)
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
 				callCriticalInventory(w, p, kind, request)
-				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 || !w.shuttingDown || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != 1 || len(backend.entered) != 0 || w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 || !contained(w) || !p.PersistencePoisoned || !w.criticalPlayerReserved(p) || !p.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != 1 || len(backend.entered) != 0 || w.claimAccountSession(gameNet.NewTestSession(99, 8), p.Account.Name) {
 					t.Fatal("uncertain inventory write applied, confirmed, replayed or released ownership")
 				}
 				done := make(chan error, 1)
@@ -290,7 +292,7 @@ func TestCriticalInventoryReservedTradeCounterpartRetainsContext(t *testing.T) {
 	for _, kind := range []string{"delete", "split"} {
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalInventoryFixture(t, 5, 0)
-			queue.store = &criticalBatchTestStore{backend}
+			queue.store = certified(&criticalBatchTestStore{backend})
 			opponent, _ := networkedTestPlayer(2, "InventoryTradePeer", 2101, 2100)
 			w.players[opponent.Session], w.playersByID[opponent.ID] = opponent, opponent
 			w.indexPlayerCharacter(opponent)
@@ -359,7 +361,7 @@ func TestCriticalInventoryCertifiedRejectionRetainsTrade(t *testing.T) {
 				w, p, fallback, backend, queue, release = criticalInventoryFixture(t, 5, 0)
 				request = criticalInventoryRequest(kind, p.ID, 5)
 			}
-			queue.store = &criticalBatchTestStore{backend}
+			queue.store = certified(&criticalBatchTestStore{backend})
 			peer := criticalTinyTradePeer(t, w, p)
 			p.Trade.Gold, peer.Trade.Gold = 10, 20
 			if kind == "pending invitation" {
@@ -443,7 +445,7 @@ func TestCriticalInventoryDisconnectFinalSnapshotContainsCommit(t *testing.T) {
 	for _, kind := range []string{"delete", "split"} {
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalInventoryFixture(t, 5, 0)
-			queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
+			queue.store = certified(&criticalStateTestStore{&criticalBatchTestStore{backend}})
 			w.handle(command{s: p.Session, pkt: criticalInventoryRequest(kind, p.ID, 5)})
 			proposal := awaitCriticalWrite(t, backend.entered)
 			w.handle(command{s: p.Session})
@@ -527,7 +529,7 @@ func TestCriticalInventoryActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			deliver := func() {
 				select {
 				case w.commands <- command{s: p.Session, pkt: request}:
-				case <-time.After(time.Second):
+				case <-time.After(10 * time.Second):
 					t.Fatal("World did not accept inventory intention")
 				}
 			}
@@ -552,7 +554,7 @@ func TestCriticalInventoryActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			if kind == "split" {
 				count = 2
 			}
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(10 * time.Second)
 			for p.Session.QueuedPacketsForTest() < count && time.Now().Before(deadline) {
 				readCriticalLoopOverview(t, w)
 			}

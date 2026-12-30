@@ -7,8 +7,8 @@ import (
 )
 
 func TestNotifyNPCDefinitionRoutesAndCountsQueueDrops(t *testing.T) {
-	source := &World{channel: 1, commands: make(chan command, 1)}
-	target := &World{channel: 2, commands: make(chan command, 1)}
+	source := inlineWorld(&World{channel: 1, commands: make(chan command, 1)})
+	target := inlineWorld(&World{channel: 2, commands: make(chan command, 1)})
 	source.cluster = &ChannelCluster{worlds: []*World{source, target}}
 	entry := store.NPCDefinitionRecord{Channel: 2, ChangeID: 41, Name: "Test NPC"}
 

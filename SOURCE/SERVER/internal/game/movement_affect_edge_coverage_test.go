@@ -100,19 +100,3 @@ func TestFaceAffectRejectsInvalidInputsAndUsesAvailableSlots(t *testing.T) {
 		t.Fatal("face affect did not reuse an expired slot")
 	}
 }
-
-func TestSoulLimitAffectRejectsInvalidInputsAndClampsDuration(t *testing.T) {
-	now := time.Unix(500, 0)
-	if setSoulLimitAffectAt(nil, 1, 20, 3, 1, now) || setSoulLimitAffectAt(&model.Char{}, 0, 20, 3, 1, now) {
-		t.Fatal("soul-limit affect accepted a nil character or zero type")
-	}
-	ch := &model.Char{}
-	if !setSoulLimitAffectAt(ch, 77, 24, 5, -1, now) {
-		t.Fatal("soul-limit affect rejected a negative duration")
-	}
-	affect := ch.Affects[15]
-	if affect.Type != 77 || affect.ClientType != 77 || affect.Value != 24 || affect.Level != 5 ||
-		!affect.ExpiresAt.Equal(now) || !affect.NextTick.Equal(now.Add(8*time.Second)) {
-		t.Fatalf("soul-limit affect = %+v", affect)
-	}
-}

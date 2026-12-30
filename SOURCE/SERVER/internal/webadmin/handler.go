@@ -36,17 +36,19 @@ type AccountPresenceControl interface {
 }
 
 type Config struct {
-	ChannelStatus         http.Handler
-	Origin                string
-	DevHTTP               bool
-	AdminAccessPIN        string
-	Staff                 func() (map[string]Staff, error)
-	Accounts              account.AuthStore
-	Registration          account.RegistrationStore
-	Control               Control
-	GlobalDrop            control.GlobalDropSource
-	Quiz                  control.QuizSource
-	Bosses                control.BossesSource
+	ChannelStatus  http.Handler
+	Origin         string
+	DevHTTP        bool
+	AdminAccessPIN string
+	Staff          func() (map[string]Staff, error)
+	Accounts       account.AuthStore
+	Registration   account.RegistrationStore
+	Control        Control
+	GlobalDrop     control.GlobalDropSource
+	Quiz           control.QuizSource
+	Bosses         control.BossesSource
+	// EventChannel returns the event controls of a channel, or nil.
+	EventChannel          func(byte) control.EventSources
 	PvPDoor               control.PvPDoorSource
 	PersistenceRecovery   control.PersistenceRecoverySource
 	OXEvent               control.OXEventSource
@@ -335,18 +337,6 @@ func (h *Handler) refund(key string) {
 	}
 }
 
-func remoteIP(r *http.Request) (netip.Addr, bool) {
-	addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err == nil {
-		return addrPort.Addr().Unmap(), true
-	}
-	addr, err := netip.ParseAddr(r.RemoteAddr)
-	if err != nil {
-		return netip.Addr{}, false
-	}
-	return addr.Unmap(), true
-}
-
 func (h *Handler) trustedProxy(addr netip.Addr) bool {
 	for _, prefix := range h.trustedProxies {
 		if prefix.Contains(addr) {
@@ -357,49 +347,11 @@ func (h *Handler) trustedProxy(addr netip.Addr) bool {
 }
 
 func (h *Handler) peer(r *http.Request) string {
-	remote, ok := remoteIP(r)
-	if !ok {
-		return "unknown"
-	}
-	if !h.trustedProxy(remote) {
-		return remote.String()
-	}
-	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
-	if forwarded == "" {
-		return remote.String()
-	}
-	parts := strings.Split(forwarded, ",")
-	current := remote
-	for i := len(parts) - 1; i >= 0; i-- {
-		candidate, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
-		if err != nil {
-			return remote.String()
-		}
-		candidate = candidate.Unmap()
-		current = candidate
-		if !h.trustedProxy(candidate) {
-			return candidate.String()
-		}
-	}
-	return current.String()
-}
-
-func rateNetworkKey(peer string) string {
-	addr, err := netip.ParseAddr(peer)
-	if err != nil {
-		return peer
-	}
-	addr = addr.Unmap()
-	if addr.Is6() {
-		if prefix, err := addr.Prefix(64); err == nil {
-			return prefix.Masked().String()
-		}
-	}
-	return addr.String()
+	return authlimit.PeerAddress(r, h.trustedProxy)
 }
 
 func (h *Handler) peerRateKey(r *http.Request) string {
-	return rateNetworkKey(h.peer(r))
+	return authlimit.Network(h.peer(r))
 }
 
 var (
@@ -725,21 +677,13 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.authorized(w, r)
+	s, ok := h.staffSession(w, r, "overview", func(staff Staff) bool {
+		return staff.permits(StatusCapability) && staff.permits(PlayersCapability)
+	})
 	if !ok {
 		return
 	}
-	entries, err := h.cfg.Staff()
-	staff := entries[s.Actor]
-	if err != nil {
-		writeError(w, 503, "staff_unavailable")
-		return
-	}
-	if staff.fingerprint() != s.StaffFingerprint || !staff.permits(StatusCapability) || !staff.permits(PlayersCapability) {
-		h.audit(r, "overview", s.Actor, "forbidden")
-		writeError(w, 403, "capability_required")
-		return
-	}
+
 	q, err := control.ParseQuery(r.URL.Query())
 	if err != nil {
 		writeError(w, 400, "invalid_query")
@@ -773,21 +717,13 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) persistentPlayer(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.authorized(w, r)
+	s, ok := h.staffSession(w, r, "persistent_player", func(staff Staff) bool {
+		return staff.permits(PlayersCapability)
+	}, "target_uid", r.PathValue("uid"))
 	if !ok {
 		return
 	}
-	entries, err := h.cfg.Staff()
-	staff := entries[s.Actor]
-	if err != nil {
-		writeError(w, 503, "staff_unavailable")
-		return
-	}
-	if staff.fingerprint() != s.StaffFingerprint || !staff.permits(PlayersCapability) {
-		h.audit(r, "persistent_player", s.Actor, "forbidden", "target_uid", r.PathValue("uid"))
-		writeError(w, 403, "capability_required")
-		return
-	}
+
 	accounts := r.URL.Query()["account"]
 	if len(accounts) != 1 || accounts[0] == "" || len(accounts[0]) > 12 || len(r.PathValue("uid")) > 64 {
 		writeError(w, 400, "invalid_target")
@@ -820,21 +756,13 @@ func (h *Handler) persistentPlayer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) accountDirectory(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.authorized(w, r)
+	s, ok := h.staffSession(w, r, "account_directory", func(staff Staff) bool {
+		return staff.permits(PlayersCapability)
+	})
 	if !ok {
 		return
 	}
-	entries, err := h.cfg.Staff()
-	staff := entries[s.Actor]
-	if err != nil {
-		writeError(w, 503, "staff_unavailable")
-		return
-	}
-	if staff.fingerprint() != s.StaffFingerprint || !staff.permits(PlayersCapability) {
-		h.audit(r, "account_directory", s.Actor, "forbidden")
-		writeError(w, 403, "capability_required")
-		return
-	}
+
 	values := r.URL.Query()
 	for key := range values {
 		if key != "search" && key != "cursor" && key != "limit" {
@@ -850,11 +778,12 @@ func (h *Handler) accountDirectory(w http.ResponseWriter, r *http.Request) {
 	cursor := strings.ToLower(strings.TrimSpace(values.Get("cursor")))
 	limit := 20
 	if raw := values.Get("limit"); raw != "" {
-		limit, err = strconv.Atoi(raw)
+		parsed, err := strconv.Atoi(raw)
 		if err != nil {
 			writeError(w, 400, "invalid_query")
 			return
 		}
+		limit = parsed
 	}
 	if !store.ValidAccountDirectoryQuery(search, cursor, limit) {
 		writeError(w, 400, "invalid_query")

@@ -23,23 +23,30 @@ func startTwoRuneTrackParties(t *testing.T, room int) (*World, *Player, *Player,
 	peer, _ := networkedTestPlayer(3, "PeerLeader", 3280, 1681)
 	member, _ := networkedTestPlayer(4, "PeerMember", 3281, 1681)
 	peer.Char.UID, member.Char.UID = "peer-leader", "peer-member"
+	claimPlayers(w)
 	party := &Party{Members: []*Player{peer, member}}
 	peer.Party, member.Party = party, party
 	for _, p := range party.Members {
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.indexPlayerCharacter(p)
+		settleWrites(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	for _, p := range []*Player{leader, peer} {
 		p.Char.Inv[0] = model.Item{Index: 5134}
 		setItemSanc(&p.Char.Inv[0], room)
 		w.startUxmal(p.Session, p)
+		settleWrites(w)
 	}
 	inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
 	clock.Advance(4 * time.Minute)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	clock.Advance(31 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst == nil || inst.State != "combat" || len(inst.RuneTrack.Parties) != 2 {
 		t.Fatal("fixture did not start combat with two parties")
 	}
@@ -59,13 +66,13 @@ func TestRuneTrackBlockedPartyDoesNotStopRoom(t *testing.T) {
 	inst.RuneTrack.Parties[1].PendingReward = true
 	ticks := inst.RuneTrack.Ticks
 	clock.Advance(time.Second)
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if inst.RuneTrack.Parties[0].Destination != blocked || !inst.RuneTrack.Parties[1].Rewarded ||
 		!slices.Contains(w.uxmal.Uxmal.Runes[4], peer.Char.Inv[0].Index) || inst.RuneTrack.Ticks != ticks+1 {
 		t.Fatal("blocked arrival stopped the peer reward or room population tick")
 	}
 	clock.Advance(inst.RuneTrack.Start.Add(15 * time.Minute).Sub(clock.Now()))
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if w.itemInstances[inst.RuntimeID] != nil || w.playerRuntimeInstanceID(peer.ID) != "" {
 		t.Fatal("expired combat movement stopped room cleanup")
 	}

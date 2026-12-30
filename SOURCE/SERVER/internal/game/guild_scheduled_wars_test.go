@@ -50,7 +50,7 @@ func TestScheduledCityAllCountdownsAndCommandHistory(t *testing.T) {
 		{-5, 1}, {-1, 3}, {0, 7}, {3, 7}, {5, 15}, {6, 15}, {26, 31}, {30, 63},
 	} {
 		clock.current = start.Add(time.Duration(step.minute) * time.Minute)
-		w.tickGuildWars(clock.Now())
+		tickWarsNow(w, clock.Now())
 		if got := w.guilds.Wars.Cities.Notices; got != step.mask {
 			t.Fatalf("minute %d: notice mask %d, want %d", step.minute, got, step.mask)
 		}
@@ -120,12 +120,14 @@ func TestScheduledCitySummonLimitAndErionMortalRule(t *testing.T) {
 		p.Char.GuildID = 2
 		w.guilds.FindByID(2).Members = append(w.guilds.FindByID(2).Members, model.GuildMember{Character: p.Char.Name, Account: p.Account.Name, Rank: model.GuildRankMember})
 		w.players[p.Session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.indexPlayerCharacter(p)
 		w.updatePlayerSpatial(p)
 	}
 	// The scheduler opens the war before summoning; enrollment requires it.
 	w.cityWarRunning = true
 	w.summonCityFighters()
+	settleWrites(w)
 	count := 0
 	for _, f := range w.cityFighters {
 		if f.guild == 2 {
@@ -142,7 +144,7 @@ func TestScheduledCitySummonLimitAndErionMortalRule(t *testing.T) {
 
 func TestScheduledTowerRejectsOwnerlessAndOutOfArenaDots(t *testing.T) {
 	w, _, a, _, clock := scheduledWarWorld(t, "2026-09-14 21:05")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	m := w.warTower()
 	if _, _, ok := w.resolveMobAffectSource(m, &model.Affect{}); ok {
 		t.Fatal("ownerless tower damage")
@@ -165,7 +167,7 @@ func TestScheduledTowerRejectsOwnerlessAndOutOfArenaDots(t *testing.T) {
 
 func TestScheduledTowerRejectsDefenderCaptureAndResyncsAppliedHP(t *testing.T) {
 	w, st, defender, _, clock := scheduledWarWorld(t, "2026-09-14 21:05")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	m := w.warTower()
 	if m == nil {
 		t.Fatal("scheduled tower did not start")
@@ -218,12 +220,12 @@ func TestScheduledTowerLifecycleNoticesCaptureRewardAndReplay(t *testing.T) {
 			p.Char.Inv[i] = model.Item{Index: 400}
 		}
 	}
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Tower.Day != "" || w.warTower() != nil {
 		t.Fatal("tower round opened before 21:00")
 	}
 	clock.Advance(time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if s := w.guilds.Wars.Tower; s.Notices != 1 || w.warTower() != nil || s.Owner != 0 || s.Kingdom != 7 || s.InitialKingdom != 7 || s.DefenderCaptures != 1 ||
 		s.StartsAt.Format("15:04") != "21:05" || s.EndsAt.Format("15:04") != "21:35" {
 		t.Fatal("missing prewarning or early tower")
@@ -231,22 +233,22 @@ func TestScheduledTowerLifecycleNoticesCaptureRewardAndReplay(t *testing.T) {
 	queued := a.Session.QueuedPacketsForTest()
 	saves := st.gameSaves
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if a.Session.QueuedPacketsForTest() != queued || st.gameSaves != saves {
 		t.Fatal("warning replayed")
 	}
 	clock.Advance(4*time.Minute - time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Tower.Notices&2 == 0 {
 		t.Fatal("missing one-minute warning")
 	}
 	clock.Advance(time.Minute - time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.towerBattleActive(clock.Now()) || w.warTower() != nil {
 		t.Fatal("battle opened before 21:05")
 	}
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	m := w.warTower()
 	if m == nil || !w.guilds.Wars.Tower.Started {
 		t.Fatal("tower did not start")
@@ -290,30 +292,30 @@ func TestScheduledTowerLifecycleNoticesCaptureRewardAndReplay(t *testing.T) {
 		t.Fatal("final opposing capture did not preserve the divisor")
 	}
 	clock.Advance(25 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Tower.Notices&4 == 0 {
 		t.Fatal("missing end warning")
 	}
 	clock.Advance(4 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Tower.Notices != 15 || !w.towerBattleActive(clock.Now()) {
 		t.Fatal("missing 21:34 warning or early finish")
 	}
 	clock.Advance(time.Minute)
 	st.err = errors.New("disk unavailable")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.towerBattleActive(clock.Now()) || w.guilds.FindByID(1).Fame != 0 || w.guilds.FindByID(2).Fame != 0 || w.guilds.Wars.Tower.Finished || w.guilds.Wars.Tower.DefenderCaptures != 2 || len(w.guilds.Wars.Medals) != 3 {
 		t.Fatal("combat continued after 21:35 or failed reward published")
 	}
 	st.err = nil
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.FindByID(1).Fame != 0 || w.guilds.FindByID(2).Fame != 100 || !w.guilds.Wars.Tower.Finished || w.guilds.Wars.Tower.DefenderCaptures != 1 || w.warTower() != nil || len(w.guilds.Wars.Medals) != 4 {
 		t.Fatal("reward or cleanup missing")
 	}
 	w.warInitialized = false
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.FindByID(1).Fame != 0 || w.guilds.FindByID(2).Fame != 100 {
 		t.Fatal("restart doubled fame")
 	}
@@ -321,7 +323,7 @@ func TestScheduledTowerLifecycleNoticesCaptureRewardAndReplay(t *testing.T) {
 	nextStart := time.Date(clock.Now().Year(), clock.Now().Month(), clock.Now().Day()+1, 21, 0, 0, 0, clock.Now().Location())
 	clock.current = nextStart
 	w.warInitialized = false
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if s := w.guilds.Wars.Tower; s.Owner != 0 || s.Kingdom != 8 || s.InitialKingdom != 8 || s.DefenderCaptures != 1 || s.Captures != 0 || s.Notices != 1 || w.warTower() != nil {
 		t.Fatal("next round did not use castle realm, reset owner, or reset changed-realm divisor")
 	}
@@ -334,7 +336,7 @@ func TestScheduledTowerSameRealmRoundPreservesDefenderCaptures(t *testing.T) {
 		Day: "2026-09-13", Finished: true, Owner: 1, Kingdom: 7, InitialKingdom: 7,
 		DefenderCaptures: 2, Captures: 5,
 	}
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if s := w.guilds.Wars.Tower; s.Owner != 0 || s.Kingdom != 7 || s.InitialKingdom != 7 || s.DefenderCaptures != 2 || s.Captures != 0 || s.Notices != 1 || w.warTower() != nil {
 		t.Fatal("same-realm round did not preserve the native defender divisor")
 	}
@@ -344,12 +346,12 @@ func TestScheduledTowerKeepsLegacySavedWindow(t *testing.T) {
 	w, _, _, _, clock := scheduledWarWorld(t, "2026-09-14 21:05")
 	end := clock.Now().Add(55 * time.Minute)
 	w.guilds.Wars.Tower = model.TowerWarState{Day: "2026-09-14", Started: true, EndsAt: end}
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.warTower() == nil || !w.towerBattleActive(clock.Now()) {
 		t.Fatal("legacy round did not resume before 21:30")
 	}
 	clock.current = end
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if !w.guilds.Wars.Tower.Finished || w.warTower() != nil {
 		t.Fatal("legacy round did not finish at its saved deadline")
 	}
@@ -359,27 +361,29 @@ func TestScheduledCityLifecycleAndCombatGates(t *testing.T) {
 	w, st, a, b, clock := scheduledWarWorld(t, "2026-09-12 12:00")
 	w.guilds.FindByID(2).Fame = 200
 	w.guilds.Wars.Cities.Territories[0].Owner = 1
-	if err := w.registerCityWar(b, 0, 100); err != nil {
+	tickWarsNow(w, clock.Now())
+	if err := settled(w, w.registerCityWar(b, 0, 100)); err != nil {
 		t.Fatal(err)
 	}
 	if w.guilds.FindByID(2).Fame != 100 {
 		t.Fatal("bid increase was not deducted")
 	}
-	if err := w.registerCityWar(b, 0, 100); err != nil || w.guilds.FindByID(2).Fame != 100 || len(w.guilds.Wars.Cities.Entries) != 1 {
+	tickWarsNow(w, clock.Now())
+	if err := settled(w, w.registerCityWar(b, 0, 100)); err != nil || w.guilds.FindByID(2).Fame != 100 || len(w.guilds.Wars.Cities.Entries) != 1 {
 		t.Fatal("repeated cumulative bid must not charge or enroll twice")
 	}
 	clock.current = w.guilds.Wars.Cities.StartsAt.Add(-5 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Cities.Phase != "waiting" || w.guilds.Wars.Cities.Notices&1 == 0 {
 		t.Fatal("registration closure or warning")
 	}
 	clock.Advance(5 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Cities.Notices&4 == 0 {
 		t.Fatal("missing start notice")
 	}
 	clock.Advance(3 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if len(w.cityFighters) != 2 || w.guilds.Wars.Cities.Phase != "preparing" {
 		t.Fatalf("summon: %d %s", len(w.cityFighters), w.guilds.Wars.Cities.Phase)
 	}
@@ -390,14 +394,14 @@ func TestScheduledCityLifecycleAndCombatGates(t *testing.T) {
 		t.Fatal("preparation gate crossed")
 	}
 	clock.Advance(3 * time.Minute)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if allowed, handled := w.guildWarPvP(a, b); !allowed || !handled {
 		t.Fatal("battle does not permit enemy PvP")
 	}
 	if !w.guildWarStepAllowed(a, 225, 220) {
 		t.Fatal("battle gate closed")
 	}
-	if !w.teleportPlayer(a, 2086, 2093) || len(w.cityFighters) != 1 {
+	if !teleportNow(w, a, 2086, 2093) || len(w.cityFighters) != 1 {
 		t.Fatal("teleport did not forfeit")
 	}
 	if w.guildWarStepAllowed(a, 205, 220) {
@@ -405,7 +409,7 @@ func TestScheduledCityLifecycleAndCombatGates(t *testing.T) {
 	}
 	clock.Advance(25 * time.Minute)
 	st.err = errors.New("disk unavailable")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Cities.Territories[0].Owner != 1 || w.guilds.Wars.Cities.Phase != "battle" {
 		t.Fatal("result published before persistence")
 	}
@@ -413,7 +417,7 @@ func TestScheduledCityLifecycleAndCombatGates(t *testing.T) {
 	b.X, b.Y = 2100, 2100
 	st.err = nil
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.Wars.Cities.Territories[0].Owner != 2 || w.guilds.Wars.Cities.Phase != "finished" || len(w.cityFighters) != 0 || cityWarZones[0].arena.contains(b.X, b.Y) {
 		t.Fatal("result or cleanup")
 	}
@@ -443,7 +447,7 @@ func TestScheduledWarPositionsOnInstalledTerrain(t *testing.T) {
 
 func TestScheduledWarRegistrationRollbackAndLeaderAuthority(t *testing.T) {
 	w, st, a, _, _ := scheduledWarWorld(t, "2026-09-12 12:00")
-	w.tickGuildWars(w.now())
+	tickWarsNow(w, w.now())
 	w.guilds.FindByID(1).Fame = 100
 	w.guilds.FindByID(1).Kingdom = 0
 	if err := w.registerCityWar(a, 0, 100); err == nil || w.guilds.FindByID(1).Fame != 100 || len(w.guilds.Wars.Cities.Entries) != 0 {
@@ -451,8 +455,8 @@ func TestScheduledWarRegistrationRollbackAndLeaderAuthority(t *testing.T) {
 	}
 	w.guilds.FindByID(1).Kingdom = 7
 	st.err = errors.New("disk failure")
-	if err := w.registerCityWar(a, 0, 100); err == nil || w.guilds.FindByID(1).Fame != 100 || len(w.guilds.Wars.Cities.Entries) != 0 {
-		t.Fatal("bid rollback")
+	if err := settled(w, w.registerCityWar(a, 0, 100)); err != nil || w.guilds.FindByID(1).Fame != 100 || len(w.guilds.Wars.Cities.Entries) != 0 {
+		t.Fatal("bid rollback", err)
 	}
 	st.err = nil
 	w.guilds.FindByID(1).Members[0].Rank = model.GuildRankMember
@@ -464,26 +468,27 @@ func TestScheduledWarRegistrationRollbackAndLeaderAuthority(t *testing.T) {
 func TestScheduledCityInterruptedRefundIsAtomicAndOnce(t *testing.T) {
 	w, st, _, b, clock := scheduledWarWorld(t, "2026-09-12 12:00")
 	w.guilds.FindByID(2).Fame = 100
-	if err := w.registerCityWar(b, 0, 100); err != nil {
+	tickWarsNow(w, clock.Now())
+	if err := settled(w, w.registerCityWar(b, 0, 100)); err != nil {
 		t.Fatal(err)
 	}
 	w.guilds.Wars.Cities.Phase = "battle"
 	w.warInitialized = false
 	clock.Advance(time.Second)
 	st.err = errors.New("disk unavailable")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.FindByID(2).Fame != 0 || w.guilds.Wars.Cities.Phase != "battle" {
 		t.Fatal("refund not atomic")
 	}
 	st.err = nil
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.FindByID(2).Fame != 100 || w.guilds.Wars.Cities.Phase != "finished" {
 		t.Fatal("missing refund")
 	}
 	w.warInitialized = false
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if w.guilds.FindByID(2).Fame != 100 {
 		t.Fatal("refund replay")
 	}
@@ -491,10 +496,11 @@ func TestScheduledCityInterruptedRefundIsAtomicAndOnce(t *testing.T) {
 
 func TestScheduledCityWeeklyFameResetAtSundayMidnight(t *testing.T) {
 	w, _, leader, _, clock := scheduledWarWorld(t, "2026-09-12 23:59")
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	guild := w.guilds.FindByID(1)
 	guild.Fame = 300
-	if err := w.registerCityWar(leader, 0, 100); err != nil {
+	tickWarsNow(w, clock.Now())
+	if err := settled(w, w.registerCityWar(leader, 0, 100)); err != nil {
 		t.Fatal(err)
 	}
 	if guild.Fame != 200 || len(w.guilds.Wars.Cities.Entries) != 1 {
@@ -502,7 +508,7 @@ func TestScheduledCityWeeklyFameResetAtSundayMidnight(t *testing.T) {
 	}
 
 	clock.Advance(time.Minute + time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	city := w.guilds.Wars.Cities
 	if got := w.guilds.FindByID(1).Fame; got != 0 || w.guilds.Wars.FameResetDay != "2026-09-13" || city.Phase != "waiting" {
 		t.Fatalf("Sunday reset mismatch: fame=%d reset=%q phase=%q", got, w.guilds.Wars.FameResetDay, city.Phase)
@@ -514,7 +520,7 @@ func TestScheduledCityWeeklyFameResetAtSundayMidnight(t *testing.T) {
 	guild = w.guilds.FindByID(1)
 	guild.Fame = 17
 	clock.Advance(time.Second)
-	w.tickGuildWars(clock.Now())
+	tickWarsNow(w, clock.Now())
 	if got := w.guilds.FindByID(1).Fame; got != 17 || w.guilds.Wars.FameResetDay != "2026-09-13" {
 		t.Fatalf("weekly fame reset replayed within the same Sunday: fame=%d reset=%q", got, w.guilds.Wars.FameResetDay)
 	}
@@ -528,7 +534,7 @@ func TestScheduledCityTieRetainsDefenderAndDefenseCaps(t *testing.T) {
 	}
 	w.cityWarRunning = true
 	w.cityAdmission = w.cityRound()
-	if err := w.finishCityWar(); err != nil {
+	if err := settled(w, w.finishCityWar()); err != nil {
 		t.Fatal(err)
 	}
 	for _, z := range w.guilds.Wars.Cities.Territories {
@@ -560,15 +566,15 @@ func TestScheduledCityConquestRollbackAndRetry(t *testing.T) {
 			w.cityAdmission = w.cityRound()
 			before := w.criticalGuildSnapshot()
 			packets := a.Session.QueuedPacketsForTest()
-			if err := w.finishCityWar(); err == nil {
-				t.Fatal("failed settlement was accepted")
+			if err := settled(w, w.finishCityWar()); (err == nil) != (failure == "storage") {
+				t.Fatal("unexpected admission of the failed settlement", err)
 			}
 			if !reflect.DeepEqual(w.criticalGuildSnapshot(), before) || len(w.warNotices) != 0 || a.Session.QueuedPacketsForTest() != packets {
 				t.Fatal("failed settlement changed fame, ownership or publications")
 			}
 			st.err = nil
 			w.guilds.FindByID(3).Fame = 0
-			if err := w.finishCityWar(); err != nil {
+			if err := settled(w, w.finishCityWar()); err != nil {
 				t.Fatal(err)
 			}
 			if w.guilds.FindByID(1).Fame != 25 || w.guilds.FindByID(2).Fame != 150 || w.guilds.Wars.Castle.Owner != 2 {
@@ -672,7 +678,7 @@ func TestScheduledWarPrivateSpaceIsolation(t *testing.T) {
 				if w.towerTargetAllowed(a, m) {
 					t.Fatal("private participant may attack the public tower")
 				}
-				w.ejectTowerArena()
+				w.ejectTowerOpponents(0)
 			} else {
 				w.cleanCityArena()
 			}
@@ -689,9 +695,11 @@ func TestScheduledWarPrivateSpaceIsolation(t *testing.T) {
 				if w.towerTargetAllowed(b, m) {
 					t.Fatal("public participant may attack a private tower actor")
 				}
-				w.ejectTowerArena()
+				w.ejectTowerOpponents(0)
+				settleWrites(w)
 			} else {
 				w.cleanCityArena()
+				settleWrites(w)
 			}
 			if b.X == x+1 && b.Y == y {
 				t.Fatal("public arena outsider was not removed")

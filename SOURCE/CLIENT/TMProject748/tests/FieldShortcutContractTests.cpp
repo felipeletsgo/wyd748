@@ -1,5 +1,6 @@
 #include "SourceMethod.h"
 #include "../internal/core/CameraInput.h"
+#include "TestFixturePath.h"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -11,19 +12,7 @@
 namespace {
 std::string ReadShortcutSource(const char* relative)
 {
-    wchar_t executable[MAX_PATH]{};
-    if (!GetModuleFileNameW(nullptr, executable, MAX_PATH)) return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        std::ifstream input(current / relative, std::ios::binary);
-        if (input) {
-            std::string result{std::istreambuf_iterator<char>(input), {}};
-            result.erase(std::remove(result.begin(), result.end(), '\r'), result.end());
-            return result;
-        }
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::ReadText(relative);
 }
 }
 

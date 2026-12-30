@@ -45,6 +45,7 @@ func TestChannelTransferWaitsForCommitAndReloadsDestination(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			one, p, source := newEnterWorldPlayer(t, 742, 1000)
 			p.Account.Name, p.Account.Chars[0].Name, p.Account.Chars[0].UID = "TransferAcc", "TransferHero", "transfer-hero"
+			claimPlayers(one)
 			p.Account.Chars[0].Citizenship, p.Account.Chars[0].Gold = 2, 12345
 			one.onEnterWorld(source, enterWorldPacket(0))
 			if !p.InWorld {
@@ -62,6 +63,7 @@ func TestChannelTransferWaitsForCommitAndReloadsDestination(t *testing.T) {
 			backend := &channelTransferStore{criticalStateTestStore: &criticalStateTestStore{criticalBatchTestStore: &criticalBatchTestStore{base}}}
 			one.store = backend
 			one.accountSessions = make(map[string]*gameNet.Session)
+			claimPlayers(one)
 			two := newZoneTestWorld()
 			two.authPending = make(map[*gameNet.Session]bool)
 			two.store, one.channel, two.channel = backend, 1, 2
@@ -135,7 +137,7 @@ func TestChannelTransferWaitsForCommitAndReloadsDestination(t *testing.T) {
 func TestChannelTicketIsBoundSingleUseAndExpiring(t *testing.T) {
 	now := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 	c := &ChannelCluster{}
-	one, two := &World{channel: 1, cluster: c}, &World{channel: 2, cluster: c}
+	one, two := inlineWorld(&World{channel: 1, cluster: c}), inlineWorld(&World{channel: 2, cluster: c})
 	c.worlds = []*World{one, two}
 	clock := newFakeClock(now)
 	one.clock, two.clock = clock, clock
@@ -217,7 +219,7 @@ func TestChannelDestinationPreauthRefusalSettlesTicketOnly(t *testing.T) {
 		}},
 		{"rate limited", "_WG_Too_Many_Login_Attempts_Try_Again", func(w *World, s *gameNet.Session) {
 			w.operational.AuthAttemptsPerMinuteIP = 1
-			w.allowLoginAttempt(s.RemoteIP(), "Felipe", w.now())
+			w.allowLoginAttempt(s.RemoteIP(), "Felipe", false, w.now())
 		}},
 		{"auth workers busy", "_WG_Login_Server_Busy_Try_Again", func(w *World, _ *gameNet.Session) {
 			w.authSlots = make(chan struct{}, 1)

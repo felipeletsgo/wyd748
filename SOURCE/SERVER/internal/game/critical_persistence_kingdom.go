@@ -67,7 +67,7 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	// only the membership dependency without rewriting unrelated guild rows.
 	if registry != nil {
 		retained, proposedGuilds := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
-		plan = newCriticalGuildPlan(registry, retained, proposedGuilds, w.criticalGuildRowsSupported())
+		plan = newCriticalGuildPlan(registry, retained, proposedGuilds)
 		if guild != nil {
 			plan.readGuild(guild.ID)
 		} else {

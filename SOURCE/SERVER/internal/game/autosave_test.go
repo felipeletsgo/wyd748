@@ -28,8 +28,6 @@ func (s *autoSaveStore) SaveAccount(acc *model.Account) error {
 	return s.err
 }
 
-func (s *autoSaveStore) CharacterNameExists(string) (bool, error) { return false, nil }
-
 func TestAutoSavePinsEveryCharacterAtFixedEntryPosition(t *testing.T) {
 	st := &autoSaveStore{}
 	acc := &model.Account{Name: "felipe", Chars: []model.Char{
@@ -38,10 +36,11 @@ func TestAutoSavePinsEveryCharacterAtFixedEntryPosition(t *testing.T) {
 	}}
 	session := &netpkg.Session{ID: 7}
 	p := &Player{Session: session, Account: acc, Char: &acc.Chars[0], InWorld: true, X: 2200, Y: 2100}
-	w := &World{store: st, players: map[*netpkg.Session]*Player{session: p}}
+	w := inlineWorld(&World{store: st, players: map[*netpkg.Session]*Player{session: p}})
 	w.autoSaveBucket = accountAutoSaveBucket(acc.Name)
 	now := time.Now()
 	w.autoSaveAccounts(now)
+	settleWrites(w)
 	if st.saves != 1 || st.acc == nil || st.acc == acc {
 		t.Fatalf("saves=%d snapshot=%p live=%p", st.saves, st.acc, acc)
 	}
@@ -60,9 +59,9 @@ func TestAutoSavePinsEveryCharacterAtFixedEntryPosition(t *testing.T) {
 func TestAutoSaveIgnoresPlayerOutsideWorld(t *testing.T) {
 	st := &autoSaveStore{}
 	session := &netpkg.Session{ID: 8}
-	w := &World{store: st, players: map[*netpkg.Session]*Player{
+	w := inlineWorld(&World{store: st, players: map[*netpkg.Session]*Player{
 		session: {Session: session, Account: &model.Account{Name: "x"}, Char: &model.Char{}},
-	}}
+	}})
 	w.autoSaveAccounts(time.Now())
 	if st.saves != 0 {
 		t.Fatalf("salvou %d conta(s) fora do mundo", st.saves)
@@ -113,6 +112,7 @@ func TestAutosaveFollowsDeliveredTicksWithJitter(t *testing.T) {
 		clock.Advance(start.Add(elapsed * time.Millisecond).Sub(clock.Now()))
 		before := len(store.names)
 		w.tick()
+		settleWrites(w)
 		names := store.names[before:]
 		if got := int(w.autoSaveBucket); got != (bucket+1)%accountAutoSaveBuckets || len(names) != wantPerBucket[bucket] {
 			t.Fatalf("tick %d at %d ms advanced to bucket %d and wrote %d accounts; want bucket %d and %d writes",
@@ -162,19 +162,17 @@ func TestAutoSaveDistributesAccountsAcrossFullCycle(t *testing.T) {
 		}
 	}
 
-	w := &World{store: st, players: players}
+	w := inlineWorld(&World{store: st, players: players})
 	now := time.Now()
 	for bucket := 0; bucket < accountAutoSaveBuckets; bucket++ {
 		w.autoSaveAccounts(now)
+		settleWrites(w)
 		if st.saves != bucket+1 {
 			t.Fatalf("fatia %d acumulou %d saves; esperado %d", bucket, st.saves, bucket+1)
 		}
 		last := st.names[len(st.names)-1]
 		if got := accountAutoSaveBucket(last); got != uint8(bucket) {
 			t.Fatalf("fatia %d salvou conta %q do bucket %d", bucket, last, got)
-		}
-		if len(w.autoSaveScratch) != 0 {
-			t.Fatalf("scratch reteve %d jogadores depois da fatia %d", len(w.autoSaveScratch), bucket)
 		}
 		now = now.Add(accountAutoSaveSliceInterval)
 	}
@@ -197,59 +195,11 @@ func TestAutoSaveDistributesAccountsAcrossFullCycle(t *testing.T) {
 	}
 }
 
-func TestKillRewardBatchSavesAccountOnce(t *testing.T) {
-	st := &autoSaveStore{}
-	session := &netpkg.Session{ID: 9}
-	acc := &model.Account{Name: "felipe"}
-	p := &Player{Session: session, Account: acc}
-	w := &World{store: st}
-	w.commitKillRewardBatch(p, []*killRewardPlan{{}}, []*model.Account{acc}, "test batch")
-	if st.saves != 1 {
-		t.Fatalf("lote gerou %d saves, quer 1", st.saves)
-	}
-	w.commitKillRewardBatch(p, nil, []*model.Account{acc}, "empty batch")
-	if st.saves != 1 {
-		t.Fatalf("lote sem mortes gerou save adicional: %d", st.saves)
-	}
-}
-
-func TestKillRewardBatchPersistsAllPartyAccountsInOneTransaction(t *testing.T) {
-	first, _ := networkedTestPlayer(1, "First", 2100, 2100)
-	second, _ := networkedTestPlayer(2, "Second", 2101, 2100)
-	store := &batchGameStore{}
-	w := worldWithNetworkedPlayers(first, second)
-	w.store = store
-	w.commitKillRewardBatch(first, []*killRewardPlan{{}},
-		[]*model.Account{first.Account, second.Account}, "party batch")
-	if store.batchSaves != 1 {
-		t.Fatalf("lote deveria usar uma transacao multi-account: saves=%d", store.batchSaves)
-	}
-}
-
 func TestKillAccountsAlwaysIncludeLootOwnerAtLevelCap(t *testing.T) {
 	killer, _ := networkedTestPlayer(1, "Capped", 2100, 2100)
 	member, _ := networkedTestPlayer(2, "Eligible", 2101, 2100)
 	accounts := uniqueKillAccounts(killer, []partyExpShare{{player: member, reward: 100}})
 	if len(accounts) != 2 || accounts[0] != killer.Account || accounts[1] != member.Account {
 		t.Fatalf("contas da morte=%v, killer no cap precisa participar da transacao", accounts)
-	}
-}
-
-func TestKillRewardPersistenceFailurePoisonsEveryAffectedAccount(t *testing.T) {
-	first, _ := networkedTestPlayer(1, "First", 2100, 2100)
-	second, _ := networkedTestPlayer(2, "Second", 2101, 2100)
-	st := &batchGameStore{}
-	st.err = errors.New("database unavailable")
-	w := worldWithNetworkedPlayers(first, second)
-	w.store = st
-
-	w.commitKillRewardBatch(first, []*killRewardPlan{{}},
-		[]*model.Account{first.Account, second.Account}, "party batch")
-
-	for _, p := range []*Player{first, second} {
-		if !p.PersistencePoisoned || !p.Session.IsClosed() {
-			t.Fatalf("conta %q permaneceu gravavel apos falha: poisoned=%v closed=%v",
-				p.Account.Name, p.PersistencePoisoned, p.Session.IsClosed())
-		}
 	}
 }

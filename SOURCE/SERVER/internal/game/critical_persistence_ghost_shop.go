@@ -8,8 +8,7 @@ func (w *World) queueGhostShopPurchase(buyer, seller *Player, shop *GhostShop, p
 	buyerInv [model.MaxCarry]model.Item, sellerCargo [model.MaxCargo]model.Item,
 	buyerGold, sellerCargoGold uint32, buyerSlot int) error {
 	for _, p := range []*Player{buyer, seller} {
-		if p == nil || p.Account == nil || p.Char == nil || p.CharSlot < 0 ||
-			p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
+		if p == nil || p.Account == nil || p.Char == nil || !p.holdsCharSlot() {
 			return errCriticalPersistenceIdentity
 		}
 	}

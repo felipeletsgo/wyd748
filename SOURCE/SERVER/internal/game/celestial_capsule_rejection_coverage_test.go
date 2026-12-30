@@ -2,18 +2,11 @@ package game
 
 import (
 	"encoding/binary"
-	"errors"
 	"reflect"
 	"testing"
 
 	"wydgo/internal/model"
 )
-
-type capsuleNameErrorStore struct{ err error }
-
-func (s capsuleNameErrorStore) LoadAccount(string) (*model.Account, error) { return nil, s.err }
-func (s capsuleNameErrorStore) SaveAccount(*model.Account) error           { return s.err }
-func (s capsuleNameErrorStore) CharacterNameExists(string) (bool, error)   { return false, s.err }
 
 func TestCelestialExtractionRejectsInvalidStateAndRequests(t *testing.T) {
 	tests := []struct {
@@ -69,15 +62,7 @@ func TestCelestialExtractionRejectsInvalidStateAndRequests(t *testing.T) {
 			copy(pkt[34:50], "abc")
 			return pkt
 		}},
-		{name: "character name is already reserved", setup: func(w *World, _ *Player, _ model.Item, pkt []byte) []byte {
-			w.charNames["restored"] = struct{}{}
-			return pkt
-		}},
-		{name: "name lookup fails", setup: func(w *World, _ *Player, _ model.Item, pkt []byte) []byte {
-			w.charNames = nil
-			w.store = capsuleNameErrorStore{err: errors.New("name index unavailable")}
-			return pkt
-		}},
+
 		{name: "account has no free character slot", setup: func(_ *World, p *Player, _ model.Item, pkt []byte) []byte {
 			chars := make([]model.Char, maxCharactersPerAccount)
 			chars[0] = *p.Char

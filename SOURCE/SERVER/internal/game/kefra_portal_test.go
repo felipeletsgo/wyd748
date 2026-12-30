@@ -48,6 +48,7 @@ func TestKefraPortalEntryUsesRestoredWorldState(t *testing.T) {
 		t.Run(map[bool]string{false: "alive", true: "defeated"}[defeated], func(t *testing.T) {
 			w, p, session := newEnterWorldPlayer(t, 742, 1000)
 			p.Account.Name, p.Account.Chars[0].Name = "PortalAccount", "PortalCharacter"
+			claimPlayers(w)
 			durable := &model.GuildRegistry{Version: model.GuildRegistryVersion}
 			durable.Wars.Kefra = model.KefraState{Defeated: defeated}
 			st := &guildFlowStore{durable: durable}
@@ -70,7 +71,7 @@ func TestKefraPortalDeathPublishesOnlyDurableStateToEveryWorldPlayer(t *testing.
 	drainPlayerPackets(alpha)
 	drainPlayerPackets(beta)
 	st.err = errors.New("injected storage failure")
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	assertKefraPortalFrames(t, alpha)
 	assertKefraPortalFrames(t, beta)
 	if w.kefraDefeated() {
@@ -78,14 +79,14 @@ func TestKefraPortalDeathPublishesOnlyDurableStateToEveryWorldPlayer(t *testing.
 	}
 	restartGuilds(t, w, st)
 	st.err = nil
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	if !st.durable.Wars.Kefra.Defeated {
 		t.Fatal("opening preceded a durable defeat")
 	}
 	assertKefraPortalFrames(t, alpha, true)
 	assertKefraPortalFrames(t, beta, true)
 	assertKefraPortalFrames(t, pending)
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	assertKefraPortalFrames(t, alpha)
 	assertKefraPortalFrames(t, beta)
 	restartGuilds(t, w, st)
@@ -95,12 +96,13 @@ func TestKefraPortalDeathPublishesOnlyDurableStateToEveryWorldPlayer(t *testing.
 
 func TestKefraPortalWeeklyResetIsDurableAndClosesAllViews(t *testing.T) {
 	w, st, alpha, beta, clock, kefra := kefraTestWorld(t)
-	w.onKefraKilled(alpha, kefra)
+	killKefra(w, alpha, kefra)
 	assertKefraPortalFrames(t, alpha, true)
 	assertKefraPortalFrames(t, beta, true)
 	clock.Advance(15 * time.Hour)
 	st.err = errors.New("injected reset storage failure")
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	if !w.kefraDefeated() || !st.durable.Wars.Kefra.Defeated {
 		t.Fatal("failed reset closed the durable passage")
 	}
@@ -108,6 +110,7 @@ func TestKefraPortalWeeklyResetIsDurableAndClosesAllViews(t *testing.T) {
 	assertKefraPortalFrames(t, beta)
 	st.err = nil
 	w.tickKefra(clock.Now())
+	settleWrites(w)
 	if w.kefraDefeated() || st.durable.Wars.Kefra.Defeated {
 		t.Fatal("successful reset did not persist the closed passage")
 	}
@@ -187,7 +190,7 @@ func TestKefraPortalCriticalTransitionsWaitForOwnerAcknowledgement(t *testing.T)
 				checkExperience(reset)
 				assertKefraPortalFrames(t, alpha)
 				assertKefraPortalFrames(t, beta)
-				if outcome == "unknown" && !w.shuttingDown {
+				if outcome == "unknown" && !contained(w) {
 					t.Fatal("unknown durability outcome escaped maintenance containment")
 				}
 			})

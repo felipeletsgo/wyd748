@@ -30,6 +30,7 @@ func TestCatalogSplitMergeAgreement(t *testing.T) {
 		// Each entry represents an independent request, outside the prior violation window.
 		delete(w.security, p.Session)
 		w.onSplitItem(p.Session, splitItemPacket(5, uint32(id), 3))
+		settleWrites(w)
 		if merge {
 			eligible++
 			if st.saves != saves+1 || itemStackAmount(p.Char.Inv[0]) != 3 || itemStackAmount(p.Char.Inv[5]) != 14 {

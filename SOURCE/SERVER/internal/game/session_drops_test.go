@@ -22,6 +22,7 @@ func TestCharacterLogoutReturnsToSelectionAndResetsRuntime(t *testing.T) {
 	p.SpecialCoins = map[string]uint32{"ticket": 5}
 
 	w.onCharacterLogout(p.Session, make([]byte, 12))
+	settleWrites(w)
 	if p.InWorld || p.Char != nil || p.ID != 0 || p.ShopNPC != 0 || p.CraftNPC != 0 ||
 		p.PKMode || p.SpecialCoins != nil {
 		t.Fatalf("runtime nao foi resetado: %+v", p)
@@ -49,6 +50,7 @@ func TestREQMobByIDRecoversMobAndPlayer(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[12:14], mob.ID)
 	before := requester.Session.QueuedPacketsForTest()
 	w.onREQMobByID(requester.Session, pkt)
+	settleWrites(w)
 	if !requester.hasVisible(mob.ID) || requester.Session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("REQMobByID nao recuperou o mob")
 	}
@@ -57,6 +59,7 @@ func TestREQMobByIDRecoversMobAndPlayer(t *testing.T) {
 	// recuperar a perda local do objeto no client.
 	before = requester.Session.QueuedPacketsForTest()
 	w.onREQMobByID(requester.Session, pkt)
+	settleWrites(w)
 	if requester.Session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("REQMobByID nao rematerializou mob ja marcado como visivel")
 	}
@@ -65,6 +68,7 @@ func TestREQMobByIDRecoversMobAndPlayer(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[12:14], target.ID)
 	before = requester.Session.QueuedPacketsForTest()
 	w.onREQMobByID(requester.Session, pkt)
+	settleWrites(w)
 	if !requester.hasVisible(target.ID) || requester.Session.QueuedPacketsForTest() != before+2 {
 		t.Fatal("REQMobByID nao recuperou o jogador")
 	}
@@ -72,6 +76,7 @@ func TestREQMobByIDRecoversMobAndPlayer(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[12:14], requester.ID)
 	before = requester.Session.QueuedPacketsForTest()
 	w.onREQMobByID(requester.Session, pkt)
+	settleWrites(w)
 	if requester.Session.QueuedPacketsForTest() != before {
 		t.Fatal("REQMobByID respondeu para o proprio jogador")
 	}
@@ -96,11 +101,13 @@ func TestREQMobByIDDoesNotLeakPrivateInstanceMob(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[12:14], mob.ID)
 	before := outsider.Session.QueuedPacketsForTest()
 	w.onREQMobByID(outsider.Session, pkt)
+	settleWrites(w)
 	if outsider.hasVisible(mob.ID) || outsider.Session.QueuedPacketsForTest() != before {
 		t.Fatal("REQMobByID vazou mob de instancia para observador externo")
 	}
 	before = member.Session.QueuedPacketsForTest()
 	w.onREQMobByID(member.Session, pkt)
+	settleWrites(w)
 	if !member.hasVisible(mob.ID) || member.Session.QueuedPacketsForTest() != before+1 {
 		t.Fatal("REQMobByID nao recuperou mob para membro autorizado")
 	}

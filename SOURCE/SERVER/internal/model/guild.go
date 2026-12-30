@@ -56,10 +56,10 @@ type GuildMember struct {
 // desnormalizadas dessa verdade, reparadas no login.
 type Guild struct {
 	// Citizenship is independent of kingdom and the currently selected world.
-	Citizenship byte `json:"citizenship,omitempty"`
-	ID      uint16        `json:"id"`
-	Name    string        `json:"name"`
-	Members []GuildMember `json:"members"`
+	Citizenship byte          `json:"citizenship,omitempty"`
+	ID          uint16        `json:"id"`
+	Name        string        `json:"name"`
+	Members     []GuildMember `json:"members"`
 	// Kingdom espelha GuildInfo.Clan: 0 neutra, 7 Hekalotia, 8 Akelonia.
 	Kingdom byte `json:"kingdom,omitempty"`
 	// Ally e a guild aliada (0 = nenhuma). O nativo guarda UMA aliada por
@@ -77,13 +77,13 @@ type Guild struct {
 
 // GuildRegistry e o conteudo do guilds.json.
 type GuildRegistry struct {
-	CitizenshipVersion int `json:"citizenshipVersion,omitempty"`
-	Version          int                    `json:"version"`
-	Guilds           []Guild                `json:"guilds"`
-	Wars             GuildWarState          `json:"wars,omitempty"`
-	ChannelWars      map[byte]GuildWarState `json:"channelWars,omitempty"`
-	FameResetDay     string                 `json:"fameResetDay,omitempty"`
-	ActiveWarChannel byte                   `json:"-"`
+	CitizenshipVersion int                    `json:"citizenshipVersion,omitempty"`
+	Version            int                    `json:"version"`
+	Guilds             []Guild                `json:"guilds"`
+	Wars               GuildWarState          `json:"wars,omitempty"`
+	ChannelWars        map[byte]GuildWarState `json:"channelWars,omitempty"`
+	FameResetDay       string                 `json:"fameResetDay,omitempty"`
+	ActiveWarChannel   byte                   `json:"-"`
 }
 
 // GuildRegistryVersion e a unica versao aceita pelo loader, seguindo o mesmo

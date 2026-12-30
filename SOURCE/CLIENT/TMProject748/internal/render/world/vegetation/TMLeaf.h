@@ -28,7 +28,6 @@ public:
     void RestoreDeviceObjects() override;
 
     // Invalida os recursos da skin mesh antes da perda do dispositivo.
-    void InvalidateDeviceObjects() override;
 
 public:
     LOOK_INFO m_stLookInfo; // Aparencia usada para construir a skin mesh.

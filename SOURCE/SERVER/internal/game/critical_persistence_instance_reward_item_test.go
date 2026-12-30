@@ -15,7 +15,9 @@ func criticalWaterItemRewardFixture(t *testing.T) (*World, *Player, *Player, *It
 	t.Helper()
 	w, leader, member, _, clock := instanceTestWorld()
 	claimCriticalTestPlayers(t, w, leader, member)
+	settleWrites(w)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil {
 		t.Fatal("Water fixture did not create its instance")
@@ -145,7 +147,7 @@ func TestCriticalWaterRewardCertifiedRejectionPreservesItemAndInstance(t *testin
 	settleCriticalCelestialWrite(t, w, queue, release)
 	if !reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
 		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted ||
-		!inst.ExitAt.IsZero() || !inst.ExitDeadline.IsZero() || w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+		!inst.ExitAt.IsZero() || w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		t.Fatal("certified rejection consumed the Water reward or changed exit grace")
 	}
 	checkWaterExitTimer(t, 0, leader, member)

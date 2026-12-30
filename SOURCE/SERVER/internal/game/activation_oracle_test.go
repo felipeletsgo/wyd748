@@ -26,6 +26,7 @@ func referenceHasNearby(w *World, x, y uint16, radius int, space string) bool {
 
 func referenceNearest(w *World, x, y uint16, maxDistance int, space string, accept func(*Player) bool) *Player {
 	now := w.now()
+	settleWrites(w)
 	var best *Player
 	bestDistance := maxDistance + 1
 	for _, p := range w.players {
@@ -57,13 +58,16 @@ func oracleWorld(seed int64) (*World, []string) {
 		case 0:
 			setPlayerCurHP(p.Char, 0) // dead
 		case 1:
-			p.Char.Affects[0] = model.Affect{Type: 28, ExpiresAt: w.now().Add(time.Hour)} // hidden
+			p.Char.Affects[0] = model.Affect{Type: 28, ExpiresAt: w.now().Add(time.Hour)}
+			settleWrites(w) // hidden
 		case 2, 3:
 			room := spaces[1+rng.Intn(2)]
 			w.itemInstances[room].MemberIDs = append(w.itemInstances[room].MemberIDs, p.ID)
 		}
 		w.players[session], w.playersByID[p.ID] = p, p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	return w, spaces
 }

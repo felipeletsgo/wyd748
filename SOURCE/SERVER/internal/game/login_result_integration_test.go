@@ -23,7 +23,7 @@ func (s *loginReloadStore) LoadAccount(string) (*model.Account, error) {
 }
 
 func loginResultWorld(st *loginReloadStore, session *gameNet.Session) *World {
-	return &World{
+	return inlineWorld(&World{
 		store:           st,
 		players:         make(map[*gameNet.Session]*Player),
 		playersByID:     make(map[uint16]*Player),
@@ -32,7 +32,7 @@ func loginResultWorld(st *loginReloadStore, session *gameNet.Session) *World {
 		guilds:          &model.GuildRegistry{Version: model.GuildRegistryVersion},
 		items:           make(map[uint16]model.ItemDef),
 		skills:          make(map[int]model.SkillDef),
-	}
+	})
 }
 
 func loginTestAccount() *model.Account {
@@ -59,6 +59,7 @@ func TestLoginResultReloadsLatestAccountAndCreatesSelectionPlayer(t *testing.T) 
 	fresh.Chars[0].Gold = 999
 
 	w.onLoginResult(session, &loginResult{accountName: "Felipe", account: authSnapshot})
+	settleWrites(w)
 	p := w.players[session]
 	if p == nil || p.Account != fresh || p.CharSlot != -1 {
 		t.Fatal("login nao criou Player com snapshot fresco")

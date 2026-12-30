@@ -90,11 +90,6 @@ type criticalDonateWrite struct {
 	catalogVersion uint32
 }
 
-// criticalDonateStore is the certified premium balance adapter (PostgreSQL).
-type criticalDonateStore interface {
-	SaveDonateAccount(*model.Account, []int64, []store.DonateLedgerEntry, uint32) error
-}
-
 type criticalCharacterState struct {
 	uid   string
 	state *model.CharState
@@ -115,29 +110,26 @@ type criticalPersistenceJob struct {
 	class       persistenceClass
 }
 
-// Certified adapters are optional while legacy stores/producers remain staged.
-// PostgreSQL provides this account-only path without changing legacy callers.
-type criticalAccountStore interface {
+// criticalStore commits each write form in one certified transaction.
+type criticalStore interface {
+	store.Store
+	criticalInstanceRowsStore
 	SaveCriticalAccounts(...*model.Account) error
-}
-
-type criticalInstanceStore interface {
 	SaveCriticalInstanceState(*model.InstanceStateSnapshot, ...*model.Account) error
-}
-
-// An empty UID omits the sidecar; a nonempty UID with nil state deletes it.
-type criticalGameStateStore interface {
+	// An empty UID omits the sidecar; a nonempty UID with nil state deletes it.
 	SaveCriticalGameState(*model.GuildRegistry, *model.InstanceStateSnapshot, string, *model.CharState, ...*model.Account) error
+	SaveCriticalGameStateRows(*model.GuildRegistry, []store.GuildParticipant, *model.InstanceStateSnapshot,
+		[]store.InstanceParticipant, string, *model.CharState, ...*model.Account) error
+	// A trade peer may be reserved by a sidecar-changing operation. Its unchanged
+	// snapshot and the owner's account/sidecar must use one durable transaction.
+	SavePlayerStateBatch(guilds *model.GuildRegistry, characterUID string,
+		state *model.CharState, accounts ...*model.Account) error
+	SaveDonateAccount(*model.Account, []int64, []store.DonateLedgerEntry, uint32) error
 }
 
 // Keyed adapters commit only the declared instance participants (W8).
 type criticalInstanceRowsStore interface {
 	SaveCriticalInstanceRows(*model.InstanceStateSnapshot, []store.InstanceParticipant, ...*model.Account) error
-}
-
-type criticalGameStateRowsStore interface {
-	SaveCriticalGameStateRows(*model.GuildRegistry, []store.GuildParticipant, *model.InstanceStateSnapshot,
-		[]store.InstanceParticipant, string, *model.CharState, ...*model.Account) error
 }
 
 func guildRowKey(key store.GuildParticipant) string {
@@ -219,7 +211,7 @@ type criticalPersistencePending struct {
 // Workers only access the store, channels and detached job snapshots. Account
 // fences stay held until the owner has applied a completion and acknowledged it.
 type criticalPersistence struct {
-	store store.Store
+	store criticalStore
 	// now is the actor's clock for the pause instant of durable lifetimes.
 	now        func() time.Time
 	capacity   int
@@ -252,7 +244,7 @@ type criticalPersistence struct {
 	failedGuildKeys    map[string]uint64
 }
 
-func newCriticalPersistence(backend store.Store, workers, capacity int) (*criticalPersistence, error) {
+func newCriticalPersistence(backend criticalStore, workers, capacity int) (*criticalPersistence, error) {
 	if backend == nil || workers < 1 || capacity < 1 || workers > capacity {
 		return nil, errors.New("critical persistence: invalid store, worker count or capacity")
 	}
@@ -338,28 +330,16 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		predecessors[holder] = true
 		return true
 	}
-	if write.donate != nil {
-		if len(write.accounts) != 1 || write.character != nil || write.instances != nil || write.guilds != nil {
-			return 0, errors.New("critical persistence: a donate write has exactly one account")
-		}
-		if _, ok := q.store.(criticalDonateStore); !ok {
-			return 0, errCriticalPersistenceUnsupported
-		}
+	if write.donate != nil &&
+		(len(write.accounts) != 1 || write.character != nil || write.instances != nil || write.guilds != nil) {
+		return 0, errors.New("critical persistence: a donate write has exactly one account")
 	}
-	combined := write.guilds != nil || write.instances != nil && write.character != nil
 	var guildFenceKeys []string
 	if write.guilds != nil {
-		keyed := write.guildKeys != nil
-		if keyed {
-			_, keyed = q.store.(criticalGameStateRowsStore)
-		}
-		if !keyed {
-			write.guildKeys = nil // an adapter without rows writes the whole registry
-		}
 		if q.guilds != 0 || q.failedGuilds != 0 {
 			return 0, guildConflict.busy()
 		}
-		if !keyed && (len(q.guildKeys) > 0 || len(q.failedGuildKeys) > 0) {
+		if write.guildKeys == nil && (len(q.guildKeys) > 0 || len(q.failedGuildKeys) > 0) {
 			return 0, guildConflict.busy()
 		}
 		guildFenceKeys = criticalWriteGuildFenceKeys(write)
@@ -367,22 +347,6 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 			if q.guildKeys[name] != 0 || q.failedGuildKeys[name] != 0 {
 				return 0, guildConflict.busy()
 			}
-		}
-	}
-	if combined {
-		if _, ok := q.store.(criticalGameStateStore); !ok {
-			return 0, errCriticalPersistenceUnsupported
-		}
-	}
-	if write.instances != nil {
-		keyed := write.instanceKeys != nil
-		if keyed && combined {
-			_, keyed = q.store.(criticalGameStateRowsStore)
-		} else if keyed {
-			_, keyed = q.store.(criticalInstanceRowsStore)
-		}
-		if !keyed {
-			write.instanceKeys = nil // an adapter without rows writes the whole aggregate
 		}
 	}
 	if write.instances != nil || len(write.instanceKeys) > 0 {
@@ -397,19 +361,6 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 			if q.instanceKeys[name] != 0 || q.failedInstanceKeys[name] != 0 {
 				return 0, instanceConflict.busy()
 			}
-		}
-	}
-	if write.instances != nil {
-		if combined {
-			// The combined adapter covers the instance aggregate too.
-		} else if _, certified := q.store.(criticalInstanceStore); certified {
-			// One certified adapter covers both aggregate-only and atomic forms.
-		} else if len(write.accounts) == 0 {
-			if _, ok := q.store.(instanceRuntimeStore); !ok {
-				return 0, errCriticalPersistenceUnsupported
-			}
-		} else if _, ok := q.store.(instanceRuntimeTransactionStore); !ok {
-			return 0, errCriticalPersistenceUnsupported
 		}
 	}
 	keys := make([]string, 0, len(write.accounts))
@@ -428,27 +379,8 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		}
 		keys = append(keys, key)
 	}
-	if write.character != nil {
-		if len(write.accounts) == 0 || write.character.uid == "" {
-			return 0, errors.New("critical persistence: sidecar requires an account and an explicit UID")
-		}
-		if combined {
-			// The combined adapter covers the sidecar and all participants.
-		} else if len(write.accounts) > 1 {
-			if _, ok := q.store.(playerStateBatchStore); !ok {
-				return 0, errCriticalPersistenceUnsupported
-			}
-		} else if _, batch := q.store.(playerStateBatchStore); !batch {
-			if _, ok := q.store.(playerStateStore); !ok {
-				return 0, errCriticalPersistenceUnsupported
-			}
-		}
-	} else if !combined && write.instances == nil && len(write.accounts) > 1 {
-		if _, certified := q.store.(criticalAccountStore); !certified {
-			if _, ok := q.store.(tradeBatchStore); !ok {
-				return 0, errCriticalPersistenceUnsupported
-			}
-		}
+	if write.character != nil && (len(write.accounts) == 0 || write.character.uid == "") {
+		return 0, errors.New("critical persistence: sidecar requires an account and an explicit UID")
 	}
 	if q.lastID == ^uint64(0) {
 		return 0, errors.New("critical persistence: operation ID exhausted")
@@ -749,53 +681,34 @@ func (q *criticalPersistence) execute(job criticalPersistenceJob) (result critic
 		}
 	}()
 	write := job.write
-	if write.donate != nil {
-		result.err = q.store.(criticalDonateStore).SaveDonateAccount(write.accounts[0],
+	switch {
+	case write.donate != nil:
+		result.err = q.store.SaveDonateAccount(write.accounts[0],
 			write.donate.credits, write.donate.ledger, write.donate.catalogVersion)
-	} else if write.guilds != nil || write.instances != nil && write.character != nil {
+	case write.guilds != nil || write.instances != nil && write.character != nil:
 		var uid string
 		var state *model.CharState
 		if write.character != nil {
 			uid, state = write.character.uid, write.character.state
 		}
-		if write.guildVersionKeys != nil {
-			result.err = q.store.(criticalGameStateRowsStore).SaveCriticalGameStateRows(write.guilds,
-				write.guildVersionKeys, write.instances, write.instanceKeys, uid, state, write.accounts...)
-		} else if write.instanceKeys != nil || write.guildKeys != nil {
-			result.err = q.store.(criticalGameStateRowsStore).SaveCriticalGameStateRows(write.guilds,
-				write.guildKeys, write.instances, write.instanceKeys, uid, state, write.accounts...)
-		} else {
-			result.err = q.store.(criticalGameStateStore).SaveCriticalGameState(write.guilds,
-				write.instances, uid, state, write.accounts...)
+		guildKeys := write.guildVersionKeys
+		if guildKeys == nil {
+			guildKeys = write.guildKeys
 		}
-	} else if write.instances != nil {
-		if write.instanceKeys != nil {
-			result.err = q.store.(criticalInstanceRowsStore).SaveCriticalInstanceRows(write.instances,
-				write.instanceKeys, write.accounts...)
-		} else if certified, ok := q.store.(criticalInstanceStore); ok {
-			result.err = certified.SaveCriticalInstanceState(write.instances, write.accounts...)
-		} else if len(write.accounts) == 0 {
-			result.err = q.store.(instanceRuntimeStore).SaveInstanceState(write.instances)
+		if guildKeys != nil || write.instanceKeys != nil {
+			result.err = q.store.SaveCriticalGameStateRows(write.guilds, guildKeys,
+				write.instances, write.instanceKeys, uid, state, write.accounts...)
 		} else {
-			result.err = q.store.(instanceRuntimeTransactionStore).SaveGameStateWithInstanceState(nil,
-				write.instances, write.accounts...)
+			result.err = q.store.SaveCriticalGameState(write.guilds, write.instances, uid, state, write.accounts...)
 		}
-	} else if write.character != nil {
-		// Prefer the certified batch adapter even for a single participant.
-		// The single-account legacy adapter does not certify transaction errors.
-		if batch, ok := q.store.(playerStateBatchStore); ok {
-			result.err = batch.SavePlayerStateBatch(nil,
-				write.character.uid, write.character.state, write.accounts...)
-		} else {
-			result.err = q.store.(playerStateStore).SavePlayerState(nil, write.accounts[0],
-				write.character.uid, write.character.state)
-		}
-	} else if certified, ok := q.store.(criticalAccountStore); ok {
-		result.err = certified.SaveCriticalAccounts(write.accounts...)
-	} else if len(write.accounts) > 1 {
-		result.err = q.store.(tradeBatchStore).SaveAccounts(write.accounts...)
-	} else {
-		result.err = q.store.SaveAccount(write.accounts[0])
+	case write.instances != nil && write.instanceKeys != nil:
+		result.err = q.store.SaveCriticalInstanceRows(write.instances, write.instanceKeys, write.accounts...)
+	case write.instances != nil:
+		result.err = q.store.SaveCriticalInstanceState(write.instances, write.accounts...)
+	case write.character != nil:
+		result.err = q.store.SavePlayerStateBatch(nil, write.character.uid, write.character.state, write.accounts...)
+	default:
+		result.err = q.store.SaveCriticalAccounts(write.accounts...)
 	}
 	if write.channelTicket != nil && result.err == nil {
 		result.channelTicketErr = write.channelTicket.activate()

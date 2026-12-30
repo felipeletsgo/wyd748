@@ -126,7 +126,6 @@ func records(path string, visit func([]string) error) error {
 	defer f.Close()
 	r := csv.NewReader(f)
 	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
 	for {
 		row, err := r.Read()
 		if err == io.EOF {

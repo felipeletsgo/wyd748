@@ -9,12 +9,15 @@ import (
 	"wydgo/internal/wire"
 )
 
+func (w *World) criticalGuildSnapshot() *model.GuildRegistry {
+	return w.guilds.Clone()
+}
+
 // Create a private registry/account proposal. Guild commands still on the
 // legacy path are fenced before mutation while this aggregate is retained.
 func (w *World) queueGuildCreate(p *Player, name string) error {
 	if w.criticalWrites == nil || w.guilds == nil || p == nil || p.Account == nil || p.Char == nil ||
-		!p.InWorld || p.Session == nil || p.Session.IsClosed() || p.CharSlot < 0 ||
-		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] || !bindCriticalPlayer(p).current(w) {
+		!p.InWorld || p.Session == nil || p.Session.IsClosed() || !p.holdsCharSlot() || !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalGuildKingdomConflict(p); conflict != noConflict {
@@ -26,9 +29,6 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 	}
 	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
-	}
-	if _, ok := q.store.(criticalGameStateStore); !ok {
-		return errCriticalPersistenceUnsupported
 	}
 	if err := model.ValidateGuildName(name); err != nil {
 		return err
@@ -57,7 +57,7 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 	// Pruning is pure registry work; never run it against the retained live state.
 	(&World{guilds: proposedGuilds}).pruneGuildWarReferences()
 	proposedGuilds = proposedGuilds.Clone()
-	plan := newCriticalGuildPlan(registry, retained, proposedGuilds, w.criticalGuildRowsSupported())
+	plan := newCriticalGuildPlan(registry, retained, proposedGuilds)
 	plan.requireNoGuild(p.Char.Name)
 	checkRetained := func() error {
 		if !plan.unchanged(w) ||
@@ -96,13 +96,11 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 	return err
 }
 
-// queueGuildJoin receives an already domain-validated acceptance or native
-// recruitment. The actor owns admission and settlement; the worker only sees
+// queueGuildJoin receives a recruitment that the target accepted. The actor owns admission and settlement; the worker only sees
 // detached registry/accounts. Reciprocal trades extend the retained account set.
-func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, inviteType uint32, acceptance bool) error {
+func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, inviteType uint32) error {
 	if w.criticalWrites == nil || w.guilds == nil || guild == nil || w.guilds.FindByID(guild.ID) != guild ||
-		actor == nil || target == nil || (acceptance && (actor != target || cost != 0)) ||
-		(!acceptance && actor == target) {
+		actor == nil || target == nil || actor == target {
 		return errCriticalPersistenceIdentity
 	}
 	if conflict := w.criticalGuildMutationConflict(actor, target); conflict != noConflict {
@@ -115,13 +113,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
-	if _, ok := q.store.(criticalGameStateStore); !ok {
-		return errCriticalPersistenceUnsupported
-	}
-	participants := []*Player{actor}
-	if target != actor {
-		participants = append(participants, target)
-	}
+	participants := []*Player{actor, target}
 	type retainedParticipant struct {
 		player  *Player
 		account *model.Account
@@ -159,7 +151,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		retainedPlayers = append(retainedPlayers, before)
 		accounts = append(accounts, accountStateSnapshot(p.Account))
 	}
-	if actor.Char.Gold < cost || (!acceptance && target.Char.GuildID != 0) {
+	if actor.Char.Gold < cost || target.Char.GuildID != 0 {
 		return errCriticalPersistenceIdentity
 	}
 	registry, retained := w.guilds, w.criticalGuildSnapshot()
@@ -175,20 +167,14 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		Rank: rank, JoinedAt: w.now().UTC(),
 	})
 	accounts[0].Chars[actor.CharSlot].Gold = goldAfterCost(accounts[0].Chars[actor.CharSlot].Gold, cost)
-	targetIndex := 0
-	if !acceptance {
-		targetIndex = 1
-	}
-	accounts[targetIndex].Chars[target.CharSlot].GuildID = id
-	accounts[targetIndex].Chars[target.CharSlot].GuildRank = rank
+	accounts[1].Chars[target.CharSlot].GuildID = id
+	accounts[1].Chars[target.CharSlot].GuildRank = rank
 	(&World{guilds: proposedGuilds}).pruneGuildWarReferences()
-	plan := newCriticalGuildPlan(registry, retained, proposedGuilds, true)
-	inviteFrom, inviteUntil, inviteInstance := target.GuildInviteFrom, target.GuildInviteUntil, target.guildInviteInstance
+	plan := newCriticalGuildPlan(registry, retained, proposedGuilds)
+	invitation := target.guildInvitation
 	cooldown := actor.NextGuildInvite
 	checkRetained := func() error {
-		if !plan.unchanged(w) || actor.NextGuildInvite != cooldown ||
-			target.GuildInviteFrom != inviteFrom || target.GuildInviteUntil != inviteUntil ||
-			target.guildInviteInstance != inviteInstance {
+		if !plan.unchanged(w) || actor.NextGuildInvite != cooldown || target.guildInvitation != invitation {
 			return errCriticalPersistenceIdentity
 		}
 		for _, before := range retainedPlayers {
@@ -209,30 +195,18 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 			plan.install(w)
 			actor.Char.Gold = goldAfterCost(actor.Char.Gold, cost)
 			target.Char.GuildID, target.Char.GuildRank = id, rank
-			if acceptance {
-				target.clearGuildInvitation()
-			}
 			return nil
 		}, func(criticalPersistenceResult) error {
-			w.publishGuildIdentity(target)
-			target.Session.Send(wire.MessagePanel(w.msgFor(target, "_WG_Joined_Guild_S", name)))
-			if !acceptance {
-				actor.Session.Send(wire.UpdateEtc(actor.ID, *actor.Char))
-				actor.Session.Send(wire.MessagePanel(w.msgFor(actor, "_WG_S_Joined_Guild", target.Char.Name)))
-			}
-			w.announceToGuild(id, fmt.Sprintf("%s joined the guild.", target.Char.Name), target)
-			log.Printf("[#%d] GUILD join guild=%d character=%q acceptance=%t type=%d cost=%d",
-				actor.Session.ID, id, target.Char.Name, acceptance, inviteType, cost)
+			w.publishGuildRecruitment(actor, target, id, name)
+			log.Printf("[#%d] GUILD join guild=%d character=%q type=%d cost=%d",
+				actor.Session.ID, id, target.Char.Name, inviteType, cost)
 			return nil
 		}, func(result criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err
 			}
-			message := "Save failed. The recruitment was not applied."
-			if acceptance {
-				message = "Save failed. You did not join the guild."
-			}
-			actor.Session.Send(wire.MessagePanel(w.trFor(actor, message)))
+			actor.Session.Send(wire.MessagePanel(w.msgFor(actor, "_WG_Save_Failed_Recruitment_Was_Not_Applied")))
+			target.Session.Send(wire.MessagePanel(w.msgFor(target, "_WG_Save_Failed_Did_Not_Join_Guild")))
 			log.Printf("[#%d] ERROR guild join persistence: %v", actor.Session.ID, result.err)
 			return nil
 		})

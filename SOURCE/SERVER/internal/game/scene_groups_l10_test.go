@@ -220,6 +220,7 @@ func seedL10Quest(t *testing.T, w *World, zone model.QuestZone, gens []model.NPC
 			m := &Mob{ID: uint16(1000 + len(w.mobs)), Def: testNPCDef(model.Score{AttackRun: 1}), X: origin.X + uint16(i%3), Y: origin.Y + uint16(i/3), RouteType: gen.RouteType, Segments: gen.Segments}
 			w.mobs = append(w.mobs, m)
 			w.registerMobSpatial(m)
+			settleWrites(w)
 			w.activeMobs[m.ID] = m
 		}
 	}
@@ -257,17 +258,21 @@ func checkPatrolObservers(t *testing.T, ownerSize, peerSize int) {
 			peer.Session = gameNet.NewTestSession(2, peerSize)
 			w := worldWithNetworkedPlayers(owner, peer)
 			seedL10Quest(t, w, zone, gens)
+			settleWrites(w)
 			for _, p := range []*Player{owner, peer} {
 				w.refreshPlayerVisibility(p)
+				settleWrites(w)
 			}
 			known := [2]map[uint16]bool{{}, {}}
 			var actions [2]int
 			for tick := range 22 {
 				for shard := range 2 {
 					w.tickMobRoutes(time.Unix(200+int64(12*tick), 0), shard, 2)
+					settleWrites(w)
 				}
 				for _, m := range w.mobs[:min(len(w.mobs), 4)] {
 					w.sendToMobView(m, func() []byte { return wire.ActionStop(m.ID, m.X, m.Y) })
+					settleWrites(w)
 				}
 				for index, p := range []*Player{owner, peer} {
 					if p.Session.IsClosed() {
@@ -297,6 +302,7 @@ func checkPatrolObservers(t *testing.T, ownerSize, peerSize int) {
 				}
 				if tick < 21 {
 					w.continueIncompleteScenes()
+					settleWrites(w)
 				}
 			}
 			for i, p := range []*Player{owner, peer} {
@@ -312,6 +318,7 @@ func checkPatrolObservers(t *testing.T, ownerSize, peerSize int) {
 			}
 			owner.X, owner.Y = 3190, 3131
 			w.publishPlayerTeleport(owner)
+			settleWrites(w)
 			if len(owner.Visible) != 0 || owner.Session.IsClosed() || peer.hasVisible(owner.ID) {
 				t.Fatal("stale budget or observer")
 			}
@@ -444,6 +451,7 @@ func TestL10AcceptedChallengeDrain(t *testing.T) {
 				delete(w.players, a.Session)
 				a.Session = gameNet.NewTestSession(10, 128)
 				w.players[a.Session] = a
+				claimPlayers(w)
 			case "logout":
 				b.InWorld = false
 			case "team":

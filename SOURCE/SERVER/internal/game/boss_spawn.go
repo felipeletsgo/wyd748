@@ -326,12 +326,6 @@ func abs(v int) int {
 	return v
 }
 
-// onBossMobKilled reacts to the death of a configured boss: it announces it,
-// schedules the respawn and returns the state. It returns nil if the mob was not a boss.
-func (w *World) onBossMobKilled(m *Mob) *bossSpawnState {
-	return w.finishBossMobKilled(m, true)
-}
-
 func (w *World) finishBossMobKilled(m *Mob, publishAreaReward bool) *bossSpawnState {
 	if m == nil {
 		return nil
@@ -391,16 +385,6 @@ func setItemAmount(item *model.Item, amount int) {
 			return
 		}
 	}
-}
-
-// rollBossDrops gives the special drops to the killer. It is INDEPENDENT of the
-// native carry (cleared in bossDefFrom): the table comes from the .lua and each
-// row has its own percentage chance, instead of WYD's per-slot rand()%rate.
-//
-// It reuses addToInv/spawnDrop, the same path as an ordinary drop: a full
-// inventory makes the item fall to the ground instead of disappearing.
-func (w *World) rollBossDrops(p *Player, mob *Mob, state *bossSpawnState) {
-	w.publishPlannedDrops(w.planBossDrops(p, mob, state))
 }
 
 func (w *World) planBossDrops(p *Player, mob *Mob, state *bossSpawnState) []plannedDrop {

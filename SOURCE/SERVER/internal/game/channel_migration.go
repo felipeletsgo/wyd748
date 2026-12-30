@@ -276,30 +276,18 @@ func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTr
 
 		return nil
 	}
-	if w.criticalWrites != nil {
-		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(p.Account)},
-			character: &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, w.now())},
-			economy:   economy(model.EconomyReasonSession, "channel transfer")}
-		if remote != nil {
-			write.channelTicket = remote.activation
-		}
-		_, err := w.submitCriticalWriteWithRejection(write, []*Player{p}, false,
-			func(criticalPersistenceResult) error { return nil }, publish,
-			w.rejectDetachedProposal("channel transfer", "", failed, p))
-		if err != nil {
-			failed(p)
-		}
-		return
-	}
-	if err := w.saveAccountAndCharStateResult(p); err != nil {
-		failed(p)
-		return
-	}
-	var result criticalPersistenceResult
+	write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(p.Account)},
+		character: &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, w.now())},
+		economy:   economy(model.EconomyReasonSession, "channel transfer")}
 	if remote != nil {
-		result.channelTicketErr = remote.activation.activate()
+		write.channelTicket = remote.activation
 	}
-	_ = publish(result)
+	_, err := w.submitCriticalWriteWithRejection(write, []*Player{p}, false,
+		func(criticalPersistenceResult) error { return nil }, publish,
+		w.rejectDetachedProposal("channel transfer", "", failed, p))
+	if err != nil {
+		failed(p)
+	}
 }
 
 // remoteTransfer tracks one session until cancellation or publication.

@@ -15,7 +15,7 @@ func TestArchStartsWithoutEquipment(t *testing.T) {
 			w, p, _ := newAscensionWorld(t)
 			// Give every class a starting set so the strip is actually exercised.
 			for class, template := range w.charTemplates {
-				template.Equip = model.CharacterEquipment{
+				template.Equip = model.Equip{
 					Rosto: model.Item{Index: 1}, Elmo: model.Item{Index: 1104}, Armadura: model.Item{Index: 1116},
 					Arma: model.Item{Index: 856}, Capa: model.Item{Index: 543},
 				}
@@ -23,7 +23,7 @@ func TestArchStartsWithoutEquipment(t *testing.T) {
 				w.charTemplates[class] = template
 			}
 			prepareArchCandidate(p, int(class))
-			if !w.createArch(p.Session, p) {
+			if !settled(w, w.createArch(p.Session, p)) {
 				t.Fatal("ascension was not handled")
 			}
 			if len(p.Account.Chars) < 2 {
@@ -87,8 +87,8 @@ func TestCriticalArchCreationStartsNakedAfterCommitOnly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, p, _ := newAscensionWorld(t)
 			template := w.charTemplates[0]
-			template.Equip.Arma = model.Item{Index: 856, UID: "starter-weapon"}
-			template.Inventory = []model.Item{{Index: 400, UID: "starter-potion"}}
+			template.Equip.Arma = model.Item{Index: 856}
+			template.Inventory = []model.Item{{Index: 400}}
 			w.charTemplates[0] = template
 			prepareArchCandidate(p, 0)
 			claimCriticalTestPlayers(t, w, p)

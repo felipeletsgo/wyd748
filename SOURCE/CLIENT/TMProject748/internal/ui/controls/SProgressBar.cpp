@@ -22,21 +22,7 @@ SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, floa
 	m_dwStyle = dwStyle;
 	m_eCtrlType = CONTROL_TYPE::CTRL_TYPE_PROGRESSBAR;
 
-	if (RenderDevice::m_nBright > 58)
-	{
-		int nR = WYDCOLOR_RED(idwProgressColor) - (RenderDevice::m_nBright - 40);
-		int nG = WYDCOLOR_GREEN(idwProgressColor) - (RenderDevice::m_nBright - 40);
-		int nB = WYDCOLOR_BLUE(idwProgressColor) - (RenderDevice::m_nBright - 40);
-
-		if (nR < 0)
-			nR = 0;
-		if (nG < 0)
-			nG = 0;
-		if (nB < 0)
-			nB = 0;
-
-		m_GCProgress.dwColor = nB | (nG << 8) | idwProgressColor & 0xFF000000 | (nR << 16);
-	}
+	m_GCProgress.dwColor = TMFont2::DimForBrightness(idwProgressColor);
 
 	int nTextureSetIndex = m_GCProgress.nTextureSetIndex;
 	if (nTextureSetIndex < -2)

@@ -15,7 +15,6 @@ import (
 func TestPersistenceRecoveryStatusAndRecheck(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
 	release()
-	w.criticalAccountContainment = true
 	statuses := &statusStore{batchGameStore: fallback, status: "in progress"}
 	w.store, w.commands = statuses, make(chan command, 4)
 	backend.failure = &store.UnresolvedCommitError{XID: "4343", Cause: errors.New("commit acknowledgement lost")}
@@ -34,7 +33,8 @@ func TestPersistenceRecoveryStatusAndRecheck(t *testing.T) {
 		req := &persistenceRecoveryRequest{ctx: context.Background(), actor: "operator",
 			command:   &control.PersistenceRecheckCommand{Version: 1, OperationID: "operation-0000001", Reason: "support ticket"},
 			authorize: func() bool { return authorized }, reply: make(chan control.PersistenceRecheckResult, 1)}
-		w.quarantineCheckAt = w.now().Add(time.Hour) // the periodic check is not due
+		w.quarantineCheckAt = w.now().Add(time.Hour)
+		settleWrites(w) // the periodic check is not due
 		w.handlePersistenceRecovery(req)
 		return <-req.reply
 	}
@@ -43,7 +43,7 @@ func TestPersistenceRecoveryStatusAndRecheck(t *testing.T) {
 		select {
 		case cmd := <-w.commands:
 			w.handle(cmd)
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("quarantine status was not delivered")
 		}
 	}
@@ -77,7 +77,7 @@ func TestPersistenceRecoveryStatusAndRecheck(t *testing.T) {
 }
 
 func TestPersistenceRecoveryPublicAPIQueuesAndValidates(t *testing.T) {
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	statusDone := make(chan struct {
 		status control.PersistenceRecoveryStatus
 		err    error

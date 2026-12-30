@@ -42,7 +42,7 @@ func TestCommandLabelCoversActorControlCommands(t *testing.T) {
 }
 
 func TestPendingCommandCompactionAndPrepend(t *testing.T) {
-	w := &World{pendingCommands: []command{{pkt: []byte{1}}, {pkt: []byte{2}}, {pkt: []byte{3}}}, pendingCommandHead: 1}
+	w := inlineWorld(&World{pendingCommands: []command{{pkt: []byte{1}}, {pkt: []byte{2}}, {pkt: []byte{3}}}, pendingCommandHead: 1})
 	w.compactPendingCommands()
 	if w.pendingCommandHead != 0 || len(w.pendingCommands) != 2 || w.pendingCommands[0].pkt[0] != 2 || w.pendingCommands[1].pkt[0] != 3 {
 		t.Fatalf("compaction lost or reordered pending commands: head=%d commands=%+v", w.pendingCommandHead, w.pendingCommands)
@@ -64,7 +64,7 @@ func TestPendingCommandCompactionAndPrepend(t *testing.T) {
 }
 
 func TestRunRejectsClusterWorld(t *testing.T) {
-	w := &World{cluster: &ChannelCluster{}}
+	w := inlineWorld(&World{cluster: &ChannelCluster{}})
 	defer func() {
 		if got := recover(); got != "cluster worlds must run through ChannelCluster.Run" {
 			t.Fatalf("Run panic=%v", got)

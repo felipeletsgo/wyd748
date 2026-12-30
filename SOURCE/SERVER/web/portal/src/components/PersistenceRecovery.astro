@@ -1,18 +1,18 @@
 <section id="persistence-recovery" class="panel bosses-panel" aria-labelledby="persistence-recovery-title">
   <div class="panel-heading">
-    <div><span class="eyebrow">PERSISTENCE</span><h2 id="persistence-recovery-title">Quarantined writes</h2></div>
-    <button id="persistence-recovery-refresh" class="button subtle" type="button">Refresh list</button>
+    <div><span class="eyebrow">GRAVAÇÃO</span><h2 id="persistence-recovery-title">Gravações em quarentena</h2></div>
+    <button id="persistence-recovery-refresh" class="button subtle" type="button">Atualizar lista</button>
   </div>
   <div class="event-body">
-    <p class="muted">A write whose database outcome is unknown keeps its players disconnected and their accounts fenced. The server checks the exact transaction every 10 seconds; a final status releases the accounts. Shared objects, guilds and instances stay fenced until a restart. A check never unlocks an account without a final status.</p>
-    <p><strong>Quarantined:</strong> <span id="persistence-recovery-count">Not queried</span> · <strong>Released since startup:</strong> <span id="persistence-recovery-released">–</span></p>
+    <p class="muted">Quando o resultado de uma gravação no banco é desconhecido, os jogadores dela ficam desconectados e as contas, bloqueadas. O servidor confere essa gravação a cada 10 segundos; com o resultado final, as contas são liberadas. Objetos compartilhados, guilds e instâncias ficam bloqueados até reiniciar. Conferir nunca libera uma conta sem o resultado final.</p>
+    <p><strong>Em quarentena:</strong> <span id="persistence-recovery-count">Não consultado</span> · <strong>Liberadas desde que ligou:</strong> <span id="persistence-recovery-released">–</span></p>
     <ul id="persistence-recovery-list" class="muted"></ul>
     <div class="bosses-toolbar">
-      <label for="persistence-recovery-reason">Reason for check</label>
-      <input id="persistence-recovery-reason" minlength="3" maxlength="200" required placeholder="E.g. player support ticket" />
-      <button id="persistence-recovery-check" class="button subtle" type="button" disabled>Check now</button>
+      <label for="persistence-recovery-reason">Motivo da conferência</label>
+      <input id="persistence-recovery-reason" minlength="3" maxlength="200" required placeholder="Ex.: pedido de suporte de jogador" />
+      <button id="persistence-recovery-check" class="button subtle" type="button" disabled>Conferir agora</button>
     </div>
     <p id="persistence-recovery-message" class="form-message" role="status" aria-live="polite"></p>
-    <p id="persistence-recovery-asof" class="muted">No automatic refresh.</p>
+    <p id="persistence-recovery-asof" class="muted">Sem atualização automática.</p>
   </div>
 </section>

@@ -12,14 +12,14 @@ import (
 
 func TestAuditGroundCellDirectBucketMatchesCanonical(t *testing.T) {
 	w := worldWithNetworkedPlayers()
-	w.groundItems = map[uint16]*GroundItem{
-		1: {ID: 1, X: 1024, Y: 1024, InstanceID: " private-a "},
-		2: {ID: 2, X: 1025, Y: 1024, Permanent: true},
-		3: {ID: 3, X: 1023, Y: 1023},
-	}
+	w.setGroundItemsForTest(
+		&GroundItem{ID: 1, X: 1024, Y: 1024, InstanceID: " private-a "},
+		&GroundItem{ID: 2, X: 1025, Y: 1024, Permanent: true},
+		&GroundItem{ID: 3, X: 1023, Y: 1023},
+	)
 	source, ghost := w.groundItems[1], &GroundItem{ID: 1, X: 1024, Y: 1024, Permanent: true}
 	if !w.groundCellOccupied(1024, 1024, "private-a") || w.groundCellOccupied(1024, 1024, "") {
-		t.Fatal("canonical import did not repair the ground index")
+		t.Fatal("the ground index does not match the registered items")
 	}
 	w.groundItemCells[spatialKey(1024, 1024)][1] = ghost
 	if w.groundCellOccupied(1024, 1024, "") {
@@ -48,7 +48,7 @@ func TestAuditGroundCellDirectBucketMatchesCanonical(t *testing.T) {
 			t.Fatalf("query %d (%d,%d,%q) returned %v, want %v", i, x, y, space, got, want)
 		}
 	}
-	if got := testing.AllocsPerRun(100, func() { w.groundCellOccupied(1024, 1024, "private-a") }); got != 0 {
+	if got := testing.AllocsPerRun(100, func() { w.groundCellOccupied(1024, 1024, "private-a"); settleWrites(w) }); got != 0 {
 		t.Fatalf("steady ground cell lookup allocates %f", got)
 	}
 }

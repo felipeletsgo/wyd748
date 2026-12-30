@@ -62,7 +62,6 @@ func TestCriticalAccountPostgresLateCommitRetainsContainment(t *testing.T) {
 		}
 	})
 	w.criticalWrites = newCriticalPersistenceOwner(q)
-	w.criticalAccountContainment = true
 	gold := p.Char.Gold
 	proposal := accountStateSnapshot(p.Account)
 	proposal.Chars[p.CharSlot].Gold += 123

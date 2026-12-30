@@ -1,11 +1,11 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el } from './panel';
 import { auditSummary } from './audit-log';
 type Logins = components['schemas']['AccountLogins'];
 type Actions = components['schemas']['AccountActions'];
 type Summary = components['schemas']['AccountSummary'];
 type Notes = components['schemas']['AccountNotes'];
 type Note = components['schemas']['AccountNote'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 // The account page joins the directory row with login history and staff
 // actions. Each part loads independently so one missing permission does not
@@ -17,11 +17,9 @@ export function bugRefs(raw: string): string[] | undefined {
   return refs;
 }
 
-export function setupAccountPage(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
-  const pt = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
-  const copy = pt ? {
+export function setupAccountPage(api: API, explain: Explain) {
+  const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+  const copy = {
     idleStatus: 'Abra uma conta no diretório ou na lista de jogadores online.',
     querying: 'Consultando PostgreSQL…',
     loading: 'Carregando…',
@@ -40,25 +38,6 @@ export function setupAccountPage(api: API, explain: (error: unknown) => string) 
     noteAdded: 'Nota adicionada.',
     readAt: (at: string) => `Lido em ${at}.`,
     holdPending: (target: string) => `Aguarde a conclusão da nota pendente de ${target} antes de trocar de conta.`,
-  } : {
-    idleStatus: 'Open an account from the directory or the online player list.',
-    querying: 'Querying PostgreSQL…',
-    loading: 'Loading…',
-    noAccount: 'No account open.',
-    notLoaded: 'Account not loaded.',
-    noCharacters: 'No characters.',
-    charactersFromDir: 'Character list available when opened from the account directory.',
-    loginsNote: 'Last 50 admitted game logins, kept 90 days.',
-    loginsNoteNoIp: 'Last 50 admitted game logins, kept 90 days. IP addresses need the moderation.account.ip permission.',
-    noLogins: 'No logins recorded.',
-    noActions: 'No staff actions recorded for this account.',
-    noNotes: 'No case notes.',
-    noteLength: 'Write 3 to 2,000 characters.',
-    noteBugs: 'Bug references must look like BUG-004, at most 10.',
-    noteSaving: 'Saving note…',
-    noteAdded: 'Note added.',
-    readAt: (at: string) => `Read ${at}.`,
-    holdPending: (target: string) => `Wait for the pending note on ${target} to finish before switching accounts.`,
   };
 
   let sessionGeneration = 0;
@@ -97,7 +76,7 @@ export function setupAccountPage(api: API, explain: (error: unknown) => string) 
 
   function renderCharacters() {
     rows('account-characters', 4, (summary?.characters ?? []).map(character => [String(character.slot + 1), character.name,
-      `class ${character.class} · level ${character.level}`, character.evolution || 'mortal']),
+      `classe ${character.class} · nível ${character.level}`, character.evolution || 'mortal']),
       summary ? copy.noCharacters : copy.charactersFromDir);
   }
 
@@ -174,7 +153,7 @@ export function setupAccountPage(api: API, explain: (error: unknown) => string) 
 
       if (loginsValid && logins.status === 'fulfilled') {
         el('account-logins-note').textContent = logins.value.ipVisible ? copy.loginsNote : copy.loginsNoteNoIp;
-        rows('account-logins', 3, logins.value.logins.map(login => [date(login.at), String(login.channel), login.clientIp || 'hidden']), copy.noLogins);
+        rows('account-logins', 3, logins.value.logins.map(login => [date(login.at), String(login.channel), login.clientIp || 'oculto']), copy.noLogins);
       } else {
         el('account-logins-note').textContent = copy.loginsNote;
         rows('account-logins', 3, [], explain(loginsError));

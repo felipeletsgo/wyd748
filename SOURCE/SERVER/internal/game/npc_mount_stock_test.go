@@ -13,7 +13,7 @@ import (
 
 func TestNPCMountStockBootAndLivePreparation(t *testing.T) {
 	for _, index := range []uint16{2330, 2360} {
-		w := &World{rng: fixedRNG{value: 7}, npcs: []model.NPCDef{{Vende: []model.Item{{Index: index}, {Index: 411}}}}}
+		w := inlineWorld(&World{rng: fixedRNG{value: 7}, npcs: []model.NPCDef{{Vende: []model.Item{{Index: index}, {Index: 411}}}}})
 		w.initShopMounts()
 		boot := w.npcs[0].Vende[0]
 		live := model.NPCDef{Vende: []model.Item{{Index: index}, {Index: 411}}}
@@ -132,7 +132,7 @@ func TestNPCLiveMountStockCriticalPurchase(t *testing.T) {
 }
 
 func TestL5StockBlueprintIdentity(t *testing.T) {
-	w := &World{rng: fixedRNG{value: 2}}
+	w := inlineWorld(&World{rng: fixedRNG{value: 2}})
 	base := model.NPCDef{Vende: []model.Item{{Index: 2360}}}
 	w.prepareNPCShopMounts(&base)
 	old := base.Vende[0]

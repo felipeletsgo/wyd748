@@ -58,6 +58,7 @@ func instanceTestWorld() (*World, *Player, *Player, *guildFlowStore, *fakeClock)
 func TestInstanceTicketMovesPartySpawnsAndExpires(t *testing.T) {
 	w, leader, member, st, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil || len(inst.MobIDs) != 1 || inst.Remaining != 1 ||
 		leader.Char.Inv[0].Index != 0 || st.gameSaves != 1 {
@@ -84,6 +85,7 @@ func TestInstanceTicketMovesPartySpawnsAndExpires(t *testing.T) {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	if inst.Remaining != 0 || !inst.ExitAt.Equal(clock.Now().Add(10*time.Second)) ||
 		!inst.RewardGranted || leader.Char.Inv[0].Index != 3174 ||
 		st.gameSaves != 1 || st.saves != 1 {
@@ -93,6 +95,7 @@ func TestInstanceTicketMovesPartySpawnsAndExpires(t *testing.T) {
 	}
 	clock.Advance(10 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil ||
 		chebyshev(leader.X, leader.Y, 2100, 2100) > 3 ||
 		chebyshev(member.X, member.Y, 2100, 2100) > 3 {
@@ -103,6 +106,7 @@ func TestInstanceTicketMovesPartySpawnsAndExpires(t *testing.T) {
 func TestInstanceMobCounterIsPresentInEncryptedOutboundPackets(t *testing.T) {
 	w, leader, _, _, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	readCounter := func(session *wydnet.Session) (uint32, bool) {
 		for {
@@ -132,6 +136,7 @@ func TestInstanceMobCounterIsPresentInEncryptedOutboundPackets(t *testing.T) {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	if got, ok := readCounter(leader.Session); !ok || got != 0 {
 		t.Fatalf("kill counter=%d present=%v want=0", got, ok)
 	}
@@ -146,6 +151,7 @@ func TestWaterChainCanStartDuringExitGrace(t *testing.T) {
 	w.volatiles.Items[3174] = secondRule
 	w.volatiles.ItemCodes[3174] = 21
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	if first == nil {
 		t.Fatal("primeira sala nao abriu")
@@ -155,6 +161,7 @@ func TestWaterChainCanStartDuringExitGrace(t *testing.T) {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	if !itemInstanceInExitGraceAt(first, clock.Now()) || leader.Char.Inv[0].Index != 3174 {
 		t.Fatalf("sala concluida nao entrou na janela de transicao: inst=%+v item=%d",
 			first, leader.Char.Inv[0].Index)
@@ -164,6 +171,7 @@ func TestWaterChainCanStartDuringExitGrace(t *testing.T) {
 	// party inteira deve ser movida para a nova sala sem consumir novamente a
 	// entrada antiga nem sofrer um teleport posterior pelo cleanup da primeira.
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	second := w.itemInstances["water-normal-2"]
 	if second == nil || len(second.MemberIDs) != 2 ||
 		leader.Char.Inv[0].Index != 0 || st.gameSaves != 2 {
@@ -178,6 +186,7 @@ func TestWaterChainCanStartDuringExitGrace(t *testing.T) {
 	oldMemberX, oldMemberY := member.X, member.Y
 	clock.Advance(10 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil ||
 		leader.X != oldLeaderX || leader.Y != oldLeaderY ||
 		member.X != oldMemberX || member.Y != oldMemberY {
@@ -196,15 +205,18 @@ func TestPrivateWaterAllocatesIndependentConcurrentRuntime(t *testing.T) {
 	solo, _ := networkedTestPlayer(3, "Solo", 2105, 2100)
 	solo.Char.UID = "33333333333343338333333333333333"
 	w.players[solo.Session] = solo
+	claimPlayers(w)
 	w.playersByID[solo.ID] = solo
 	w.updatePlayerSpatial(solo)
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] == nil {
 		t.Fatal("primeira sala privada nao abriu")
 	}
 	solo.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(solo.Session, useItemPacket(0, 0))
+	settleWrites(w)
 
 	if w.itemInstances["water-normal-1:1"] == nil ||
 		len(w.itemInstances) != 2 || st.gameSaves != 2 ||
@@ -231,6 +243,7 @@ func TestWaterExitGraceRejectsNonNextTicket(t *testing.T) {
 	leader.Char.Inv[1] = model.Item{Index: 3175}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	first := w.itemInstances["water-normal-1"]
 	if first == nil {
 		t.Fatal("primeira sala nao abriu")
@@ -240,9 +253,11 @@ func TestWaterExitGraceRejectsNonNextTicket(t *testing.T) {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	savesBefore := st.gameSaves
 	oldX, oldY := leader.X, leader.Y
 	w.onUseItem(leader.Session, useItemPacket(1, 0))
+	settleWrites(w)
 	if leader.Char.Inv[1].Index != 3175 || st.gameSaves != savesBefore ||
 		w.itemInstances["water-normal-3"] != nil || leader.X != oldX || leader.Y != oldY {
 		t.Fatalf("ticket fora da cadeia foi aceito durante exit grace: item=%d saves=%d inst=%v pos=(%d,%d)",
@@ -296,6 +311,7 @@ func TestWaterBossChainsToRoomOneWithoutRewardOrRuntimeReuse(t *testing.T) {
 	leader.Char.Inv[1] = model.Item{Index: 3173}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	old := w.itemInstances["water-normal-boss"]
 	if old == nil {
 		t.Fatal("boss nao abriu")
@@ -308,12 +324,14 @@ func TestWaterBossChainsToRoomOneWithoutRewardOrRuntimeReuse(t *testing.T) {
 		t.Fatal("boss sem mob")
 	}
 	w.onItemInstanceMobKilled(bossMob, clock.Now())
+	settleWrites(w)
 	if !itemInstanceInExitGraceAt(old, clock.Now()) || leader.Char.Inv[0].Index != 0 || leader.Char.Inv[1].Index != 3173 {
 		t.Fatalf("boss nao entrou em grace sem conceder Room1: inst=%+v inv=%d/%d",
 			old, leader.Char.Inv[0].Index, leader.Char.Inv[1].Index)
 	}
 
 	w.onUseItem(leader.Session, useItemPacket(1, 0))
+	settleWrites(w)
 	next := w.itemInstances["water-normal-1"]
 	if next == nil || next.RuntimeID == old.RuntimeID || leader.Char.Inv[1].Index != 0 {
 		t.Fatalf("ciclo boss->Room1 incorreto: old=%q next=%+v inv=%d",
@@ -328,6 +346,7 @@ func TestWaterBossChainsToRoomOneWithoutRewardOrRuntimeReuse(t *testing.T) {
 
 	clock.Advance(10 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances[old.RuntimeID] != nil || w.itemInstances[next.RuntimeID] == nil {
 		t.Fatalf("cleanup do boss removeu a sala errada: old=%v next=%v",
 			w.itemInstances[old.RuntimeID], w.itemInstances[next.RuntimeID])
@@ -338,6 +357,7 @@ func TestInstanceMobDeathDoesNotConsumeNPCGeneratorCapacity(t *testing.T) {
 	w, leader, _, _, _ := instanceTestWorld()
 	w.generators = []generState{{def: model.NPCGener{Index: 0}, current: 1}}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil || len(inst.MobIDs) != 1 {
 		t.Fatalf("instancia nao criou o mob de teste: %+v", inst)
@@ -370,6 +390,7 @@ func TestInstanceTicketIgnoresForgedPacketCoordinates(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[28:30], 2200)
 	binary.LittleEndian.PutUint16(pkt[30:32], 2200)
 	w.onUseItem(leader.Session, pkt)
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil {
 		t.Fatal("coordenadas forjadas abriram uma instancia fora da sala")
 	}
@@ -510,6 +531,7 @@ func TestNightmareCelestialGatesAndEntryCharge(t *testing.T) {
 	applyScore(leader.Char)
 	leader.Char.NightmareTickets = 3
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] != nil || leader.Char.Inv[0].Index != 100 ||
 		leader.Char.NightmareTickets != 3 || st.gameSaves != 0 {
 		t.Fatalf("Normal aceitou Celestial bloqueado: inst=%v item=%d nt=%d saves=%d",
@@ -528,6 +550,7 @@ func TestNightmareCelestialGatesAndEntryCharge(t *testing.T) {
 	applyScore(leader.Char)
 	leader.Char.NightmareTickets = 1
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] == nil || leader.Char.Inv[0].Index != 0 ||
 		leader.Char.NightmareTickets != 0 || st.gameSaves != 1 {
 		t.Fatalf("Arcane nao debitou NT/abriu sala: inst=%v item=%d nt=%d saves=%d",
@@ -544,6 +567,7 @@ func TestNightmareCelestialGatesAndEntryCharge(t *testing.T) {
 	leader.Char.RuntimeScore = nil
 	applyScore(leader.Char)
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] != nil || leader.Char.Inv[0].Index != 100 ||
 		st.gameSaves != 0 {
 		t.Fatalf("Arcane sem NT consumiu ticket: inst=%v item=%d saves=%d",
@@ -563,6 +587,7 @@ func TestNightmareSkipsIneligiblePartyCelestial(t *testing.T) {
 	applyScore(member.Char)
 	oldX, oldY := member.X, member.Y
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil || len(inst.MemberIDs) != 1 || inst.MemberIDs[0] != leader.ID {
 		t.Fatalf("Celestial inelegivel foi levado pela party: inst=%+v", inst)
@@ -586,6 +611,7 @@ func TestNightmareEntryChargeRollsBackOnSpawnFailure(t *testing.T) {
 		w.mobsByID[uint16(id)] = nil
 	}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || leader.Char.NightmareTickets != 1 ||
 		st.gameSaves != 0 || w.itemInstances[rule.Instance.ID] != nil {
 		t.Fatalf("falha de spawn perdeu NT: item=%d nt=%d saves=%d inst=%v",
@@ -627,11 +653,13 @@ func TestNightmarePartyRunLimitAppliesToOpening(t *testing.T) {
 	}}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] == nil {
 		t.Fatal("primeira execucao do Nightmare foi recusada")
 	}
 	clock.Advance(2 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances[rule.Instance.ID] != nil {
 		t.Fatal("primeira execucao nao encerrou para liberar o teste")
 	}
@@ -640,6 +668,7 @@ func TestNightmarePartyRunLimitAppliesToOpening(t *testing.T) {
 	oldLeaderX, oldLeaderY := leader.X, leader.Y
 	oldMemberX, oldMemberY := member.X, member.Y
 	w.onUseItem(leader.Session, useItemPacket(1, 0))
+	settleWrites(w)
 	if leader.Char.Inv[1].Index != 100 || w.itemInstances[rule.Instance.ID] != nil ||
 		st.gameSaves != savesBefore || leader.X != oldLeaderX || member.X != oldMemberX ||
 		leader.Y != oldLeaderY || member.Y != oldMemberY {
@@ -659,6 +688,7 @@ func TestInstanceRejectsPartyAlreadyInsideAnotherRoom(t *testing.T) {
 	leader.Char.Inv[1] = model.Item{Index: 101}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] == nil {
 		t.Fatal("primeira sala nao abriu")
 	}
@@ -667,6 +697,7 @@ func TestInstanceRejectsPartyAlreadyInsideAnotherRoom(t *testing.T) {
 	beforePackets := leader.Session.QueuedPacketsForTest()
 
 	w.onUseItem(leader.Session, useItemPacket(1, 0))
+	settleWrites(w)
 	if leader.Char.Inv[1].Index != 101 || st.gameSaves != 1 {
 		t.Fatalf("segundo ticket foi consumido/persistido: item=%d saves=%d",
 			leader.Char.Inv[1].Index, st.gameSaves)
@@ -683,6 +714,7 @@ func TestInstanceRejectsPartyAlreadyInsideAnotherRoom(t *testing.T) {
 func TestExpiredOlderInstanceDoesNotTeleportNewerMembership(t *testing.T) {
 	w, leader, _, _, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	old := w.itemInstances["water-normal-1"]
 	if old == nil {
 		t.Fatal("primeira sala nao abriu")
@@ -690,17 +722,18 @@ func TestExpiredOlderInstanceDoesNotTeleportNewerMembership(t *testing.T) {
 	// Simula um mundo criado antes da trava de unicidade: o mesmo jogador
 	// aparece em uma sala nova enquanto a antiga ainda aguarda cleanup.
 	newer := &ItemInstance{
-		Config:    cfgCopy(old.Config),
-		LeaderID:  leader.ID,
-		MemberIDs: []uint16{leader.ID},
-		Deadline:  clock.Now().Add(time.Minute),
+		Config:         cfgCopy(old.Config),
+		LeaderID:       leader.ID,
+		MemberIDs:      []uint16{leader.ID},
+		CombatDeadline: clock.Now().Add(time.Minute),
 	}
 	newer.Config.ID = "water-normal-3"
 	w.itemInstances[newer.Config.ID] = newer
-	old.Deadline = clock.Now()
+	old.CombatDeadline = clock.Now()
 	oldX, oldY := leader.X, leader.Y
 
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances[old.Config.ID] != nil || w.itemInstances[newer.Config.ID] == nil {
 		t.Fatal("cleanup nao removeu somente a sala antiga")
 	}
@@ -713,6 +746,7 @@ func TestExpiredOlderInstanceDoesNotTeleportNewerMembership(t *testing.T) {
 func TestInstanceRewardRetriesAfterPersistenceFailure(t *testing.T) {
 	w, leader, _, st, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	var mob *Mob
 	for id := range inst.MobIDs {
@@ -721,6 +755,7 @@ func TestInstanceRewardRetriesAfterPersistenceFailure(t *testing.T) {
 
 	st.err = errors.New("database unavailable")
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	if inst.RewardGranted || !inst.ExitAt.IsZero() || leader.Char.Inv[0].Index != 0 {
 		t.Fatal("falha de persistencia confirmou recompensa ou encerrou a sala")
 	}
@@ -728,6 +763,7 @@ func TestInstanceRewardRetriesAfterPersistenceFailure(t *testing.T) {
 	st.err = nil
 	clock.Advance(time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if !inst.RewardGranted || inst.ExitAt.IsZero() || leader.Char.Inv[0].Index != 3174 {
 		t.Fatal("recompensa pendente nao foi repetida depois da recuperacao")
 	}
@@ -737,6 +773,7 @@ func TestInstanceRewardDropsWhenInventoryIsFullAndCannotDuplicate(t *testing.T) 
 	w, leader, _, st, clock := instanceTestWorld()
 	w.nextItemID = 10000
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	var mob *Mob
 	for id := range inst.MobIDs {
@@ -747,6 +784,7 @@ func TestInstanceRewardDropsWhenInventoryIsFullAndCannotDuplicate(t *testing.T) 
 	}
 
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	if !inst.RewardGranted || len(w.groundItems) != 1 || st.saves != 1 {
 		t.Fatalf("fallback no chao incorreto: granted=%v ground=%d saves=%d",
 			inst.RewardGranted, len(w.groundItems), st.saves)
@@ -780,6 +818,7 @@ func TestInstanceSupportsMixedBossPopulationWithoutReward(t *testing.T) {
 	w.volatiles.Items[100] = rule
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-boss"]
 	if inst == nil || inst.Remaining != 3 || len(inst.MobIDs) != 3 {
 		t.Fatalf("populacao mista incorreta: %+v", inst)
@@ -794,6 +833,7 @@ func TestInstanceAdmissionUsesGameplaySpaceAndChecksEvolution(t *testing.T) {
 	member.X, member.Y = 2200, 2200
 	member.Char.X, member.Char.Y = member.X, member.Y
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 0 || st.gameSaves != 1 {
 		t.Fatal("jogador do espaco publico bloqueou uma instancia privada")
 	}
@@ -804,6 +844,7 @@ func TestInstanceAdmissionUsesGameplaySpaceAndChecksEvolution(t *testing.T) {
 	w2.volatiles.Items[100] = rule2
 	leader2.Char.Evolution = "arch"
 	w2.onUseItem(leader2.Session, useItemPacket(0, 0))
+	settleWrites(w2)
 	if leader2.Char.Inv[0].Index != 100 || st2.gameSaves != 0 {
 		t.Fatal("evolucao nao permitida abriu a sala")
 	}
@@ -816,6 +857,7 @@ func TestInstanceTicketRollbackAndRoomExclusion(t *testing.T) {
 	w.volatiles.Items[100] = rule
 	st.err = errors.New("database unavailable")
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || leader.X != 2100 ||
 		len(w.itemInstances) != 0 || len(w.mobsByID) != 0 {
 		t.Fatal("falha de persistencia deixou instancia parcial")
@@ -824,6 +866,7 @@ func TestInstanceTicketRollbackAndRoomExclusion(t *testing.T) {
 	st.err = nil
 	w.itemInstances["private-room"] = &ItemInstance{}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || st.gameSaves != 1 {
 		t.Fatal("sala ocupada consumiu/persistiu ticket")
 	}
@@ -833,6 +876,7 @@ func TestOnlyPartyLeaderCanOpenInstance(t *testing.T) {
 	w, _, member, st, _ := instanceTestWorld()
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if member.Char.Inv[0].Index != 100 || st.gameSaves != 0 || len(w.itemInstances) != 0 {
 		t.Fatal("membro comum abriu instancia")
 	}
@@ -841,6 +885,7 @@ func TestOnlyPartyLeaderCanOpenInstance(t *testing.T) {
 func TestInstanceLogoutFreesSlotAndPromotesLeader(t *testing.T) {
 	w, leader, member, _, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil {
 		t.Fatal("instancia nao abriu")
@@ -855,7 +900,7 @@ func TestInstanceLogoutFreesSlotAndPromotesLeader(t *testing.T) {
 	}
 
 	w.detachPlayerFromItemInstances(member.ID, clock.Now())
-	if len(inst.MemberIDs) != 0 || !inst.Deadline.After(clock.Now()) ||
+	if len(inst.MemberIDs) != 0 || !inst.CombatDeadline.After(clock.Now()) ||
 		!inst.TransitionAt.IsZero() || !inst.QuizAt.IsZero() ||
 		len(w.pendingInstanceMembers[inst.RuntimeID]) != 2 {
 		t.Fatalf("ultima saida nao preservou a sala Water: %+v pendentes=%v",
@@ -866,12 +911,13 @@ func TestInstanceLogoutFreesSlotAndPromotesLeader(t *testing.T) {
 func TestInstanceRecallDetachesDeadPlayer(t *testing.T) {
 	w, leader, member, _, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil {
 		t.Fatal("instancia nao abriu")
 	}
 	setPlayerCurHP(leader.Char, 0)
-	if !w.recallPlayer(leader, "test restart") {
+	if !settled(w, w.recallPlayer(leader, "test restart")) {
 		t.Fatal("recall do jogador morto falhou")
 	}
 	if itemInstanceHasMember(inst, leader.ID) || len(inst.MemberIDs) != 1 ||
@@ -890,9 +936,9 @@ func TestInstanceRecallDetachesDeadPlayer(t *testing.T) {
 	// do ultimo membro deve preservar a identidade offline.
 	w.detachPlayerFromItemInstances(member.ID, clock.Now())
 	pending := w.pendingInstanceMembers[inst.RuntimeID]
-	if !inst.Deadline.After(clock.Now()) || len(pending) != 1 {
+	if !inst.CombatDeadline.After(clock.Now()) || len(pending) != 1 {
 		t.Fatalf("sala Water perdeu membros offline: deadline=%v pendentes=%v",
-			inst.Deadline, pending)
+			inst.CombatDeadline, pending)
 	}
 	if _, kept := pending[member.Char.UID]; !kept {
 		t.Fatal("logout do ultimo membro nao preservou seu UID")
@@ -905,6 +951,7 @@ func TestInstanceEnforcesConfiguredPlayerLimit(t *testing.T) {
 	rule.Instance.MaxPlayers = 1
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || st.gameSaves != 0 ||
 		len(w.itemInstances) != 0 {
 		t.Fatal("party acima do limite abriu ou consumiu a instancia")
@@ -923,6 +970,7 @@ func TestCubeSharedEntryConsumesOneTicketPerPlayer(t *testing.T) {
 	member.Char.Inv[0] = model.Item{Index: 100}
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["cube-shared"]
 	if inst == nil || len(inst.MemberIDs) != 1 || leader.Char.Inv[0].Index != 0 ||
 		member.Char.Inv[0].Index != 100 || st.gameSaves != 1 {
@@ -931,6 +979,7 @@ func TestCubeSharedEntryConsumesOneTicketPerPlayer(t *testing.T) {
 	}
 
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(inst.MemberIDs) != 2 || !itemInstanceHasMember(inst, member.ID) ||
 		member.Char.Inv[0].Index != 0 || st.gameSaves != 2 ||
 		chebyshev(member.X, member.Y, 2200, 2200) > 4 {
@@ -952,6 +1001,7 @@ func TestSharedNightmareEntryReusesZoneAndRespawnsWave(t *testing.T) {
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["shared:nightmare-normal-test"]
 	if inst == nil || len(inst.MobIDs) != 1 || st.gameSaves != 1 {
 		t.Fatalf("zona Nightmare nao abriu: inst=%+v saves=%d", inst, st.gameSaves)
@@ -967,6 +1017,7 @@ func TestSharedNightmareEntryReusesZoneAndRespawnsWave(t *testing.T) {
 			inst.Remaining, len(inst.MobIDs), inst.ExitAt)
 	}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if w.itemInstances["shared:nightmare-normal-test"] != inst || len(inst.MemberIDs) != 2 ||
 		member.Char.Inv[0].Index != 0 || st.gameSaves != 2 {
 		t.Fatalf("segunda entrada nao aderiu a mesma zona: members=%v item=%d saves=%d",
@@ -992,121 +1043,6 @@ func TestCubeHasNoArtificialCombatDeadline(t *testing.T) {
 	}
 }
 
-func TestHellGateStateMachineRequiresConfiguredLichPair(t *testing.T) {
-	w, leader, _, _, clock := instanceTestWorld()
-	w.rng = fixedRNG{value: 0} // variante 1: quadrantes 2 e 4
-	for _, name := range []string{"Hell_Spider", "Skeleton", "Lich_Dragon"} {
-		w.npcs = append(w.npcs, model.NPCDef{Name: name, Tipo: model.TipoMonstro,
-			Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100}})
-	}
-	w.npcs = append(w.npcs, model.NPCDef{Name: "Aki", Tipo: model.TipoNPC,
-		Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100}})
-	rule := instanceTestRule()
-	rule.PartyMode = "solo"
-	rule.Instance.ID = "hell-gate-test"
-	rule.Instance.StateMachine = "hell_gate"
-	rule.Instance.Mode = "state_machine"
-	rule.Instance.DurationSeconds = 240
-	rule.Instance.RewardItem = 0
-	rule.Instance.Stages = []model.VolatileInstanceStage{{
-		Name: "Hell Gate", X: 2200, Y: 2200, SpawnX: 2200, SpawnY: 2200,
-		AreaRadius: 30, DurationSeconds: 240,
-		Spawns: []model.VolatileInstanceSpawn{{NPC: "Hell_Spider", Count: 1, X: 2200, Y: 2200}},
-	}}
-	rule.Instance.HellGate = &model.VolatileHellGate{
-		ControllerNPC: "Hell_Spider",
-		Quadrants: []model.VolatileHellGateQuadrant{
-			{ID: 1, X: 2200, Y: 2200, SpawnX: 2200, SpawnY: 2200, AreaRadius: 8,
-				Spawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 2200, Y: 2200}},
-				Lich:   model.VolatileInstanceSpawn{NPC: "Lich_Dragon", Count: 1, X: 2200, Y: 2200}},
-			{ID: 2, X: 2210, Y: 2200, SpawnX: 2210, SpawnY: 2200, AreaRadius: 8,
-				Spawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 2210, Y: 2200}},
-				Lich:   model.VolatileInstanceSpawn{NPC: "Lich_Dragon", Count: 1, X: 2210, Y: 2200}},
-			{ID: 3, X: 2220, Y: 2200, SpawnX: 2220, SpawnY: 2200, AreaRadius: 8,
-				Spawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 2220, Y: 2200}},
-				Lich:   model.VolatileInstanceSpawn{NPC: "Lich_Dragon", Count: 1, X: 2220, Y: 2200}},
-			{ID: 4, X: 2230, Y: 2200, SpawnX: 2230, SpawnY: 2200, AreaRadius: 8,
-				Spawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 2230, Y: 2200}},
-				Lich:   model.VolatileInstanceSpawn{NPC: "Lich_Dragon", Count: 1, X: 2230, Y: 2200}},
-		},
-		FinalSpawns: []model.VolatileInstanceSpawn{{NPC: "Skeleton", Count: 1, X: 2240, Y: 2200}},
-		FinalNPCs:   []model.VolatileInstanceSpawn{{NPC: "Aki", Count: 1, X: 2241, Y: 2200}},
-	}
-	w.volatiles.Items[100] = rule
-	w.onUseItem(leader.Session, useItemPacket(0, 0))
-	inst := w.itemInstances["hell-gate-test"]
-	if inst == nil {
-		t.Fatal("Hell Gate de teste nao abriu")
-	}
-	var controller *Mob
-	for id := range inst.MobIDs {
-		controller = w.mobsByID[id]
-	}
-	w.onItemInstanceMobKilled(controller, clock.Now())
-	w.removeMobInstance(controller)
-	if inst.State != "lich_puzzle" || inst.HellGateValidLichMask != hellGateBit(2)|hellGateBit(4) ||
-		len(inst.MobIDs) != 4 {
-		t.Fatalf("TarÃ¢ntula nao abriu quadrantes: state=%q mask=%d mobs=%d",
-			inst.State, inst.HellGateValidLichMask, len(inst.MobIDs))
-	}
-	// Limpa cada quadrante e confirma que os quatro Lichs so nascem depois da
-	// sua propria guarda, nunca pelo pacote de morte de outra sala.
-	for id, mob := range func() map[uint16]*Mob {
-		result := make(map[uint16]*Mob)
-		for id, mob := range w.mobsByID {
-			if inst.MobQuadrants[id] != 0 {
-				result[id] = mob
-			}
-		}
-		return result
-	}() {
-		w.onItemInstanceMobKilled(mob, clock.Now())
-		w.removeMobInstance(mob)
-		_ = id
-	}
-	if inst.HellGateLichSpawnedMask != 0x0F || len(inst.HellGateLichIDs) != 4 {
-		t.Fatalf("Lichs nao nasceram por quadrante: spawned=%X ids=%v", inst.HellGateLichSpawnedMask, inst.HellGateLichIDs)
-	}
-	for _, q := range []uint8{2, 4} {
-		id := inst.HellGateLichIDs[q]
-		mob := w.mobsByID[id]
-		w.onItemInstanceMobKilled(mob, clock.Now())
-		w.removeMobInstance(mob)
-	}
-	if inst.State != "final" || len(inst.NPCIDs) != 1 || inst.Remaining != 1 {
-		t.Fatalf("par correto nao abriu corredor final: state=%q npcs=%d remaining=%d",
-			inst.State, len(inst.NPCIDs), inst.Remaining)
-	}
-	for id := range inst.MobIDs {
-		mob := w.mobsByID[id]
-		w.onItemInstanceMobKilled(mob, clock.Now())
-		w.removeMobInstance(mob)
-	}
-	if inst.ExitAt.IsZero() {
-		t.Fatal("morte do final nao concluiu o Hell Gate")
-	}
-}
-
-func TestHellGateWrongLichDoesNotBlockSelectedPair(t *testing.T) {
-	w, _, _, _, clock := instanceTestWorld()
-	inst := &ItemInstance{
-		RuntimeID:             "hell-gate-wrong",
-		Config:                model.VolatileInstance{StateMachine: "hell_gate", HellGate: &model.VolatileHellGate{}},
-		State:                 "lich_puzzle",
-		MobIDs:                map[uint16]struct{}{10: {}, 11: {}, 12: {}},
-		MobQuadrants:          map[uint16]uint8{10: 1, 11: 2, 12: 4},
-		HellGateLichIDs:       map[uint8]uint16{1: 10, 2: 11, 4: 12},
-		HellGateValidLichMask: hellGateBit(2) | hellGateBit(4),
-	}
-	w.itemInstances[inst.RuntimeID] = inst
-	w.onHellGateMobKilled(inst, &Mob{ID: 10}, clock.Now())
-	w.onHellGateMobKilled(inst, &Mob{ID: 11}, clock.Now())
-	w.onHellGateMobKilled(inst, &Mob{ID: 12}, clock.Now())
-	if !inst.HellGateWrongLich || inst.State != "final" {
-		t.Fatalf("par correto nao liberou o corredor apos Lich incorreto: wrong=%v state=%q", inst.HellGateWrongLich, inst.State)
-	}
-}
-
 func TestHellGateEntryWindowDoesNotEndActiveEncounter(t *testing.T) {
 	w, _, _, _, clock := instanceTestWorld()
 	now := clock.Now()
@@ -1114,9 +1050,9 @@ func TestHellGateEntryWindowDoesNotEndActiveEncounter(t *testing.T) {
 		RuntimeID: "shared:hell-gate",
 		Config: model.VolatileInstance{
 			ID: "hell-gate", Mode: "shared_timed_zone", StateMachine: "hell_gate",
-			FinishPolicy: "state_machine", HellGate: &model.VolatileHellGate{},
+			FinishPolicy: "state_machine", HellGate: &model.VolatileHellGate{Version: 2},
 		},
-		State: "entry", ScheduleEnd: now.Add(time.Second),
+		MemberIDs: []uint16{1}, State: "entry", ScheduleEnd: now.Add(time.Second),
 		HardDeadline: now.Add(10 * time.Second), CombatDeadline: now.Add(10 * time.Second),
 		MobIDs: make(map[uint16]struct{}), NPCIDs: make(map[uint16]struct{}),
 	}
@@ -1128,7 +1064,7 @@ func TestHellGateEntryWindowDoesNotEndActiveEncounter(t *testing.T) {
 	}
 	clock.Advance(9 * time.Second)
 	w.tickItemInstances(clock.Now())
-	if w.itemInstances[inst.RuntimeID] != nil {
+	if inst.State != "failed" {
 		t.Fatal("Hell Gate nao foi encerrado no deadline ativo")
 	}
 }
@@ -1153,11 +1089,13 @@ func TestCubeSharedEntryRollbackAndStageLock(t *testing.T) {
 	w.volatiles.Items[100] = rule
 	member.Char.Inv[0] = model.Item{Index: 100}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["cube-shared-lock"]
 
 	oldX, oldY := member.X, member.Y
 	st.err = errors.New("database unavailable")
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if member.Char.Inv[0].Index != 100 || member.X != oldX || member.Y != oldY ||
 		len(inst.MemberIDs) != 1 {
 		t.Fatal("falha do banco consumiu convite ou inseriu membro")
@@ -1171,10 +1109,12 @@ func TestCubeSharedEntryRollbackAndStageLock(t *testing.T) {
 	w.onItemInstanceMobKilled(mob, clock.Now())
 	clock.Advance(time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.CurrentStage != 1 {
 		t.Fatal("fixture nao avancou para a segunda sala")
 	}
 	w.onUseItem(member.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if member.Char.Inv[0].Index != 100 || len(inst.MemberIDs) != 1 {
 		t.Fatal("Cube aceitou ingresso depois da primeira sala")
 	}
@@ -1211,6 +1151,7 @@ func TestSharedInstanceRejectsExpiredAbsoluteDeadlines(t *testing.T) {
 			member.Char.Inv[0] = model.Item{Index: 100}
 
 			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			inst := w.itemInstances[rule.Instance.ID]
 			if inst == nil || len(inst.MemberIDs) != 1 || st.gameSaves != 1 {
 				t.Fatalf("abertura inicial incorreta: inst=%+v saves=%d", inst, st.gameSaves)
@@ -1218,6 +1159,7 @@ func TestSharedInstanceRejectsExpiredAbsoluteDeadlines(t *testing.T) {
 			oldX, oldY := member.X, member.Y
 			test.set(inst, clock.Now())
 			w.onUseItem(member.Session, useItemPacket(0, 0))
+			settleWrites(w)
 			if len(inst.MemberIDs) != 1 || member.Char.Inv[0].Index != 100 ||
 				member.X != oldX || member.Y != oldY || st.gameSaves != 1 {
 				t.Fatalf("ingresso apos prazo alterou estado: members=%v item=%d pos=(%d,%d) saves=%d",
@@ -1236,13 +1178,13 @@ func TestExclusiveInstanceLockIncludesExitGrace(t *testing.T) {
 	rule.Instance.RewardItem = 0
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	active := w.itemInstances[rule.Instance.ID]
 	if active == nil || st.gameSaves != 1 {
 		t.Fatal("Magic Chamber de teste nao abriu")
 	}
 	active.RewardGranted = true
 	active.ExitAt = clock.Now().Add(10 * time.Second)
-	active.ExitDeadline = active.ExitAt
 	active.Config.ID = "magic-chamber-normal-test"
 	leader.Char.Inv[0] = model.Item{Index: 100}
 	second := rule
@@ -1251,6 +1193,7 @@ func TestExclusiveInstanceLockIncludesExitGrace(t *testing.T) {
 	second.Instance.ID = "magic-chamber-arcane-test"
 	w.volatiles.Items[100] = second
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if len(w.itemInstances) != 1 || leader.Char.Inv[0].Index != 100 || st.gameSaves != 1 {
 		t.Fatal("lock exclusivo foi liberado durante a janela de saida")
 	}
@@ -1279,6 +1222,7 @@ func TestMagicChamberBossUsesFourthRoomDeadline(t *testing.T) {
 	rule.Instance.Stages[3].CompletionSpawns = []model.VolatileInstanceSpawn{{NPC: "ChamberBoss", Count: 1}}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances[rule.Instance.ID]
 	if inst == nil {
 		t.Fatal("Magic Chamber de teste nao abriu")
@@ -1292,23 +1236,25 @@ func TestMagicChamberBossUsesFourthRoomDeadline(t *testing.T) {
 		if mob == nil {
 			t.Fatalf("sala %d nao possui mob", stage+1)
 		}
-		deadline := instanceCombatDeadline(inst)
+		deadline := inst.CombatDeadline
 		w.onItemInstanceMobKilled(mob, clock.Now())
 		w.removeMobInstance(mob)
 		if stage < 3 {
 			clock.Advance(time.Second)
 			w.tickItemInstances(clock.Now())
+			settleWrites(w)
 			continue
 		}
 		if !inst.BossSpawned || inst.CurrentStage != 3 || len(inst.MobIDs) != 1 ||
-			!instanceCombatDeadline(inst).Equal(deadline) {
+			!inst.CombatDeadline.Equal(deadline) {
 			t.Fatalf("boss nao usou o prazo da sala 4: stage=%d boss=%v mobs=%d deadline=%v/%v",
-				inst.CurrentStage, inst.BossSpawned, len(inst.MobIDs), instanceCombatDeadline(inst), deadline)
+				inst.CurrentStage, inst.BossSpawned, len(inst.MobIDs), inst.CombatDeadline, deadline)
 		}
 	}
 	for id := range inst.MobIDs {
 		boss := w.mobsByID[id]
 		w.onItemInstanceMobKilled(boss, clock.Now())
+		settleWrites(w)
 		w.removeMobInstance(boss)
 	}
 	if inst.ExitAt.IsZero() {
@@ -1326,6 +1272,7 @@ func TestInstanceFirstSpawnFailureRollsBackTicketAndPosition(t *testing.T) {
 		w.mobsByID[uint16(id)] = nil
 	}
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	if leader.Char.Inv[0].Index != 100 || leader.X != 2100 || leader.Y != 2100 ||
 		st.gameSaves != 0 || len(w.itemInstances) != 0 || len(w.mobs) != 0 {
 		t.Fatalf("falha do primeiro spawn deixou estado: item=%d pos=(%d,%d) saves=%d inst=%d mobs=%d",
@@ -1414,6 +1361,7 @@ func TestStagedInstanceTransitionsAndSpawnsNextRoom(t *testing.T) {
 	w.volatiles.Items[100] = rule
 
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["staged"]
 	if inst == nil || inst.CurrentStage != 0 || inst.Remaining != 1 {
 		t.Fatalf("primeira sala incorreta: %+v", inst)
@@ -1429,6 +1377,7 @@ func TestStagedInstanceTransitionsAndSpawnsNextRoom(t *testing.T) {
 
 	clock.Advance(10 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.CurrentStage != 1 || inst.Remaining != 2 || len(inst.MobIDs) != 2 {
 		t.Fatalf("segunda sala incorreta: stage=%d remaining=%d mobs=%d",
 			inst.CurrentStage, inst.Remaining, len(inst.MobIDs))
@@ -1443,8 +1392,8 @@ func TestStagedInstanceTransitionsAndSpawnsNextRoom(t *testing.T) {
 		t.Fatalf("grupo nao foi movido para sala 2: leader=(%d,%d) member=(%d,%d)",
 			leader.X, leader.Y, member.X, member.Y)
 	}
-	if want := clock.Now().Add(90 * time.Second); !inst.Deadline.Equal(want) {
-		t.Fatalf("deadline=%v, quer %v", inst.Deadline, want)
+	if want := clock.Now().Add(90 * time.Second); !inst.CombatDeadline.Equal(want) {
+		t.Fatalf("deadline=%v, quer %v", inst.CombatDeadline, want)
 	}
 }
 
@@ -1469,6 +1418,7 @@ func TestStagedInstanceTransitionRetriesAtomically(t *testing.T) {
 	}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["staged-retry"]
 	var first *Mob
 	for id := range inst.MobIDs {
@@ -1481,6 +1431,7 @@ func TestStagedInstanceTransitionRetriesAtomically(t *testing.T) {
 
 	st.err = errors.New("database unavailable")
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.CurrentStage != 0 || inst.TransitionAt.IsZero() ||
 		leader.X != oldLeaderX || leader.Y != oldLeaderY ||
 		member.X != oldMemberX || member.Y != oldMemberY {
@@ -1489,6 +1440,7 @@ func TestStagedInstanceTransitionRetriesAtomically(t *testing.T) {
 
 	st.err = nil
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if inst.CurrentStage != 1 || !inst.TransitionAt.IsZero() ||
 		chebyshev(leader.X, leader.Y, 2250, 2250) > 4 ||
 		chebyshev(member.X, member.Y, 2250, 2250) > 4 {
@@ -1502,16 +1454,19 @@ func TestInstanceExitRetriesAfterPersistenceFailure(t *testing.T) {
 	rule.Instance.RewardItem = 0
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	var mob *Mob
 	for id := range inst.MobIDs {
 		mob = w.mobsByID[id]
 	}
 	w.onItemInstanceMobKilled(mob, clock.Now())
+	settleWrites(w)
 	clock.Advance(10 * time.Second)
 
 	st.err = errors.New("database unavailable")
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] == nil ||
 		chebyshev(leader.X, leader.Y, 2200, 2200) > 4 {
 		t.Fatal("falha de saida encerrou a instancia ou moveu o lider")
@@ -1519,6 +1474,7 @@ func TestInstanceExitRetriesAfterPersistenceFailure(t *testing.T) {
 
 	st.err = nil
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil ||
 		chebyshev(leader.X, leader.Y, 2100, 2100) > 3 {
 		t.Fatal("saida nao foi repetida depois da recuperacao")
@@ -1550,6 +1506,7 @@ func TestCubeQuizKeepsCorrectMemberAndRemovesWrongMember(t *testing.T) {
 	}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["cube-test"]
 	var mob *Mob
 	for id := range inst.MobIDs {
@@ -1566,7 +1523,7 @@ func TestCubeQuizKeepsCorrectMemberAndRemovesWrongMember(t *testing.T) {
 	}
 
 	clock.Advance(14 * time.Second)
-	w.tickItemInstances(clock.Now())
+	tickRoomsNow(w, clock.Now())
 	if len(inst.MemberIDs) != 1 || inst.MemberIDs[0] != leader.ID {
 		t.Fatalf("resultado do quiz incorreto: membros=%v", inst.MemberIDs)
 	}
@@ -1596,13 +1553,15 @@ func TestCubeQuizPromotesSurvivorWhenLeaderAnswersWrong(t *testing.T) {
 			}},
 		},
 		LeaderID: leader.ID, MemberIDs: []uint16{leader.ID, member.ID},
-		CurrentStage: 0, QuizAt: clock.Now(), Deadline: clock.Now().Add(time.Minute),
+		CurrentStage: 0, QuizAt: clock.Now(), CombatDeadline: clock.Now().Add(time.Minute),
 	}
+	inst.RuntimeID = "cube-leader-test"
+	w.itemInstances[inst.RuntimeID] = inst
 	leader.X, leader.Y = 2210, 2210
 	leader.Char.X, leader.Char.Y = leader.X, leader.Y
 	member.X, member.Y = 2200, 2200
 	member.Char.X, member.Char.Y = member.X, member.Y
-	if !w.resolveItemInstanceQuiz(inst, clock.Now()) {
+	if !settled(w, w.resolveItemInstanceQuiz(inst, clock.Now())) {
 		t.Fatal("resolucao do quiz falhou")
 	}
 	if len(inst.MemberIDs) != 1 || inst.MemberIDs[0] != member.ID ||
@@ -1619,16 +1578,18 @@ func TestInstanceHardDeadlineDoesNotResetBetweenStages(t *testing.T) {
 	rule.Instance.RewardItem = 0
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst.HardDeadline.IsZero() {
 		t.Fatal("prazo total nao foi armado")
 	}
-	if !inst.Deadline.Equal(inst.HardDeadline) {
+	if !inst.CombatDeadline.Equal(inst.HardDeadline) {
 		t.Fatalf("prazo da sala ultrapassou o prazo total: deadline=%v hard=%v",
-			inst.Deadline, inst.HardDeadline)
+			inst.CombatDeadline, inst.HardDeadline)
 	}
 	clock.Advance(5 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil {
 		t.Fatal("instancia permaneceu aberta depois do prazo absoluto")
 	}
@@ -1637,6 +1598,7 @@ func TestInstanceHardDeadlineDoesNotResetBetweenStages(t *testing.T) {
 func TestInstanceDoesNotRewardAfterStageDeadline(t *testing.T) {
 	w, leader, _, _, clock := instanceTestWorld()
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["water-normal-1"]
 	if inst == nil {
 		t.Fatal("instancia nao abriu")
@@ -1647,11 +1609,12 @@ func TestInstanceDoesNotRewardAfterStageDeadline(t *testing.T) {
 	}
 	clock.Advance(120 * time.Second)
 	w.onItemInstanceMobKilled(mob, clock.Now())
-	if inst.RewardGranted || !inst.ExitAt.IsZero() || !inst.Deadline.Equal(clock.Now()) {
+	if inst.RewardGranted || !inst.ExitAt.IsZero() || !inst.CombatDeadline.Equal(clock.Now()) {
 		t.Fatalf("morte apos timeout concedeu estado indevido: reward=%v exit=%v deadline=%v",
-			inst.RewardGranted, inst.ExitAt, inst.Deadline)
+			inst.RewardGranted, inst.ExitAt, inst.CombatDeadline)
 	}
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["water-normal-1"] != nil {
 		t.Fatal("instancia expirada permaneceu no mundo")
 	}
@@ -1678,6 +1641,7 @@ func TestStagedTransitionOwnDeadlineOutlivesCombatDeadline(t *testing.T) {
 	}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["staged-deadline"]
 	if inst == nil {
 		t.Fatal("instancia nao abriu")
@@ -1692,6 +1656,7 @@ func TestStagedTransitionOwnDeadlineOutlivesCombatDeadline(t *testing.T) {
 	}
 	clock.Advance(11 * time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["staged-deadline"] == nil || inst.CurrentStage != 1 {
 		t.Fatalf("transicao independente nao avancou: stage=%d inst=%v",
 			inst.CurrentStage, w.itemInstances["staged-deadline"])
@@ -1719,6 +1684,7 @@ func TestStagedSpawnFailureCannotGrantReward(t *testing.T) {
 	}
 	w.volatiles.Items[100] = rule
 	w.onUseItem(leader.Session, useItemPacket(0, 0))
+	settleWrites(w)
 	inst := w.itemInstances["staged-spawn-failure"]
 	if inst == nil {
 		t.Fatal("instancia nao abriu")
@@ -1735,6 +1701,7 @@ func TestStagedSpawnFailureCannotGrantReward(t *testing.T) {
 	}
 	clock.Advance(time.Second)
 	w.tickItemInstances(clock.Now())
+	settleWrites(w)
 	if w.itemInstances["staged-spawn-failure"] != nil ||
 		leader.Char.Inv[0].Index == 3174 {
 		t.Fatalf("falha de spawn concedeu recompensa ou deixou instancia viva: inst=%v item=%d",

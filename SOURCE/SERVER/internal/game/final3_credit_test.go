@@ -39,7 +39,7 @@ func TestFinal3CreditLostReceiptPostgres(t *testing.T) {
 	w.criticalWrites = newCriticalPersistenceOwner(q)
 	token := "lost:7"
 	started := false
-	w.startColosseumCreditSettlement(p, p.Char, colosseumCharacterKey(p, p.Char), 7, token, &started)
+	w.submitColosseumSettlement([]colosseumPaidEntry{{p, p.Char, colosseumCharacterKey(p, p.Char)}}, 7, token, &started)
 	if len(q.pending) != 1 {
 		t.Fatal("did not submit debit")
 	}
@@ -76,7 +76,7 @@ func TestFinal3CreditPublishedRecovery(t *testing.T) {
 	w := worldWithNetworkedPlayers(p)
 	w.store = st
 	w.colosseum = &colosseumRuntime{publishedCredits: map[colosseumPublishedCreditKey]bool{marker: true}}
-	if w.reconcileColosseumPendingCreditsOnAdmission(s, p, nil, func() {}) || p.Char.ColosseumElixirCredit || p.Char.ColosseumPendingCredit != "" {
+	if !settled(w, w.reconcileColosseumPendingCreditsOnAdmission(s, p, &loginResult{}, func() {})) || p.Char.ColosseumElixirCredit || p.Char.ColosseumPendingCredit != "" {
 		t.Fatal("published credit refunded")
 	}
 }
@@ -125,11 +125,11 @@ func TestBoundary3PartitionedSettlement(t *testing.T) {
 		p := loadRemL3RefundPlayer(t, w, st, uint16(i), name, 2615, 1726)
 		w.colosseum.paid[p] = p.Char
 	}
-	if w.settleColosseumCredits() || len(q.pending) != 65 {
-		t.Fatalf("premature publication or stalled: %d", len(q.pending))
+	if w.settleColosseumCredits() || len(q.pending) != 2 {
+		t.Fatalf("premature publication or wrong partition: %d", len(q.pending))
 	}
-	awaitReadyCriticalResults(t, q, 65)
-	w.processCriticalCompletions(65)
+	awaitReadyCriticalResults(t, q, 2)
+	w.processCriticalCompletions(2)
 	if !w.settleColosseumCredits() || len(w.colosseum.paid) != 65 {
 		t.Fatal("missing participant")
 	}
@@ -251,7 +251,7 @@ func TestLedger3PostgresLoginBarrier(t *testing.T) {
 
 // Read PostgreSQL after commit, before the actor can publish the first wave.
 func TestL6ColosseumDecisionReceiptPostgres(t *testing.T) {
-	st := final3Database(t)
+	st := newIsolatedAccountStore(t) // The accounts have fixed names.
 	start := time.Unix(1700000000, 0)
 	w, clock := colosseumWorld(t, start)
 	w.store = st

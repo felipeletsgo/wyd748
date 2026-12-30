@@ -65,14 +65,10 @@ const postgresStartupTimeout = 30 * time.Second
 // An authorized upgrade rewrites every account, so its time grows with the
 // players. The operator stopped both channels, and nothing else waits for it.
 const postgresUpgradeTimeout = 30 * time.Minute
-const postgresAutosaveBatchSize = 64
-const postgresCharStateBatchSize = 128
-const postgresAutosaveCollectWindow = 2 * time.Millisecond
 
 var (
 	metricPostgresQueueDepth     = expvar.NewInt("postgres_async_queue_depth")
 	metricPostgresPending        = expvar.NewInt("postgres_async_pending_coalesced")
-	metricPostgresCoalesced      = expvar.NewInt("postgres_async_snapshots_coalesced_total")
 	metricPostgresFailures       = expvar.NewInt("postgres_async_failures_total")
 	metricPostgresTxDuration     = expvar.NewInt("postgres_transaction_duration_micros")
 	metricPostgresTxDurationMax  = expvar.NewInt("postgres_transaction_duration_max_micros")
@@ -150,21 +146,12 @@ type accountSnapshot struct {
 	economy *model.EconomyOperation
 }
 
-type postgresCharStateSnapshot struct {
-	uid     string
-	payload []byte
-}
-
+// postgresWriteJob is derived work that follows a commit: the guild exports and
+// the end of a ground object's history. Player state never uses this queue.
 type postgresWriteJob struct {
 	label string
-	// seq keeps the logical order between the FIFO queue and the coalesced
-	// overflow. Without this generation an old snapshot that fell into the
-	// overflow could drain after a newer snapshot or a critical barrier.
-	seq uint64
-	// account marks an account autosave and lets the worker merge several
-	// snapshots into one transaction. run is for charstate and other jobs.
-	account          *accountSnapshot
-	charState        *postgresCharStateSnapshot
+	// seq lets a newer job of the same label replace an older one.
+	seq              uint64
 	run              func() error
 	done             chan struct{}
 	retry            uint8
@@ -179,22 +166,17 @@ func (job postgresWriteJob) supersededDerived() bool {
 // in JSONB, but names and item instances are also written to constrained
 // tables. The JSONB is never committed without the anti-dupe indexes.
 type PostgresStore struct {
-	pool             *pgxpool.Pool
-	guildsTxtPath    string
-	writeQueue       chan postgresWriteJob
-	mu               sync.RWMutex
-	accountFences    postgresFenceSet
-	stateFences      postgresFenceSet
-	overflowMu       sync.Mutex
-	overflowAcc      map[string]postgresWriteJob
-	overflowState    map[string]postgresWriteJob
-	overflowRuns     map[string]postgresWriteJob
-	orderMu          sync.Mutex
-	latestAccountSeq map[string]uint64
-	latestStateSeq   map[string]uint64
-	writeSeq         atomic.Uint64
-	coalesced        atomic.Uint64
-	guildExportSeq   atomic.Uint64
+	pool           *pgxpool.Pool
+	guildsTxtPath  string
+	writeQueue     chan postgresWriteJob
+	mu             sync.RWMutex
+	accountFences  postgresFenceSet
+	stateFences    postgresFenceSet
+	overflowMu     sync.Mutex
+	overflowRuns   map[string]postgresWriteJob
+	orderMu        sync.Mutex
+	writeSeq       atomic.Uint64
+	guildExportSeq atomic.Uint64
 
 	// Shared exports reread committed guild rows after local or peer writes.
 	sharedGuildExportWake chan struct{}
@@ -297,32 +279,25 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	if err != nil {
 		return nil, err
 	}
-	var fence func() error
+	if err := applyPostgresSchema(ctx, pool, cfg.UpgradeSchemaFrom); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("store: apply PostgreSQL schema: %w", err)
+	}
 	if instance != "" {
-		fence = func() error {
-			_, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel)
-			return err
+		if _, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel); err != nil {
+			pool.Close()
+			return nil, err
 		}
 	}
-	var s *PostgresStore
-	if err := runPostgresStoreStartup(
-		func() error { return applyPostgresSchema(ctx, pool, cfg.UpgradeSchemaFrom) },
-		fence,
-		func() {
-			s = newPostgresStore(pool, cfg)
-			s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
-			publishPrimaryPool(pool)
-			if instance != "" {
-				startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
-				defer cancelStartup()
-				s.recordLostGroundDrops(startupContext, cfg.FenceChannel)
-			}
-			go s.persistLoop()
-		},
-	); err != nil {
-		pool.Close()
-		return nil, err
+	s := newPostgresStore(pool, cfg)
+	s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
+	publishPrimaryPool(pool)
+	if instance != "" {
+		startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
+		defer cancelStartup()
+		s.recordLostGroundDrops(startupContext, cfg.FenceChannel)
 	}
+	go s.persistLoop()
 	return s, nil
 }
 
@@ -379,8 +354,6 @@ func newPostgresStore(pool *pgxpool.Pool, cfg PostgresConfig) *PostgresStore {
 		originKey:        leaseOriginKey(pool),
 		guildsTxtPath:    cfg.GuildsTxtPath,
 		writeQueue:       make(chan postgresWriteJob, postgresWriteQueueSize),
-		overflowAcc:      make(map[string]postgresWriteJob),
-		overflowState:    make(map[string]postgresWriteJob),
 		overflowRuns:     make(map[string]postgresWriteJob),
 		operationTimeout: operationTimeout(cfg),
 		readTimeout:      readTimeout(cfg),
@@ -413,139 +386,14 @@ func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool, upgradeFrom in
 }
 
 func (s *PostgresStore) persistLoop() {
-	var pending *postgresWriteJob
 	for {
-		var job postgresWriteJob
-		var ok bool
-		if pending != nil {
-			// The batch may have taken a barrier from the queue while older
-			// snapshots were still in the overflow. Drain only the earlier jobs
-			// before confirming the barrier/pending job.
-			if overflow, exists := s.takeOverflowBefore(pending.seq); exists {
-				job, ok = overflow, true
-			} else {
-				job, pending = *pending, nil
-				ok = true
-			}
-		} else if overflow, exists := s.takeOverflow(); exists {
-			job, ok = overflow, true
-		} else {
-			job, ok = <-s.writeQueue
-		}
+		job, ok := s.takeOverflow()
 		if !ok {
-			return
+			if job, ok = <-s.writeQueue; !ok {
+				return
+			}
 		}
 		metricPostgresQueueDepth.Set(int64(len(s.writeQueue)))
-		if job.account != nil {
-			latest := map[string]postgresWriteJob{job.account.key: job}
-			timer := time.NewTimer(postgresAutosaveCollectWindow)
-			collecting := true
-			for collecting && len(latest) < postgresAutosaveBatchSize {
-				select {
-				case next, open := <-s.writeQueue:
-					if !open {
-						collecting = false
-						break
-					}
-					if next.account == nil {
-						pending = &next
-						collecting = false
-						break
-					}
-					// If the database fell behind and there are two autosaves
-					// of the same account, only the newest snapshot is written.
-					if current, exists := latest[next.account.key]; !exists || next.seq > current.seq {
-						latest[next.account.key] = next
-					}
-				case <-timer.C:
-					collecting = false
-				}
-			}
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
-			keys := make([]string, 0, len(latest))
-			for key := range latest {
-				keys = append(keys, key)
-			}
-			unlockFences := s.accountFences.lock(keys...)
-			snapshots := make([]*accountSnapshot, 0, len(latest))
-			for _, candidate := range latest {
-				if s.isLatestAccountJob(candidate) {
-					snapshots = append(snapshots, candidate.account)
-				}
-			}
-			if len(snapshots) == 0 {
-				unlockFences()
-				continue
-			}
-			err := s.saveSnapshots(snapshots)
-			unlockFences()
-			if err != nil {
-				metricPostgresFailures.Add(1)
-				log.Printf("store PostgreSQL: autosave batch (%d account(s)): %v",
-					len(snapshots), err)
-			}
-			continue
-		}
-		if job.charState != nil {
-			latest := map[string]postgresWriteJob{
-				job.charState.uid: job,
-			}
-			timer := time.NewTimer(postgresAutosaveCollectWindow)
-			collecting := true
-			for collecting && len(latest) < postgresCharStateBatchSize {
-				select {
-				case next, open := <-s.writeQueue:
-					if !open {
-						collecting = false
-						break
-					}
-					if next.charState == nil {
-						pending = &next
-						collecting = false
-						break
-					}
-					if current, exists := latest[next.charState.uid]; !exists || next.seq > current.seq {
-						latest[next.charState.uid] = next
-					}
-				case <-timer.C:
-					collecting = false
-				}
-			}
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
-			keys := make([]string, 0, len(latest))
-			for key := range latest {
-				keys = append(keys, key)
-			}
-			unlockFences := s.stateFences.lock(keys...)
-			snapshots := make([]*postgresCharStateSnapshot, 0, len(latest))
-			for _, candidate := range latest {
-				if s.isLatestCharStateJob(candidate) {
-					snapshots = append(snapshots, candidate.charState)
-				}
-			}
-			if len(snapshots) == 0 {
-				unlockFences()
-				continue
-			}
-			err := s.saveCharStateSnapshots(snapshots)
-			unlockFences()
-			if err != nil {
-				metricPostgresFailures.Add(1)
-				log.Printf("store PostgreSQL: charstate batch (%d character(s)): %v",
-					len(snapshots), err)
-			}
-			continue
-		}
 		if job.run != nil && !job.supersededDerived() {
 			if err := job.run(); err != nil {
 				metricPostgresFailures.Add(1)
@@ -573,29 +421,13 @@ func (s *PostgresStore) enqueue(job postgresWriteJob) error {
 		return nil
 	default:
 	}
-	// A full queue never blocks the World. Only the newest snapshot of each
-	// account/character is kept; derived tasks coalesce by label.
-	s.overflowMu.Lock()
-	switch {
-	case job.account != nil:
-		if _, replaced := s.overflowAcc[job.account.key]; replaced {
-			s.coalesced.Add(1)
-			metricPostgresCoalesced.Add(1)
-		}
-		s.overflowAcc[job.account.key] = job
-	case job.charState != nil:
-		if _, replaced := s.overflowState[job.charState.uid]; replaced {
-			s.coalesced.Add(1)
-			metricPostgresCoalesced.Add(1)
-		}
-		s.overflowState[job.charState.uid] = job
-	case job.run != nil:
-		if pending := s.overflowRuns[job.label]; job.seq > pending.seq {
-			s.overflowRuns[job.label] = job
-		}
-	default:
-		s.overflowMu.Unlock()
+	if job.run == nil {
 		return errors.New("store: queue full for a persistence barrier")
+	}
+	// A full queue never blocks the World. The newest job of each label stays.
+	s.overflowMu.Lock()
+	if pending := s.overflowRuns[job.label]; job.seq > pending.seq {
+		s.overflowRuns[job.label] = job
 	}
 	s.overflowMu.Unlock()
 	s.updateAsyncMetrics()
@@ -611,97 +443,31 @@ func (s *PostgresStore) stampWriteJob(job postgresWriteJob) postgresWriteJob {
 			job.latestDerivedSeq.Store(job.seq)
 		}
 	}
-	if job.account != nil {
-		if s.latestAccountSeq == nil {
-			s.latestAccountSeq = make(map[string]uint64)
-		}
-		if job.seq > s.latestAccountSeq[job.account.key] {
-			s.latestAccountSeq[job.account.key] = job.seq
-		}
-	}
-	if job.charState != nil {
-		if s.latestStateSeq == nil {
-			s.latestStateSeq = make(map[string]uint64)
-		}
-		if job.seq > s.latestStateSeq[job.charState.uid] {
-			s.latestStateSeq[job.charState.uid] = job.seq
-		}
-	}
 	return job
 }
 
-func (s *PostgresStore) isLatestAccountJob(job postgresWriteJob) bool {
-	if job.account == nil {
-		return false
-	}
-	s.orderMu.Lock()
-	defer s.orderMu.Unlock()
-	return s.latestAccountSeq[job.account.key] == job.seq
-}
-
-func (s *PostgresStore) isLatestCharStateJob(job postgresWriteJob) bool {
-	if job.charState == nil {
-		return false
-	}
-	s.orderMu.Lock()
-	defer s.orderMu.Unlock()
-	return s.latestStateSeq[job.charState.uid] == job.seq
-}
-
+// takeOverflow removes the oldest job that did not fit in the queue.
 func (s *PostgresStore) takeOverflow() (postgresWriteJob, bool) {
-	return s.takeOverflowBefore(0)
-}
-
-// takeOverflowBefore removes the oldest coalesced job before the cutoff. A zero
-// cutoff means any generation. Picking the smallest seq keeps the order
-// deterministic even though the overflow maps are iterated randomly.
-func (s *PostgresStore) takeOverflowBefore(cutoff uint64) (postgresWriteJob, bool) {
 	s.overflowMu.Lock()
 	defer s.overflowMu.Unlock()
-	type selectedJob struct {
-		kind byte
-		key  string
-		job  postgresWriteJob
-	}
-	var selected selectedJob
-	found := false
-	consider := func(kind byte, key string, job postgresWriteJob) {
-		if cutoff != 0 && job.seq >= cutoff {
-			return
-		}
-		if !found || job.seq < selected.job.seq {
-			selected = selectedJob{kind: kind, key: key, job: job}
-			found = true
+	var oldest postgresWriteJob
+	for _, job := range s.overflowRuns {
+		if oldest.run == nil || job.seq < oldest.seq {
+			oldest = job
 		}
 	}
-	for key, job := range s.overflowAcc {
-		consider('a', key, job)
-	}
-	for key, job := range s.overflowState {
-		consider('s', key, job)
-	}
-	for key, job := range s.overflowRuns {
-		consider('r', key, job)
-	}
-	if !found {
+	if oldest.run == nil {
 		return postgresWriteJob{}, false
 	}
-	switch selected.kind {
-	case 'a':
-		delete(s.overflowAcc, selected.key)
-	case 's':
-		delete(s.overflowState, selected.key)
-	case 'r':
-		delete(s.overflowRuns, selected.key)
-	}
-	metricPostgresPending.Set(int64(len(s.overflowAcc) + len(s.overflowState) + len(s.overflowRuns)))
-	return selected.job, true
+	delete(s.overflowRuns, oldest.label)
+	metricPostgresPending.Set(int64(len(s.overflowRuns)))
+	return oldest, true
 }
 
 func (s *PostgresStore) updateAsyncMetrics() {
 	metricPostgresQueueDepth.Set(int64(len(s.writeQueue)))
 	s.overflowMu.Lock()
-	metricPostgresPending.Set(int64(len(s.overflowAcc) + len(s.overflowState) + len(s.overflowRuns)))
+	metricPostgresPending.Set(int64(len(s.overflowRuns)))
 	s.overflowMu.Unlock()
 }
 
@@ -745,15 +511,6 @@ func (s *PostgresStore) scheduleGuildExport(guilds *model.GuildRegistry) {
 			return nil
 		},
 	})
-}
-
-// PostgresAsyncStats exposes backpressure without per-player cardinality.
-// Pending measures only the coalesced overflow; len(writeQueue) is the FIFO queue.
-func (s *PostgresStore) PostgresAsyncStats() (queued, pending int, coalesced uint64) {
-	s.overflowMu.Lock()
-	pending = len(s.overflowAcc) + len(s.overflowState) + len(s.overflowRuns)
-	s.overflowMu.Unlock()
-	return len(s.writeQueue), pending, s.coalesced.Load()
 }
 
 func (s *PostgresStore) flushLocked() {
@@ -1066,10 +823,6 @@ func (s *PostgresStore) withSerializableTx(run func(context.Context, pgx.Tx) err
 		}
 	}
 	return fmt.Errorf("store: concurrent PostgreSQL transaction exceeded retries: %w", last)
-}
-
-func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot, createOnly bool) error {
-	return writeAccountSnapshotsForChannel(ctx, tx, snapshots, createOnly, 0)
 }
 
 func writeAccountSnapshotsForChannel(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot, createOnly bool, ownedChannel byte) error {
@@ -1534,18 +1287,10 @@ func ValidAccountDirectoryQuery(search, cursor string, limit int) bool {
 	}) < 0
 }
 
-func (s *PostgresStore) saveSnapshots(snapshots []*accountSnapshot) error {
-	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
-	return s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
-		return s.persistAccountSnapshots(ctx, tx, snapshots, false)
-	})
-}
-
 func (s *PostgresStore) SaveAccount(acc *model.Account) error {
 	if s.readOnly {
 		return errors.New("store: PostgreSQL is read-only")
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -1557,42 +1302,16 @@ func (s *PostgresStore) SaveAccount(acc *model.Account) error {
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, []*accountSnapshot{snapshot})
-	return s.saveSnapshots([]*accountSnapshot{snapshot})
-}
-
-func (s *PostgresStore) SaveAccountAsync(acc *model.Account) error {
-	if s.readOnly {
-		return errors.New("store: PostgreSQL is read-only")
-	}
-	seq := s.writeSeq.Add(1)
-	release, err := s.beginPostgresWrite()
-	if err != nil {
-		return err
-	}
-	defer release()
-	unlockFences := s.accountFences.lock(accountModelKeys(acc)...)
-	defer unlockFences()
-	snapshot, err := snapshotAccount(acc)
-	if err != nil {
-		return err
-	}
-	return s.enqueue(postgresWriteJob{
-		label:   "account autosave " + snapshot.display,
-		seq:     seq,
-		account: snapshot,
+	s.forgetUnchanged(accountSnapshotKeys([]*accountSnapshot{snapshot}), nil)
+	return s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
+		return s.persistAccountSnapshots(ctx, tx, []*accountSnapshot{snapshot}, false)
 	})
-}
-
-func (s *PostgresStore) SaveAccounts(accounts ...*model.Account) error {
-	return s.SaveGameState(nil, accounts...)
 }
 
 func (s *PostgresStore) CreateAccount(acc *model.Account) error {
 	if s.readOnly {
 		return errors.New("store: PostgreSQL is read-only")
 	}
-	seq := s.writeSeq.Add(1)
 	release, err := s.beginPostgresWrite()
 	if err != nil {
 		return err
@@ -1604,7 +1323,7 @@ func (s *PostgresStore) CreateAccount(acc *model.Account) error {
 	if err != nil {
 		return err
 	}
-	s.fenceAccountSnapshots(seq, []*accountSnapshot{snapshot})
+	s.forgetUnchanged(accountSnapshotKeys([]*accountSnapshot{snapshot}), nil)
 	err = s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		return s.persistAccountSnapshots(ctx, tx, []*accountSnapshot{snapshot}, true)
 	})
@@ -1622,35 +1341,6 @@ func (s *PostgresStore) AccountNameExists(name string) (bool, error) {
 		`SELECT EXISTS(SELECT 1 FROM accounts WHERE name_key=$1)`,
 		strings.ToLower(name)).Scan(&exists)
 	return exists, err
-}
-
-func (s *PostgresStore) CharacterNameExists(name string) (bool, error) {
-	ctx, cancel := s.postgresReadContext()
-	defer cancel()
-	var exists bool
-	err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM character_names WHERE name_key=$1)`,
-		strings.ToLower(name)).Scan(&exists)
-	return exists, err
-}
-
-func (s *PostgresStore) CharacterNames() (map[string]struct{}, error) {
-	ctx, cancel := s.postgresReadContext()
-	defer cancel()
-	rows, err := s.pool.Query(ctx, `SELECT name_key FROM character_names`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	names := make(map[string]struct{})
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		names[name] = struct{}{}
-	}
-	return names, rows.Err()
 }
 
 func (s *PostgresStore) LoadGuilds() (*model.GuildRegistry, error) {
@@ -1711,72 +1401,6 @@ func (s *PostgresStore) SaveInstanceState(state *model.InstanceStateSnapshot) er
 	return nil
 }
 
-func (s *PostgresStore) SaveGameState(guilds *model.GuildRegistry, accounts ...*model.Account) error {
-	return s.saveGameStateWithInstanceState(nil, guilds, accounts...)
-}
-
-func (s *PostgresStore) SaveGameStateWithInstanceState(guilds *model.GuildRegistry,
-	state *model.InstanceStateSnapshot, accounts ...*model.Account) error {
-	return s.saveGameStateWithInstanceState(state, guilds, accounts...)
-}
-
-func (s *PostgresStore) saveGameStateWithInstanceState(state *model.InstanceStateSnapshot,
-	guilds *model.GuildRegistry, accounts ...*model.Account) error {
-	if s.readOnly {
-		return errors.New("store: PostgreSQL is read-only")
-	}
-	seq := s.writeSeq.Add(1)
-	release, err := s.beginPostgresWrite()
-	if err != nil {
-		return err
-	}
-	defer release()
-	if state == nil && guilds == nil && len(accounts) == 0 {
-		return nil
-	}
-	if state != nil && state.Version != model.InstanceStateVersion {
-		return fmt.Errorf("store: instance state version %d; expected %d",
-			state.Version, model.InstanceStateVersion)
-	}
-	if guilds != nil {
-		if err := guilds.Validate(); err != nil {
-			return fmt.Errorf("store: invalid guilds: %w", err)
-		}
-	}
-	unlockFences := s.accountFences.lock(accountModelKeys(accounts...)...)
-	defer unlockFences()
-	snapshots, err := snapshotAccounts(accounts...)
-	if err != nil {
-		return err
-	}
-	s.fenceAccountSnapshots(seq, snapshots)
-	err = s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
-		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {
-			return err
-		}
-		if guilds != nil {
-			if err := s.persistGuildRows(ctx, tx, guilds, nil); err != nil {
-				return err
-			}
-		}
-		if state != nil {
-			return s.writeOwnedInstanceRows(ctx, tx, state, nil, len(snapshots) != 0)
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	if guilds != nil && (s.guildsTxtPath != "" || s.sharedGuildExportWake != nil) {
-		// Guilds.txt is a derived artifact: the PostgreSQL commit above is the
-		// truth. An export failure is retried and never reaches the handler as
-		// if the authoritative transaction had failed.
-		s.scheduleGuildExport(guilds)
-		s.scheduleGuildStateExport()
-	}
-	return nil
-}
-
 // SavePlayerState commits the account, charstate and optionally the guilds in
 // the same serializable commit. Crafts/quests that spend items and
 // per-character counters use it: there is no window where only half survives.
@@ -1785,7 +1409,6 @@ func (s *PostgresStore) SavePlayerState(guilds *model.GuildRegistry, account *mo
 	if s.readOnly {
 		return errors.New("store: PostgreSQL is read-only")
 	}
-	seq := s.writeSeq.Add(1)
 	stateKey, err := postgresStateFenceKey(characterUID)
 	if err != nil {
 		return err
@@ -1816,8 +1439,8 @@ func (s *PostgresStore) SavePlayerState(guilds *model.GuildRegistry, account *mo
 			return fmt.Errorf("store: invalid guilds: %w", err)
 		}
 	}
-	s.fenceAccountSnapshots(seq, snapshots)
-	s.fenceCharStates(seq, stateKey)
+	s.forgetUnchanged(accountSnapshotKeys(snapshots), nil)
+	s.forgetUnchanged(nil, []string{stateKey})
 	if err := s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {
 			return err
@@ -1879,103 +1502,6 @@ const upsertProgressionSQL = `
  INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
  ON CONFLICT(character_uid) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()
  WHERE character_states.payload IS DISTINCT FROM EXCLUDED.payload`
-
-func (s *PostgresStore) saveCharStatePayload(uid string, payload []byte) error {
-	s.forgetUnchanged(nil, []string{uid})
-	ctx, cancel := s.postgresContext()
-	defer cancel()
-	key, err := postgresUUID(uid)
-	if err != nil {
-		return err
-	}
-	if payload == nil {
-		_, err := s.pool.Exec(ctx,
-			deleteProgressionSQL, key)
-		return err
-	}
-	_, err = s.pool.Exec(ctx, upsertProgressionSQL,
-		key, payload)
-	return err
-}
-
-func (s *PostgresStore) saveCharStateSnapshots(snapshots []*postgresCharStateSnapshot) error {
-	uids := make([]string, 0, len(snapshots))
-	for _, snapshot := range snapshots {
-		uids = append(uids, snapshot.uid)
-	}
-	s.forgetUnchanged(nil, uids)
-	return s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
-		for _, snapshot := range snapshots {
-			key, err := postgresUUID(snapshot.uid)
-			if err != nil {
-				return err
-			}
-			if snapshot.payload == nil {
-				if _, err := tx.Exec(ctx,
-					deleteProgressionSQL, key); err != nil {
-					return err
-				}
-				continue
-			}
-			if _, err := tx.Exec(ctx, upsertProgressionSQL,
-				key, snapshot.payload); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *PostgresStore) SaveCharState(uid string, state *model.CharState) error {
-	if s.readOnly {
-		return errors.New("store: PostgreSQL is read-only")
-	}
-	seq := s.writeSeq.Add(1)
-	stateKey, err := postgresStateFenceKey(uid)
-	if err != nil {
-		return err
-	}
-	release, err := s.beginPostgresWrite()
-	if err != nil {
-		return err
-	}
-	defer release()
-	unlockFences := s.stateFences.lock(stateKey)
-	defer unlockFences()
-	payload, err := charStatePayload(stateKey, state)
-	if err != nil {
-		return err
-	}
-	s.fenceCharStates(seq, stateKey)
-	return s.saveCharStatePayload(stateKey, payload)
-}
-
-func (s *PostgresStore) SaveCharStateAsync(uid string, state *model.CharState) error {
-	if s.readOnly {
-		return errors.New("store: PostgreSQL is read-only")
-	}
-	seq := s.writeSeq.Add(1)
-	stateKey, err := postgresStateFenceKey(uid)
-	if err != nil {
-		return err
-	}
-	release, err := s.beginPostgresWrite()
-	if err != nil {
-		return err
-	}
-	defer release()
-	unlockFences := s.stateFences.lock(stateKey)
-	defer unlockFences()
-	payload, err := charStatePayload(stateKey, state)
-	if err != nil {
-		return err
-	}
-	return s.enqueue(postgresWriteJob{
-		label:     "charstate autosave " + stateKey,
-		seq:       seq,
-		charState: &postgresCharStateSnapshot{uid: stateKey, payload: payload},
-	})
-}
 
 func (s *PostgresStore) LoadCharState(uid string) (*model.CharState, error) {
 	ctx, cancel := s.postgresReadContext()

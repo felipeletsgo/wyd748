@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS characters (
     CHECK (name_key <> '')
 );
 
-CREATE INDEX IF NOT EXISTS characters_account_idx ON characters(account_key);
+-- A deleted Mortal clears the link of its Arch.
+CREATE INDEX IF NOT EXISTS characters_mortal_idx ON characters(mortal_uid) WHERE mortal_uid IS NOT NULL;
 CREATE INDEX IF NOT EXISTS characters_name_idx ON characters(name_key);
 
 CREATE TABLE IF NOT EXISTS item_instances (
@@ -53,9 +54,6 @@ CREATE TABLE IF NOT EXISTS item_instances (
     ),
     UNIQUE (account_key, location)
 );
-
-CREATE INDEX IF NOT EXISTS item_instances_account_idx
-    ON item_instances(account_key);
 
 CREATE TABLE IF NOT EXISTS guild_state (
     singleton   boolean PRIMARY KEY DEFAULT true CHECK (singleton),

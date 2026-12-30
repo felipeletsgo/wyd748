@@ -28,30 +28,38 @@ func criticalRecoveryLoopFixture(t *testing.T, failure error) (*World, *Player, 
 	for _, player := range []*Player{p, unrelated} {
 		w.players[player.Session], w.playersByID[player.ID] = player, player
 		w.indexPlayerCharacter(player)
+		settleWrites(w)
 		w.updatePlayerSpatial(player)
+		settleWrites(w)
 		if !w.claimAccountSession(player.Session, player.Account.Name) {
 			t.Fatal("fixture account admission failed")
 		}
 		player.NextCPRecovery = w.now().Add(time.Hour)
+		settleWrites(w)
 		player.NextRegen = w.now().Add(time.Hour)
+		settleWrites(w)
 	}
 	p.Char.CP, p.NextCPRecovery = -2, w.now().Add(-time.Second)
+	settleWrites(w)
 	setPlayerCurHP(unrelated.Char, 500)
 	unrelated.NextRegen = w.now().Add(-time.Second)
+	settleWrites(w)
 	// This gate exercises critical recovery, not the separately pending migration
 	// of autosave/direct-store fallbacks. Avoid an unrelated synchronous autosave.
 	w.nextAutoSave = w.now().Add(time.Hour)
+	settleWrites(w)
 	ticks, stop, stopped := make(chan time.Time), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
 		w.run(ticks, stop)
+		settleWrites(w)
 	}()
 	var once sync.Once
 	stopLoop := func() {
 		once.Do(func() { close(stop) })
 		select {
 		case <-stopped:
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Error("World loop did not stop")
 		}
 	}
@@ -65,6 +73,7 @@ func readCriticalLoopOverview(t *testing.T, w *World) control.Overview {
 	defer cancel()
 	for {
 		result, err := w.Overview(ctx, control.Query{})
+		settleWrites(w)
 		if err == nil {
 			// Callers poll in a loop. On one CPU, that loop and the World can keep the
 			// persistence worker without CPU time for seconds.
@@ -88,7 +97,7 @@ func deliverCriticalLoopTick(t *testing.T, ticks chan<- time.Time) {
 	t.Helper()
 	select {
 	case ticks <- time.Now():
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World stopped accepting ticks while a critical save was held")
 	}
 }
@@ -119,7 +128,7 @@ func TestCriticalChaosRecoveryWorldLoopContinuesAndConfirmsAfterCommit(t *testin
 	default:
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for p.Session.QueuedPacketsForTest() == 0 && time.Now().Before(deadline) {
 		readCriticalLoopOverview(t, w)
 	}
@@ -135,30 +144,31 @@ func TestCriticalChaosRecoveryWorldLoopContinuesAndConfirmsAfterCommit(t *testin
 	}
 }
 
-func TestCriticalChaosRecoveryWorldLoopUnknownCommitEntersMaintenance(t *testing.T) {
+func TestCriticalChaosRecoveryWorldLoopUnknownCommitIsolatesAccount(t *testing.T) {
 	w, p, unrelated, backend, queue, ticks, release, stop := criticalRecoveryLoopFixture(t, errors.New("commit acknowledgement lost"))
 	deliverCriticalLoopTick(t, ticks)
 	awaitCriticalWrite(t, backend.entered)
 	readCriticalLoopOverview(t, w)
 	release()
-	deadline := time.Now().Add(2 * time.Second)
-	maintenance := false
+	deadline := time.Now().Add(10 * time.Second)
+	isolated := false
 	for time.Now().Before(deadline) {
-		if readCriticalLoopOverview(t, w).State == "maintenance" {
-			maintenance = true
+		readCriticalLoopOverview(t, w)
+		if p.Session.IsClosed() {
+			isolated = true
 			break
 		}
 	}
-	if !maintenance {
+	if !isolated {
 		t.Fatal("actual loop failed to isolate the unknown outcome")
 	}
 	deliverCriticalLoopTick(t, ticks)
 	readCriticalLoopOverview(t, w)
 	stop()
-	if p.Char.CP != -2 || !p.PersistencePoisoned || !unrelated.PersistencePoisoned ||
-		!p.Session.IsClosed() || !unrelated.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 ||
-		len(queue.pending) != 1 || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) || w.mobTickCounter != 1 {
-		t.Fatal("unknown commit published, retried, released ownership or allowed further tick mutation")
+	if p.Char.CP != -2 || !p.PersistencePoisoned || unrelated.PersistencePoisoned ||
+		!p.Session.IsClosed() || unrelated.Session.IsClosed() || p.Session.QueuedPacketsForTest() != 0 ||
+		len(queue.pending) != 1 || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) || w.mobTickCounter != 2 {
+		t.Fatal("unknown commit published, retried, released ownership or stopped healthy players")
 	}
 }
 
@@ -166,7 +176,7 @@ func TestCriticalDisconnectWorldLoopContinuesDuringFinalSave(t *testing.T) {
 	w, p, unrelated, backend, queue, ticks, release, stop := criticalRecoveryLoopFixture(t, nil)
 	select {
 	case w.commands <- command{s: p.Session}:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("World did not accept the physical disconnect")
 	}
 	write := awaitCriticalWrite(t, backend.entered)
@@ -187,7 +197,7 @@ func TestCriticalDisconnectWorldLoopContinuesDuringFinalSave(t *testing.T) {
 		}
 	}
 	release()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	removed := false
 	for time.Now().Before(deadline) {
 		found := false

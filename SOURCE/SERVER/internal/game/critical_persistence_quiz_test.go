@@ -26,6 +26,7 @@ func criticalQuizWorld(t *testing.T, failure error, release <-chan struct{}, cap
 	owner.activeWorld = w
 	w.store, w.criticalWrites = backend, owner
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	return w, p, base, queue
 }
 

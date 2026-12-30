@@ -35,6 +35,45 @@ constexpr bool ValidSlot(int type, int slot)
         (type == 1 && slot < 63) || (type == 2 && slot < kPlayerCargoSlotCount));
 }
 
+// Equipment slot of a Ctrl right click, or -1 when the hands refuse the weapon.
+// The masks are EF_POS values: bit N is slot N, 192 fits either hand.
+constexpr int QuickEquipSlot(unsigned int mask, unsigned int leftMask, unsigned int rightMask)
+{
+    int slot = 0;
+    for (unsigned int rest = mask / 2; rest; rest /= 2)
+        ++slot;
+    if (mask < 64 || mask > 192)
+        return slot;
+    if (leftMask == 192 && rightMask == 192 && mask != 128 && mask != 192)
+        return -1;
+    if (leftMask == 64 && ((rightMask == 128 && mask != 128) || mask == 192))
+        return 6;
+    return rightMask == 128 && mask == 192 ? 6 : slot;
+}
+
+// Items without a native route that a right click uses.
+constexpr bool UsedByRightClick(int type, int index)
+{
+    struct Range { int first, last; };
+    constexpr Range types[] = {
+        {1, 1}, {6, 8}, {10, 10}, {12, 12}, {15, 15}, {18, 28}, {30, 36}, {40, 58}, {60, 89}, {131, 138}, {140, 140},
+        {161, 168}, {170, 178}, {184, 185}, {188, 189}, {191, 194}, {197, 198}, {200, 206}, {208, 208}, {210, 210}
+    };
+    constexpr Range items[] = {
+        {241, 241}, {415, 415}, {473, 473}, {489, 489}, {646, 647}, {679, 679}, {1773, 1773}, {1777, 1779},
+        {3020, 3026}, {3200, 3299}, {3378, 3378}, {3445, 3448}, {3451, 3454}, {3457, 3459}, {3473, 3473},
+        {3475, 3475}, {3478, 3480}, {4014, 4014}, {4030, 4031}, {4044, 4049}, {4146, 4149}, {4900, 4915},
+        {5137, 5137}, {5338, 5338}, {5453, 5454}
+    };
+    for (const auto& range : types)
+        if (type >= range.first && type <= range.last)
+            return true;
+    for (const auto& range : items)
+        if (index >= range.first && index <= range.last)
+            return true;
+    return false;
+}
+
 // Container dispatch uses parent-relative coordinates and ignores hidden trees.
 template <typename Control>
 bool VisibleHit(Control* control, int x, int y)

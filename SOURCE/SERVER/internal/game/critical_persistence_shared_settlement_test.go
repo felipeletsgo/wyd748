@@ -32,7 +32,6 @@ func TestCriticalGroundCertifiedRejectionResync(t *testing.T) {
 				} else {
 					w, p, g, fallback, backend, queue, release = criticalPickupFixture(t)
 				}
-				w.criticalAccountContainment = true
 				backend.failure = criticalCertifiedRejection(t)
 				if kind == "fallback" {
 					p.Char.Inv[slot] = model.Item{Index: 201, UID: "occupied-rejection-slot"}
@@ -142,7 +141,6 @@ func TestCriticalGroundRejectionIdentityMismatchStaysIsolated(t *testing.T) {
 		for _, changed := range []string{"object", "reservation", "context", "source", "character", "lifecycle", "account-owner"} {
 			t.Run(operation+"/"+changed, func(t *testing.T) {
 				w, p, g, _, backend, queue, release := criticalPickupFixture(t)
-				w.criticalAccountContainment = true
 				backend.failure = criticalCertifiedRejection(t)
 				if operation == "pickup" {
 					w.onGetItem(p.Session, criticalPickupRequest(g.ID, 0))
@@ -170,6 +168,7 @@ func TestCriticalGroundRejectionIdentityMismatchStaysIsolated(t *testing.T) {
 					p.Char.Inv[0].Index++
 				case "character":
 					p.Char.UID += "-replacement"
+					claimPlayers(w)
 				case "lifecycle":
 					p.criticalLifecycle = &criticalPlayerLifecycle{}
 				case "account-owner":
@@ -220,7 +219,6 @@ func TestCriticalSharedUnknownPreservesFencesThroughShutdown(t *testing.T) {
 						w.items[g.Item.Index] = model.ItemDef{Index: g.Item.Index}
 					}
 				}
-				w.criticalAccountContainment = true
 				backend.failure = errors.New("shared write acknowledgement lost")
 				if failure == "indeterminate-rejection" {
 					backend.failure = errors.Join(criticalCertifiedRejection(t), errCriticalPersistenceIndeterminate)

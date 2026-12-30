@@ -17,7 +17,9 @@ func criticalRecoveryFixture(t *testing.T, failure error) (*World, *Player, *Pla
 	unrelated, _ := networkedTestPlayer(2, "Unrelated", 2110, 2100)
 	w.players[unrelated.Session], w.playersByID[unrelated.ID] = unrelated, unrelated
 	w.indexPlayerCharacter(unrelated)
+	settleWrites(w)
 	w.updatePlayerSpatial(unrelated)
+	settleWrites(w)
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("fixture account admission failed")
 	}
@@ -27,6 +29,7 @@ func criticalRecoveryFixture(t *testing.T, failure error) (*World, *Player, *Pla
 	t.Cleanup(release)
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	p.Char.CP, p.NextCPRecovery = -2, w.now().Add(-time.Second)
+	settleWrites(w)
 	return w, p, unrelated, backend, queue, release
 }
 
@@ -141,7 +144,7 @@ func TestCriticalChaosRecoveryUnknownOutcomeDoesNotConfirmOrRetry(t *testing.T) 
 	w.processCriticalCompletions(1)
 	if !reflect.DeepEqual(*p.Char, before) || !p.NextCPRecovery.Equal(deadline) ||
 		p.Session.QueuedPacketsForTest() != 0 || !w.criticalPlayerReserved(p) ||
-		!p.PersistencePoisoned || !w.shuttingDown || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
+		!p.PersistencePoisoned || !contained(w) || !errors.Is(containedError(w), errCriticalPersistenceIndeterminate) {
 		t.Fatal("unknown outcome confirmed recovery, released its fence or escaped maintenance")
 	}
 	w.tickChaosRecovery(w.now())
@@ -206,7 +209,7 @@ func TestCriticalChaosRecoveryUnknownDisconnectRetainsAccountWithoutFinalSave(t 
 	if p.Char.CP != -2 || finalStore.saves != 0 || session.QueuedPacketsForTest() != 0 ||
 		w.players[session] != p || len(w.criticalDisconnects) != 1 || !w.criticalPlayerReserved(p) ||
 		w.accountSessions[accountSessionKey(p.Account.Name)] != session ||
-		w.claimAccountSession(gameNet.NewTestSession(3, 8), p.Account.Name) || !w.shuttingDown {
+		w.claimAccountSession(gameNet.NewTestSession(3, 8), p.Account.Name) || !contained(w) {
 		t.Fatal("unknown disconnected recovery was overwritten, confirmed, retried or readmitted")
 	}
 }

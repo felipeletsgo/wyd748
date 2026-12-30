@@ -11,6 +11,7 @@ func bossAreaWorld(t *testing.T) (*World, *Mob) {
 	t.Helper()
 	w := newZoneTestWorld()
 	w.players = map[*net.Session]*Player{}
+	claimPlayers(w)
 	w.groundItems = map[uint16]*GroundItem{}
 	w.items = map[uint16]model.ItemDef{420: {Index: 420, Name: "Laktorerium_Scrap"}}
 	w.nextItemID = 10000
@@ -23,7 +24,9 @@ func poeJogador(w *World, id uint16, x, y uint16) *net.Session {
 		Score: &model.Score{Version: model.ScoreVersion, MaxHP: 10, CurHP: 10}}}}
 	p := &Player{ID: id, Session: s, Account: acc, Char: &acc.Chars[0], InWorld: true, X: x, Y: y}
 	w.players[s] = p
+	claimPlayers(w)
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	return s
 }
 
@@ -120,7 +123,8 @@ func TestPremiacaoDesligadaNaoDropaNada(t *testing.T) {
 	w, m := bossAreaWorld(t)
 	w.spawnBossAreaReward(m, model.BossAreaReward{})
 	w.spawnBossAreaReward(m, model.BossAreaReward{Item: 420, Amount: 0})
-	w.spawnBossAreaReward(m, model.BossAreaReward{Item: 9999, Amount: 10}) // fora do catalogo
+	w.spawnBossAreaReward(m, model.BossAreaReward{Item: 9999, Amount: 10})
+	settleWrites(w) // fora do catalogo
 	if len(w.groundItems) != 0 {
 		t.Fatalf("%d itens no chao, quer 0", len(w.groundItems))
 	}

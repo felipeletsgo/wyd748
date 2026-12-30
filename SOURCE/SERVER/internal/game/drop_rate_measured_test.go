@@ -91,7 +91,7 @@ func TestShippedDropListMatchesMeasuredLoot(t *testing.T) {
 }
 
 func TestDropRateAddsToThePlayerBonus(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if got := w.totalDropPercent(32); got != 132 {
 		t.Fatalf("the default gives %d%%, want 132%%", got)
 	}

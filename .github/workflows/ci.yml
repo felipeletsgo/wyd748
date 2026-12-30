@@ -38,6 +38,8 @@ jobs:
         run: |
           python3 -B tools/client-assets/check_field_meshes.py --allow-known
           python3 -B .agents/research/matrix-data-audit-tests.py
+          python3 -B .agents/research/opcode-matrix-tests.py
+          python3 -B .agents/research/worktree-tests.py
           python3 -B .agents/research/data-consistency.py --check --tsv .agents/research/client748/inventory/item-data-differences.tsv --markdown DOCS/protocol/data-consistency.md
           python3 -B -m unittest discover -s tools/deployment -p 'test_*.py' 2>&1 | tee -a "$RUNNER_TEMP/deployment.log"
           python3 -B -m unittest discover -s tools/deployment/tests -p 'test_*.py' 2>&1 | tee -a "$RUNNER_TEMP/deployment.log"
@@ -219,6 +221,11 @@ jobs:
           cache-dependency-path: SOURCE/SERVER/web/portal/package-lock.json
       - name: Install portal dependencies
         run: npm ci --prefix SOURCE/SERVER/web/portal
+      - name: Compare the API types with the API description
+        working-directory: SOURCE/SERVER/web/portal
+        run: |
+          npm run generate
+          git diff --exit-code -- src/lib/api.generated.ts
       - name: Verify portal artwork export
         run: python3 -B tools/client-assets/test_export_portal_ui.py
       - name: Check portal types
@@ -231,7 +238,7 @@ jobs:
         working-directory: SOURCE/SERVER/web/portal
         run: npm test
       - name: Test player moderation and teleport
-        run: node --test tools/web-admin/Test-PlayerModeration.mjs tools/web-admin/Test-PlayerTeleport.mjs
+        run: node --test SOURCE/CLIENT/TMProject748/tests/PremiumNellPageTests.mjs tools/web-admin/Test-PlayerModeration.mjs tools/web-admin/Test-PlayerTeleport.mjs
 
   client:
     name: TMProject748 Windows DX11 validation
@@ -252,6 +259,18 @@ jobs:
         shell: pwsh
         run: |
           ./SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -Rebuild -NoDeploy
+
+      - name: Decode every client texture
+        shell: pwsh
+        run: |
+          ./build/temporary/client-build/dx11/Release/D3D11RenderTests.exe SOURCE/CLIENT/client748 warp --corpus
+          if ($LASTEXITCODE -ne 0) { throw "Texture corpus failed with exit code $LASTEXITCODE." }
+
+      - name: Test client removal and capture layout
+        shell: pwsh
+        run: |
+          ./tools/client-assets/Test-ClientRemoval.ps1
+          ./tools/client-assets/Test-ClientCaptureLayout.ps1
 
       - name: Check offline SDK cache recovery
         shell: pwsh

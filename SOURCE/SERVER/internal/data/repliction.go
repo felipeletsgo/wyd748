@@ -1,10 +1,7 @@
 package data
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 
 	"wydgo/internal/model"
@@ -19,14 +16,8 @@ func LoadRepliction(path string, items map[uint16]model.ItemDef) (model.Replicti
 		Items   map[uint16]model.ReplictionItem `json:"items"`
 		Pools   map[string][][]int              `json:"pools"`
 	}
-	body, err := os.ReadFile(path)
-	if err != nil {
+	if err := readStrict(path, &raw); err != nil {
 		return model.ReplictionCatalog{}, err
-	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&raw); err != nil {
-		return model.ReplictionCatalog{}, fmt.Errorf("data: parse %s: %w", path, err)
 	}
 	if len(raw.Items) == 0 || len(raw.Pools) == 0 {
 		return model.ReplictionCatalog{}, fmt.Errorf("data: %s exige items e pools", path)

@@ -58,11 +58,11 @@ func TestNativeAuditSharedEquipmentDamageFixtures(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			w := &World{items: map[uint16]model.ItemDef{
+			w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 				100: {Index: 100, Unique: v[1], StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: v[3]}}},
 				101: {Index: 101, Unique: v[2], StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE2", Value: v[4]}}},
 				102: {Index: 102, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: v[5]}}},
-			}}
+			}})
 			ch := &model.Char{Class: byte(v[0]), LearnedSkill: uint32(v[6])}
 			ch.Equip[6].Index, ch.Equip[7].Index, ch.Equip[1].Index = 100, 101, 102
 			if got := w.equipmentDamage(ch); got != v[7] {
@@ -94,9 +94,9 @@ func TestNativeAuditSharedSkillPredictionFixtures(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			w := &World{weather: v[15], items: map[uint16]model.ItemDef{100: {
+			w := inlineWorld(&World{weather: v[15], items: map[uint16]model.ItemDef{100: {
 				Index: 100, StaticEffects: []model.StaticEffect{{Name: "EF_DAMAGE", Value: v[10]}},
-			}}}
+			}}})
 			ch := &model.Char{Class: byte(v[0]), X: 2000, Y: 2000, LearnedSkill: uint32(v[14]),
 				Score: testScore(model.Score{Level: uint32(v[5]), Str: uint32(v[8]), Int: uint32(v[9]),
 					Attack: uint32(v[11]), MagicAmp: uint32(v[12]), MagicAttack: uint32(v[13])})}
@@ -158,7 +158,7 @@ func TestNativeAuditRefinementDecoding(t *testing.T) {
 func TestNativeAuditOffhandRequirementBoundary(t *testing.T) {
 	def := model.ItemDef{Index: 100, Pos: 192, ReqLevel: 10, ReqStr: 100, ReqInt: 20, ReqDex: 30, ReqCon: 40,
 		StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 12}}}
-	w := &World{items: map[uint16]model.ItemDef{100: def}}
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{100: def}})
 	ch := &model.Char{Score: testScore(model.Score{Level: 13, Str: 130, Int: 26, Dex: 39, Con: 52})}
 	item := model.Item{Index: 100}
 	if !w.canEquip(ch, item, 7) {
@@ -175,7 +175,7 @@ func TestNativeAuditOffhandRequirementBoundary(t *testing.T) {
 }
 
 func TestNativeAuditDamageTransformationUsesFace(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	skill := model.SkillDef{Index: 24, InstanceType: 1, InstanceValue: 30}
 	ch := &model.Char{Class: 1, Score: testScore(model.Score{Level: 100, Int: 120, Mastery: [4]uint32{0, 56}})}
 	mortal := w.baseSkillDamage(ch, skill)

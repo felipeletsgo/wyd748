@@ -31,6 +31,7 @@ var economyWriteHelpers = map[string]int{
 	"queueTeleportMutation":           4,
 	"runeTrackMutation":               2,
 	"commitMysticLand":                2,
+	"submitCriticalShopItem":          4,
 	"commitCircleService":             2,
 	"commitOfficialNPCService":        2,
 	"economyOf":                       0,

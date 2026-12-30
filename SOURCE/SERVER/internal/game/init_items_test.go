@@ -16,12 +16,12 @@ import (
 // oposto nos tres pontos, e e o mesmo GroundItem -- por isso cada um tem teste.
 
 func worldComObjetos(objetos ...model.InitItem) (*World, error) {
-	w := &World{
+	w := inlineWorld(&World{
 		groundItems: map[uint16]*GroundItem{},
 		items:       map[uint16]model.ItemDef{},
 		nextItemID:  10000,
 		initItems:   objetos,
-	}
+	})
 	for _, obj := range objetos {
 		w.items[obj.Index] = model.ItemDef{Index: obj.Index}
 	}
@@ -80,8 +80,8 @@ func TestDropComumContinuaExpirando(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.groundItems[1] = &GroundItem{ID: 1, Item: model.Item{Index: 412},
-		X: 2100, Y: 2100, Expire: time.Now().Add(time.Minute)}
+	w.registerGroundItem(&GroundItem{ID: 1, Item: model.Item{Index: 412},
+		X: 2100, Y: 2100, Expire: time.Now().Add(time.Minute)})
 
 	w.tickGroundItems(time.Now().Add(2 * time.Minute))
 
@@ -108,9 +108,11 @@ func TestObjetoDeMundoNaoPodeSerRecolhido(t *testing.T) {
 	p := &Player{ID: 1, Session: session, Account: acc, Char: &acc.Chars[0],
 		InWorld: true, X: 2100, Y: 2100}
 	w.players = map[*net.Session]*Player{session: p}
+	claimPlayers(w)
 	w.volatiles = model.VolatileCatalog{}
 
 	w.onGetItem(session, getItemPacket(portao.ID))
+	settleWrites(w)
 
 	if _, ainda := w.groundItems[portao.ID]; !ainda {
 		t.Fatal("o portao foi recolhido do mapa")

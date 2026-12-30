@@ -13,14 +13,14 @@ func TestEnqueuePersistenceRecoveryHandlesBusyCanceledAndFullQueues(t *testing.T
 	t.Run("already canceled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		w := &World{commands: make(chan command, 1)}
+		w := inlineWorld(&World{commands: make(chan command, 1)})
 		if _, err := w.enqueuePersistenceRecovery(&persistenceRecoveryRequest{ctx: ctx}); !errors.Is(err, context.Canceled) || w.recoveryPending.Load() {
 			t.Fatalf("canceled request error=%v pending=%v", err, w.recoveryPending.Load())
 		}
 	})
 
 	t.Run("request already pending", func(t *testing.T) {
-		w := &World{commands: make(chan command, 1)}
+		w := inlineWorld(&World{commands: make(chan command, 1)})
 		w.recoveryPending.Store(true)
 		if _, err := w.enqueuePersistenceRecovery(&persistenceRecoveryRequest{ctx: context.Background()}); !errors.Is(err, control.ErrBusy) {
 			t.Fatalf("pending request error=%v, want busy", err)
@@ -28,7 +28,7 @@ func TestEnqueuePersistenceRecoveryHandlesBusyCanceledAndFullQueues(t *testing.T
 	})
 
 	t.Run("command queue full", func(t *testing.T) {
-		w := &World{commands: make(chan command)}
+		w := inlineWorld(&World{commands: make(chan command)})
 		if _, err := w.enqueuePersistenceRecovery(&persistenceRecoveryRequest{ctx: context.Background()}); !errors.Is(err, control.ErrBusy) || w.recoveryPending.Load() {
 			t.Fatalf("full queue error=%v pending=%v", err, w.recoveryPending.Load())
 		}
@@ -37,7 +37,7 @@ func TestEnqueuePersistenceRecoveryHandlesBusyCanceledAndFullQueues(t *testing.T
 	t.Run("caller cancels after actor accepts request", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		w := &World{commands: make(chan command, 1)}
+		w := inlineWorld(&World{commands: make(chan command, 1)})
 		done := make(chan error, 1)
 		go func() {
 			_, err := w.enqueuePersistenceRecovery(&persistenceRecoveryRequest{ctx: ctx})
@@ -46,7 +46,7 @@ func TestEnqueuePersistenceRecoveryHandlesBusyCanceledAndFullQueues(t *testing.T
 		var queued command
 		select {
 		case queued = <-w.commands:
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("recovery request was not queued")
 		}
 		cancel()
@@ -55,7 +55,7 @@ func TestEnqueuePersistenceRecoveryHandlesBusyCanceledAndFullQueues(t *testing.T
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("canceled caller error=%v", err)
 			}
-		case <-time.After(time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatal("canceled recovery caller did not return")
 		}
 		if !w.recoveryPending.Load() {

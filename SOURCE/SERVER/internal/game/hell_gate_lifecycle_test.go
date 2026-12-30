@@ -8,7 +8,7 @@ import (
 	"wydgo/internal/model"
 )
 
-func hellGateVersion2Test(t *testing.T) (*World, *ItemInstance, *fakeClock) {
+func hellGateTestRoom(t *testing.T) (*World, *ItemInstance, *fakeClock) {
 	t.Helper()
 	w, rule := installedHellGate(t)
 	clock := newFakeClock(time.Date(2026, 10, 17, 12, 2, 0, 0, time.UTC))
@@ -20,7 +20,8 @@ func hellGateVersion2Test(t *testing.T) (*World, *ItemInstance, *fakeClock) {
 	inst.Config.HellGate.Version = 2
 	w.itemInstances[inst.RuntimeID] = inst
 	w.rebuildPlayerInstanceIndex()
-	setInstanceCombatDeadline(inst, inst.HardDeadline)
+	settleWrites(w)
+	inst.CombatDeadline = inst.HardDeadline
 	if ok, _ := w.spawnItemInstanceStage(inst, 0, clock.Now(), false, false); !ok {
 		t.Fatal("controller spawn failed")
 	}
@@ -35,7 +36,9 @@ func killHellGateTestMob(t *testing.T, w *World, inst *ItemInstance, id uint16) 
 	}
 	mob.HP, mob.Dead = 0, true
 	w.onItemInstanceMobKilled(mob, w.now())
+	settleWrites(w)
 	w.removeMobInstance(mob)
+	settleWrites(w)
 }
 
 func hellGatePopulationIDs(inst *ItemInstance) []uint16 {
@@ -47,7 +50,7 @@ func hellGatePopulationIDs(inst *ItemInstance) []uint16 {
 }
 
 func TestHellGateVersion2ProgressionAndContinuousProtection(t *testing.T) {
-	w, inst, clock := hellGateVersion2Test(t)
+	w, inst, clock := hellGateTestRoom(t)
 	killHellGateTestMob(t, w, inst, hellGatePopulationIDs(inst)[0])
 	if inst.State != "corridors" || inst.HellGateVariant != 1 || inst.Remaining != 3 {
 		t.Fatalf("controller did not create three server-selected corridor bosses: %+v", inst)
@@ -133,7 +136,7 @@ func hellGateReachable(terrain model.TerrainMap, x, y uint16) map[[2]uint16]bool
 }
 
 func TestHellGateInstalledRouteReachesEveryPopulation(t *testing.T) {
-	w, inst, _ := hellGateVersion2Test(t)
+	w, inst, _ := hellGateTestRoom(t)
 	stage := instanceStages(&inst.Config)[0]
 	entry := hellGateReachable(w.terrain, stage.X, stage.Y)
 	killHellGateTestMob(t, w, inst, hellGatePopulationIDs(inst)[0])
@@ -190,7 +193,7 @@ func TestHellGateInstalledRouteReachesEveryPopulation(t *testing.T) {
 func TestHellGateInstalledPortalsRelocateWithinPopulatedInstance(t *testing.T) {
 	for _, phase := range []string{"lich_puzzle", "protection"} {
 		t.Run(phase, func(t *testing.T) {
-			w, inst, _ := hellGateVersion2Test(t)
+			w, inst, _ := hellGateTestRoom(t)
 			if phase == "lich_puzzle" {
 				if !w.spawnHellGateQuadrants(inst, w.now()) {
 					t.Fatal("room creation failed")
@@ -206,6 +209,7 @@ func TestHellGateInstalledPortalsRelocateWithinPopulatedInstance(t *testing.T) {
 					w.updatePlayerSpatial(player)
 					beforeGold := player.Char.Gold
 					w.onReqTeleport(player.Session, make([]byte, 16))
+					settleWrites(w)
 					reachable := hellGateReachable(w.terrain, route.DestX, route.DestY)
 					if !reachable[[2]uint16{player.X, player.Y}] ||
 						!hellGatePortalArenaFor(inst.Config.HellGate, route.DestX, route.DestY).contains(player.X, player.Y) ||
@@ -231,11 +235,11 @@ func TestHellGateInstalledPortalsRelocateWithinPopulatedInstance(t *testing.T) {
 }
 
 func TestHellGateVersion2RestoreRetainsProtectorHealth(t *testing.T) {
-	w, inst, _ := hellGateVersion2Test(t)
+	w, inst, _ := hellGateTestRoom(t)
 	w.removeHellGateMobs(inst)
 	inst.State, inst.HellGateDionysHP = "protection", 12345
 	saved := model.InstanceRuntimeState{State: "protection", HellGateDionysHP: 12345}
-	if !w.restoreHellGateVersion2(inst, saved, w.now()) || !w.hellGateDionysAlive(inst) {
+	if !w.restoreHellGateStage(inst, saved, w.now()) || !w.hellGateDionysAlive(inst) {
 		t.Fatal("Dionys defense could not be restored")
 	}
 	for id := range inst.NPCIDs {
@@ -245,13 +249,13 @@ func TestHellGateVersion2RestoreRetainsProtectorHealth(t *testing.T) {
 	}
 	w.removeHellGateMobs(inst)
 	saved.HellGateDionysHP = 0
-	if w.restoreHellGateVersion2(inst, saved, w.now()) || len(inst.NPCIDs) != 0 {
+	if w.restoreHellGateStage(inst, saved, w.now()) || len(inst.NPCIDs) != 0 {
 		t.Fatal("restoration resurrected a dead protected actor")
 	}
 }
 
 func TestHellGateProtectorAnchorOccupiedByMember(t *testing.T) {
-	w, inst, _ := hellGateVersion2Test(t)
+	w, inst, _ := hellGateTestRoom(t)
 	w.removeHellGateMobs(inst)
 	anchor := inst.Config.HellGate.FinalNPCs[0]
 	player := w.playersByID[inst.MemberIDs[0]]

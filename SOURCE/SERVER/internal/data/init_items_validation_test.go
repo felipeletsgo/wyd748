@@ -31,9 +31,9 @@ func TestLoadInitItemsRejectsGroundMaskRotationOutsideClientRange(t *testing.T) 
 		746: {Index: 746},
 	}
 	for _, test := range []struct {
-		name    string
-		line    string
-		reject  bool
+		name   string
+		line   string
+		reject bool
 	}{
 		{"ground mask rotation 3", "458,217,215,3\n", false},
 		{"ground mask rotation 4", "458,217,215,4\n", true},

@@ -44,6 +44,7 @@ func TestCombatSummonRealPoisonPacketAndReplay(t *testing.T) {
 			before, hp := accountStateSnapshot(caster.Account), target.HP
 			affects := target.Affects
 			w.onAttack(caster.Session, packet)
+			settleWrites(w)
 			if !reflect.DeepEqual(before, accountStateSnapshot(caster.Account)) || hp != target.HP || affects != target.Affects {
 				t.Fatal("replayed Poison request changed resources or summon state")
 			}

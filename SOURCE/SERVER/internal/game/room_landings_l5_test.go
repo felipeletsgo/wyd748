@@ -16,6 +16,7 @@ func TestL5RoomJointLanding(t *testing.T) {
 	if ok, _ := w.spawnItemInstanceStage(inst, 1, clock.Now(), true, true); !ok {
 		t.Fatal("room transfer failed")
 	}
+	settleWrites(w)
 	seen := map[[2]uint16]bool{}
 	check := func(x, y uint16) {
 		pos := [2]uint16{x, y}
@@ -55,6 +56,7 @@ func TestL5RoomFreyjaUnits(t *testing.T) {
 	}
 	binary.LittleEndian.PutUint32(packet[12:], 3000000)
 	w.donateRuneTrackGold(p, packet)
+	settleWrites(w)
 	if !p.MovePublished || p.Char.Gold != 57000000 || inst.RuneTrack.Targets[0] != 97 {
 		t.Fatal("donation moved player or debit mismatched")
 	}
@@ -82,6 +84,7 @@ func TestL5RoomMinimumAtAdmission(t *testing.T) {
 	p.Char.Inv[0] = model.Item{Index: 5134}
 	setItemSanc(&p.Char.Inv[0], 2)
 	w.startUxmal(p.Session, p)
+	settleWrites(w)
 	inst := w.itemInstances["uxmal:2"]
 	if inst == nil {
 		t.Fatal("registration")

@@ -17,7 +17,8 @@ func TestCriticalDisconnectAtomicSnapshotAndOwnershipUntilAcknowledgement(t *tes
 	queue := newCriticalTestQueue(t, atomic, 1, 1)
 	t.Cleanup(release)
 	w, p, fallback := criticalLifecycleTestWorld(t, queue)
-	w.clock = newFakeClock(w.now()) // saved states record their instant
+	w.clock = newFakeClock(w.now())
+	settleWrites(w) // saved states record their instant
 	p.SpecialCoins = map[string]uint32{"token": 9}
 	p.Char.Affects[0] = model.Affect{Type: 1, Value: 7, ExpiresAt: w.now().Add(time.Hour)}
 	expected := buildCharState(p, w.now())
@@ -115,31 +116,22 @@ func TestCriticalDisconnectUnknownFinalOutcomeRetainsIdentityWithoutReplay(t *te
 			w.processCriticalCompletions(1)
 			w.handle(command{s: p.Session})
 			w.resumeCriticalDisconnects(8)
-			if !w.shuttingDown || w.shutdownErr == nil || !p.PersistencePoisoned || fallback.saves != 0 ||
+			if !contained(w) || !p.PersistencePoisoned || fallback.saves != 0 ||
 				w.players[p.Session] != p || w.accountSessions["held"] != p.Session ||
 				len(queue.pending) != 1 || len(backend.entered) != 0 || !w.criticalPlayerReserved(p) {
 				t.Fatal("uncertain final persistence replayed, overwrote or released the aggregate")
 			}
 			done := make(chan error, 1)
 			w.runShutdown(done)
-			if err := <-done; err == nil || fallback.saves != 0 || fallback.flushes != 0 {
+			if err := <-done; err == nil || fallback.saves != 0 {
 				t.Fatalf("terminal shutdown overwrote an unknown final outcome: %v", err)
 			}
 		})
 	}
 }
 
-type criticalNonAtomicSidecarStore struct{ *criticalTestStore }
-
-func (*criticalNonAtomicSidecarStore) LoadCharState(string) (*model.CharState, error) {
-	return nil, nil
-}
-func (s *criticalNonAtomicSidecarStore) SaveCharState(string, *model.CharState) error {
-	return s.record(criticalWrite{})
-}
-
 func TestCriticalDisconnectPermanentAdmissionRejectionRetainsWithoutFallback(t *testing.T) {
-	for _, scenario := range []string{"stopping", "unsupported-sidecar", "identity"} {
+	for _, scenario := range []string{"stopping", "identity"} {
 		t.Run(scenario, func(t *testing.T) {
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 2)}
 			queue := newCriticalTestQueue(t, backend, 1, 1)
@@ -147,8 +139,6 @@ func TestCriticalDisconnectPermanentAdmissionRejectionRetainsWithoutFallback(t *
 			switch scenario {
 			case "stopping":
 				queue.closeAdmission()
-			case "unsupported-sidecar":
-				queue.store = &criticalNonAtomicSidecarStore{backend}
 			case "identity":
 				p.CharSlot = 3
 			}

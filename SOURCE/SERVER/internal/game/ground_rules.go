@@ -42,7 +42,6 @@ func (item *GroundItem) occupiesGroundSpace(instanceID string) bool {
 // groundCellOccupied reports an item already on the exact cell in the same
 // gameplay space. Permanent fixtures occupy their cell for every space.
 func (w *World) groundCellOccupied(x, y uint16, instanceID string) bool {
-	w.repairGroundItemIndex()
 	for _, item := range w.groundItemCells[spatialKey(x, y)] {
 		if w.groundItems[item.ID] == item && item.X == x && item.Y == y && item.occupiesGroundSpace(instanceID) {
 			return true

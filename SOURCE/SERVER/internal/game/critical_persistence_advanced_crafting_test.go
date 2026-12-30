@@ -82,6 +82,7 @@ func advancedCraftCases() []advancedCraftCase {
 
 func configureCriticalAdvanced(w *World, p *Player, tc advancedCraftCase) (combineRequest, *advancedCraftRNG) {
 	configureCriticalTiny(w, p, true, true)
+	settleWrites(w)
 	w.mobsByID[1500].Def.Name = tc.artisan
 	req := combineRequest{Pos: [combineSlots]int8{62, 0, 1, 2, 3, 4, 5, 6}}
 	for _, pos := range req.Pos {
@@ -131,7 +132,8 @@ func criticalAdvancedFixture(t *testing.T, tc advancedCraftCase) (*World, *Playe
 	t.Helper()
 	w, p, fallback, backend, queue, _, _, release := criticalTinyFixture(t, true, true)
 	req, rng := configureCriticalAdvanced(w, p, tc)
-	queue.store = &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}}
+	settleWrites(w)
+	queue.store = certified(&criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}})
 	return w, p, fallback, backend, queue, req, rng, release
 }
 
@@ -191,7 +193,7 @@ func TestEhrePublishesNewSoulScoreOnlyAfterCommit(t *testing.T) {
 					items[i], positions[i] = model.Item{Index: index}, int8(i)
 				}
 				placeItems(p.Char, items, positions)
-				apply = func() { w.onCombineEhre(session, buildCombinePacket(items, positions)) }
+				apply = func() { w.onCombineEhre(session, buildCombinePacket(items, positions)); settleWrites(w) }
 			}
 			w.updatePlayerSpatial(p)
 			observer, observerSession := networkedTestPlayer(99, "Observer", p.X+1, p.Y)
@@ -314,6 +316,7 @@ func criticalAdvancedExpected(t *testing.T, w *World, p *Player, req combineRequ
 	if tc.name == "cape" {
 		ch.Equip[15].Eff[1] = 9
 		w.recalcPlayer(ch)
+		settleWrites(w)
 	}
 	if tc.name == "unlock" {
 		ch.CelestialLevel40Unlocked = true
@@ -332,7 +335,7 @@ func assertCriticalAdvancedPublication(t *testing.T, p *Player, tc advancedCraft
 	}
 	assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *p.Char))
 	if tc.name == "cape" {
-		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p, p))
+		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p))
 		assertCriticalPickupPacket(t, p, playerAppearancePacket(p))
 	}
 	assertCriticalPickupPacket(t, p, wire.MessagePanel(message))
@@ -385,7 +388,7 @@ func TestCriticalCapeCraftPublishesAppearanceWithoutInterruptingMovement(t *test
 			if cape == before || !p.MovePublished || p.MovePublishedTargetX != p.X+3 {
 				t.Fatal("cape did not change or publication interrupted movement")
 			}
-			assertCriticalPickupPacket(t, observer, observedPlayerScorePacket(observer, p))
+			assertCriticalPickupPacket(t, observer, observedPlayerScorePacket(p))
 			assertCriticalPickupPacket(t, observer, appearance)
 			if observer.Session.QueuedPacketsForTest() != 0 {
 				t.Fatal("existing observer received extra packets during movement")
@@ -523,7 +526,8 @@ func TestCriticalAdvancedCraftUnknownAndStaleInputs(t *testing.T) {
 				release()
 				awaitReadyCriticalResults(t, queue, 1)
 				w.processCriticalCompletions(1)
-				if !reflect.DeepEqual(accountStateSnapshot(p.Account), retained) || !reflect.DeepEqual(p.SpecialCoins, coins) || len(queue.pending) != 1 || !p.PersistencePoisoned || !peer.PersistencePoisoned || !w.criticalPlayerReserved(p) || !w.criticalPlayerReserved(peer) || !w.shuttingDown || fallback.saves != 0 || p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), retained) || !reflect.DeepEqual(p.SpecialCoins, coins) ||
+					!failedClosed(w, mode == "unknown" || mode == "panic", p, peer) || fallback.saves != 0 {
 					t.Fatal("unknown/stale advanced outcome applied or released state")
 				}
 			})
@@ -539,7 +543,7 @@ func TestCriticalAdvancedCraftAdmissionRejectsWithoutFallback(t *testing.T) {
 				tc = candidate
 			}
 		}
-		for _, mode := range []string{"identity", "ingredient", "duplicate", "hidden", "blocked", "missing-batch", "stopping", "peer", "invalid-recipe"} {
+		for _, mode := range []string{"identity", "ingredient", "duplicate", "hidden", "blocked", "stopping", "peer", "invalid-recipe"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
 				w, p, fallback, backend, queue, req, _, _ := criticalAdvancedFixture(t, tc)
 				criticalTinyTradePeer(t, w, p)
@@ -555,11 +559,6 @@ func TestCriticalAdvancedCraftAdmissionRejectsWithoutFallback(t *testing.T) {
 				case "blocked":
 					req.Items[0].Index = blockedCombineItem
 					p.Char.Inv[int(req.Pos[0])] = req.Items[0]
-				case "missing-batch":
-					queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
-					if tc.name != "unlock" {
-						queue.store = backend
-					}
 				case "stopping":
 					queue.closeAdmission()
 				case "peer":
@@ -624,13 +623,13 @@ func TestCriticalAdvancedCraftActualWorldRemainsResponsive(t *testing.T) {
 				var rng *advancedCraftRNG
 				w, p, uid, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure, func(w *World, p *Player) {
 					req, rng = configureCriticalAdvanced(w, p, tc)
-					w.criticalWrites.queue.store = &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{w.store.(*criticalTestStore)}}}
+					w.criticalWrites.queue.store = certified(&criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{w.store.(*criticalTestStore)}}})
 				})
 				packet := criticalAdvancedRequest(p, req, tc.artisan)
 				deliver := func() {
 					select {
 					case w.commands <- command{s: p.Session, pkt: packet}:
-					case <-time.After(time.Second):
+					case <-time.After(10 * time.Second):
 						t.Fatal("World did not accept advanced intention")
 					}
 				}
@@ -652,8 +651,8 @@ func TestCriticalAdvancedCraftActualWorldRemainsResponsive(t *testing.T) {
 				// Only a safety bound: other test parts can run at the same time.
 				deadline := time.Now().Add(10 * time.Second)
 				for {
-					overview := readCriticalLoopOverview(t, w)
-					if unknown && overview.State == "maintenance" || !unknown && p.Session.QueuedPacketsForTest() >= 3 {
+					readCriticalLoopOverview(t, w)
+					if unknown && p.Session.IsClosed() || !unknown && p.Session.QueuedPacketsForTest() >= 3 {
 						break
 					}
 					if time.Now().After(deadline) {

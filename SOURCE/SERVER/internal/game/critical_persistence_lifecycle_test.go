@@ -15,8 +15,11 @@ func criticalLifecycleTestWorld(t *testing.T, queue *criticalPersistence) (*Worl
 	w, finalStore := newShutdownWorld()
 	account := newShutdownAccount("held")
 	account.Chars[0].UID = "held-character"
+	claimPlayers(w)
 	p := addShutdownPlayer(w, 1, account)
+	settleWrites(w)
 	w.indexPlayerCharacter(p)
+	settleWrites(w)
 	if !w.claimAccountSession(p.Session, account.Name) {
 		t.Fatal("fixture account admission failed")
 	}
@@ -26,7 +29,7 @@ func criticalLifecycleTestWorld(t *testing.T, queue *criticalPersistence) (*Worl
 
 func TestCriticalLifecycleAdmissionRejectsInvalidParticipantsWithoutEffects(t *testing.T) {
 	for _, scenario := range []string{"nil-player", "duplicate-player", "missing-participant", "wrong-account",
-		"closed-session", "poisoned", "wrong-slot-pointer", "missing-account-owner", "no-owner", "no-callback", "stopping", "unsupported-sidecar"} {
+		"closed-session", "poisoned", "wrong-slot-pointer", "missing-account-owner", "no-owner", "no-callback", "stopping"} {
 		t.Run(scenario, func(t *testing.T) {
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 1)}
 			queue := newCriticalTestQueue(t, backend, 1, 1)
@@ -59,8 +62,6 @@ func TestCriticalLifecycleAdmissionRejectsInvalidParticipantsWithoutEffects(t *t
 				apply = nil
 			case "stopping":
 				world.shuttingDown = true
-			case "unsupported-sidecar":
-				write.character = &criticalCharacterState{uid: player.Char.UID}
 			}
 			if id, err := world.submitCriticalWrite(write, participants, apply); err == nil || id != 0 {
 				t.Fatalf("invalid admission accepted: id=%d err=%v", id, err)
@@ -93,6 +94,7 @@ func TestCriticalLifecycleCompletionRejectsIdentityReuse(t *testing.T) {
 			case "player":
 				replacement := *player
 				world.players[player.Session] = &replacement
+				claimPlayers(world)
 			case "session":
 				player.Session = net.NewTestSession(player.Session.ID, 8)
 			case "account-pointer":
@@ -100,6 +102,7 @@ func TestCriticalLifecycleCompletionRejectsIdentityReuse(t *testing.T) {
 				player.Account = &replacement
 			case "account-name":
 				player.Account.Name = "other"
+				claimPlayers(world)
 			case "account-owner":
 				world.accountSessions["held"] = net.NewTestSession(2, 8)
 			case "character-pointer":
@@ -107,6 +110,7 @@ func TestCriticalLifecycleCompletionRejectsIdentityReuse(t *testing.T) {
 				player.Char = &replacement
 			case "character-uid":
 				player.Char.UID = "other-character"
+				claimPlayers(world)
 			case "character-slot":
 				player.CharSlot = -1
 			case "id-index":
@@ -127,9 +131,16 @@ func TestCriticalLifecycleCompletionRejectsIdentityReuse(t *testing.T) {
 			release()
 			awaitReadyCriticalResults(t, queue, 1)
 			world.processCriticalCompletions(1)
-			if applied != 0 || !world.shuttingDown || !errors.Is(world.shutdownErr, errCriticalPersistenceIdentity) ||
+			// The same live owner of a known commit only has to log in again.
+			if scenario == "account-name" || scenario == "character-uid" || scenario == "world-membership" {
+				if applied != 0 || !failedClosed(world, false, player) || len(world.criticalQuarantine) != 0 {
+					t.Fatalf("known commit applied or stayed fenced: applied=%d", applied)
+				}
+				return
+			}
+			if applied != 0 || !contained(world) || !errors.Is(containedError(world), errCriticalPersistenceIdentity) ||
 				queue.accounts["held"] != id || queue.characters["held-character"] != id || len(queue.pending) != 1 {
-				t.Fatalf("stale completion applied or lost fences: applied=%d error=%v", applied, world.shutdownErr)
+				t.Fatalf("stale completion applied or lost fences: applied=%d error=%v", applied, containedError(world))
 			}
 		})
 	}
@@ -208,7 +219,7 @@ func TestCriticalLifecycleUnknownOutcomeDoesNotPublishOrReleaseDisconnect(t *tes
 	world.processCriticalCompletions(1)
 	world.handle(command{s: player.Session})
 	world.resumeCriticalDisconnects(8)
-	if applied != 0 || !errors.Is(world.shutdownErr, failure) || !player.PersistencePoisoned ||
+	if applied != 0 || !errors.Is(containedError(world), failure) || !player.PersistencePoisoned ||
 		finalStore.saves != 0 || world.players[player.Session] != player || len(world.criticalDisconnects) != 1 ||
 		world.accountSessions["held"] != player.Session || !world.criticalPlayerReserved(player) {
 		t.Fatal("unknown commit published, overwritten or released disconnected identity")
@@ -332,18 +343,18 @@ func TestCriticalLifecycleValidatesEveryParticipantBeforePublishing(t *testing.T
 		t.Fatal("second fixture admission failed")
 	}
 	applied := 0
-	id, err := world.submitCriticalWrite(criticalWrite{accounts: []*model.Account{first.Account, second.Account}}, []*Player{first, second},
+	_, err := world.submitCriticalWrite(criticalWrite{accounts: []*model.Account{first.Account, second.Account}}, []*Player{first, second},
 		func(criticalPersistenceResult) error { applied++; return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	awaitCriticalWrite(t, backend.entered)
 	second.Char.UID = "replacement-character"
+	claimPlayers(world)
 	release()
 	awaitReadyCriticalResults(t, queue, 1)
 	world.processCriticalCompletions(1)
-	if applied != 0 || !errors.Is(world.shutdownErr, errCriticalPersistenceIdentity) ||
-		queue.accounts["held"] != id || queue.accounts["second"] != id || !first.PersistencePoisoned || !second.PersistencePoisoned {
+	if applied != 0 || !failedClosed(world, false, first, second) {
 		t.Fatal("multi-account completion partially published or released one participant")
 	}
 }

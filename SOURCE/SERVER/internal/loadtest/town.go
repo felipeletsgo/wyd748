@@ -42,8 +42,8 @@ type townPlace struct {
 // TownRecipe is one valid Compositor request. A game test checks it.
 var TownRecipe = [6]model.Item{
 	{Index: 907}, {Index: 2441, Eff: [6]byte{61, 1}},
-	{Index: 6015, Eff: [6]byte{43, 9}}, {Index: 6015, Eff: [6]byte{43, 9}},
-	{Index: 6015, Eff: [6]byte{43, 9}}, {Index: 6015, Eff: [6]byte{43, 9}},
+	{Index: 907, Eff: [6]byte{43, 9}}, {Index: 907, Eff: [6]byte{43, 9}},
+	{Index: 907, Eff: [6]byte{43, 9}}, {Index: 907, Eff: [6]byte{43, 9}},
 }
 
 // TownReport separates requests from results. The server can refuse a request, so

@@ -62,6 +62,8 @@ func TestHolyJudgementRepeatedCastsPreserveLivingCaster(t *testing.T) {
 				target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
 				w := worldWithNetworkedPlayers(caster, target)
 				w.rng = fixedRNG{value: 0}
+				clock := newFakeClock(time.Unix(1000, 0))
+				w.clock = clock
 				w.store = &craftStore{}
 				w.items = make(map[uint16]model.ItemDef)
 				w.ghostShops = make(map[uint16]*GhostShop)
@@ -89,6 +91,8 @@ func TestHolyJudgementRepeatedCastsPreserveLivingCaster(t *testing.T) {
 				for cast := 0; cast < 10; cast++ {
 					beforeHP, beforeMP := targetHP(), playerCurMP(caster.Char)
 					w.onSkillAttack(caster, skillCastRequest{Skill: 30, TargetID: targetID, Motion: 5})
+					w.onSkillAttack(caster, skillCastRequest{Skill: 30, TargetID: targetID, Motion: 5})
+					settleWrites(w) // Refused inside the minimum interval.
 					if targetHP() >= beforeHP || playerCurMP(caster.Char) >= beforeMP {
 						t.Fatalf("cast %d did not execute: target HP=%d/%d caster MP=%d/%d",
 							cast, targetHP(), beforeHP, playerCurMP(caster.Char), beforeMP)
@@ -101,6 +105,7 @@ func TestHolyJudgementRepeatedCastsPreserveLivingCaster(t *testing.T) {
 						t.Fatalf("cast %d left caster HP=%d dead=%v, want living HP=%d",
 							cast, playerCurHP(caster.Char), caster.DeadAt, wantHP)
 					}
+					clock.Advance(minimumSkillInterval)
 				}
 			})
 		}
@@ -125,7 +130,7 @@ func TestFoemaBuffBonusesUseHolderSkills(t *testing.T) {
 		})}
 		affect.ExpiresAt = now.Add(time.Minute)
 		ch.Affects[0] = affect
-		(&World{}).applyAffectStats(ch)
+		(inlineWorld(&World{})).applyAffectStats(ch)
 		return effectiveScore(ch)
 	}
 	weapon := model.Affect{Type: 9, Level: 60, Value: 5}
@@ -303,6 +308,7 @@ func TestResurrectionRecallBranchRevivesInBoundCity(t *testing.T) {
 	p.DeadAt = w.now()
 	w.skills = map[int]model.SkillDef{99: {Index: 99, Name: "Resurrect", MaxTarget: 1}}
 	w.onSkillAttack(p, skillCastRequest{Skill: 99, TargetID: p.ID, Motion: 5})
+	settleWrites(w)
 	if playerCurHP(p.Char) == 0 || !p.DeadAt.IsZero() {
 		t.Fatalf("Resurrection recall left the caster dead: hp=%d", playerCurHP(p.Char))
 	}

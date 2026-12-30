@@ -7,14 +7,14 @@ import (
 )
 
 func TestGroundItemCreatePacketProjectsClientGateState(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{
+	w := inlineWorld(&World{items: map[uint16]model.ItemDef{
 		458: {Index: 458, StaticEffects: []model.StaticEffect{
 			{Name: "EF_GROUND", Value: 1}, {Name: "EF_KEYID", Value: 2},
 		}},
 		471: {Index: 471, StaticEffects: []model.StaticEffect{
 			{Name: "EF_GROUND", Value: 2},
 		}},
-	}}
+	}})
 	tests := []struct {
 		name       string
 		index      uint16

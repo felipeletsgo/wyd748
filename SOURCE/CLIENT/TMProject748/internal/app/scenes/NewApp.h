@@ -1,5 +1,5 @@
 #pragma once
-#include "ExtractedFlow.h"
+#include <optional>
 #include "ComApartment.h"
 
 class EventTranslator;
@@ -70,11 +70,11 @@ private:
 	com_apartment::Reference m_comApartment{COINIT_APARTMENTTHREADED};
 
 	// Helpers extracted from NewApp::MsgProc.
-	void OnInputLanguageChange(HWND& hWnd);
+	void OnInputLanguageChange(HWND hWnd);
 	bool SetNativeFullscreen(bool enabled);
 	void ForwardNativeMouse(HWND window, DWORD message, DWORD keys, int position);
 	WINDOWPLACEMENT m_windowedPlacement{sizeof(WINDOWPLACEMENT)};
-	ExtractedFlow OnKeyDownMessage(DWORD& wParam, bool wasDown);
-	ExtractedFlow OnNetworkMessage(DWORD& wParam, int& lParam);
-	HRESULT OnCloseMessage(HWND& hWnd);
+	bool OnKeyDownMessage(DWORD wParam, bool wasDown);
+	bool OnNetworkMessage(DWORD wParam, int lParam);
+	HRESULT OnCloseMessage(HWND hWnd);
 };

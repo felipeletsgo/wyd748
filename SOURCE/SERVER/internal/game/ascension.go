@@ -173,12 +173,7 @@ func (w *World) craftSefirot(s *net.Session, p *Player, class int) {
 		return
 	}
 	sefirot := model.Item{Index: uint16(sefirotFirstItem + class)}
-	// Check room BEFORE consuming: the stones free slots, so room is assured,
-	// but the check keeps the "validate everything, then mutate" order.
-	if freeInventorySlots(p.Char) == 0 && len(stones) == 0 {
-		s.Send(wire.MessagePanel(w.msg("_NN_CarryFull")))
-		return
-	}
+	// The stones free their slots, so the bag always has room for the stone.
 
 	images := criticalPreimages(p)
 	for _, slot := range stones {
@@ -362,62 +357,25 @@ func (w *World) createArch(s *net.Session, p *Player) bool {
 	arch.Equip[0].Index = p.Char.Equip[0].Index + archFaceOffset + uint16(class)
 	stripArchStartingItems(&arch.Equip, &arch.Inv)
 
-	if w.criticalWrites != nil {
-		// Grow empty slots before the pre-image: growCharacterSlots repoints
-		// p.Char, and the proposal must match the pre-image length.
-		w.growCharacterSlots(p, slot)
-		images := criticalPreimages(p)
-		p.Account.Chars[slot] = arch
-		p.Char.Equip[eternalStoneSlot] = model.Item{}
-		p.Char.Equip[sefirotSlot] = model.Item{}
-		w.commitPlayerMutationWith(p, images, "Arch ascension", "Save failed. The ascension was not completed.", criticalLiveMutationOptions{leavesWorld: true}, func() {
-			if !s.IsClosed() {
-				s.Send(wire.SendItem(p.ID, placeEquip, eternalStoneSlot, p.Char.Equip[eternalStoneSlot]))
-				s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, p.Char.Equip[sefirotSlot]))
-				s.Send(wire.MessagePanel(w.msg("_WG_Arch_Has_Been_Created_Awaits_Character")))
-			}
-			announcement := fmt.Sprintf("The character %s has become a God!", arch.Name)
-			w.broadcastPanel(w.tr(announcement))
-			log.Printf("[#%d] Arch created name=%q class=%d slot=%d face=%d (mortal level=%d)",
-				s.ID, arch.Name, class, slot, arch.Equip[0].Index, p.Char.Score.Level)
-			w.returnToCharacterSelectionAfterCommittedChange(p, "Arch creation")
-		})
-		return true
-	}
-	previousChars := append([]model.Char(nil), p.Account.Chars...)
-	previousEquip := p.Char.Equip
-	// Grow the slice BEFORE any write through p.Char: growCharacterSlots
-	// repoints the pointer that append could orphan.
+	// Grow empty slots before the pre-image: growCharacterSlots repoints
+	// p.Char, and the proposal must match the pre-image length.
 	w.growCharacterSlots(p, slot)
+	images := criticalPreimages(p)
 	p.Account.Chars[slot] = arch
-	// Ascension consumes the Stone and the Sefirot.
 	p.Char.Equip[eternalStoneSlot] = model.Item{}
 	p.Char.Equip[sefirotSlot] = model.Item{}
-
-	if err := w.saveAccount(p.Account); err != nil {
-		// Replacing the slice also invalidates p.Char: repoint BEFORE restoring
-		// equipment, or the rollback writes to the discarded array.
-		p.Account.Chars = previousChars
-		if p.CharSlot >= 0 && p.CharSlot < len(p.Account.Chars) {
-			p.Char = &p.Account.Chars[p.CharSlot]
+	w.commitPlayerMutationWith(p, images, "Arch ascension", "Save failed. The ascension was not completed.", criticalLiveMutationOptions{leavesWorld: true}, func() {
+		if !s.IsClosed() {
+			s.Send(wire.SendItem(p.ID, placeEquip, eternalStoneSlot, p.Char.Equip[eternalStoneSlot]))
+			s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, p.Char.Equip[sefirotSlot]))
+			s.Send(wire.MessagePanel(w.msg("_WG_Arch_Has_Been_Created_Awaits_Character")))
 		}
-		p.Char.Equip = previousEquip
-		log.Printf("[#%d] ERROR saving ascension of %q: %v", s.ID, p.Char.Name, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Ascension_Was_Not_Completed")))
-		return true
-	}
-
-	s.Send(wire.SendItem(p.ID, placeEquip, eternalStoneSlot, p.Char.Equip[eternalStoneSlot]))
-	s.Send(wire.SendItem(p.ID, placeEquip, sefirotSlot, p.Char.Equip[sefirotSlot]))
-	s.Send(wire.MessagePanel(w.msg("_WG_Arch_Has_Been_Created_Awaits_Character")))
-	// World announcement AFTER the save: a failed ascension is never announced.
-	// Server announcements use the top notice, separate from paid green chat.
-	// "God" is the English term for the Arch used by the global client and sources.
-	announcement := fmt.Sprintf("The character %s has become a God!", arch.Name)
-	w.broadcastPanel(w.tr(announcement))
-	log.Printf("[#%d] Arch created name=%q class=%d slot=%d face=%d (mortal level=%d)",
-		s.ID, arch.Name, class, slot, arch.Equip[0].Index, p.Char.Score.Level)
-	w.returnToCharacterSelectionAfterCommittedChange(p, "Arch creation")
+		announcement := fmt.Sprintf("The character %s has become a God!", arch.Name)
+		w.broadcastPanel(w.tr(announcement))
+		log.Printf("[#%d] Arch created name=%q class=%d slot=%d face=%d (mortal level=%d)",
+			s.ID, arch.Name, class, slot, arch.Equip[0].Index, p.Char.Score.Level)
+		w.returnToCharacterSelectionAfterCommittedChange(p, "Arch creation")
+	})
 	return true
 }
 

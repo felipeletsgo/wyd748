@@ -10,7 +10,7 @@ import (
 )
 
 func TestStaffNoticeCancelReturnsNoResultWhileWorldIsStillRunning(t *testing.T) {
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	w.staffOps.notices = []*staffNotice{{id: 1}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -71,7 +71,7 @@ func TestStaffNoticeCancelReturnsNoResultWhileWorldIsStillRunning(t *testing.T) 
 }
 
 func TestQueueStaffRunsAndReleasesHandledRequest(t *testing.T) {
-	w := &World{commands: make(chan command, 1)}
+	w := inlineWorld(&World{commands: make(chan command, 1)})
 	run := make(chan struct{}, 1)
 	release := make(chan struct{}, 1)
 	result := make(chan error, 1)
@@ -99,7 +99,7 @@ func TestQueueStaffRunsAndReleasesHandledRequest(t *testing.T) {
 }
 
 func TestQueueStaffReleasesFullAndCancelledRequests(t *testing.T) {
-	full := &World{commands: make(chan command, 1)}
+	full := inlineWorld(&World{commands: make(chan command, 1)})
 	full.commands <- command{}
 	releaseCalls := 0
 	if err := full.queueStaff(context.Background(), "full", func() {}, func() { releaseCalls++ }); !errors.Is(err, control.ErrBusy) {
@@ -109,7 +109,7 @@ func TestQueueStaffReleasesFullAndCancelledRequests(t *testing.T) {
 		t.Fatalf("full queue released %d times, want 1", releaseCalls)
 	}
 
-	cancelled := &World{commands: make(chan command, 1)}
+	cancelled := inlineWorld(&World{commands: make(chan command, 1)})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	runCalls := 0

@@ -11,9 +11,9 @@ import (
 
 // economySimulated lists the packets that the simulation sends.
 var economySimulated = []string{
-	"OpAutoTrade", "OpBuyToto", "OpCelestialDecision", "OpCombineAgatha", "OpCombineAlquimia", "OpCombineAylin", "OpCombineCompositor",
+	"OpAutoTrade", "OpCelestialDecision", "OpCombineAgatha", "OpCombineAlquimia", "OpCombineAylin", "OpCombineCompositor",
 	"OpCombineEhre", "OpCombineLindy", "OpCombineOdin", "OpCombineTiny", "OpDeleteItem", "OpDeposit", "OpDoJackpotBet", "OpDropItem",
-	"OpGetItem", "OpHellStoreBuy", "OpInviteGuild", "OpKibitaConfirm", "OpMerchantBuyV1", "OpMerchantRequestV1", "OpMessageWhisper", "OpPremiumBuy", "OpQuizAnswer",
+	"OpGetItem", "OpHellStoreBuy", "OpGuildInvitation", "OpKibitaConfirm", "OpMerchantBuyV1", "OpMerchantRequestV1", "OpMessageWhisper", "OpPremiumBuy", "OpQuizAnswer",
 	"OpQuotedSellItem", "OpReqBuyAutoTrade", "OpReqTeleport", "OpReqTradeList", "OpSealExtractV1", "OpSealSelectionV1", "OpSplitItem", "OpSwapItem", "OpTradeDecision", "OpUseItem", "OpUseNPC", "OpUsePremiumFirework", "OpWithdraw",
 }
 
@@ -38,7 +38,7 @@ var economyExcluded = map[string]string{
 	"OpChallengeDecision": "duel", "OpPlayerChallenge": "duel", "OpPKMode": "combat mode",
 	"OpGuildBoardRequest": "guild membership",
 	"OpGuildAlly":         "guild relation", "OpGuildDeprivate": "guild membership", "OpGuildWar": "guild relation",
-	"OpRecruitFee": "guild membership setting", "OpRefuseServerWar": "guild relation",
+	"OpRecruitFee": "guild membership setting", "OpInviteGuild": "guild membership setting", "OpRefuseServerWar": "guild relation",
 	"OpPartyAccept": "party", "OpPartyManagerRequest": "party", "OpPartyRemove": "party", "OpPartyRequest": "party",
 	"OpCharacterLogin": "session; the simulation enters the world directly", "OpCharacterLogout": "session",
 	"OpConnectAccount": "session", "OpSysQuit": "session", "OpPing": "session", "OpClientIntegrityResponse": "session",

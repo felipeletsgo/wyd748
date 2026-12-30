@@ -101,13 +101,13 @@ func (c *instanceGeneratorCache) expand(where string, inst *model.VolatileInstan
 	if inst == nil {
 		return nil
 	}
-	if inst.Uxmal != nil && inst.Uxmal.Version == 759 {
+	if inst.Uxmal != nil {
+		if inst.Uxmal.Version != 759 {
+			return fmt.Errorf("data: %s unsupported Rune Track version %d", where, inst.Uxmal.Version)
+		}
 		if err := c.expandRuneTrack(where, inst.Uxmal); err != nil {
 			return err
 		}
-	}
-	if inst.Uxmal != nil && inst.Uxmal.Version != 0 && inst.Uxmal.Version != 759 {
-		return fmt.Errorf("data: %s unsupported Rune Track version %d", where, inst.Uxmal.Version)
 	}
 	if inst.Generator != "" {
 		if len(inst.Spawns) != 0 {
@@ -282,9 +282,6 @@ func validateHellGateVersion(where string, gate *model.VolatileHellGate) error {
 		if total > 1024 {
 			return fmt.Errorf("data: %s Hell Gate historical population exceeds the actor budget", where)
 		}
-	}
-	if gate.Version == 0 {
-		return nil // Previously persisted configurations retain their old contract.
 	}
 	if (gate.Version != 2 && gate.Version != 3) || gate.RewardEXP == 0 || len(gate.Corridors) != 3 ||
 		len(gate.Quadrants) != 4 || len(gate.FinalSpawns) == 0 ||

@@ -2,53 +2,31 @@ package authlimit_test
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"wydgo/internal/authlimit"
+	"wydgo/internal/disposabledb/dbtest"
+	"wydgo/internal/store"
 )
 
-func TestPostgresLimiterReservesQuotasAtomicallyInIsolatedSchema(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
+// quotaTables opens the tables that the server creates.
+func quotaTables(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	address := dbtest.Schema(t)
+	st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: address, MaxConns: 2})
+	if err != nil {
+		t.Fatal(err)
 	}
+	st.Close()
+	return dbtest.Pool(t, address, 3)
+}
+
+func TestPostgresLimiterReservesQuotasAtomicallyInIsolatedSchema(t *testing.T) {
+	pool := quotaTables(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	schema := fmt.Sprintf("authlimit_test_%d", time.Now().UnixNano())
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		conn.Close(context.Background())
-		t.Fatal(err)
-	}
-	defer func() {
-		_, _ = conn.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		_ = conn.Close(context.Background())
-	}()
-	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(ctx, `CREATE TABLE web_auth_limits(
-		key text PRIMARY KEY, attempts integer NOT NULL, expires_at timestamptz NOT NULL)`); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
 	limiter := authlimit.Postgres{Pool: pool}
 	quota := []authlimit.Limit{
 		{Key: "global", Window: time.Hour, Maximum: 10},
@@ -95,35 +73,9 @@ func TestPostgresLimiterReservesQuotasAtomicallyInIsolatedSchema(t *testing.T) {
 }
 
 func TestPostgresLimiterFailsClosedWhenQuotaTableIsMissing(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
-	}
+	pool := dbtest.Pool(t, dbtest.Schema(t), 2)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	admin, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	schema := pgx.Identifier{fmt.Sprintf("authlimit_missing_%d", time.Now().UnixNano())}.Sanitize()
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		_ = admin.Close(context.Background())
-		t.Fatal(err)
-	}
-	defer func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		_ = admin.Close(context.Background())
-	}()
-	config, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
 	limits := []authlimit.Limit{{Key: "global", Window: time.Hour, Maximum: 10}}
 	if wait, err := (authlimit.Postgres{Pool: pool}).Admit(ctx, limits); err == nil || wait != 0 {
 		t.Fatalf("missing-table admission wait=%v err=%v", wait, err)

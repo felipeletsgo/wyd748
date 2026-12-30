@@ -36,15 +36,12 @@
     <ClCompile Include="PacketViewTests.cpp" />
     <ClCompile Include="InstanceQuestionTests.cpp" />
     <ClCompile Include="ItemShortcutPolicyTests.cpp" />
-    <ClCompile Include="CharacterLoginUseCaseTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchSelectionTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchGroundItemsTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchWorldStateTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchEntitiesAndShopTests.cpp" />
-    <ClCompile Include="ReceivedPacketDispatchTradeTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchActionsAndInventoryTests.cpp" />
-    <ClCompile Include="ReceivedPacketDispatchFeaturesTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchMessagesAndServerListTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchSessionAndPartyTests.cpp" />
     <ClCompile Include="ReceivedPacketDispatchRequestsAndEventsTests.cpp" />
@@ -55,7 +52,6 @@
     <ClCompile Include="SummonVisualScaleTests.cpp" />
     <ClCompile Include="AnkhInventoryTintTests.cpp" />
     <ClCompile Include="CostumeSelectionTests.cpp" />
-    <ClCompile Include="HumanCostumeRefinementTests.cpp" />
     <ClCompile Include="NativeRefinementPresentationTests.cpp">
       <DisableSpecificWarnings>4201;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
@@ -73,7 +69,6 @@
     <ClCompile Include="AttackAttackerStateTests.cpp" />
     <ClCompile Include="AttackTargetStateTests.cpp" />
     <ClCompile Include="GroundAttachTableTests.cpp" />
-    <ClCompile Include="FallbackCostumeTableTests.cpp" />
     <ClCompile Include="SkillAttackRequestTests.cpp">
       <DisableSpecificWarnings>4201;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
@@ -125,6 +120,11 @@
     <ClCompile Include="..\internal\core\TreeNode.cpp">
       <PreprocessorDefinitions>_WYDCLIENT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <DisableSpecificWarnings>4100;4201;4245;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Include="..\internal\render\mesh\TMSkinMeshCostumes.cpp">
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\internal\core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WYDCLIENT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4100;4201;4245;4267;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
     <ClCompile Include="..\internal\platform\windows\ScreenshotJpeg.cpp" />
     <ClCompile Include="..\internal\core\WYD748Assets.cpp">

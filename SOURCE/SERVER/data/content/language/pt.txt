@@ -202,7 +202,6 @@ _WG_Joined_Guild_S	Você entrou na guilda %s.
 _WG_S_Joined_Guild	%s entrou na guilda.
 
 # critical_persistence_guild_economy.go
-_WG_City_Treasury_Collection_Could_Not_Completed	Não foi possível concluir a coleta do tesouro da cidade.
 
 # critical_persistence_guild_membership.go
 _WG_Guild_Persistence_Unavailable_Try_Again_Later	O salvamento da guilda está indisponível. Tente novamente mais tarde.
@@ -258,8 +257,8 @@ _WG_Auto_Trade_Opened_Armia_Free_Play	Loja Automática aberta em Armia. Você es
 _WG_Cannot_Buy_From_Own_Shop	Você não pode comprar na sua própria loja.
 _WG_Purchase_Could_Not_Saved_No_Items	Não foi possível salvar a compra. Nenhum item ou gold foi transferido.
 _WG_Save_Failed_Purchase_Was_Not_Applied	Falha ao salvar. A compra não foi aplicada.
-_WG_Item_D_Purchased_D_Gold	Item %d comprado por %d de gold.
-_WG_Item_D_Sold_D_Gold	Item %d vendido por %d de gold.
+_WG_Item_Purchased_Gold	%s: comprado por %d de gold.
+_WG_Item_Sold_Gold	%s: vendido por %d de gold.
 _WG_Auto_Trade_Closed_Stock_Sold_Out	Loja Automática fechada: estoque esgotado.
 
 # guild.go
@@ -269,15 +268,15 @@ _WG_Invalid_Guild_Name	Nome de guilda inválido.
 _WG_Already_Belong_Guild	Você já pertence a uma guilda.
 _WG_Guild_Name_Already_Exists	Já existe uma guilda com esse nome.
 _WG_Guild_Limit_Reached	Limite de guildas atingido.
-_WG_Usage_Invite_Name	Uso: /invite <nome>
-_WG_Already_Guild	Você já está na guilda.
 _WG_Player_Already_Belongs_Guild	Esse jogador já pertence a uma guilda.
 _WG_Player_Belongs_Another_Kingdom	Esse jogador pertence a outro reino.
-_WG_S_Invited_Guild_S_Type_Accept	%s convidou você para a guilda %s. Digite /accept.
 _WG_Invitation_Sent_S	Convite enviado para %s.
+_WG_Player_Is_Answering_Another_Guild	Esse jogador está respondendo a outro convite de guilda.
+_WG_S_Refused_Guild_Invitation	%s recusou o convite da guilda.
+_WG_S_Is_Busy_Now	%s está ocupado agora. Tente mais tarde.
+_WG_Guild_Requires_Citizenship	Você precisa ter cidadania para criar uma guilda. Fale com Kibita.
 _WG_Have_No_Valid_Guild_Invitation	Você não tem convite de guilda válido.
 _WG_Guild_No_Longer_Exists	Essa guilda não existe mais.
-_WG_Do_Not_Belong_Guilds_Kingdom	Você não pertence ao reino desta guilda.
 _WG_Save_Failed_Did_Not_Join_Guild	Falha ao salvar. Você não entrou na guilda.
 _WG_Save_Failed_Still_Guild	Falha ao salvar. Você continua na guilda.
 _WG_Usage_Expel_Name	Uso: /expel <nome>
@@ -302,8 +301,6 @@ _WG_Save_Failed_War_Declaration_Was_Not	Falha ao salvar. A declaração de guerr
 _WG_Save_Failed_War_Declaration_Was_Not_2	Falha ao salvar. A declaração de guerra não foi cancelada.
 
 # guild_economy.go
-_WG_Collected_D_Gold_From_City_Treasury	Coletados %d de gold do tesouro da cidade.
-_WG_Collected_D_Billion_Gold_Cheque_S	Coletados %d cheque(s) de um bilhão de gold do tesouro da cidade.
 
 # guild_protocol.go
 _WG_Wait_Before_Trying_Another_Recruitment	Aguarde antes de tentar outro recrutamento.
@@ -359,14 +356,7 @@ _WG_Item_Unavailable_Server	Esse item está indisponível neste servidor.
 _WG_Inventory_Full_3	Seu inventário está cheio.
 _WG_Purchase_Could_Not_Submitted_Please_Try	Não foi possível enviar a compra. Tente novamente.
 _WG_Purchase_Could_Not_Completed	Não foi possível concluir a compra.
-_WG_Open_Merchant_Before_Buying_TOTO_Ticket	Abra um mercador antes de comprar um bilhete TOTO.
-_WG_Shop_Item_Not_TOTO_Ticket	Esse item da loja não é um bilhete TOTO.
 _WG_Choose_Empty_Inventory_Slot	Escolha um espaço vazio no inventário.
-_WG_Invalid_TOTO_Match_Or_Score	Partida ou placar TOTO inválido.
-_WG_TOTO_Tickets_Unavailable_Server	Bilhetes TOTO estão indisponíveis neste servidor.
-_WG_TOTO_Ticket_Could_Not_Created	Não foi possível criar o bilhete TOTO.
-_WG_TOTO_Purchase_Could_Not_Submitted_Please	Não foi possível enviar a compra do TOTO. Tente novamente.
-_WG_TOTO_Purchase_Could_Not_Completed	Não foi possível concluir a compra do TOTO.
 _WG_Filled_Spirits_Seal_Cannot_Sold	Um Selo do Espírito preenchido não pode ser vendido.
 _WG_Account_Bound_Cannot_Sell	Este item imóvel não pode ser vendido.
 _WG_Account_Bound_Cannot_Drop	Este item imóvel não pode ser largado.
@@ -425,8 +415,6 @@ _WG_Not_Enough_Gold_Teleport	Gold insuficiente para o teleporte.
 # kibita.go
 _WG_Speak_Kibita_Citizenship_Channel	Fale com Kibita no canal da sua cidadania.
 _WG_Soul_Exchange_Only_Available_Mortal_Characters	Esta troca de Alma só está disponível para personagens Mortais.
-_WG_Lac_Soul_Exchange_Opens_Monday_Through	A troca de Alma por Lac abre de segunda a sexta às 21:00 do servidor, até 22:00.
-_WG_Soul_Effect_Already_Active	Seu efeito de Alma já está ativo.
 _WG_Learning_Soul_Requires_Mortal_Level_Without	Aprender a Alma exige um Mortal de nível 371 sem a skill Alma.
 _WG_There_No_Room_Another_Effect	Não há espaço para outro efeito.
 _WG_Save_Failed_Soul_Exchange_Was_Not	Falha ao salvar. A troca de Alma não foi concluída.
@@ -609,7 +597,7 @@ _NN_KINGDOM_BLUE	Akelonia
 _WG_Kingdom_Neutral	Neutro
 _WG_Exchange_Stones_Swapped	As Pedras de Troca trocaram %s e %s.
 _WG_Sanction_Permanent	permanentemente
-_WG_Sanction_Until	até %s UTC
+_WG_Sanction_Until	até %s (horário de Brasília)
 _NN_No_Speak	Você está silenciado %s.
 _SN_Blocked_Account	Esta conta está suspensa %s.
 _NN_Chat_Prohibition	Você foi silenciado %s.
@@ -732,8 +720,8 @@ _WG_Only_Leader_Can_Declare_War	Somente o líder pode declarar guerra.
 _WG_Legacy_City_Applications_Refunded_Submit_Explicit	Inscrições antigas de cidade devolvidas. Faça um lance explícito de fama da guilda.
 _WG_Saturday_Bidding_Closed_Unspent_Guild_Fame	Lances de sábado encerrados. Fama não gasta zerada; lances aceitos mantidos.
 _WG_Tower_War_Over_Without_Winning_Kingdom	A Guerra da Torre terminou sem reino vencedor.
-_WG_Tower_War_Over_Kingdom_Won_Guild	Fim da Guerra da Torre! Reino %d venceu; guilda %s ganha 100 de fama. Medalha aos elegíveis.
-_WG_Tower_War_Over_Kingdom_Defended_No	Fim da Guerra da Torre! Reino %d defendeu; sem fama de guilda. Medalha aos elegíveis.
+_WG_Tower_War_Over_Kingdom_Won_Guild	Fim da Guerra da Torre! %s venceu; guilda %s ganha 100 de fama. Medalha aos elegíveis.
+_WG_Tower_War_Over_Kingdom_Defended_No	Fim da Guerra da Torre! %s defendeu; sem fama de guilda. Medalha aos elegíveis.
 _WG_Medal_Delivery_Could_Not_Saved_Reward	Não foi possível salvar a entrega da medalha. Sua recompensa continua pendente.
 _WG_Winner_Points_Defense_X_Attack_Ownership	%s: vencedor %s. Pontos defesa %d x ataque %d. Posse salva; defesas: %d.
 _WG_City_War_Application_Could_Not_Saved	Não foi possível salvar a inscrição na guerra de cidades.
@@ -774,9 +762,7 @@ _WG_Kefra_Has_Been_Defeated_Way_Uxmal	Kefra foi derrotado. O caminho para Uxmal 
 _WG_Guild_Has_Defeated_Kefra_Way_Uxmal	A guilda %s derrotou Kefra. O caminho para Uxmal está aberto.
 _WG_Have_No_Kefra_Entries_Left_Bring	Você não tem mais entradas do Kefra. Leve um Selo Trancado ao Survivor.
 _WG_Bring_One_Secret_Stone_Class_Learn	Traga uma Pedra Secreta da sua classe para aprender a Alma.
-_WG_Bring_One_Lac_Scrap_One_Hour	Traga um fragmento de Lac para o efeito de Alma de uma hora.
 _WG_Soul_Learned_Can_Now_Use_Soul	Alma aprendida. Agora você pode usar o Limite da Alma.
-_WG_Soul_Granted_One_Hour_STR_INT	Alma concedida por uma hora: 2.000 STR, 2.000 INT e 10.000 de HP máximo.
 _WG_Sapphires	%d Safiras
 _WG_WYD_Lottery_Not_Available_Server	A Loteria WYD não está disponível neste servidor.
 _WG_Essence_Does_Not_Match_Mount	Esta essência não corresponde à montaria.
@@ -1182,7 +1168,7 @@ _WG_Nightmare_Protected_NPC_Not_Configured	Um NPC protegido do Pesadelo não est
 _WG_Nightmare_Protected_NPC_Position_Blocked	A posição de um NPC protegido do Pesadelo está bloqueada.
 _WG_No_Nightmare_Protected_NPC_ID	Nenhum ID de NPC protegido do Pesadelo está disponível.
 _WG_Nightmare_Protected_NPC_ID_Twice	Um ID de NPC protegido do Pesadelo foi alocado duas vezes.
-_WG_City_War_Status	%d %s: dono=%d desafiante=%d lance=%d vitórias=%d
+_WG_City_War_Status	%d %s: dono=%s desafiante=%s lance=%d vitórias=%d
 _WG_Roll_Success	Sucesso: %d/%d
 _WG_Roll_Fail	Falha: %d/%d
 _WG_Arch_Stone_Conversion_Success	Conversão concluída. Sorteio %d. Chance %d%%.
@@ -1234,3 +1220,9 @@ _WG_Channel_Transfer_Shop	Feche sua loja antes de mudar de canal.
 _WG_Channel_Transfer_Instance	Saia da instância antes de mudar de canal.
 _WG_Channel_Transfer_Battle	Saia da batalha antes de mudar de canal.
 _WG_Channel_Transfer_Save	Aguarde o fim do salvamento.
+_WG_Mount_Has_No_Life_Points	Esta montaria não tem mais pontos de vida útil. Não posso revivê-la.
+_WG_Mount_Can_Be_Lost_In_Treatment	Atenção: a montaria pode se perder para sempre no tratamento.
+_WG_Clear_Inventory_Confirm	Clique na lixeira do inventário e confirme para excluir todos os itens.
+_WG_Colosseum_Entry_Late	Sua entrada no Coliseu não foi confirmada a tempo. O elixir ou crédito foi preservado.
+_WG_No_War_Guild	nenhuma
+_WG_Request_Expired_Talk_Again	O pedido expirou ou seus itens mudaram. Fale com o NPC de novo.

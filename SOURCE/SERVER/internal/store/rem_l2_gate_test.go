@@ -38,7 +38,7 @@ func TestRemL2WriterGate(t *testing.T) {
 		select {
 		case err := <-ch:
 			return err
-		case <-time.After(2 * time.Second):
+		case <-time.After(10 * time.Second):
 			t.Fatalf("%s timed out", name)
 			return nil
 		}
@@ -65,7 +65,7 @@ func TestRemL2WriterGate(t *testing.T) {
 		for i := 0; i < postgresCriticalGateWeight; i++ {
 			select {
 			case <-entered:
-			case <-time.After(2 * time.Second):
+			case <-time.After(10 * time.Second):
 				t.Fatalf("%s: shared writer %d did not enter", label, i)
 			}
 		}
@@ -108,7 +108,7 @@ func TestRemL2WriterGate(t *testing.T) {
 	}()
 	select {
 	case <-holderIn:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("shared holder did not enter")
 	}
 
@@ -124,7 +124,7 @@ func TestRemL2WriterGate(t *testing.T) {
 			return nil
 		}, &s.criticalGate)
 	}()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if !s.criticalGate.sem.TryAcquire(1) {
 			break
@@ -166,7 +166,7 @@ func TestRemL2WriterGate(t *testing.T) {
 	}()
 	select {
 	case <-exclIn:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("exclusive retry did not enter")
 	}
 

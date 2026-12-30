@@ -158,8 +158,7 @@ void RenderDevice::RenderGeomRectImageCore(GeomControl* ipControl)
 
 	if (ipControl->nTextureSetIndex >= 0)
 	{
-		const ExtractedFlow extractedFlow = RenderTexturedGeomRect(ipControl);
-		if (extractedFlow == ExtractedFlow::Return)
+		if (RenderTexturedGeomRect(ipControl))
 			return;
 	}
 	else if (ipControl->nTextureSetIndex < -2)
@@ -200,17 +199,16 @@ void RenderDevice::RenderGeomRectImageCore(GeomControl* ipControl)
 	}
 }
 
-// Extracted from RenderDevice::RenderGeomRectImage; behavior is unchanged.
-ExtractedFlow RenderDevice::RenderTexturedGeomRect(GeomControl*& ipControl)
+bool RenderDevice::RenderTexturedGeomRect(GeomControl* ipControl)
 {
 	ControlTextureSet* pUISet = g_pTextureManager->GetUITextureSet(ipControl->nTextureSetIndex);
 
 	if (pUISet == nullptr)
-		return ExtractedFlow::Return;
+		return true;
 
 	// Also rejects index == nCount and negative states, which read past the set.
 	if (!UITextureCoordAt(pUISet, ipControl->nTextureIndex))
-		return ExtractedFlow::Return;
+		return true;
 
 	auto* pTexture = g_pTextureManager->GetUITexture(pUISet->pTextureCoord[ipControl->nTextureIndex].nTextureIndex, 2000);
 	if (ipControl->eRenderType == RENDERCTRLTYPE::RENDER_IMAGE)
@@ -252,7 +250,7 @@ ExtractedFlow RenderDevice::RenderTexturedGeomRect(GeomControl*& ipControl)
 			const float fClipWidth = fRight - fLeft;
 			const float fClipHeight = fBottom - fTop;
 			if (fClipWidth <= 0.0f || fClipHeight <= 0.0f)
-				return ExtractedFlow::Return;
+				return true;
 
 			fScaleX = ipControl->nWidth / fClipWidth;
 			fScaleY = ipControl->nHeight / fClipHeight;
@@ -269,372 +267,9 @@ ExtractedFlow RenderDevice::RenderTexturedGeomRect(GeomControl*& ipControl)
 				pTexture,
 				fScaleX,
 				fScaleY);
-			return ExtractedFlow::Return;
+			return true;
 		}
 
-
-		if (ipControl->sSanc > 0)
-		{
-			float fLayoutScaleX = BASE_ScreenResize(2.0f) + ipControl->nWidth;
-			float fLayoutScaleY = BASE_ScreenResize(2.0f) + ipControl->nHeight;
-			float fLayoutPosX = BASE_ScreenResize(1.0f);
-			float fLayoutPosY = BASE_ScreenResize(1.0f);
-			float lev = (float)((float)ipControl->sSanc - 1.0f) * 35.0f;
-			auto* pEfTexture = g_pTextureManager->GetUITexture(338, 20000);
-			if (pEfTexture != nullptr)
-			{
-				if (g_pApp->m_dwScreenWidth == 1280 && m_dwScreenHeight == 800)
-				{
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.37f,
-						1.37f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1280 && m_dwScreenHeight == 720)
-				{
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.37f,
-						1.24f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1024 && m_dwScreenHeight == 768)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.28f,
-						1.33f);
-				}
-				if (g_pApp->m_dwScreenWidth == 800 && m_dwScreenHeight == 600)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.01f,
-						1.045f);
-				}
-				if (g_pApp->m_dwScreenWidth == 640 && m_dwScreenHeight == 480)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						0.82f,
-						0.85f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1280 && m_dwScreenHeight == 960)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.38f,
-						1.66f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1280 && m_dwScreenHeight == 1024)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.38f,
-						1.77f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1600 && m_dwScreenHeight == 900)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.71f,
-						1.54f);
-				}
-				if (g_pApp->m_dwScreenWidth == 1600 && m_dwScreenHeight == 1024)
-				{//
-					RenderRectRot(
-						lev,
-						0.0f,
-						35.0f,
-						35.0f,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestX + ipControl->nPosX + -1,
-						(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nDestY + ipControl->nPosY + -1,
-						ipControl->nWidth / 2.0f,
-						ipControl->nHeight / 2.0f,
-						ipControl->fAngle,
-						pEfTexture,
-						1.72f,
-						1.77f);
-				}
-			}
-		}
-		if (ipControl->sLegend > 0)
-		{
-			float fStartX = 0.0f;
-			float fStartY = 0.0f;
-
-			auto* pEfTexture = g_pTextureManager->GetUITexture(338, 2000);
-			switch (ipControl->sLegend)
-			{
-			case 5:
-			case 9:
-				fStartX = 315.0f;
-				break;
-			case 6:
-			case 10:
-				fStartX = 350.0f;
-				break;
-			case 7:
-			case 11:
-				fStartX = 385.0f;
-				break;
-			case 8:
-			case 12:
-				fStartX = 420.0f;
-				break;
-			case 13:
-			case 14:
-			case 15:
-			case 16:
-			case 17:
-			case 18:
-			case 19:
-			case 20:
-			case 21:
-			case 22:
-			case 23:
-			case 24:
-			case 25:
-			case 26:
-			case 27:
-			case 28:
-			case 29:
-			case 30:
-			case 31:
-			case 32:
-			case 33:
-			case 34:
-			case 35:
-			case 36:
-			case 37:
-			case 38:
-			case 39:
-			case 40:
-			case 41:
-			case 42:
-			case 43:
-			case 44:
-			case 45:
-			case 46:
-			case 47:
-			case 48:
-			case 49:
-			case 50:
-			case 51:
-			case 52:
-			case 53:
-			case 54:
-			case 55:
-			case 56:
-			case 57:
-			case 58:
-			case 59:
-			case 60:
-			case 61:
-			case 62:
-			case 63:
-			case 64:
-			case 65:
-			case 66:
-			case 67:
-			case 68:
-			case 69:
-			case 70:
-			case 71:
-			case 72:
-			case 73:
-			case 74:
-			case 75:
-			case 76:
-			case 77:
-			case 78:
-			case 79:
-			case 80:
-			case 81:
-			case 82:
-			case 83:
-			case 84:
-			case 85:
-			case 86:
-			case 87:
-			case 88:
-			case 89:
-			case 90:
-			case 91:
-			case 92:
-			case 93:
-			case 94:
-			case 95:
-			case 96:
-			case 97:
-			case 98:
-			case 99:
-			case 100:
-			case 101:
-			case 102:
-			case 103:
-			case 104:
-			case 105:
-			case 106:
-			case 107:
-			case 108:
-			case 109:
-			case 110:
-			case 111:
-			case 112:
-			case 113:
-			case 114:
-			case 115:
-				pEfTexture = nullptr;
-				break;
-			case 116:
-				fStartX = 100.0;
-				fStartY = 35.0f;
-				break;
-			case 117:
-				fStartX = 135.0f;
-				fStartY = 35.0f;
-				break;
-			case 118:
-				fStartX = 170.0f;
-				fStartY = 35.0f;
-				break;
-			case 119:
-				fStartX = 205.0f;
-				fStartY = 35.0f;
-				break;
-			case 120:
-				fStartX = 240.0f;
-				fStartY = 35.0f;
-				break;
-			case 121:
-				fStartX = 275.0f;
-				fStartY = 35.0f;
-				break;
-			case 122:
-				fStartX = 310.0f;
-				fStartY = 35.0f;
-				break;
-			case 123:
-				fStartX = 345.0f;
-				fStartY = 35.0f;
-				break;
-			case 124:
-				fStartX = 380.0f;
-				fStartY = 35.0f;
-				break;
-			case 125:
-				fStartX = 415.0f;
-				fStartY = 35.0f;
-				break;
-			}
-
-			if (pEfTexture != nullptr)
-			{
-				static constexpr struct
-				{
-					unsigned int width, height;
-					float scaleX, scaleY;
-				} presets[] = {
-					{640, 480, 0.71f, 0.85f},
-					{800, 600, 0.88f, 1.03f},
-					{1024, 768, 1.11f, 1.33f},
-					{1280, 720, 1.37f, 1.24f},
-					{1280, 800, 1.37f, 1.37f},
-					{1280, 960, 1.38f, 1.66f},
-					{1280, 1024, 1.38f, 1.77f},
-					{1600, 900, 1.68f, 1.51f},
-					{1600, 1024, 1.70f, 1.74f},
-				};
-				float scaleX = (ipControl->nWidth + BASE_ScreenResize(2.0f)) / 35.0f;
-				float scaleY = (ipControl->nHeight + BASE_ScreenResize(2.0f)) / 35.0f;
-				for (const auto& preset : presets)
-				{
-					if (g_pApp->m_dwScreenWidth == preset.width && m_dwScreenHeight == preset.height)
-					{
-						scaleX = preset.scaleX;
-						scaleY = preset.scaleY;
-						break;
-					}
-				}
-				const auto& coord = pUISet->pTextureCoord[ipControl->nTextureIndex];
-				RenderRectRot(fStartX, fStartY, 35.0f, 35.0f,
-					coord.nDestX + ipControl->nPosX - 1.0f, coord.nDestY + ipControl->nPosY - 1.0f,
-					ipControl->nWidth / 2.0f, ipControl->nHeight / 2.0f,
-					ipControl->fAngle, pEfTexture, scaleX, scaleY);
-			}
-		}
 		RenderDevice::RenderRectRot(
 			(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nStartX,
 			(float)pUISet->pTextureCoord[ipControl->nTextureIndex].nStartY,
@@ -661,12 +296,11 @@ ExtractedFlow RenderDevice::RenderTexturedGeomRect(GeomControl*& ipControl)
 			ipControl->nWidth / (float)pUISet->pTextureCoord[ipControl->nTextureIndex].nWidth,
 			ipControl->nHeight / (float)pUISet->pTextureCoord[ipControl->nTextureIndex].nHeight);
 	}
-	return ExtractedFlow::Next;
+	return false;
 }
 
 
-// Extracted from RenderDevice::RenderGeomRectImage; behavior is unchanged.
-void RenderDevice::RenderGuildMarkImage(GeomControl*& ipControl)
+void RenderDevice::RenderGuildMarkImage(GeomControl* ipControl)
 {
 	int nMarkIndex = ipControl->nMarkIndex;
 	// m_stGuildMark has MAX_GUILD_MARK (64) entries; index 64 is outside it.

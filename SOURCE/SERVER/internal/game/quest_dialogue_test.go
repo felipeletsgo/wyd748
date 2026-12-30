@@ -64,6 +64,7 @@ func TestFalaChegaAQuemEstaPerto(t *testing.T) {
 		p := &Player{ID: id, Session: c.s, Account: acc, Char: &acc.Chars[0],
 			InWorld: true, X: c.x, Y: c.y}
 		w.players[c.s] = p
+		claimPlayers(w)
 		w.updatePlayerSpatial(p)
 	}
 
@@ -119,7 +120,7 @@ func charComEquip(slots ...int) *model.Char {
 }
 
 func TestRefinaSoOSlotPedido(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := charComEquip(6, 7)
 	if !w.refineQuestReward(ch, &model.QuestRefine{Slot: 6, Sanc: 7}) {
 		t.Fatal("nao refinou a arma")
@@ -133,7 +134,7 @@ func TestRefinaSoOSlotPedido(t *testing.T) {
 }
 
 func TestRefinaTodoEquipamentoComSlotNegativo(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	ch := charComEquip(0, 6, 9)
 	face := ch.Equip[0]
 	if !w.refineQuestReward(ch, &model.QuestRefine{Slot: -1, Sanc: 6}) {
@@ -152,7 +153,7 @@ func TestRefinaTodoEquipamentoComSlotNegativo(t *testing.T) {
 // TestRefinarSemEquipamentoFalha: sem isso a quest gastaria a chave e nao
 // entregaria nada -- e ela so pode ser feita uma vez.
 func TestRefinarSemEquipamentoFalha(t *testing.T) {
-	w := &World{}
+	w := inlineWorld(&World{})
 	if w.refineQuestReward(charComEquip(), &model.QuestRefine{Slot: -1, Sanc: 6}) {
 		t.Error("aceitou refinar um personagem sem equipamento")
 	}

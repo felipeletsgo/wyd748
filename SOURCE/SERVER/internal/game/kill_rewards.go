@@ -49,10 +49,6 @@ type killPlayerSnapshot struct {
 	char   model.Char
 }
 
-func (w *World) killMobState(p *Player, m *Mob, calculatedDamage, appliedDamage uint32) {
-	w.killMobStateAt(p, m, calculatedDamage, appliedDamage, w.now())
-}
-
 func (w *World) killMobStateAt(p *Player, m *Mob, calculatedDamage, appliedDamage uint32, now time.Time) {
 	if p == nil || p.Char == nil {
 		w.killMobWithoutPlayerAt(m, now)
@@ -77,7 +73,7 @@ func (w *World) killMobWithoutPlayerAt(m *Mob, now time.Time) {
 		w.destroyPlayerSummon(m, 0)
 		return
 	}
-	if w.criticalWrites != nil && isKefraBoss(m) && !w.kefraDefeated() {
+	if isKefraBoss(m) && !w.kefraDefeated() {
 		if err := w.queueKefraDeathWithoutPlayer(m); err != nil && !w.criticalGuildReserved() {
 			m.HP = max(1, m.HP)
 			log.Printf("Kefra death admission: %v", err)
@@ -92,7 +88,6 @@ func (w *World) killMobWithoutPlayerAt(m *Mob, now time.Time) {
 	w.UnregisterBoss(m.ID)
 	w.onRuneTrackKill(nil, m, now)
 	w.onItemInstanceMobKilled(m, now)
-	w.onKefraKilled(nil, m)
 	if g := w.mobGenerator(m); g != nil && g.current > 0 {
 		g.current--
 		w.scheduleGeneratorRespawn(g, m, now)
@@ -100,10 +95,6 @@ func (w *World) killMobWithoutPlayerAt(m *Mob, now time.Time) {
 	w.removeMobInstance(m)
 	w.onCrystalMobKilled(m, false, now)
 	w.respawnKefraGuard(m)
-}
-
-func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage uint32) *killRewardPlan {
-	return w.planMobKillAt(p, m, calculatedDamage, appliedDamage, w.now())
 }
 
 func (w *World) planMobKillAt(p *Player, m *Mob, calculatedDamage, appliedDamage uint32, now time.Time) *killRewardPlan {
@@ -293,105 +284,7 @@ func (w *World) commitCombatKillBatch(p *Player, plans []*killRewardPlan,
 		accounts = append(accounts, pvp.accounts...)
 	}
 	accounts = killPlanAccounts(plans, accounts)
-	if w.criticalWrites != nil {
-		return w.queueCriticalKillRewards(p, plans, accounts, operation, pvp)
-	}
-	// A Kefra kill commits his defeat and the guild fame in the same
-	// transaction as the kill rewards: either all of it is durable or the kill
-	// rolls back and Kefra comes back to life.
-	kefraPlan, kefraGuild, undoKefra := w.stageKefraKill(plans)
-	var err error
-	if undoKefra != nil {
-		err = w.saveGuildState(accounts...)
-	} else {
-		err = w.saveAccountsAtomic(accounts...)
-	}
-	if err != nil {
-		if undoKefra != nil {
-			undoKefra()
-		}
-		for i := len(plans) - 1; i >= 0; i-- {
-			if plans[i] != nil {
-				for _, drop := range plans[i].drops {
-					w.settleGlobalDrop(drop.globalDrop, false)
-				}
-			}
-			plans[i].rollback()
-		}
-		if pvp != nil {
-			w.restoreCriticalPreimages(pvp.images)
-			pvp.reject()
-		}
-		for _, plan := range plans {
-			if plan == nil || plan.mob == nil || plan.mob.Def == nil || plan.mob.Def.Score == nil {
-				continue
-			}
-			m := plan.mob
-			w.sendToMobViewProtocol(m, func(observer *Player) []byte {
-				// Persistence rollback resurrects the mob, so each observer must
-				// receive the HP ABI negotiated by its own login packet.
-				return wire.MobHpMp(m.ID, m.HP, m.Def.Score.MaxHP,
-					m.Def.Score.MaxMP, m.Def.Score.MaxMP)
-			})
-		}
-		log.Printf("persist %s: %v", operation, err)
-		w.poisonAccountsAfterPersistenceFailure(accounts, operation, err)
-		return false
-	}
-	if pvp != nil {
-		pvp.publish()
-	}
-	var noSpaceNotified map[*Player]struct{}
-	if len(plans) > 1 {
-		noSpaceNotified = make(map[*Player]struct{})
-	}
-	for _, plan := range plans {
-		// CNFMobKill/loot remain one packet per mob, but the character state is
-		// an aggregate update. Sending UpdateEtc + party + appearance once per
-		// target made a 13-target AoE fan out dozens of redundant packets to
-		// every member of a four-player party.
-		w.finalizeKillRewardWithDropNotice(plan, true, len(plans) == 1, noSpaceNotified)
-		w.respawnKefraGuard(plan.mob)
-	}
-	if kefraPlan != nil {
-		w.announceKefraDefeat(kefraPlan.killer, kefraGuild)
-	}
-	if len(plans) > 1 {
-		w.publishKillBatchPlayerState(plans)
-	}
-	if len(plans) > 1 && p != nil && p.Session != nil {
-		w.gameplayLogf("batch", "[#%d] multi-target batch saved (%d deaths, %d account(s))",
-			p.Session.ID, len(plans), len(accounts))
-	}
-	return true
-}
-
-func (plan *killRewardPlan) rollback() {
-	if plan == nil {
-		return
-	}
-	for _, snapshot := range plan.snapshots {
-		if snapshot.player != nil && snapshot.player.Char != nil {
-			*snapshot.player.Char = cloneCharacterState(&snapshot.char)
-		}
-	}
-	if plan.mob != nil {
-		plan.mob.pendingDefeat = false
-		plan.mob.Dead = false
-		plan.mob.HP = plan.mobHPBeforeDeath
-		if plan.mob.Def != nil && plan.mob.Def.Score != nil &&
-			plan.mob.HP > plan.mob.Def.Score.MaxHP {
-			plan.mob.HP = plan.mob.Def.Score.MaxHP
-		}
-	}
-}
-
-func (w *World) finalizeKillReward(plan *killRewardPlan, rewardCommitted bool) {
-	w.finalizeKillRewardWithState(plan, rewardCommitted, true)
-}
-
-func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitted, publishState bool) {
-	w.finalizeKillRewardWithDropNotice(plan, rewardCommitted, publishState, nil)
+	return w.queueCriticalKillRewards(p, plans, accounts, operation, pvp)
 }
 
 func (w *World) finalizeKillRewardWithDropNotice(plan *killRewardPlan, rewardCommitted, publishState bool, noSpaceNotified map[*Player]struct{}) {

@@ -1,43 +1,40 @@
 import type { components } from '../lib/api.generated';
+import { type API, type Explain, el, text } from './panel';
 type View = components['schemas']['NoticesView'];
 type Command = components['schemas']['NoticeCommand'];
 type Result = components['schemas']['NoticeResult'];
 type MessageCommand = components['schemas']['PlayerMessageCommand'];
 type MessageResult = components['schemas']['PlayerMessageResult'];
 type Player = components['schemas']['Player'];
-type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 const noticeOutcomes: Record<Result['code'], string> = {
-  ok: 'Notice accepted.',
-  capability_required: 'Permission revoked or admin session expired. Sign in again.',
-  server_maintenance: 'The server is shutting down; no notice was scheduled.',
-  operation_conflict: 'This operation ID was already used for a different notice.',
-  operation_capacity: 'The process-local receipt limit has been reached.',
-  notice_capacity: 'Too many scheduled notices. Cancel one before adding another.',
-  unknown_notice: 'That notice was already delivered or cancelled.',
+  ok: 'Aviso aceito.',
+  capability_required: 'Permissão retirada ou sessão vencida. Entre de novo.',
+  server_maintenance: 'O servidor está desligando; nenhum aviso foi agendado.',
+  operation_conflict: 'Este identificador já foi usado em outro aviso.',
+  operation_capacity: 'O limite de comandos desta execução foi atingido.',
+  notice_capacity: 'Há avisos agendados demais. Cancele um antes de criar outro.',
+  unknown_notice: 'Esse aviso já foi enviado ou cancelado.',
 };
 const messageOutcomes: Record<MessageResult['code'], string> = {
-  ok: 'Message queued for the player.',
-  recipient_busy: 'The player queue is busy. The message was not queued.',
-  unconfirmed: 'The server could not confirm the message.',
-  stale_target: 'This session is no longer online or the server restarted. Refresh the player list.',
-  capability_required: 'Permission revoked or admin session expired. Sign in again.',
-  operation_conflict: 'This operation ID was already used for a different message.',
-  operation_capacity: 'The process-local receipt limit has been reached.',
+  ok: 'Mensagem na fila do jogador.',
+  recipient_busy: 'A fila do jogador está cheia. A mensagem não entrou.',
+  unconfirmed: 'O servidor não conseguiu confirmar a mensagem.',
+  stale_target: 'Esta sessão não está mais online ou o servidor reiniciou. Atualize a lista de jogadores.',
+  capability_required: 'Permissão retirada ou sessão vencida. Entre de novo.',
+  operation_conflict: 'Este identificador já foi usado em outra mensagem.',
+  operation_capacity: 'O limite de comandos desta execução foi atingido.',
 };
-// Mirrors control.ValidNoticeText: the 7.48 client uses a legacy code page.
-export const validNoticeText = (value: string) => value.length >= 1 && value.length <= 94 && value === value.trim() && /^[\x20-\x7e]+$/.test(value);
+// Mirrors control.ValidNoticeText: the 7.48 client renders Windows-1252, one byte for each character.
+export const validNoticeText = (value: string) => value.length >= 1 && value.length <= 94 && value === value.trim() && /^[\x20-\x7e\xa1-\xac\xae-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]+$/.test(value);
 
-export function setupStaffNotices(api: API, explain: (error: unknown) => string) {
-  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = (id: string, value: string) => { el(id).textContent = value; };
+export function setupStaffNotices(api: API, explain: Explain) {
   const setOptionalText = (id: string, value: string) => {
     const node = document.getElementById(id);
     if (node) node.textContent = value;
   };
-  const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
+  const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
   const path = '/staff/notices';
-  const pt = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
 
   type BoundTarget = { key: string; player: Player; epoch: string };
   let sessionGeneration = 0;
@@ -74,7 +71,7 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       ? unresolved
       : undefined;
 
-  const receipts = pt ? {
+  const receipts = {
     ok: 'Mensagem na fila do jogador.',
     recipient_busy: 'Fila do jogador ocupada. Mensagem não enviada.',
     unconfirmed: 'Envio sem confirmação.',
@@ -82,8 +79,8 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
     capability_required: 'Verifique suas permissões e entre novamente.',
     operation_conflict: 'O identificador pertence a outra mensagem.',
     operation_capacity: 'Limite de comprovantes atingido.',
-  } : messageOutcomes;
-  const copy = pt ? {
+  };
+  const copy = {
     waiting: 'Aguardando confirmação do servidor…',
     waitingCancel: 'Aguardando confirmação do cancelamento…',
     scheduleUpdated: 'Agenda atualizada.',
@@ -97,7 +94,7 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       `${err} Cancelamento sem confirmação (${opId}). Atualize a agenda antes de cancelar novamente.`,
     noticeUnconfirmed: (err: string, opId: string) =>
       `${err} Resultado não confirmado. Use “Verificar / reenviar” para reenviar o mesmo aviso (${opId}).`,
-    invalidAscii: 'Use de 1 a 94 caracteres ASCII imprimíveis (sem acentos ou emoji).',
+    invalidAscii: 'Use de 1 a 94 letras, números ou sinais. Acentos podem; emoji não.',
     invalidTiming: 'Verifique o atraso, as entregas e o intervalo.',
     refreshForMessage: 'Atualize os dados do servidor integrado para enviar mensagens.',
     selectTargetHint: 'Selecione “Mensagem” na lista de jogadores online.',
@@ -106,29 +103,6 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       `Descartar a mensagem não enviada para ${from.name} (${from.account}) e trocar para ${to.name} (${to.account})?`,
     reconcilePrompt: (opId: string) =>
       `Envio sem confirmação. Verifique o registro antes de iniciar outra mensagem. Continuar? ID ${opId}`,
-  } : {
-    waiting: 'Waiting for server confirmation…',
-    waitingCancel: 'Waiting for cancellation confirmation…',
-    scheduleUpdated: 'Schedule updated.',
-    noScheduled: 'No scheduled notices.',
-    scheduleNotQueried: 'Schedule not queried.',
-    cancelConfirmed: 'Scheduled notice cancelled.',
-    cancelRecovered: 'Cancellation receipt recovered; scheduled notice was cancelled.',
-    cancelUnconfirmed: (opId: string) =>
-      `Cancellation was not confirmed by a matching receipt and schedule view (${opId}). Refresh the schedule before cancelling again.`,
-    cancelError: (err: string, opId: string) =>
-      `${err} Cancellation not confirmed (${opId}). Refresh the schedule before cancelling again.`,
-    noticeUnconfirmed: (err: string, opId: string) =>
-      `${err} Outcome not confirmed. Use “Check / retry” to resend the same notice (${opId}).`,
-    invalidAscii: 'Use 1 to 94 printable ASCII characters (no accents or emoji).',
-    invalidTiming: 'Check the delay, deliveries and interval.',
-    refreshForMessage: 'Refresh data from the integrated server to message players.',
-    selectTargetHint: 'Select “Message” from the online player list.',
-    reconcileLabel: 'Acknowledge audit check',
-    discardDraft: (from: Player, to: Player) =>
-      `Discard the unsent message for ${from.name} (${from.account}) and switch to ${to.name} (${to.account})?`,
-    reconcilePrompt: (opId: string) =>
-      `Delivery is unconfirmed. Check the audit log before starting another message. Continue? ID ${opId}`,
   };
 
   const reconcileButton = document.getElementById('player-message-reconcile') as HTMLButtonElement | null;
@@ -189,12 +163,12 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
     if (!validNoticesView(value)) throw new Error('Invalid notice snapshot');
     const rows = value.notices.map(notice => {
       const row = document.createElement('tr');
-      const every = notice.repeatEverySeconds ? ` · every ${Math.round(notice.repeatEverySeconds / 60)} min` : '';
+      const every = notice.repeatEverySeconds ? ` · a cada ${Math.round(notice.repeatEverySeconds / 60)} min` : '';
       for (const content of [date(notice.nextAt), notice.message, `${notice.remaining}${every}`, notice.actor]) {
         const cell = document.createElement('td'); cell.textContent = content; row.append(cell);
       }
       const action = document.createElement('td');
-      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'button subtle notice-cancel'; cancel.textContent = 'Cancel';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'button subtle notice-cancel'; cancel.textContent = 'Cancelar';
       cancel.addEventListener('click', () => void cancelNotice(notice.id)); action.append(cancel); row.append(action);
       return row;
     });
@@ -251,8 +225,8 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       scheduleReadBusy = undefined;
       render(result.view);
       pending = undefined;
-      const delivered = command.delaySeconds === 0 && result.code === 'ok' ? ` Shown to ${result.delivered} online player${result.delivered === 1 ? '' : 's'}.` : '';
-      text('notice-message-status', `${noticeOutcomes[result.code]}${delivered}${result.replayed ? ' Receipt recovered; it was not sent twice.' : ''}`);
+      const delivered = command.delaySeconds === 0 && result.code === 'ok' ? ` Mostrado a ${result.delivered} jogador${result.delivered === 1 ? '' : 'es'} online.` : '';
+      text('notice-message-status', `${noticeOutcomes[result.code]}${delivered}${result.replayed ? ' Resultado recuperado; não foi enviado duas vezes.' : ''}`);
       if (result.code === 'ok' && ownDraft === noticeDraft &&
           el<HTMLInputElement>('notice-message').value.trim() === command.message &&
           Number(el<HTMLInputElement>('notice-delay').value) * 60 === command.delaySeconds &&
@@ -341,9 +315,9 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       (count > 1 && (!Number.isInteger(every) || every < 1 || every > 1440))) { text('notice-message-status', copy.invalidTiming); return; }
     const ownSession = sessionGeneration;
     const ownDraft = noticeDraft;
-    const when = delay ? `in ${delay} minute${delay === 1 ? '' : 's'}` : 'now';
-    const repeat = count > 1 ? `, ${count} times every ${every} minute${every === 1 ? '' : 's'}` : '';
-    if (!window.confirm(`Send this notice to every online player ${when}${repeat}?\n\n${message}`)) return;
+    const when = delay ? `em ${delay} minuto${delay === 1 ? '' : 's'}` : 'agora';
+    const repeat = count > 1 ? `, ${count} vezes, a cada ${every} minuto${every === 1 ? '' : 's'}` : '';
+    if (!window.confirm(`Enviar este aviso a todos os jogadores online ${when}${repeat}?\n\n${message}`)) return;
     if (ownSession !== sessionGeneration || activePendingNotice() || isScheduleMutating()) return;
     pending = {
       session: ownSession,
@@ -450,7 +424,7 @@ export function setupStaffNotices(api: API, explain: (error: unknown) => string)
       }
       messageTargetGen++;
       target = next;
-      text('player-message-target', `${next.player.name} · ${next.player.account} · session ${next.player.sessionId}`);
+      text('player-message-target', `${next.player.name} · ${next.player.account} · sessão ${next.player.sessionId}`);
       text('player-message-status', '');
       controls();
       document.getElementById('player-message-form')?.scrollIntoView?.({ block: 'center' });

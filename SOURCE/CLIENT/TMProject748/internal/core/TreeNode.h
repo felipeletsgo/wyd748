@@ -13,11 +13,9 @@ public:
 	virtual int OnKeyDownEvent(unsigned int iKeyCode);
 	virtual int OnKeyUpEvent(unsigned int iKeyCode);
 	virtual int OnCharEvent(char iCharCode, int lParam);
-	virtual int OnDataEvent(unsigned int wParam, int lParam);
 	virtual int FrameMove(unsigned int dwServerTime);
 	virtual int Render();
 	virtual void RestoreDeviceObjects();
-	virtual void InvalidateDeviceObjects();
 
 	void AddChild(TreeNode* pChild);
 	void AddChild(TreeNode* pChild, unsigned int id, unsigned int key);
@@ -28,6 +26,8 @@ public:
 	void AddChildWithKey(TreeNode* node, unsigned int Key);
 	TreeNode* FindNodeWithKey(unsigned int Key);
 	void DeleteOwner(TMObject* pOwner);
+	// A node without a sector key is always near.
+	bool InCameraSector(int sectors = kNearSectors) const;
 
  public:
 	TreeNode* m_pTop;
@@ -40,15 +40,10 @@ public:
 	unsigned int m_dwID;
 
 public:
-	static int m_VisualKey1;
-	static int m_VisualKey2;
-	static int m_VisualKey3;
-	static int m_VisualKey4;
-	static int m_VisualKey5;
-	static int m_VisualKey6;
-	static int m_VisualKey7;
-	static int m_VisualKey8;
-	static int m_VisualKey9;
+	// Map sectors around the camera. The first four are the nearest.
+	static constexpr int kNearSectors = 4;
+	static constexpr int kAllSectors = 9;
+	static unsigned int s_cameraSectors[kAllSectors];
 private:
 	inline static unsigned long long s_destructionCount = 0;
 };

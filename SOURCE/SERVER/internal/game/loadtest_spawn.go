@@ -72,10 +72,6 @@ func loadtestAccountOrdinal(accountName, prefix string) int {
 	return ordinal
 }
 
-func loadtestSpawnPointIndex(accountName, prefix string, pointCount int) int {
-	return loadtestGroupedSpawnPointIndex(accountName, prefix, pointCount, 1)
-}
-
 func loadtestGroupedSpawnPointIndex(accountName, prefix string, pointCount, groupSize int) int {
 	if pointCount <= 1 {
 		return 0

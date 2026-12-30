@@ -24,7 +24,7 @@ class LaunchGate(unittest.TestCase):
             ("npcs/" + qa_file, (self.source / "npcs" / qa_file).read_bytes(), "QA template"),
             ("spawns/unknown.txt", b"Leader: AbsentTemplate", "Unresolved templates"),
             ("spawns/beta.txt", b"Follower: ShopShldDE", "Unresolved templates"),
-            ("npcs/Bad.json", b'{"name":"Bad","carry":[{"index":6015}]}', "Unresolved items"),
+            ("npcs/Bad.json", b'{"name":"Bad","carry":[{"index":6016}]}', "Unresolved items"),
             ("npcs/Bad.json", b'{"name":"Bad","carry":[{"index":65535}]}', "Unresolved items"),
             ("content/extra.json", b'{"item":6018}', "QA reference"),
         ]:

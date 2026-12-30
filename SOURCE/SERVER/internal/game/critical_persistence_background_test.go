@@ -214,7 +214,6 @@ func TestCriticalTradeParksBehindPartnerAutosave(t *testing.T) {
 // unknown autosave keeps a fence until its exact outcome is verified.
 func TestCriticalParkedTradeAfterUnknownAutosaveReleasesOnlyPartner(t *testing.T) {
 	w, a, b, _, backend, queue, release := criticalTradeFixture(t, 0, 0, "none")
-	w.criticalAccountContainment = true
 	backend.failure = errors.New("unknown autosave outcome")
 	runCriticalAutosaveSlice(w, a, w.now())
 	awaitCriticalWrite(t, backend.entered)
@@ -242,7 +241,6 @@ func TestCriticalParkedTradeAfterUnknownAutosaveReleasesOnlyPartner(t *testing.T
 // written. Completion acknowledges durability only and isolates nobody.
 func TestCriticalBackgroundAutosaveSettlesAfterIdentityChange(t *testing.T) {
 	w, p, _, backend, queue, release := criticalAutosaveFixture(t, 0)
-	w.criticalAccountContainment = true
 	runCriticalAutosaveSlice(w, p, w.now())
 	awaitCriticalWrite(t, backend.entered)
 	p.criticalLifecycle = &criticalPlayerLifecycle{}

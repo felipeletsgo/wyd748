@@ -19,12 +19,12 @@ func TestNPCGenerSummaryAggregatesAndResets(t *testing.T) {
 	}()
 
 	now := time.Unix(100, 0)
-	w := &World{
+	w := inlineWorld(&World{
 		npcGenerLogMode: npcGenerLogSummary,
 		generators:      make([]generState, 3),
 		mobs:            make([]*Mob, 8),
 		npcGenerLog:     npcGenerLogStats{groups: 4, mobs: 8, relocations: 2},
-	}
+	})
 	w.flushNPCGenerLog(now, true)
 	text := output.String()
 	if !strings.Contains(text, "NPCGener initial summary") ||
@@ -45,8 +45,8 @@ func TestNPCGenerQuietEmitsNothing(t *testing.T) {
 	log.SetOutput(&output)
 	defer log.SetOutput(oldWriter)
 
-	w := &World{npcGenerLogMode: npcGenerLogQuiet,
-		npcGenerLog: npcGenerLogStats{groups: 2, mobs: 10, relocations: 1}}
+	w := inlineWorld(&World{npcGenerLogMode: npcGenerLogQuiet,
+		npcGenerLog: npcGenerLogStats{groups: 2, mobs: 10, relocations: 1}})
 	w.flushNPCGenerLog(time.Now(), true)
 	if output.Len() != 0 || w.npcGenerLog != (npcGenerLogStats{}) {
 		t.Fatalf("quiet emitted a log or did not clear counters: %q %+v", output.String(), w.npcGenerLog)
@@ -58,7 +58,7 @@ func TestWithNPCGenerLogModes(t *testing.T) {
 		"quiet": npcGenerLogQuiet, "summary": npcGenerLogSummary,
 		"verbose": npcGenerLogVerbose, "invalid": npcGenerLogSummary,
 	} {
-		w := &World{}
+		w := inlineWorld(&World{})
 		WithNPCGenerLog(input)(w)
 		if w.npcGenerLogMode != want {
 			t.Fatalf("mode %q=%d, want %d", input, w.npcGenerLogMode, want)

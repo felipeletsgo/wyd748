@@ -167,11 +167,11 @@ struct WorldMeshStyle {
 };
 
 inline constexpr std::uint8_t StaticObjectMinAlpha(char materialAlpha, bool objectCutout, bool fade,
-    int vgaId, unsigned bitCount)
+    bool nvidia, unsigned bitCount)
 {
     if (objectCutout) return bitCount == 32 ? 0xaa : 0xff;
     // The fixed-function comparison reads the low byte of the adapter's reference.
-    if (fade) return vgaId == 1 ? 0 : (bitCount == 32 ? 0xdd : 0x0d);
+    if (fade) return nvidia ? 0 : (bitCount == 32 ? 0xdd : 0x0d);
     return materialAlpha != 'N' ? 0xaa : 0;
 }
 

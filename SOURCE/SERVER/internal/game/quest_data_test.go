@@ -50,6 +50,7 @@ func TestHydraAndElfEntryBoundariesAndMissingTicket(t *testing.T) {
 			w.store = &atomicCharStateMemoryStore{}
 			p := addZonePlayer(w, 1, 2100, 2100, 500)
 			p.Char.UID = "paid-entry-boundary"
+			claimPlayers(w)
 			p.Char.Score.Level = tc.level - 1
 			quest := entries[tc.npc]
 			if tc.hasTicket {
@@ -57,6 +58,7 @@ func TestHydraAndElfEntryBoundariesAndMissingTicket(t *testing.T) {
 			}
 			before := p.Char.Inv
 			w.executeQuest(p.Session, p, &Mob{}, quest)
+			settleWrites(w)
 			if tc.notice == "" {
 				if p.X != quest.Rewards.Teleport.X || p.Y != quest.Rewards.Teleport.Y || p.Char.Inv[0].Index != 0 {
 					t.Fatalf("level %d did not enter with one ticket consumed", tc.level)
@@ -107,6 +109,7 @@ func TestConfiguredQuestExchangesUseFreedCarrySlot(t *testing.T) {
 				w.store = st
 				p := addZonePlayer(w, 1, 2100, 2100, 500)
 				p.Char.UID, p.Char.Score.Level = "priest-exchange", quest.Requires.MinLevel
+				claimPlayers(w)
 				for i := range model.PlayerCarrySlots {
 					p.Char.Inv[i] = model.Item{Index: 1}
 				}
@@ -117,6 +120,7 @@ func TestConfiguredQuestExchangesUseFreedCarrySlot(t *testing.T) {
 				before := p.Char.Inv
 
 				w.executeQuest(p.Session, p, &Mob{}, quest)
+				settleWrites(w)
 
 				if scenario.amount == 2 {
 					if st.atomicSaves != 0 || p.Char.Inv != before {
@@ -178,11 +182,13 @@ func TestConfiguredTrainerRewardsPublishAfterQuestCommit(t *testing.T) {
 			p := addZonePlayer(w, 1, 2100, 2100, 500)
 			observer := addZonePlayer(w, 2, 2101, 2100, 500)
 			observer.Account.Name = "observer"
+			claimPlayers(w)
 			observer.show(p.ID)
 			if !w.claimAccountSession(p.Session, p.Account.Name) {
 				t.Fatal("trainer player could not claim the account")
 			}
 			p.Char.UID = "trainer-reward"
+			claimPlayers(w)
 			w.indexPlayerCharacter(p)
 			p.Char.Inv[0] = model.Item{Index: quest.Requires.Items[0].Index, UID: "training-key"}
 			p.Char.Equip[6] = model.Item{Index: 816, UID: "weapon", Eff: [6]byte{43, 3}}
@@ -275,9 +281,11 @@ func TestPaidQuestEntriesConsumeOnlyAfterSuccessfulSave(t *testing.T) {
 				w.store = st
 				p := addZonePlayer(w, 1, 2100, 2100, 500)
 				p.Char.UID = "paid-quest-character"
+				claimPlayers(w)
 				p.Char.Score.Level = quest.Requires.MinLevel
 				p.Char.Inv[0] = model.Item{Index: quest.Consumes[0].Index, Eff: [6]byte{61, 2}}
 				w.executeQuest(p.Session, p, &Mob{}, &quest)
+				settleWrites(w)
 				want := uint32(1)
 				if reject {
 					want = 2
@@ -377,12 +385,12 @@ func TestLevelQuestEntriesAndNativeRewardDrops(t *testing.T) {
 			t.Fatalf("quest %s has an incorrect entry charge", quest.NPC)
 		}
 		player := questTestPlayer(want.min, 0)
-		if reason, allowed := (&World{}).questRequirementsMet(player, quest); allowed ||
+		if reason, allowed := (inlineWorld(&World{})).questRequirementsMet(player, quest); allowed ||
 			questBlockedMessage(quest, reason) != quest.Messages.MissingItems || quest.Messages.MissingItems == "" {
 			t.Fatalf("quest %s did not report its missing ticket: %q", quest.NPC, reason)
 		}
 		player.Char.Inv[0] = model.Item{Index: ticket}
-		if reason, allowed := (&World{}).questRequirementsMet(player, quest); !allowed {
+		if reason, allowed := (inlineWorld(&World{})).questRequirementsMet(player, quest); !allowed {
 			t.Fatalf("quest %s rejected its entry ticket: %s", quest.NPC, reason)
 		}
 	}

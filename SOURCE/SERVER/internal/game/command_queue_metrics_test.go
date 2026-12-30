@@ -3,11 +3,11 @@ package game
 import "testing"
 
 func TestCommandQueueDepthIncludesDeferredBacklog(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		commands:           make(chan command, 8),
 		pendingCommands:    make([]command, 4),
 		pendingCommandHead: 1,
-	}
+	})
 	w.commands <- command{}
 	w.commands <- command{}
 
@@ -17,11 +17,11 @@ func TestCommandQueueDepthIncludesDeferredBacklog(t *testing.T) {
 }
 
 func TestCommandQueueDepthIgnoresConsumedPendingPrefix(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		commands:           make(chan command, 4),
 		pendingCommands:    make([]command, 3),
 		pendingCommandHead: 3,
-	}
+	})
 	w.commands <- command{}
 
 	if got := w.commandQueueDepth(); got != 1 {
@@ -30,11 +30,11 @@ func TestCommandQueueDepthIgnoresConsumedPendingPrefix(t *testing.T) {
 }
 
 func TestCommandQueueDepthDoesNotAllocate(t *testing.T) {
-	w := &World{
+	w := inlineWorld(&World{
 		commands:           make(chan command, 4),
 		pendingCommands:    make([]command, 3),
 		pendingCommandHead: 1,
-	}
+	})
 	w.commands <- command{}
 
 	allocs := testing.AllocsPerRun(1000, func() {

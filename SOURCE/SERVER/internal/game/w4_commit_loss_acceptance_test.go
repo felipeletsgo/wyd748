@@ -223,14 +223,17 @@ func commitLossWorld(t *testing.T) (*World, *Player, *store.PostgresStore, *comm
 		t.Fatal(err)
 	}
 	w, err := NewWorld(st, nil, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
-		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16), WithCriticalAccountContainment())
+		model.CharacterTemplateFile{}, model.TerrainMap{}, WithCriticalPersistence(2, 16))
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.commands = make(chan command, 8)
 	w.players[p.Session], w.playersByID[p.ID] = p, p
+	claimPlayers(w)
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	claimCriticalTestPlayers(t, w, p)
+	settleWrites(w)
 	return w, p, st, proxy, direct
 }
 
@@ -239,6 +242,7 @@ func settleCritical(t *testing.T, w *World) {
 	deadline := time.Now().Add(15 * time.Second)
 	for len(w.criticalWrites.queue.pending)-w.criticalWrites.queue.quarantined > 0 && time.Now().Before(deadline) {
 		w.processCriticalCompletions(criticalCompletionBatchLimit)
+		settleWrites(w)
 		time.Sleep(5 * time.Millisecond)
 	}
 	if len(w.criticalWrites.queue.pending)-w.criticalWrites.queue.quarantined > 0 {

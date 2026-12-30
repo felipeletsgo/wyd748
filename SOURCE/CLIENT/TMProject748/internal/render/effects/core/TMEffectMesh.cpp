@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "EffectVisualMath.h"
 #include "TMMesh.h"
 #include "TMEffectMesh.h"
 #include "TMGlobal.h"
@@ -36,16 +37,7 @@ TMEffectMesh::~TMEffectMesh()
 
 bool TMEffectMesh::IsInVisibleSector() const
 {
-	return m_dwKey == -1 ||
-		m_dwKey == TreeNode::m_VisualKey1 ||
-		m_dwKey == TreeNode::m_VisualKey2 ||
-		m_dwKey == TreeNode::m_VisualKey3 ||
-		m_dwKey == TreeNode::m_VisualKey4 ||
-		m_dwKey == TreeNode::m_VisualKey5 ||
-		m_dwKey == TreeNode::m_VisualKey6 ||
-		m_dwKey == TreeNode::m_VisualKey7 ||
-		m_dwKey == TreeNode::m_VisualKey8 ||
-		m_dwKey == TreeNode::m_VisualKey9 ||
+	return InCameraSector(kAllSectors) ||
 		(m_nMeshIndex == 506 && g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR);
 }
 
@@ -68,28 +60,10 @@ int TMEffectMesh::Render()
 			if (!alpha)
 			{
 				if (m_cShine == 1)
-				{
-					float fAlpha = (float)((sinf((m_fProgress * 3.1415927f) * 2.0f)) * 0.2f) + 0.80000001f;
-	
-					DWORD dwA = (unsigned int)((float)m_dwA * fAlpha);
-					DWORD dwR = (unsigned int)((float)m_dwR * fAlpha);
-					DWORD dwG = (unsigned int)((float)m_dwG * fAlpha);
-					DWORD dwB = (unsigned int)((float)m_dwB * fAlpha);
-
-					dwColor = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
-				}
+					dwColor = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, (float)((sinf((m_fProgress * 3.1415927f) * 2.0f)) * 0.2f) + 0.8f);
 
 				if (m_nType == 4)
-				{
-					float fAlpha = sinf(m_fProgress * 3.1415927f);
-
-					DWORD dwA = (unsigned int)((float)m_dwA * fAlpha);
-					DWORD dwR = (unsigned int)((float)m_dwR * fAlpha);
-					DWORD dwG = (unsigned int)((float)m_dwG * fAlpha);
-					DWORD dwB = (unsigned int)((float)m_dwB * fAlpha);
-
-					dwColor = dwB | (dwG << 8) | (dwR << 16) | (dwA << 24);
-				}
+					dwColor = effect_visual::FadeArgb(m_dwA, m_dwR, m_dwG, m_dwB, sinf(m_fProgress * 3.1415927f));
 
 				if (m_cUScroll == 1)
 					pMesh->ScrollEffectUv(m_fProgress * 0.001f, 0);
@@ -167,10 +141,7 @@ int TMEffectMesh::FrameMove(unsigned int dwServerTime)
 void TMEffectMesh::SetColor(unsigned int dwColor)
 {
 	m_dwColor = dwColor;
-	m_dwA = (dwColor & 0xFF000000) >> 24;
-	m_dwR = ((unsigned int)0x0FF0000 & dwColor) >> 16;
-	m_dwG = (dwColor & 0xFF00) >> 8;
-	m_dwB = static_cast<unsigned char>(dwColor);
+	effect_visual::SplitArgb(dwColor, m_dwA, m_dwR, m_dwG, m_dwB);
 }
 
 int TMEffectMesh::IsVisible()

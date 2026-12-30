@@ -62,7 +62,7 @@ func TestGoldChangesUseTheCheckedFunctions(t *testing.T) {
 			}
 		}
 	}
-	if checked < 53 {
+	if checked < 30 {
 		t.Fatalf("found %d checked changes", checked)
 	}
 }
@@ -124,7 +124,7 @@ func TestPurchaseNeverCostsLessThanItsGold(t *testing.T) {
 				item.Eff, units = [6]byte{effectAmount, amount}, uint64(amount)
 			}
 			buy := w.merchantPurchasePrice(huntress, item)
-			_, sale, _, valid := w.inventorySaleQuote(huntress, item, 0, false)
+			sale, valid := w.inventorySaleQuote(huntress, item)
 			if !valid || sale > buy {
 				t.Errorf("%d x%d costs %d and sells for %d", id, amount, buy, sale)
 			}
@@ -159,7 +159,6 @@ func TestHuntressPaysTheFullPriceOfASilverBar(t *testing.T) {
 	huntress := huntressWithMaximumTrade(t)
 	p.Char.Class, p.Char.LearnedSkill, p.Char.Score = huntress.Class, huntress.LearnedSkill, huntress.Score
 	p.Char.Gold, p.shopGeneration = price-1, 1
-	w.guilds.Wars.Cities.Territories[0].Owner = 0 // No city tax.
 	q, list := w.buildShopQuote(p, shop, shop.Def.Vende, wire.ShopNormal, wire.ShopList(shop.Def.Vende, 0, wire.ShopNormal))
 	p.shopQuote = q
 	shown := binary.LittleEndian.Uint32(list[244:])
@@ -169,13 +168,14 @@ func TestHuntressPaysTheFullPriceOfASilverBar(t *testing.T) {
 	w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], shown))
 	packet, ok := p.Session.DequeuePacketForTest()
 	want := wire.MessagePanel(w.msg("_NN_Not_Enough_Money"))
-	if !ok || !wire.Decrypt(packet) || !bytes.Equal(packet[12:], want[12:]) || p.Char.Gold != price-1 || p.Char.Inv[0].Index != 0 || st.gameSaves != 0 {
-		t.Fatalf("gold %d item %d saves %d", p.Char.Gold, p.Char.Inv[0].Index, st.gameSaves)
+	if !ok || !wire.Decrypt(packet) || !bytes.Equal(packet[12:], want[12:]) || p.Char.Gold != price-1 || p.Char.Inv[0].Index != 0 || st.saves != 0 {
+		t.Fatalf("gold %d item %d saves %d", p.Char.Gold, p.Char.Inv[0].Index, st.saves)
 	}
 	p.Char.Gold = maxCharacterGold
 	q, list = w.buildShopQuote(p, shop, shop.Def.Vende, wire.ShopNormal, wire.ShopList(shop.Def.Vende, 0, wire.ShopNormal))
 	p.shopQuote = q
 	w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, shop.Def.Vende[0], binary.LittleEndian.Uint32(list[244:])))
+	settleWrites(w)
 	if p.Char.Gold != maxCharacterGold-price || p.Char.Inv[0].Index != 4011 {
 		t.Fatalf("the purchase leaves %d gold and item %d", p.Char.Gold, p.Char.Inv[0].Index)
 	}

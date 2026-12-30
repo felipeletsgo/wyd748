@@ -27,7 +27,6 @@ public:
 	int Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha = false,
 		const textured_draw11::SkinPassState* skinPass = nullptr);
 
-	HRESULT InvalidateDeviceObjects();
 
 	int SetAnimation(int nIndex);
 	void RestartAnimationOnNextSelection() { m_restartAnimation = true; }
@@ -46,12 +45,6 @@ private:
 	void RenderEffect_HorseFireLeg();
     effect_emission::Clock m_mountEffectEmission;
     unsigned int m_lastDragonMountEffectTime{};
-	void SetHardcoreMantle(char* szTexture, char* szName);
-	void SetOldCostume(int costype, char* szTexture, char* szName);
-	void SetRenewOldCostume(int costype, char* szTexture, char* szName);
-	void SetCostume(int Costype, char* szTexture, char* szName);
-	int MantleException(char* texture);
-	BOOL God2Exception(int i);
 
 public:
 	int m_nBoneAniIndex;

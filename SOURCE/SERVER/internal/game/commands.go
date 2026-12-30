@@ -12,7 +12,6 @@ import (
 	"wydgo/internal/wire"
 )
 
-const commandClearInventory = "/limparinv"
 const magicTrumpet = uint16(3330)
 
 func parseChatText(pkt []byte) (string, bool) {
@@ -117,6 +116,10 @@ func clearInventory(ch *model.Char) int {
 	return removed
 }
 
+// clearInventoryConfirmed is the argument that the client adds after the player
+// confirms in the window. Without it the command destroys nothing.
+const clearInventoryConfirmed = "confirm"
+
 func (w *World) executeClearInventory(s *net.Session, p *Player) {
 	if w.criticalTradeReserved(p) {
 		return
@@ -147,28 +150,17 @@ func (w *World) executeClearInventory(s *net.Session, p *Player) {
 			s.ID, removed, p.Account.Name)
 	}
 	if p.Char.Inv == ([model.MaxCarry]model.Item{}) &&
-		(w.criticalWrites == nil || (p.Account != nil && bindCriticalPlayer(p).current(w))) {
+		p.Account != nil && bindCriticalPlayer(p).current(w) {
 		publish()
 		return
 	}
 	images := criticalPreimages(p)
-	oldInv := p.Char.Inv
 	removed = clearInventory(p.Char)
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation("clear inventory", images, publish,
-			criticalLiveMutationOptions{reject: failed}); err != nil {
-			log.Printf("[#%d] ERROR /limparinv account=%q: %v", s.ID, p.Account.Name, err)
-			failed()
-		}
-		return
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv = oldInv
+	if err := w.queueCriticalLiveMutation("clear inventory", images, publish,
+		criticalLiveMutationOptions{reject: failed}); err != nil {
 		log.Printf("[#%d] ERROR /limparinv account=%q: %v", s.ID, p.Account.Name, err)
 		failed()
-		return
 	}
-	publish()
 }
 
 func (w *World) onMessageChat(s *net.Session, pkt []byte, receivedAt ...time.Time) {
@@ -219,7 +211,7 @@ func (w *World) onMessageChat(s *net.Session, pkt []byte, receivedAt ...time.Tim
 		queueChat(observer.Session, wire.MessageChat(p.ID, message))
 		observers++
 	}
-	log.Printf("[#%d] local CHAT %q (%d observer(s))", s.ID, p.Char.Name, observers)
+	w.gameplayLogf("chat", "[#%d] local CHAT %q (%d observer(s))", s.ID, p.Char.Name, observers)
 }
 
 func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.Time) {
@@ -234,7 +226,7 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.
 	}
 	// The command comes in MobName ("/criar Alfa" arrives as target="criar",
 	// message="Alfa"). It must run BEFORE rejecting empty messages: commands
-	// such as /aceitar and /sair arrive without a body.
+	// such as /nig and /sair arrive without a body.
 	input := newChatCommandInput(receivedAt)
 	input.channelTransferID = wire.ChannelTransferRequestID(pkt)
 	if w.dispatchChatCommand(s, p, target, message, input) {
@@ -340,7 +332,7 @@ func chatChannelOf(message string) string {
 
 // parseSlashCommand splits "/name argument" and accepts an EMPTY argument.
 // parseSlashWhisperCommand requires a body (a whisper), so it cannot handle
-// commands such as /aceitar and /sair.
+// commands such as /nig and /sair.
 func parseSlashCommand(message string) (name, arg string, ok bool) {
 	message = strings.TrimSpace(message)
 	if len(message) < 2 || message[0] != '/' {
@@ -368,8 +360,7 @@ var chatCommandAliases = map[string]string{
 	"medals": "medals", "medalhas": "medals",
 	"nig": "nig", "limparinv": "clearinv", "clearinv": "clearinv",
 	"spk": "spk", "kingdom": "kingdom", "reino": "kingdom", "king": "king", "rei": "king",
-	"criar": "create", "create": "create", "convidar": "invite", "invite": "invite",
-	"aceitar": "accept", "accept": "accept", "sair": "leave", "leave": "leave",
+	"criar": "create", "create": "create", "sair": "leave", "leave": "leave",
 	"expulsar": "expel", "expel": "expel", "criarsub": "createsub", "subcreate": "createsub",
 	"createsub": "createsub",
 	"dispensar": "dismiss-summons", "unsummon": "dismiss-summons",
@@ -428,6 +419,10 @@ func (w *World) dispatchChatCommand(s *net.Session, p *Player, name, arg string,
 		// false "nig is not online." message.
 		s.Send(wire.MessagePanel(w.tr(nightmareTimeMessage(w.now()))))
 	case "clearinv":
+		if arg != clearInventoryConfirmed {
+			s.Send(wire.MessagePanel(w.msg("_WG_Clear_Inventory_Confirm")))
+			break
+		}
 		w.executeClearInventory(s, p)
 	case "spk":
 		w.executeShout(s, p, arg)
@@ -437,10 +432,6 @@ func (w *World) dispatchChatCommand(s *net.Session, p *Player, name, arg string,
 		w.kingdomCommandTeleport(s, p, true)
 	case "create":
 		w.guildCommandCreate(s, p, arg)
-	case "invite":
-		w.guildCommandInvite(s, p, arg)
-	case "accept":
-		w.guildCommandAccept(s, p, arg)
 	case "leave":
 		w.guildCommandLeave(s, p, arg)
 	case "expel":
@@ -463,53 +454,6 @@ func chaosPointMessage(cp int16) string {
 
 func fameMessage(p *Player) string {
 	return fmt.Sprintf("Fame: %d", counterBalance(p, fameCounter))
-}
-
-func (w *World) sendParryMatchup(s *net.Session, p *Player, targetName string) {
-	if s == nil || p == nil || p.Char == nil {
-		return
-	}
-	targetName = strings.TrimSpace(targetName)
-	if targetName == "" {
-		s.Send(wire.MessagePanel(w.msg("_WG_Usage_Parry_Player")))
-		return
-	}
-	target := w.playerByCharacterName(targetName)
-	if target == nil || target.Char == nil || !target.InWorld {
-		s.Send(wire.MessagePanel(w.msg("_NN_Not_Connected")))
-		return
-	}
-	accuracy := playerVersusPlayerAccuracy(p.Char, target.Char)
-	evasion := 100 - playerVersusPlayerAccuracy(target.Char, p.Char)
-	s.Send(wire.MessagePanel(w.msg("_WG_Accuracy_D_Evasion_D_Against_S", accuracy, evasion, target.Char.Name)))
-}
-
-// sendCharacterInfo answers "/nick" without a message with a character
-// summary and, when present, the player's SND status in notice-panel packets.
-//
-// Only CONNECTED players can be queried: there is no character-to-account
-// index, so offline lookup would require scanning every account JSON file.
-func (w *World) sendCharacterInfo(s *net.Session, p *Player, target string) {
-	if target == "" {
-		return
-	}
-	found := w.playerByCharacterName(target)
-	if found == nil || found.Char == nil {
-		s.Send(wire.MessagePanel(w.msg("_WG_S_Not_Online", target)))
-		return
-	}
-	ch := found.Char
-	// Put everything in ONE notice (0x101). The native WYD 7.48 inspection
-	// window (0x324) was tested in-game, but the 7.48 client opens nothing;
-	// it is a later 759 addition. Multiple lines also fail because each new
-	// notice replaces the previous one in the panel.
-	s.Send(wire.MessagePanel(w.tr(w.characterInfoLine(ch))))
-	if found.StatusMessage != "" {
-		// Native SND is a status returned by an empty-body /player lookup,
-		// not an automatic reply to ordinary whispers. The final notice wins.
-		w.panel(s, "_WG_Status_Line", found.StatusMessage)
-	}
-	log.Printf("[#%d] INFO %q queried %q", s.ID, p.Char.Name, ch.Name)
 }
 
 // displayLevel converts the zero-based internal level to the visible number.
@@ -574,12 +518,12 @@ func (w *World) deliverWhisper(s *net.Session, p *Player, target, message string
 		// The recipient may be on a channel of another process; the sender
 		// learns "not connected" when no process delivers it (W9).
 		w.remoteWhisper(s, p.Char.Name, target, message)
-		log.Printf("[#%d] WHISPER %q -> %q: offered to other channels", s.ID, p.Char.Name, target)
+		w.gameplayLogf("chat", "[#%d] WHISPER %q -> %q: offered to other channels", s.ID, p.Char.Name, target)
 		return
 	}
 	if recipient == nil {
 		s.Send(wire.MessagePanel(w.msg("_NN_Not_Connected")))
-		log.Printf("[#%d] WHISPER %q -> %q: offline", s.ID, p.Char.Name, target)
+		w.gameplayLogf("chat", "[#%d] WHISPER %q -> %q: offline", s.ID, p.Char.Name, target)
 		return
 	}
 	if strings.HasPrefix(message, "!") {
@@ -589,7 +533,7 @@ func (w *World) deliverWhisper(s *net.Session, p *Player, target, message string
 			queueChat(s, wire.MessagePanel(w.msgFor(p, "_WG_Whisper_Busy")))
 			return
 		}
-		log.Printf("[#%d] LETTER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
+		w.gameplayLogf("chat", "[#%d] LETTER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
 		return
 	}
 	// Mirror TMSrv/WYD 7.48: /nick message arrives as 0x334; the server sets
@@ -602,7 +546,7 @@ func (w *World) deliverWhisper(s *net.Session, p *Player, target, message string
 		queueChat(s, wire.MessagePanel(w.msgFor(p, "_WG_Whisper_Busy")))
 		return
 	}
-	log.Printf("[#%d] WHISPER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
+	w.gameplayLogf("chat", "[#%d] WHISPER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
 }
 
 // playerByCharacterName finds an ONLINE player by character name.
@@ -682,7 +626,6 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 		return
 	}
 	images := criticalPreimages(p)
-	previous := p.Char.Inv[slot]
 	consumeOne(&p.Char.Inv[slot])
 	failed := func() {
 		if !s.IsClosed() {
@@ -697,21 +640,11 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 		w.broadcast(func() []byte { return wire.PlayerShout(p.Char.Name, message) })
 		log.Printf("[#%d] /spk %q", s.ID, message)
 	}
-	if w.criticalWrites != nil {
-		if err := w.queueCriticalLiveMutation("shout", images, publish,
-			criticalLiveMutationOptions{reject: failed}); err != nil {
-			log.Printf("[#%d] ERROR /spk account=%q: %v", s.ID, p.Account.Name, err)
-			failed()
-		}
-		return
-	}
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv[slot] = previous
+	if err := w.queueCriticalLiveMutation("shout", images, publish,
+		criticalLiveMutationOptions{reject: failed}); err != nil {
 		log.Printf("[#%d] ERROR /spk account=%q: %v", s.ID, p.Account.Name, err)
 		failed()
-		return
 	}
-	publish()
 }
 
 func queueChat(s *net.Session, packets ...[]byte) bool {

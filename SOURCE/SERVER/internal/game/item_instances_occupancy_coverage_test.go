@@ -113,6 +113,7 @@ func TestCompleteItemInstanceHonorsAdmissionOnlySchedule(t *testing.T) {
 	}
 	w.itemInstances[inst.RuntimeID] = inst
 	w.completeItemInstance(inst, now)
+	settleWrites(w)
 	if !inst.RewardGranted || inst.ExitAt.IsZero() || st.saves != 1 || len(st.snapshots) != 1 {
 		t.Fatalf("closed admission window prevented an active encounter from completing: inst=%+v rewardSaves=%d snapshots=%d",
 			inst, st.saves, len(st.snapshots))

@@ -642,7 +642,7 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 
 void TMEffectSkinMesh::RestoreDeviceObjects()
 {
-	// InvalidateDeviceObjects deletes the parts of both skins; rebuild both.
+	// Build the parts of both skins.
 	if (!m_pSkinMesh)
 		m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, nullptr, 0, 0, 0);
 
@@ -654,15 +654,6 @@ void TMEffectSkinMesh::RestoreDeviceObjects()
 
 	if (m_pSkinMesh2)
 		m_pSkinMesh2->RestoreDeviceObjects();
-}
-
-void TMEffectSkinMesh::InvalidateDeviceObjects()
-{
-	if (m_pSkinMesh)
-		m_pSkinMesh->InvalidateDeviceObjects();
-
-	if (m_pSkinMesh2)
-		m_pSkinMesh2->InvalidateDeviceObjects();
 }
 
 void TMEffectSkinMesh::InitPosition(float fX, float fY, float fZ)

@@ -33,6 +33,7 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 	}
 	p := addZonePlayer(w, 1, 2110, 2084, 500)
 	p.Char.UID = "training-quest-character"
+	claimPlayers(w)
 	st := &atomicCharStateMemoryStore{}
 	w.store = st
 
@@ -53,6 +54,7 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 		p.Char.Inv[0] = model.Item{Index: 452}
 		p.Char.Equip[6] = model.Item{Index: tc.index}
 		w.executeQuest(p.Session, p, &Mob{}, trainer)
+		settleWrites(w)
 		if p.Char.Equip[6].Eff != tc.want || !questCompleted(p.Char, 15) ||
 			st.accountSnapshot.Chars[0].Equip[6].Eff != tc.want {
 			t.Fatalf("incorrect training bonus for item %d: %+v", tc.index, p.Char.Equip[6])
@@ -75,6 +77,7 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 	emblem := w.questsByNPC["trainer_leader"]
 	p.Char.Inv[0] = model.Item{Index: 524}
 	w.executeQuest(p.Session, p, &Mob{}, emblem)
+	settleWrites(w)
 	if p.Char.Inv[0].Index != 1738 || !questCompleted(p.Char, 17) {
 		t.Fatal("the Orc Emblem was not exchanged for the Lovers' Amulet")
 	}
@@ -98,6 +101,7 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 		horse := model.Item{Index: 3980}
 		p.Char.Equip[fairySlot], p.Char.Equip[mountSlot] = fairy, horse
 		w.executeQuest(p.Session, p, &Mob{}, trainer)
+		settleWrites(w)
 		if itemSanc(p.Char.Equip[6]) != 6 || !questCompleted(p.Char, 16) {
 			t.Fatal("Trainer III did not refine the weapon and complete the quest")
 		}
@@ -150,11 +154,13 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 		p.Char.Equip[6] = input
 		st.atomicErr = errors.New("write rejected")
 		w.onUseNPC(p.Session, request)
+		settleWrites(w)
 		if p.Char.Equip[6] != input || p.Char.Inv[0].Index != 0 {
 			t.Fatal("rejected exchange changed the weapon")
 		}
 		st.atomicErr = nil
 		w.onUseNPC(p.Session, request)
+		settleWrites(w)
 		input.Index = 943
 		if p.Char.Equip[6].Index != 0 || p.Char.Inv[0] != input || st.accountSnapshot.Chars[0].Inv[0] != input {
 			t.Fatal("the installed NPC did not persist the expected Skull Bow")
@@ -167,7 +173,7 @@ func TestSephiraWeaponEquipRequirements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &World{items: catalog.Items}
+	w := inlineWorld(&World{items: catalog.Items})
 	for offset, mask := range [...]int{255, 255, 2, 5, 5, 10, 1, 1} {
 		id := uint16(938 + offset)
 		def := w.items[id]
@@ -323,6 +329,7 @@ func TestTrainingCampPostgresExchange(t *testing.T) {
 	}
 	p.Char = &p.Account.Chars[0]
 	w.store = st
+	claimPlayers(w)
 
 	file, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
 	if err != nil {
@@ -331,6 +338,7 @@ func TestTrainingCampPostgresExchange(t *testing.T) {
 	for i := range file.Quests {
 		if quest := &file.Quests[i]; quest.ID == 15 || quest.ID == 17 || quest.ID == 24 {
 			w.executeQuest(p.Session, p, &Mob{}, quest)
+			settleWrites(w)
 		}
 	}
 	persisted, err := st.LoadAccount(p.Account.Name)
@@ -369,7 +377,6 @@ func TestL6FinalEligibleTrainingReward(t *testing.T) {
 			defer release()
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
 			w.criticalWrites = newCriticalPersistenceOwner(newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 1, 2))
-			w.criticalAccountContainment = true
 			w.items = catalog.Items
 			p.Char.Score.Level = 33
 			p.Char.Evolution = "mortal"
@@ -386,7 +393,7 @@ func TestL6FinalEligibleTrainingReward(t *testing.T) {
 				backend.failure = errors.New("quest uncertain")
 			}
 			q := w.criticalWrites.queue
-			request := func() { w.executeQuest(p.Session, p, &Mob{}, trainer) }
+			request := func() { w.executeQuest(p.Session, p, &Mob{}, trainer); settleWrites(w) }
 			request()
 			if len(q.pending) != 1 {
 				t.Fatal("no quest write")

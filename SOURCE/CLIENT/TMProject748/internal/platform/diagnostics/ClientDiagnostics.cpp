@@ -15,6 +15,8 @@
 namespace
 {
     constexpr char kDiagnosticsFile[] = "client-debug.log";
+    constexpr char kPreviousDiagnosticsFile[] = "client-debug.previous.log";
+    constexpr unsigned long long kMaxDiagnosticsBytes = 1024 * 1024;
     constexpr char kPacketTraceEnvironment[] = "WYD748_TRACE_PACKETS";
     const ULONGLONG kDiagnosticsStart = GetTickCount64();
 
@@ -119,6 +121,13 @@ namespace
     {
 		char diagnosticsPath[MAX_PATH]{};
 		BuildModuleSiblingPath(kDiagnosticsFile, diagnosticsPath);
+        // Checked once, at the first line of this process.
+        static const bool rotated = [&diagnosticsPath] {
+            char previous[MAX_PATH]{};
+            BuildModuleSiblingPath(kPreviousDiagnosticsFile, previous);
+            return diagnostics_path::RotateLog(diagnosticsPath, previous, kMaxDiagnosticsBytes);
+        }();
+        static_cast<void>(rotated);
         HANDLE file = CreateFileA(
 			diagnosticsPath,
             FILE_APPEND_DATA,

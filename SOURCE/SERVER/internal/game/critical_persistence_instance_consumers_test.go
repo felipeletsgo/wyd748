@@ -23,8 +23,7 @@ func TestCriticalInstanceConsumersRestoreBeforeAdmission(t *testing.T) {
 					cfg.StateMachine = "big_cube"
 				}
 				inst := &ItemInstance{Config: cfg, RuntimeID: cfg.ID, LeaderID: leader.ID,
-					MemberIDs: []uint16{leader.ID, member.ID}, QuizAt: clock.Now().Add(time.Second),
-					QuizDeadline: clock.Now().Add(time.Second), MobIDs: make(map[uint16]struct{})}
+					MemberIDs: []uint16{leader.ID, member.ID}, QuizAt: clock.Now().Add(time.Second), MobIDs: make(map[uint16]struct{})}
 				w.itemInstances[inst.RuntimeID] = inst
 				claimCriticalTestPlayers(t, w, leader, member)
 				for _, p := range []*Player{leader, member} {
@@ -101,16 +100,16 @@ func TestCriticalInstanceConsumersRestoreBeforeAdmission(t *testing.T) {
 							t.Fatal("transition broke the live character/account pointer identity")
 						}
 					}
-					if len(q.pending) != 0 || w.shuttingDown {
+					if len(q.pending) != 0 || contained(w) {
 						t.Fatal("successful transition retained reservations or stopped the World")
 					}
 				} else {
 					assertRestored()
 					if outcome == "unknown" {
-						if !w.shuttingDown || !w.criticalInstanceReserved() || len(q.pending) != 1 {
-							t.Fatal("unknown instance result escaped global containment")
+						if !contained(w) || !w.criticalPlayerReserved(leader) || !w.criticalPlayerReserved(member) || len(q.pending) != 1 {
+							t.Fatal("an unknown result released its members")
 						}
-					} else if w.shuttingDown || len(q.pending) != 0 {
+					} else if contained(w) || len(q.pending) != 0 {
 						t.Fatal("certified rejection did not release admission safely")
 					}
 				}
@@ -133,6 +132,7 @@ func TestCriticalUxmalRewardPublicationAndMarker(t *testing.T) {
 				w, leader, member, _, clock := uxmalTestWorld()
 				for i, p := range []*Player{leader, member} {
 					p.Char.UID = []string{"00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002"}[i]
+					claimPlayers(w)
 					w.indexPlayerCharacter(p)
 					if full {
 						for slot := range p.Char.Inv {
@@ -212,7 +212,7 @@ func TestCriticalUxmalRewardPublicationAndMarker(t *testing.T) {
 				w.processCriticalCompletions(1)
 				switch outcome {
 				case "commit":
-					if !inst.RewardGranted || inst.ExitAt.IsZero() || len(q.pending) != 0 || w.shuttingDown {
+					if !inst.RewardGranted || inst.ExitAt.IsZero() || len(q.pending) != 0 || contained(w) {
 						t.Fatal("confirmed reward was not installed")
 					}
 					for _, p := range []*Player{leader, member} {
@@ -233,12 +233,12 @@ func TestCriticalUxmalRewardPublicationAndMarker(t *testing.T) {
 					}
 				case "rejected":
 					assertHidden()
-					if len(w.groundItems) != 0 || inst.Remaining != 1 || len(q.pending) != 0 || w.shuttingDown {
+					if len(w.groundItems) != 0 || inst.Remaining != 1 || len(q.pending) != 0 || contained(w) {
 						t.Fatal("rejection leaked allocations or prevented a safe retry")
 					}
 				case "unknown", "changed-ground-commit", "changed-ground-rejected":
 					assertHidden()
-					if !w.shuttingDown || !w.criticalInstanceReserved() || len(q.pending) != 1 || full && len(w.groundItems) != 3 {
+					if !contained(w) || !w.criticalInstanceReserved() || len(q.pending) != 1 || full && len(w.groundItems) != 3 {
 						t.Fatal("unknown reward escaped containment")
 					}
 				}

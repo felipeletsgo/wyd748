@@ -12,6 +12,7 @@
 #include "SGrid.h"
 #include "SControlContainer.h"
 #include "../../ui/controls/SMessageBox.h"
+#include "MapRegion.h"
 #include "TMGlobal.h"
 #include "TMGround.h"
 #include "TMObjectContainer.h"
@@ -415,8 +416,7 @@ void TMFieldScene::SetCameraView()
 		// instead of reading its position (ENTA-R5, C-09/C-23).
 		const auto pFocus = g_pObjectManager->m_pCamera->GetFocusedObject();
 		if (pFocus &&
-			(int)pFocus->m_vecPosition.x >> 7 > 26 && (int)pFocus->m_vecPosition.x >> 7 < 31 &&
-			(int)pFocus->m_vecPosition.y >> 7 > 20 && (int)pFocus->m_vecPosition.y >> 7 < 25)
+			map_region::IsSnowField(map_region::CellOf(pFocus->m_vecPosition)))
 		{
 			pCamera->m_fVerticalAngle = -0.64114136f;
 			pCamera->m_fHorizonAngle = 1.013417f;
@@ -439,8 +439,7 @@ void TMFieldScene::SetCameraView()
 		// instead of reading its position (ENTA-R5, C-09/C-23).
 		const auto pFocus = g_pObjectManager->m_pCamera->GetFocusedObject();
 		if (pFocus &&
-			(int)pFocus->m_vecPosition.x >> 7 > 26 && (int)pFocus->m_vecPosition.x >> 7 < 31 &&
-			(int)pFocus->m_vecPosition.y >> 7 > 20 && (int)pFocus->m_vecPosition.y >> 7 < 25)
+			map_region::IsSnowField(map_region::CellOf(pFocus->m_vecPosition)))
 		{
 			pCamera->m_fVerticalAngle = -0.64114136f;
 			pCamera->m_fHorizonAngle = 1.013417f;
@@ -713,14 +712,6 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	else
 		pHuman->InitPosition(vecPosition.x, localHeight, vecPosition.y);
 	m_pHumanContainer->AddChild(pHuman);
-	return 1;
-}
-
-int TMFieldScene::OnPacketSoundEffect(MSG_STANDARDPARM* pStd)
-{
-	int nSoundIndex = pStd->Parm;
-
-	GetSoundAndPlayIfNot(nSoundIndex, 0, 0);
 	return 1;
 }
 

@@ -48,6 +48,7 @@ func TestMessagePlayerDoesNotForwardPriorModerationEpoch(t *testing.T) {
 func TestMessagePlayerCoversAuthorizationEpochCapacityReplayAndConflict(t *testing.T) {
 	w, player, _ := handlerTestWorld(t)
 	player.Account.Name = "player"
+	claimPlayers(w)
 	w.commands = make(chan command, 1)
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
@@ -103,5 +104,14 @@ func TestMessagePlayerCoversAuthorizationEpochCapacityReplayAndConflict(t *testi
 	result, err = w.MessagePlayer(context.Background(), "operator", conflict, func() bool { return true })
 	if err != nil || result.Code != "operation_conflict" || player.Session.QueuedPacketsForTest() != before+2 {
 		t.Fatalf("conflicting message returned result=%+v err=%v or emitted packets", result, err)
+	}
+
+	for key, receipt := range w.staffOps.receipts {
+		receipt.at = receipt.at.Add(-staffReceiptTTL)
+		w.staffOps.receipts[key] = receipt
+	}
+	result, err = w.MessagePlayer(context.Background(), "operator", conflict, func() bool { return true })
+	if err != nil || result.Code != "ok" || result.Replayed || w.staffOps.receiptCount["message"] != 1 {
+		t.Fatalf("message after its receipt expired returned result=%+v err=%v", result, err)
 	}
 }

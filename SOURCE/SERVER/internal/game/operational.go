@@ -135,7 +135,13 @@ func allowFixedWindow(states map[string]*fixedWindowRate, key string, now time.T
 	return false, false
 }
 
-func (w *World) allowLoginAttempt(ip, account string, now time.Time) bool {
+// authAccountOrigins is how many origins can use their full account limit in
+// one minute before the account itself is limited.
+const authAccountOrigins = 10
+
+// allowLoginAttempt limits password attempts. A channel transfer has no password
+// to guess, so only its origin limit applies.
+func (w *World) allowLoginAttempt(ip, account string, transfer bool, now time.Time) bool {
 	originKey, ok := net.OriginLimitKey(ip)
 	if !ok {
 		return false
@@ -160,8 +166,19 @@ func (w *World) allowLoginAttempt(ip, account string, now time.Time) bool {
 		// sending thousands of different account names.
 		return false
 	}
+	if transfer {
+		return true
+	}
+	// Another origin must not lock the owner out, so the account limit applies
+	// to each origin. The higher total still bounds a distributed guess.
+	limit := w.operational.AuthAttemptsPerMinuteAccount
+	originOK, _ := allowFixedWindow(w.authRateByAccount, account+"\x00"+originKey, now, time.Minute,
+		limit, maxAuthAccountRateKeys)
+	if !originOK {
+		return false
+	}
 	accountOK, _ := allowFixedWindow(w.authRateByAccount, account, now, time.Minute,
-		w.operational.AuthAttemptsPerMinuteAccount, maxAuthAccountRateKeys)
+		limit*authAccountOrigins, maxAuthAccountRateKeys)
 	return accountOK
 }
 

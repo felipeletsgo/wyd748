@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "TMFieldScene.h"
 #include "SControlContainer.h"
+#include "TreeAttachment.h"
 #include "SControl.h"
 #include "TMGlobal.h"
 #include "WYD748Assets.h"
@@ -149,89 +150,28 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 
 int SControlContainer::OnKeyDownEvent(unsigned int iKeyCode)
 {
+	using tree_attachment::Walk;
 	if (ActiveMessageBox())
 		return 1;
 
-	auto pCurrentControl = m_pControlRoot;
-	auto pRootControl = m_pControlRoot;
-
-	if (pCurrentControl == nullptr)
-		return 0;
-
-	do
-	{
-		if (!pCurrentControl->m_cDeleted && pCurrentControl->m_bVisible == 1)
-		{
-			if (pCurrentControl->OnKeyDownEvent(iKeyCode))
-				return 1;
-
-			if (pCurrentControl->m_pDown)
-			{
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pDown);
-
-				continue;
-			}
-		}
-
-		do
-		{
-			if (pCurrentControl->m_pNextLink != nullptr)
-			{
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pNextLink);
-				break;
-			}
-
-			pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pTop);
-		} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-	} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-
-	return 0;
+	return tree_attachment::WalkTree(m_pControlRoot, [&](SControl* control) {
+		if (control->m_cDeleted || control->m_bVisible != 1)
+			return Walk::SkipChildren;
+		return control->OnKeyDownEvent(iKeyCode) ? Walk::Stop : Walk::Descend;
+	});
 }
 
 int SControlContainer::OnKeyUpEvent(unsigned int iKeyCode)
 {
+	using tree_attachment::Walk;
 	if (ActiveMessageBox())
 		return 1;
 
-	// Mirror the depth-first traversal used by OnKeyDownEvent.  The imported
-	// source had both predicates inverted: it dispatched only deleted controls
-	// and then descended through this container's child instead of the current
-	// control's child.  Native 7.48 UI shortcuts require live visible controls to
-	// receive KeyUp without corrupting traversal state.
-	auto pCurrentControl = m_pControlRoot;
-	auto pRootControl = m_pControlRoot;
-
-	if (pCurrentControl == nullptr)
-		return 0;
-
-	do
-	{
-		if (!pCurrentControl->m_cDeleted && pCurrentControl->m_bVisible == 1)
-		{
-			if (pCurrentControl->OnKeyUpEvent(iKeyCode))
-				return 1;
-
-			if (pCurrentControl->m_pDown)
-			{
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pDown);
-
-				continue;
-			}
-		}
-
-		do
-		{
-			if (pCurrentControl->m_pNextLink != nullptr)
-			{
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pNextLink);
-				break;
-			}
-
-			pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pTop);
-		} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-	} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-
-	return 0;
+	return tree_attachment::WalkTree(m_pControlRoot, [&](SControl* control) {
+		if (control->m_cDeleted || control->m_bVisible != 1)
+			return Walk::SkipChildren;
+		return control->OnKeyUpEvent(iKeyCode) ? Walk::Stop : Walk::Descend;
+	});
 }
 
 int SControlContainer::OnModalCharEvent(char iCharCode, int lParam)
@@ -389,42 +329,20 @@ SControl* SControlContainer::FindControl(unsigned int dwID)
 	// not find an exact control may use the compatibility alias as a fallback.
 	auto findMatchingControl = [this](unsigned int wantedID, bool translate) -> SControl*
 	{
-		SControl* pCurrentControl = m_pControlRoot;
-		SControl* pRootControl = m_pControlRoot;
-		if (!pCurrentControl)
-			return nullptr;
-
-		do
-		{
-			if (!pCurrentControl->m_cDeleted)
-			{
-				const unsigned int actualID = pCurrentControl->GetControlID();
-				if ((!translate && actualID == wantedID) ||
-					(translate && WYD748_TranslateControlID(actualID) == wantedID))
-					return pCurrentControl;
-			}
-
-			// RC trees can retain a deleted wrapper while live native children remain
-			// linked below it.  Deleted controls must not match, but skipping their
-			// subtree made Character control 259 unreachable and left its auxiliary
-			// black bar visible.  Traverse children independently of wrapper state.
-			if (pCurrentControl->m_pDown)
-			{
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pDown);
-				continue;
-			}
-
-			do
-			{
-				if (pCurrentControl->m_pNextLink != nullptr)
-				{
-					pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pNextLink);
-					break;
-				}
-				pCurrentControl = static_cast<SControl*>(pCurrentControl->m_pTop);
-			} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-		} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
-		return nullptr;
+		using tree_attachment::Walk;
+		SControl* found = nullptr;
+		// RC trees can retain a deleted wrapper while live native children remain
+		// linked below it.  Deleted controls must not match, but skipping their
+		// subtree made Character control 259 unreachable and left its auxiliary
+		// black bar visible.  Visit children independently of wrapper state.
+		tree_attachment::WalkTree(m_pControlRoot, [&](SControl* control) {
+			const unsigned int actualID = control->GetControlID();
+			if (control->m_cDeleted || (translate ? WYD748_TranslateControlID(actualID) : actualID) != wantedID)
+				return Walk::Descend;
+			found = control;
+			return Walk::Stop;
+		});
+		return found;
 	};
 
 	if (auto exact = findMatchingControl(dwID, false))

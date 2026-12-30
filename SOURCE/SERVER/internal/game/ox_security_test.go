@@ -40,6 +40,7 @@ func TestOXUnauthorizedMovementTeleportAndIllusion(t *testing.T) {
 			// A forged/stale occupancy is also evicted by the world loop.
 			placeOXTest(w, p, 1310, 1500)
 			w.tickOXEvent(clock.Now())
+			settleWrites(w)
 			if oxArena.contains(p.X, p.Y) || !oxIndexedNotice(p, msgOXEnterDuringEnrollment, "") {
 				t.Fatal("unregistered arena occupant was not evicted")
 			}
@@ -107,16 +108,19 @@ func TestOXMembershipCannotSurviveCharacterReplacementOrExit(t *testing.T) {
 	runOXEvent(w, "start", true)
 	p := oxTestPlayer(w, 1, 1340, 1460)
 	enterOXTest(t, w, p)
-	replacement := cloneCharacterState(p.Char)
-	p.Char = &replacement
+	genuine := p.Account.Chars
+	p.Account.Chars = []model.Char{cloneCharacterState(p.Char)}
+	p.Char = &p.Account.Chars[0]
 	if w.isOXMember(p) || w.oxStepAllowed(p, 1310, 1500) {
 		t.Fatal("replacement character inherited the paid membership")
 	}
 	w.tickOXEvent(clock.Now())
+	settleWrites(w)
 	if oxArena.contains(p.X, p.Y) || len(w.ox.members) != 0 {
 		t.Fatal("invalid membership was retained")
 	}
 	// A genuine paid member that leaves cannot return on the old admission.
+	p.Account.Chars = genuine
 	p.Char = &p.Account.Chars[0]
 	placeOXTest(w, p, 1340, 1460)
 	enterOXTest(t, w, p)

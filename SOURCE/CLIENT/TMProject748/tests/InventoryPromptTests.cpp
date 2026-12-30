@@ -14,8 +14,6 @@ int main()
                 const bool letter = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
                 assert(character_name::ValidCapsuleName(name.c_str()) == (length >= 4 && length <= 12 && letter));
             }
-    assert(std::strstr(character_name::CapsulePrompt(true), "Nome: 4-12"));
-    assert(std::strstr(character_name::CapsulePrompt(false), "Name: 4-12"));
     struct Item { int sIndex; } carry[64]{};
     carry[62].sIndex = 412;
     carry[63].sIndex = 413;

@@ -49,7 +49,6 @@ func (s *runeTrackMemoryBackend) SaveAccount(account *model.Account) error {
 func (s *runeTrackMemoryBackend) CreateAccount(account *model.Account) error {
 	return s.SaveAccount(account)
 }
-func (*runeTrackMemoryBackend) CharacterNameExists(string) (bool, error) { return false, nil }
 
 func (s *runeTrackMemoryBackend) SaveCriticalAccounts(accounts ...*model.Account) error {
 	for _, account := range accounts {
@@ -216,7 +215,7 @@ func (f *runeTrackClaimFixture) open() {
 	claimCriticalTestPlayers(f.T, f.w, f.leader, f.member)
 	f.q = newCriticalTestQueue(f.T, f.store, 1, 4)
 	f.w.channel, f.w.store, f.w.criticalWrites = f.channel, f.store, newCriticalPersistenceOwner(f.q)
-	f.w.criticalWrites.activeWorld, f.w.criticalAccountContainment = f.w, true
+	f.w.criticalWrites.activeWorld = f.w
 }
 
 func (f *runeTrackClaimFixture) apply() {
@@ -607,7 +606,7 @@ func TestRuneTrackClaimWaitsOnItsOwnChannel(t *testing.T) {
 }
 
 func TestRuneTrackClaimBlocksCelestialSealing(t *testing.T) {
-	w := &World{runeTrackRewards: map[string][]*runeTrackReward{"owed": {{gold: 1}}}}
+	w := inlineWorld(&World{runeTrackRewards: map[string][]*runeTrackReward{"owed": {{gold: 1}}}})
 	if !w.hasPendingCelestialSealRewards("owed") || w.hasPendingCelestialSealRewards("paid") {
 		t.Fatal("sealing must wait for exactly the characters with a claim")
 	}

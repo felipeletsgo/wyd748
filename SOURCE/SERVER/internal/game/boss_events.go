@@ -10,7 +10,7 @@ import (
 // boss_events.go -- entrada de eventos, avaliacao de regras e submissao de
 // intencoes.
 //
-// FLUXO AUTORITATIVO (spec §3):
+// FLUXO AUTORITATIVO (DOCS/server/boss-data.md):
 //
 //	evento -> regras do evento -> intencao -> World VALIDA -> inicia/agenda
 //	                                                       -> World REVALIDA
@@ -24,21 +24,6 @@ var (
 	errBossProfileNil = errors.New("perfil de boss nulo")
 	errBossMobMissing = errors.New("mob do boss nao existe")
 )
-
-// maxBossEventDepth limita eventos encadeados (spec §21). Uma acao emite evento
-// que dispara outra regra -- desejavel, mas precisa de freio contra ciclo.
-const maxBossEventDepth = 16
-
-// mobHPPercent devolve o HP do mob em porcentagem (0-100).
-func mobHPPercent(m *Mob) int {
-	if m == nil || m.Def == nil || m.Def.Score.MaxHP == 0 {
-		return 0
-	}
-	if m.HP >= m.Def.Score.MaxHP {
-		return 100
-	}
-	return int(uint64(m.HP) * 100 / uint64(m.Def.Score.MaxHP))
-}
 
 // notifyMobDamaged e o gancho chamado pelos caminhos de dano DEPOIS de alterar
 // o HP do mob. Para um mob comum custa uma consulta de mapa e retorna.
@@ -59,34 +44,15 @@ func (w *World) notifyMobDamaged(m *Mob, oldHP uint32, sourceID uint16, damage u
 		return
 	}
 	now := w.now()
-	oldPercent := hpPercentOf(oldHP, m.Def.Score.MaxHP)
-	newPercent := mobHPPercent(m)
 
 	if !boss.InCombat {
 		boss.InCombat = true
-		w.handleBossEvent(boss, BossEvent{
-			Type: BossEventCombatStarted, At: now, SourceID: sourceID,
-			OldHPPercent: oldPercent, NewHPPercent: newPercent,
-		}, 0)
+		w.handleBossEvent(boss, BossEvent{Type: BossEventCombatStarted, At: now, SourceID: sourceID})
 	}
 
-	w.handleBossEvent(boss, BossEvent{
-		Type: BossEventDamaged, At: now, SourceID: sourceID, Damage: damage,
-		OldHPPercent: oldPercent, NewHPPercent: newPercent,
-	}, 0)
+	w.handleBossEvent(boss, BossEvent{Type: BossEventDamaged, At: now, SourceID: sourceID})
 
 	w.emitHealthCrossings(boss, sourceID, oldHP, m.HP, m.Def.Score.MaxHP, now)
-}
-
-// hpPercentOf converte HP absoluto em percentual.
-func hpPercentOf(hp, maxHP uint32) int {
-	if maxHP == 0 {
-		return 0
-	}
-	if hp >= maxHP {
-		return 100
-	}
-	return int(uint64(hp) * 100 / uint64(maxHP))
 }
 
 func bossGuardShieldActive(boss *BossRuntime, mob *Mob, now time.Time) bool {
@@ -103,7 +69,6 @@ func (w *World) emitHealthCrossings(boss *BossRuntime, sourceID uint16, previous
 	if current >= previous || maximum == 0 {
 		return
 	}
-	oldPercent, newPercent := hpPercentOf(previous, maximum), hpPercentOf(current, maximum)
 	mob := w.mobsByID[boss.MobID]
 	for _, threshold := range boss.Profile.HealthThresholds {
 		if bossHPAtMost(previous, maximum, threshold) || !bossHPAtMost(current, maximum, threshold) {
@@ -113,14 +78,13 @@ func (w *World) emitHealthCrossings(boss *BossRuntime, sourceID uint16, previous
 			continue
 		}
 		event := BossEvent{
-			Type: BossEventHealthThresholdCrossed, At: now, SourceID: sourceID,
-			OldHPPercent: oldPercent, NewHPPercent: newPercent, Threshold: threshold,
+			Type: BossEventHealthThresholdCrossed, At: now, SourceID: sourceID, Threshold: threshold,
 		}
 		if bossGuardShieldActive(boss, mob, now) {
 			boss.pendingThresholds[threshold] = event
 			continue
 		}
-		matched, accepted := w.handleBossEvent(boss, event, 0)
+		matched, accepted := w.handleBossEvent(boss, event)
 		if !matched || accepted {
 			boss.crossedThresholds[threshold] = struct{}{}
 			delete(boss.pendingThresholds, threshold)
@@ -144,21 +108,13 @@ func (w *World) notifyBossAddDied(addID uint16) {
 		if !boss.forgetAdd(addID) {
 			continue
 		}
-		w.handleBossEvent(boss, BossEvent{
-			Type: BossEventAddDied, At: w.now(), AddID: addID,
-		}, 0)
+		w.handleBossEvent(boss, BossEvent{Type: BossEventAddDied, At: w.now()})
 		return
 	}
 }
 
-// handleBossEvent avalia as regras registradas para o evento. depth protege
-// contra ciclo de eventos encadeados.
-func (w *World) handleBossEvent(boss *BossRuntime, event BossEvent, depth int) (matched, accepted bool) {
-	if depth > maxBossEventDepth {
-		log.Printf("BOSS %q: limite de eventos encadeados atingido em %s; avaliacao interrompida",
-			boss.Profile.ID, event.Type)
-		return false, false
-	}
+// handleBossEvent avalia as regras registradas para o evento.
+func (w *World) handleBossEvent(boss *BossRuntime, event BossEvent) (matched, accepted bool) {
 	mob := w.mobsByID[boss.MobID]
 	if mob == nil || mob.Dead {
 		return false, false
@@ -171,7 +127,7 @@ func (w *World) handleBossEvent(boss *BossRuntime, event BossEvent, depth int) (
 			continue
 		}
 		matched = true
-		if !w.submitBossIntent(boss, mob, rule, event, depth) {
+		if !w.submitBossIntent(boss, mob, rule, event) {
 			continue // rejeitada: a regra Once NAO e consumida
 		}
 		accepted = true
@@ -203,7 +159,7 @@ func (w *World) retryBossThresholds(boss *BossRuntime, now time.Time) {
 	for _, threshold := range thresholds {
 		event := boss.pendingThresholds[threshold]
 		event.At = now
-		matched, accepted := w.handleBossEvent(boss, event, 0)
+		matched, accepted := w.handleBossEvent(boss, event)
 		if !matched || accepted {
 			boss.crossedThresholds[threshold] = struct{}{}
 			delete(boss.pendingThresholds, threshold)
@@ -242,9 +198,9 @@ func (w *World) bossConditionMatches(boss *BossRuntime, mob *Mob, condition Boss
 	return false
 }
 
-// submitBossIntent e a VALIDACAO AUTORITATIVA (spec §10). Roda antes de aceitar
+// submitBossIntent e a VALIDACAO AUTORITATIVA. Roda antes de aceitar
 // qualquer intencao, mesmo que as condicoes da regra tenham passado.
-func (w *World) submitBossIntent(boss *BossRuntime, mob *Mob, rule BossRule, event BossEvent, depth int) bool {
+func (w *World) submitBossIntent(boss *BossRuntime, mob *Mob, rule BossRule, event BossEvent) bool {
 	action, ok := boss.Profile.Actions[rule.ActionID]
 	if !ok {
 		return false
@@ -268,13 +224,13 @@ func (w *World) submitBossIntent(boss *BossRuntime, mob *Mob, rule BossRule, eve
 	}
 
 	// Cooldown comeca quando a acao e ACEITA. Se so comecasse na execucao, uma
-	// interrupcao permitiria repetir a mecanica imediatamente (spec §13).
+	// interrupcao permitiria repetir a mecanica imediatamente.
 	if action.Cooldown > 0 {
 		boss.Cooldowns[action.ID] = event.At.Add(action.Cooldown)
 	}
 
 	if action.CastTime <= 0 {
-		w.executeBossAction(boss, mob, action, event, depth)
+		w.executeBossAction(boss, mob, action, event)
 		return true
 	}
 
@@ -293,7 +249,7 @@ func (w *World) submitBossIntent(boss *BossRuntime, mob *Mob, rule BossRule, eve
 }
 
 // resolveBossActionConflict decide se a nova acao pode comecar diante de uma
-// acao pendente (spec §12.1). Regra: so prioridade ESTRITAMENTE maior
+// acao pendente. Regra: so prioridade ESTRITAMENTE maior
 // interrompe, e apenas se ambos os lados permitirem. Prioridade igual nao
 // substitui -- senao duas mecanicas de mesmo peso ficariam se cancelando.
 func (w *World) resolveBossActionConflict(boss *BossRuntime, action BossActionDef, now time.Time) bool {
@@ -354,7 +310,7 @@ func (w *World) tickBossActions(now time.Time) {
 		boss.Pending = nil
 		w.executeBossAction(boss, mob, action, BossEvent{
 			Type: BossEventDamaged, At: now, SourceID: pending.TargetID,
-		}, 0)
+		})
 		w.retryBossThresholds(boss, now)
 	}
 }

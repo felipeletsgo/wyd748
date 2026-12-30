@@ -64,6 +64,7 @@ func colosseumCriticalWorld(t *testing.T, rejection bool) (*World, *Player, *cri
 	w, p, _ := handlerTestWorld(t)
 	w.clock = newFakeClock(time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC))
 	p.Char.UID = "colosseum-owner"
+	claimPlayers(w)
 	w.playersByCharacterUID[p.Char.UID] = p
 	if !w.claimAccountSession(p.Session, p.Account.Name) {
 		t.Fatal("account admission failed")
@@ -82,6 +83,7 @@ func colosseumCriticalWorld(t *testing.T, rejection bool) (*World, *Player, *cri
 		release()
 		awaitReadyCriticalResults(t, q, 1)
 		w.processCriticalCompletions(1)
+		settleWrites(w)
 	}
 }
 
@@ -146,53 +148,40 @@ func requireArenaOwnerRevival(t *testing.T, p *Player) {
 }
 
 func TestArenaExitRevivalPacketVisibility(t *testing.T) {
-	for _, mode := range []string{"direct", "critical"} {
-		t.Run(mode, func(t *testing.T) {
-			w, p, base, commit := colosseumCriticalWorld(t, false)
-			if mode == "direct" {
-				w.criticalWrites = nil
+	w, p, base, commit := colosseumCriticalWorld(t, false)
+	setPlayerCurHP(p.Char, 0)
+	p.DeadAt = w.now()
+	// The viewer can see both positions. A viewer that arrived while the
+	// write was pending still needs its corpse replaced at settlement.
+	x, y := p.X+2, p.Y
+	viewer := addPvPTestPlayer(w, 2, "Viewer", p.X+1, p.Y+1)
+	if !w.moveOutOfArena(p, x, y) {
+		t.Fatal("arena exit was not admitted")
+	}
+	awaitCriticalWrite(t, base.entered)
+	w.showPlayerTo(viewer, p)
+	drainPlayerPackets(viewer)
+	if p.Session.QueuedPacketsForTest() != 0 || playerCurHP(p.Char) != 0 || p.X == x {
+		t.Fatal("arena exit published before acknowledgement")
+	}
+	commit()
+	requireArenaOwnerRevival(t, p)
+	var removed, created, vitals int
+	for _, packet := range arenaSubjectPackets(t, viewer, p) {
+		switch wire.ParseHeader(packet).Type {
+		case wire.OpRemoveMob:
+			removed++
+		case wire.OpCreateMob:
+			created++
+		case wire.OpSetHpMp:
+			if removed != 1 || created != 1 || binary.LittleEndian.Uint32(packet[12:16]) != 1 {
+				t.Fatalf("viewer received HP before corpse replacement or with wrong HP: %x", packet)
 			}
-			setPlayerCurHP(p.Char, 0)
-			p.DeadAt = w.now()
-			// The viewer can see both positions. A viewer that arrived while the
-			// write was pending still needs its corpse replaced at settlement.
-			x, y := p.X+2, p.Y
-			viewer := addPvPTestPlayer(w, 2, "Viewer", p.X+1, p.Y+1)
-			if mode == "direct" {
-				w.showPlayerTo(viewer, p)
-				drainPlayerPackets(viewer)
-			}
-			if !w.moveOutOfArena(p, x, y) {
-				t.Fatal("arena exit was not admitted")
-			}
-			if mode == "critical" {
-				awaitCriticalWrite(t, base.entered)
-				w.showPlayerTo(viewer, p)
-				drainPlayerPackets(viewer)
-				if p.Session.QueuedPacketsForTest() != 0 || playerCurHP(p.Char) != 0 || p.X == x {
-					t.Fatal("arena exit published before acknowledgement")
-				}
-				commit()
-			}
-			requireArenaOwnerRevival(t, p)
-			var removed, created, vitals int
-			for _, packet := range arenaSubjectPackets(t, viewer, p) {
-				switch wire.ParseHeader(packet).Type {
-				case wire.OpRemoveMob:
-					removed++
-				case wire.OpCreateMob:
-					created++
-				case wire.OpSetHpMp:
-					if removed != 1 || created != 1 || binary.LittleEndian.Uint32(packet[12:16]) != 1 {
-						t.Fatalf("viewer received HP before corpse replacement or with wrong HP: %x", packet)
-					}
-					vitals++
-				}
-			}
-			if removed != 1 || created != 1 || vitals != 1 {
-				t.Fatalf("viewer got removal=%d creation=%d vitals=%d", removed, created, vitals)
-			}
-		})
+			vitals++
+		}
+	}
+	if removed != 1 || created != 1 || vitals != 1 {
+		t.Fatalf("viewer got removal=%d creation=%d vitals=%d", removed, created, vitals)
 	}
 }
 
@@ -519,7 +508,6 @@ func TestL6ColosseumDurableGate(t *testing.T) {
 	for _, mode := range []string{"commit", "reject", "unknown", "expired"} {
 		t.Run(mode, func(t *testing.T) {
 			w, p, backend, finish := colosseumCriticalWorld(t, false)
-			w.criticalAccountContainment = true
 			clock := w.clock.(*fakeClock)
 			w.warConfig.Timezone = "UTC"
 			c := w.colosseum

@@ -20,6 +20,7 @@ func abilityResetTestWorld(t *testing.T) (*World, *Player, *Mob, *craftStore) {
 		},
 	}
 	w.registerMobSpatial(master)
+	settleWrites(w)
 	p.show(master.ID)
 	p.Char.Class = 0
 	p.Char.Score.Level = 100
@@ -28,6 +29,7 @@ func abilityResetTestWorld(t *testing.T) (*World, *Player, *Mob, *craftStore) {
 	p.Char.Score.Dex = 17  // base 7 + 10: todos retornam
 	p.Char.Score.Con = 6
 	w.recalcPlayer(p.Char)
+	settleWrites(w)
 	return w, p, master, store
 }
 
@@ -59,6 +61,7 @@ func TestSkillMasterUsesPremiumFirstAndResetsAtMostOneHundredPerStat(t *testing.
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
 	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
+	settleWrites(w)
 
 	e := p.Char.Score
 	if store.saves != 1 || p.Char.Inv[0].Index != 0 ||
@@ -77,6 +80,7 @@ func TestSkillMasterConsumesThirtySapphiresWithoutPremium(t *testing.T) {
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
 	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
+	settleWrites(w)
 
 	if store.saves != 1 {
 		t.Fatalf("reset por safiras salvou %d vez(es)", store.saves)
@@ -105,6 +109,7 @@ func TestSkillMasterRejectsEquipmentAndMissingPayment(t *testing.T) {
 			before := cloneCharacterState(p.Char)
 
 			w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
+			settleWrites(w)
 
 			if store.saves != 0 || p.Char.Inv != before.Inv || p.Char.Equip != before.Equip ||
 				p.Char.Score.Str != before.Score.Str {
@@ -122,6 +127,7 @@ func TestSkillMasterRollsBackMaterialAndStatsOnSaveFailure(t *testing.T) {
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
 	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
+	settleWrites(w)
 
 	if store.saves != 1 || p.Char.Inv != before.Inv ||
 		p.Char.Score.Str != before.Score.Str || p.Char.Score.Int != before.Score.Int ||
@@ -136,6 +142,7 @@ func TestSkillMasterDoesNotExecuteBeforeNativeConfirmation(t *testing.T) {
 	before := cloneCharacterState(p.Char)
 
 	w.onUseNPC(p.Session, useNPCPacket(master.ID))
+	settleWrites(w)
 
 	if store.saves != 0 || p.Char.Inv != before.Inv || p.Char.Score.Str != before.Score.Str {
 		t.Fatal("clique sem confirmacao executou o reset")
@@ -150,6 +157,7 @@ func TestMasterQuoteRechecksPaymentAndPoints(t *testing.T) {
 				p.Char.Inv[i] = model.Item{Index: model.SapphirePack}
 			}
 			w.onUseNPC(p.Session, useNPCPacket(m.ID))
+			settleWrites(w)
 			confirm := masterConfirmation(t, p, wire.KibitaActionReset)
 			q := p.kibitaQuote.data
 			if q.ItemIndex != model.SapphireItem || q.ItemCount != 30 || q.BenefitParam != 160 || store.saves != 0 {
@@ -165,7 +173,9 @@ func TestMasterQuoteRechecksPaymentAndPoints(t *testing.T) {
 			}
 			before := cloneCharacterState(p.Char)
 			w.onKibitaConfirm(p.Session, confirm)
+			settleWrites(w)
 			w.onKibitaConfirm(p.Session, confirm)
+			settleWrites(w)
 			if change == "valid" {
 				if store.saves != 1 || p.Char.Inv[0].Index != 0 {
 					t.Fatal("expected one sapphire charge")
@@ -182,6 +192,7 @@ func TestMasterZeroRefundHasNoOffer(t *testing.T) {
 	p.Char.Inv[0] = model.Item{Index: abilityResetPremiumItem}
 	p.Char.Score.Str, p.Char.Score.Int, p.Char.Score.Dex, p.Char.Score.Con = 8, 4, 7, 6
 	w.onUseNPC(p.Session, useNPCPacket(m.ID))
+	settleWrites(w)
 	if p.kibitaQuote != nil || store.saves != 0 || p.Char.Inv[0].Index != abilityResetPremiumItem {
 		t.Fatal("zero refund must not quote or spend")
 	}

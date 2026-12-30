@@ -69,33 +69,3 @@ func TestNPCNamesAreUnique(t *testing.T) {
 		seen[npc.Name] = true
 	}
 }
-
-func TestBaseGeneratorsResolveTemplateNames(t *testing.T) {
-	npcs, err := LoadNPCs("../../data/npcs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	groups, err := LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := make(map[string]bool, len(npcs))
-	for _, npc := range npcs {
-		names[npc.Name] = true
-	}
-	count := 0
-	for _, group := range groups {
-		if !group.Enabled {
-			continue
-		}
-		count++
-		for _, name := range []string{group.Leader, group.Follower} {
-			if !names[name] {
-				t.Errorf("generator %d has no direct template %q", group.Index, name)
-			}
-		}
-	}
-	if count == 0 {
-		t.Fatal("no enabled generators exercised")
-	}
-}

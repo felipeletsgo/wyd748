@@ -49,6 +49,7 @@ const (
 	outboxCitizenshipChat = "chat.citizenship"
 	outboxGuildChat       = "chat.guild"
 	outboxWhisper         = "chat.whisper"
+	outboxCharacterLookup = "chat.character"
 	outboxStaffNotice     = "staff.notice"
 	outboxSanction        = "staff.sanction"
 )
@@ -420,8 +421,10 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 		}
 		w.outbox.reply(payload, outboxPayload{Delivered: true, Outcome: "queued"})
 		if !strings.HasPrefix(payload.Message, "!") {
-			log.Printf("WHISPER %q -> %q (from another channel)", payload.Sender, recipient.Char.Name)
+			w.gameplayLogf("chat", "WHISPER %q -> %q (from another channel)", payload.Sender, recipient.Char.Name)
 		}
+	case outboxCharacterLookup:
+		w.onRemoteCharacterLookup(payload)
 	case outboxStaffNotice:
 		w.staffNotice(func(*World) string { return payload.Message })
 	case outboxSanction:
@@ -435,7 +438,7 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 			defer cancel()
 			w.pushSanctionState(ctx, backend, account, notify)
 		}()
-	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport, outboxStaffMessage, outboxStaffActivity:
+	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport, outboxStaffMessage, outboxStaffActivity, outboxStaffEvent:
 		w.onRemoteStaffRequest(message.Kind, payload)
 	case outboxNPCCatalog, outboxNPCValidate, outboxNPCWake:
 		w.onRemoteNPCDefinition(message.Kind, payload)

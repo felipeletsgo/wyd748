@@ -30,9 +30,6 @@ func TestPostgresPlayerStateBatchRejectsInvalidOwnerBeforeDatabase(t *testing.T)
 			if err := st.SavePlayerStateBatch(nil, test.uid, state, test.accounts...); !IsWriteRejected(err) {
 				t.Fatalf("invalid owner did not return a certified rejection: %v", err)
 			}
-			if st.writeSeq.Load() != 0 {
-				t.Fatal("invalid owner reached write admission")
-			}
 		})
 	}
 	if err := (&PostgresStore{readOnly: true}).SavePlayerStateBatch(nil, uid, state, owner); !IsWriteRejected(err) {

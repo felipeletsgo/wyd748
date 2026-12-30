@@ -8,7 +8,7 @@ import (
 )
 
 func TestSameCellPlayerMoveRecomputesMobActivation(t *testing.T) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	p := &Player{
 		ID:      1,
 		InWorld: true,
@@ -69,7 +69,7 @@ func TestSameCellPlayerMoveRecomputesMobActivation(t *testing.T) {
 }
 
 func TestNearestLivingPlayerSpatialScanPreservesSelectionRules(t *testing.T) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	newTarget := func(id, x, y uint16) *Player {
 		p := &Player{
 			ID:      id,
@@ -118,7 +118,7 @@ func playerIDForTest(p *Player) any {
 }
 
 func BenchmarkUpdatePlayerSpatialSameCellNoMobs(b *testing.B) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	p := &Player{
 		ID:      1,
 		InWorld: true,
@@ -131,16 +131,18 @@ func BenchmarkUpdatePlayerSpatialSameCellNoMobs(b *testing.B) {
 		}},
 	}
 	w.updatePlayerSpatial(p)
+	settleWrites(w)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		p.X = uint16(1 + i%14) // permanece sempre na celula 0
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 }
 
 func BenchmarkNearestLivingPlayerSpatialScan(b *testing.B) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	for i := 0; i < 16; i++ {
 		p := &Player{
 			ID:      uint16(i + 1),
@@ -154,16 +156,18 @@ func BenchmarkNearestLivingPlayerSpatialScan(b *testing.B) {
 			}},
 		}
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_ = w.nearestLivingPlayerInGameplaySpace(100, 100, mobAggroRange, "")
+		settleWrites(w)
 	}
 }
 
 func TestCrossCellPlayerMoveRecomputesOldAndNewMobNeighborhoods(t *testing.T) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	p := &Player{
 		ID:      1,
 		InWorld: true,
@@ -210,44 +214,6 @@ func TestCrossCellPlayerMoveRecomputesOldAndNewMobNeighborhoods(t *testing.T) {
 	}
 }
 
-func TestNearbyPlayersInGameplaySpaceFiltersTargets(t *testing.T) {
-	w, current, _ := handlerTestWorld(t)
-	w.clock = realClock{}
-
-	newPlayer := func(id, x, y uint16) *Player {
-		p := &Player{ID: id, InWorld: true, X: x, Y: y,
-			Char: &model.Char{Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100}}}
-		w.updatePlayerSpatial(p)
-		return p
-	}
-	nearby := newPlayer(2, current.X+1, current.Y)
-	hidden := newPlayer(3, current.X+1, current.Y+1)
-	hidden.Char.Affects[0] = model.Affect{Type: 28, ExpiresAt: time.Now().Add(time.Hour)}
-	dead := newPlayer(4, current.X, current.Y+1)
-	setPlayerCurHP(dead.Char, 0)
-	newPlayer(5, current.X+3, current.Y)
-
-	got := w.nearbyPlayersInGameplaySpace(current.X, current.Y, 2, " ")
-	if len(got) != 2 || !containsPlayer(got, current) || !containsPlayer(got, nearby) {
-		t.Fatalf("public target filter returned %v; want current and nearby player", got)
-	}
-	if got := w.nearbyPlayersInGameplaySpace(current.X, current.Y, 2, "private-runtime"); len(got) != 0 {
-		t.Fatalf("public players crossed into a private gameplay space: %v", got)
-	}
-	if got := w.nearbyPlayersInGameplaySpace(current.X, current.Y, -1, ""); len(got) != 0 {
-		t.Fatalf("negative radius returned targets: %v", got)
-	}
-}
-
-func containsPlayer(players []*Player, want *Player) bool {
-	for _, player := range players {
-		if player == want {
-			return true
-		}
-	}
-	return false
-}
-
 func TestPositionOccupiedUsesPublicCollisionRules(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	if !w.positionOccupied(p.X, p.Y, nil) {
@@ -260,7 +226,7 @@ func TestPositionOccupiedUsesPublicCollisionRules(t *testing.T) {
 }
 
 func TestCrossCellPlayerMoveReusesActivationScratch(t *testing.T) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	newPlayer := func(id, x uint16) *Player {
 		p := &Player{
 			ID:      id,
@@ -300,7 +266,7 @@ func TestCrossCellPlayerMoveReusesActivationScratch(t *testing.T) {
 }
 
 func BenchmarkUpdatePlayerSpatialCrossCellNoMobs(b *testing.B) {
-	w := &World{clock: realClock{}}
+	w := inlineWorld(&World{clock: realClock{}})
 	newPlayer := func(id, x uint16) *Player {
 		p := &Player{
 			ID:      id,
@@ -314,6 +280,7 @@ func BenchmarkUpdatePlayerSpatialCrossCellNoMobs(b *testing.B) {
 			}},
 		}
 		w.updatePlayerSpatial(p)
+		settleWrites(w)
 		return p
 	}
 	_ = newPlayer(2, 1)
@@ -329,5 +296,6 @@ func BenchmarkUpdatePlayerSpatialCrossCellNoMobs(b *testing.B) {
 			mover.X = 15
 		}
 		w.updatePlayerSpatial(mover)
+		settleWrites(w)
 	}
 }

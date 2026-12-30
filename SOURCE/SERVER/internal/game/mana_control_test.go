@@ -121,15 +121,20 @@ func manaControlCombatFixture(t *testing.T, active bool) (*World, *Player, *Play
 	w.store = &craftStore{}
 	if active {
 		target.Char.Affects[0] = model.Affect{Type: 18, Value: 100, ExpiresAt: w.now().Add(time.Minute)}
+		settleWrites(w)
 	}
 	w.recalcPlayer(attacker.Char)
+	settleWrites(w)
 	w.recalcPlayer(target.Char)
+	settleWrites(w)
 	mob := &Mob{ID: 1000, X: 2101, Y: 2100, HP: 100_000,
 		Def: testNPCDef(model.Score{MaxHP: 100_000, CurHP: 100_000,
 			Attack: 1000, MagicAttack: 1000, Accuracy: 1000})}
 	w.mobs = append(w.mobs, mob)
 	w.registerMobSpatial(mob)
+	settleWrites(w)
 	w.showPlayerPair(attacker, target)
+	settleWrites(w)
 	attacker.show(mob.ID)
 	target.show(mob.ID)
 	drainPlayerPackets(attacker)

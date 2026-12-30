@@ -224,9 +224,7 @@ func (e *economySimulation) checkHolders(event string, before, now economyHoldin
 		var own economyMove
 		own.add(intent.player, delta.gold, 0, 0)
 		for index, units := range delta.items {
-			if index != economyTreasury {
-				own.add(intent.player, 0, index, units)
-			}
+			own.add(intent.player, 0, index, units)
 		}
 		rest = move.subtract(own)
 	}

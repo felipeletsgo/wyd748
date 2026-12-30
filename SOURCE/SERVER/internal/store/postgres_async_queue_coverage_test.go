@@ -18,25 +18,3 @@ func TestPostgresEnqueueRejectsClosedStoreAndFullBarrier(t *testing.T) {
 		t.Fatalf("full barrier enqueue error=%v", err)
 	}
 }
-
-func TestPostgresEnqueueCoalescesCharacterStateWhenQueueIsFull(t *testing.T) {
-	st := &PostgresStore{
-		writeQueue:    make(chan postgresWriteJob, 1),
-		overflowState: make(map[string]postgresWriteJob),
-	}
-	st.writeQueue <- postgresWriteJob{label: "occupy queue", run: func() error { return nil }}
-	for _, payload := range []string{"older", "newer"} {
-		if err := st.enqueue(postgresWriteJob{
-			charState: &postgresCharStateSnapshot{uid: "character-uid", payload: []byte(payload)},
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, ok := st.overflowState["character-uid"]
-	if !ok || string(got.charState.payload) != "newer" || got.seq == 0 {
-		t.Fatalf("coalesced character state=%+v ok=%t", got, ok)
-	}
-	if got := st.coalesced.Load(); got != 1 {
-		t.Fatalf("coalesced count=%d, want 1", got)
-	}
-}

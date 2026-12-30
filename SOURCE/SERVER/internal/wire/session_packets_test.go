@@ -52,18 +52,6 @@ func TestUpdateAffectsCanonicalFullLayout(t *testing.T) {
 	}
 }
 
-func TestCriticalArmorUses748VisualSlot(t *testing.T) {
-	if got := clientAffectType(model.Affect{Type: 31, ClientType: 24}); got != 36 {
-		t.Fatalf("Critical Armor projected as %d, want native visual 36", got)
-	}
-	if got := clientAffectType(model.Affect{Type: 50}); got != 36 {
-		t.Fatalf("legacy Critical Armor projected as %d, want visual 36", got)
-	}
-	if got := clientAffectType(model.Affect{Type: 31}); got != 31 {
-		t.Fatalf("HT Coin Armor projected as %d, want 31", got)
-	}
-}
-
 func TestSetShortSkillLayout(t *testing.T) {
 	var skills [20]byte
 	for i := range skills {

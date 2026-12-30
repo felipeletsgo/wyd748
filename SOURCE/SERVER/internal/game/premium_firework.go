@@ -107,35 +107,17 @@ func (w *World) onUsePremiumFirework(s *net.Session, pkt []byte) {
 		return
 	}
 
-	if w.criticalWrites != nil {
-		proposed := accountStateSnapshot(p.Account)
-		consumeOne(&proposed.Chars[p.CharSlot].Inv[req.sourcePos])
-		result := proposed.Chars[p.CharSlot].Inv[req.sourcePos]
-		if err := w.queueCriticalAccountMutation(p, proposed, "premium firework", "Firework use could not be saved.", func() {
-			p.Char.Inv[req.sourcePos] = result
-			p.LastPremiumFirework = now
-		}, func() {
-			s.Send(wire.SendItem(p.ID, placeInv, req.sourcePos, p.Char.Inv[req.sourcePos]))
-			w.sendToPlayerView(p, func() []byte { return wire.PremiumFirework(p.ID, req.pattern) })
-		}, true); err != nil {
-			w.resyncPremiumFireworkSlot(s, p, pkt)
-			log.Printf("[#%d] Premium FireCracker admission: %v", s.ID, err)
-		}
-		return
-	}
-	w.cancelTrade(p, "item consumed")
-	oldItem := *item
-	consumeOne(item)
-	if err := w.saveAccount(p.Account); err != nil {
-		*item = oldItem
+	proposed := accountStateSnapshot(p.Account)
+	consumeOne(&proposed.Chars[p.CharSlot].Inv[req.sourcePos])
+	result := proposed.Chars[p.CharSlot].Inv[req.sourcePos]
+	if err := w.queueCriticalAccountMutation(p, proposed, "premium firework", "Firework use could not be saved.", func() {
+		p.Char.Inv[req.sourcePos] = result
+		p.LastPremiumFirework = now
+	}, func() {
+		s.Send(wire.SendItem(p.ID, placeInv, req.sourcePos, p.Char.Inv[req.sourcePos]))
+		w.sendToPlayerView(p, func() []byte { return wire.PremiumFirework(p.ID, req.pattern) })
+	}, true); err != nil {
 		w.resyncPremiumFireworkSlot(s, p, pkt)
-		log.Printf("[#%d] Premium FireCracker persistence failed: %v", s.ID, err)
-		return
+		log.Printf("[#%d] Premium FireCracker admission: %v", s.ID, err)
 	}
-
-	p.LastPremiumFirework = now
-	s.Send(wire.SendItem(p.ID, placeInv, req.sourcePos, *item))
-	w.sendToPlayerView(p, func() []byte {
-		return wire.PremiumFirework(p.ID, req.pattern)
-	})
 }

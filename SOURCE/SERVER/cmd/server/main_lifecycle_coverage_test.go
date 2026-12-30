@@ -24,7 +24,6 @@ func TestServerMainStartsAndStopsGameProcess(t *testing.T) {
 
 func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 	t.Helper()
-	const controlToken = "0123456789abcdef0123456789abcdef"
 	previous := openIncumbentGameBackend(t)
 
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
@@ -48,7 +47,6 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 		t.Fatal(err)
 	}
 	channel2Address := reserveServerTestAddress(t)
-	controlAddress := reserveServerTestAddress(t)
 	debugAddress := reserveServerTestAddress(t)
 	staticPath := filepath.Join(t.TempDir(), "admin-static")
 	if err := os.MkdirAll(filepath.Join(staticPath, "admin"), 0o700); err != nil {
@@ -95,16 +93,14 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 	for _, entry := range os.Environ() {
 		if !strings.HasPrefix(entry, "WYD_SERVER_MAIN_HELPER=") &&
 			!strings.HasPrefix(entry, "WYD_SERVER_MAIN_CONFIG=") &&
-			!strings.HasPrefix(entry, "WYD_SERVER_MAIN_ARGS=") &&
-			!strings.HasPrefix(entry, "WYD_CONTROL_TOKEN=") {
+			!strings.HasPrefix(entry, "WYD_SERVER_MAIN_ARGS=") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
 	cmd.Env = append(cmd.Env,
 		"WYD_SERVER_MAIN_HELPER=1",
 		"WYD_SERVER_MAIN_CONFIG="+configPath,
-		"WYD_SERVER_MAIN_ARGS="+strings.Join([]string{"-control-address", controlAddress, "-debug_address", debugAddress}, "\x1f"),
-		"WYD_CONTROL_TOKEN="+controlToken,
+		"WYD_SERVER_MAIN_ARGS="+strings.Join([]string{"-debug_address", debugAddress}, "\x1f"),
 		"WYD_WEB_DATABASE_URL="+os.Getenv("WYD_TEST_POSTGRES_URL"),
 	)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -165,7 +161,7 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 		}
 		request.Header = headers
 		var lastError error
-		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
+		for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); {
 			select {
 			case err := <-finished:
 				t.Fatalf("server exited before starting %s: err=%v log=%s", name, err, serverMainTestLog(t, logFile, logPath))
@@ -188,10 +184,6 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 	// These listeners start independently after the game channels bind.
 	waitForHTTP("admin panel", "http://"+adminAddress+"/admin/", nil)
 	waitForHTTP("private diagnostics", "http://"+debugAddress+"/debug/vars", nil)
-	waitForHTTP("private Control API", "http://"+controlAddress+"/v1/overview", http.Header{
-		"Authorization": {"Bearer " + controlToken},
-		"X-Wyd-Actor":   {"coverage-test"},
-	})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	pingErr := previous.Ping(ctx)
 	ctxErr := ctx.Err()

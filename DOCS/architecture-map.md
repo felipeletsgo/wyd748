@@ -262,32 +262,9 @@ not cover real sockets, encryption, or an in-game flow. The legacy dispatch
 in NewApp still adapts received views to `char*` callbacks; their signatures
 were not migrated in this batch.
 
-`ITransport` no longer depends on `Basedef` or MSG types.
-`SocketTransport<CPSock>` has a live consumer in character-selection sends
-through `RequestCharacterLogin`; it has local lifetime and neither owns nor
-closes the socket. The use case validates intent, `CharacterLoginSender`
-constructs the wire request, and the scene retains UI and lifecycle duties.
-`MessageHeader.h` and `CharacterLoginPacket.h` uniquely own the extracted
-struct definitions, re-exported by the former facades.
-
-The recorded 98 checks include byte-for-byte tests of all four login slots,
-invalid-index rejection, failure without retry, and adapter borrowing. The
-tests still avoid Win32/DirectX headers, but the wire structs require the
-Windows integer model, enforced by asserts. A separate compilation unit
-exercises the use case with a fake semantic port and no encoder: it tests
-all four slots, `INT_MIN/-1/4/INT_MAX`, failure propagation, and no retry.
-This prevents the encoder's additional defense from masking a regression in
-application validation.
-
-For this extracted flow, application code depends only on its ports. The use
-case calls `ICharacterLoginSender`, implemented by the wire encoder
-`CharacterLoginSender`. The encoder depends on `ITransport`, implemented by
-`SocketTransport` in the platform layer. The scene composes these local
-adapters without changing ownership. The four consumers of the former
-`wire/PacketView.h` facade now include the application port directly. The
-redundant facade was removed; definitions and behavior remain in the owning
-header. This inversion applies to the extracted flow, not all of phases 1
-and 2.
+The character selection scene sends the login request as every other scene sends its packets: `MakeCharacterLogin` builds the 36 bytes and `CPSock::SendPacket` validates and queues them.
+The ports and adapters for this one packet were removed on 2026-12-29.
+`MessageHeader.h` and `CharacterLoginPacket.h` own the packet structures.
 
 <a id="target-architecture-legacy-send-result-debt"></a>
 #### Legacy send-result debt

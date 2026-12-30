@@ -75,7 +75,7 @@ func (w *World) canCastThornWall(p *Player, req skillCastRequest, skill model.Sk
 		occupied = w.positionOccupiedInGameplaySpace(req.TargetX, req.TargetY, runtimeID, nil, nil, nil)
 	}
 	return !occupied &&
-		chebyshev(p.X, p.Y, req.TargetX, req.TargetY) <= maxInt(1, skill.Range) &&
+		chebyshev(p.X, p.Y, req.TargetX, req.TargetY) <= max(1, skill.Range) &&
 		w.terrain.Walkable(req.TargetX, req.TargetY) &&
 		w.combatLineOfSight(p.X, p.Y, req.TargetX, req.TargetY)
 }
@@ -136,10 +136,6 @@ func (w *World) tickSephiraObjects(now time.Time) {
 		}
 	}
 	for _, m := range expired {
-		for _, viewer := range w.players {
-			w.hideMob(viewer, m, 0)
-		}
-		m.Dead = true
-		w.removeMobInstance(m)
+		w.despawnMob(m)
 	}
 }

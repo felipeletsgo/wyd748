@@ -49,7 +49,7 @@ for its English counterpart.
 
 The current public service is `cmd/player-api`, behind Caddy with a loopback
 listener, and the integrated staff panel remains on the game process's private
-HTTP listener. Do not deploy `cmd/account-api` as an equivalent replacement.
+HTTP listener.
 OpenAPI and generated types are the HTTP contract, not the historical product
 plan. Consult `SOURCE/SERVER/api/openapi.yaml` for the source API version.
 Use [current state](../current-state.md) for the recorded active schema and release; avoid copying their versions into this feature matrix.
@@ -284,7 +284,7 @@ Disable changes for a row with neither identity. Keep unbound legacy BMPs
 offline until the leader uploads the mark again. Directory refresh reclaims
 only retired generation files after a successful current roster read.
 
-Before activation on existing schema v22, [check the mark view and portal role](operations.md#check-guild-mark-access-on-existing-v22-databases).
+Installed databases have schema v28, so the check of an existing v22 database no longer applies.
 Startup checks the new view contract.
 Coordinate the player API, panel and Caddy route. Verify both legacy URL schemes
 and client refresh separately. No change can evict a cached texture immediately.

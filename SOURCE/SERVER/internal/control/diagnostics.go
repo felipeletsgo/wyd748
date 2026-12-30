@@ -55,7 +55,6 @@ type TransportPoint struct {
 	outputPackets          int64
 	outputBytes            int64
 	elapsed                time.Duration
-	hasRateRaw             bool
 }
 
 type PoolPoint struct {
@@ -69,7 +68,6 @@ type PoolPoint struct {
 	Canceled          int64 `json:"canceled"`
 	acquires          int64
 	acquireMicros     int64
-	hasAcquireRaw     bool
 }
 
 type CriticalPoint struct {
@@ -234,7 +232,6 @@ func IntervalDiagnostics(previous, current RuntimeReading) (TransportPoint, Pool
 		outputPackets:          outputPackets,
 		outputBytes:            outputBytes,
 		elapsed:                elapsed,
-		hasRateRaw:             true,
 	}
 	pp, cp := previous.Pool, current.Pool
 	var acquires, acquireMicros int64
@@ -245,7 +242,7 @@ func IntervalDiagnostics(previous, current RuntimeReading) (TransportPoint, Pool
 	pool := PoolPoint{Acquired: cp.Acquired, Idle: cp.Idle, Total: cp.Total, Max: cp.Max,
 		EmptyAcquires: max(cp.EmptyAcquires-pp.EmptyAcquires, 0), EmptyWaitMicros: max(cp.EmptyWaitMicros-pp.EmptyWaitMicros, 0),
 		Canceled: max(cp.Canceled-pp.Canceled, 0),
-		acquires: acquires, acquireMicros: acquireMicros, hasAcquireRaw: true}
+		acquires: acquires, acquireMicros: acquireMicros}
 	if acquires > 0 {
 		pool.AcquireMeanMicros = acquireMicros / acquires
 	}
@@ -271,8 +268,7 @@ func IntervalDiagnostics(previous, current RuntimeReading) (TransportPoint, Pool
 }
 
 // MergeDiagnostics folds consecutive points: gauges and percentiles keep the
-// maximum, interval counts are summed and rates/means use exact totals when
-// present (falling back to legacy precomputed points otherwise).
+// maximum, interval counts are summed and rates and means use exact totals.
 func MergeDiagnostics(points []MetricsPoint) (TransportPoint, PoolPoint, CriticalPoint, []ChannelPoint) {
 	var transport TransportPoint
 	var pool PoolPoint
@@ -280,37 +276,15 @@ func MergeDiagnostics(points []MetricsPoint) (TransportPoint, PoolPoint, Critica
 	critical.BusyByResource = map[string]int64{}
 	transport.Closes, critical.Outcomes, critical.AdmissionRejected = map[string]int64{}, map[string]int64{}, map[string]int64{}
 	channels := map[int]ChannelPoint{}
-	allRateRaw := len(points) > 0
-	allSpanPositive := len(points) > 0
-	allAcquireRaw := len(points) > 0
-	var totalPackets, totalBytes, totalSpan int64
-	var totalRateElapsed time.Duration
-	var weightedPackets, weightedBytes, equalPackets, equalBytes float64
-	var totalAcquires, totalAcquireMicros int64
-	var acquireMeanTotal, acquireSamples int64
 	for _, p := range points {
 		t := p.Transport
 		for label, value := range t.Closes {
 			transport.Closes[label] += value
 		}
 		transport.Refused += t.Refused
-		if t.hasRateRaw && t.elapsed > 0 {
-			totalPackets += t.outputPackets
-			totalBytes += t.outputBytes
-			totalRateElapsed += t.elapsed
-		} else {
-			allRateRaw = false
-		}
-		if p.SpanSeconds > 0 {
-			span := float64(p.SpanSeconds)
-			weightedPackets += t.OutputPacketsPerSecond * span
-			weightedBytes += t.OutputBytesPerSecond * span
-			totalSpan += int64(p.SpanSeconds)
-		} else {
-			allSpanPositive = false
-		}
-		equalPackets += t.OutputPacketsPerSecond
-		equalBytes += t.OutputBytesPerSecond
+		transport.outputPackets += t.outputPackets
+		transport.outputBytes += t.outputBytes
+		transport.elapsed += t.elapsed
 		transport.QueueP99Percent = max(transport.QueueP99Percent, t.QueueP99Percent)
 		transport.QueueMaxPercent = max(transport.QueueMaxPercent, t.QueueMaxPercent)
 		transport.WaitP99Micros = max(transport.WaitP99Micros, t.WaitP99Micros)
@@ -320,16 +294,8 @@ func MergeDiagnostics(points []MetricsPoint) (TransportPoint, PoolPoint, Critica
 		pool.EmptyAcquires += q.EmptyAcquires
 		pool.EmptyWaitMicros += q.EmptyWaitMicros
 		pool.Canceled += q.Canceled
-		if q.hasAcquireRaw {
-			totalAcquires += q.acquires
-			totalAcquireMicros += q.acquireMicros
-		} else {
-			allAcquireRaw = false
-		}
-		if q.AcquireMeanMicros > 0 {
-			acquireMeanTotal += q.AcquireMeanMicros
-			acquireSamples++
-		}
+		pool.acquires += q.acquires
+		pool.acquireMicros += q.acquireMicros
 		c := p.Critical
 		critical.Pending, critical.Queued = max(critical.Pending, c.Pending), max(critical.Queued, c.Queued)
 		critical.Running, critical.Quarantined = max(critical.Running, c.Running), max(critical.Quarantined, c.Quarantined)
@@ -357,33 +323,13 @@ func MergeDiagnostics(points []MetricsPoint) (TransportPoint, PoolPoint, Critica
 			channels[ch.Channel] = merged
 		}
 	}
-	if len(points) > 0 {
-		switch {
-		case allRateRaw && totalRateElapsed > 0:
-			seconds := totalRateElapsed.Seconds()
-			transport.OutputPacketsPerSecond = float64(totalPackets) / seconds
-			transport.OutputBytesPerSecond = float64(totalBytes) / seconds
-			transport.outputPackets = totalPackets
-			transport.outputBytes = totalBytes
-			transport.elapsed = totalRateElapsed
-			transport.hasRateRaw = true
-		case allSpanPositive && totalSpan > 0:
-			transport.OutputPacketsPerSecond = weightedPackets / float64(totalSpan)
-			transport.OutputBytesPerSecond = weightedBytes / float64(totalSpan)
-		default:
-			transport.OutputPacketsPerSecond = equalPackets / float64(len(points))
-			transport.OutputBytesPerSecond = equalBytes / float64(len(points))
-		}
+	if transport.elapsed > 0 {
+		seconds := transport.elapsed.Seconds()
+		transport.OutputPacketsPerSecond = float64(transport.outputPackets) / seconds
+		transport.OutputBytesPerSecond = float64(transport.outputBytes) / seconds
 	}
-	if allAcquireRaw {
-		pool.acquires = totalAcquires
-		pool.acquireMicros = totalAcquireMicros
-		pool.hasAcquireRaw = true
-		if totalAcquires > 0 {
-			pool.AcquireMeanMicros = totalAcquireMicros / totalAcquires
-		}
-	} else if acquireSamples > 0 {
-		pool.AcquireMeanMicros = acquireMeanTotal / acquireSamples
+	if pool.acquires > 0 {
+		pool.AcquireMeanMicros = pool.acquireMicros / pool.acquires
 	}
 	out := make([]ChannelPoint, 0, len(channels))
 	for _, ch := range channels {
