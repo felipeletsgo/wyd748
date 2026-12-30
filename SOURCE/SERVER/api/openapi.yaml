@@ -1989,6 +1989,7 @@ components:
         gold: { type: integer, minimum: 0, maximum: 4294967295 }
         direction: { type: integer, minimum: 0, maximum: 255 }
         clientMerchant: { type: integer, minimum: 0, maximum: 15 }
+        sizeCon: { type: integer, minimum: -1999, maximum: 5000 }
         learnedSkill: { type: integer, minimum: 0, maximum: 4294967295 }
         skillBar: { type: array, minItems: 4, maxItems: 4, items: { type: integer, minimum: 0, maximum: 255 } }
         vende: { type: array, maxItems: 64, items: { type: object, additionalProperties: true } }

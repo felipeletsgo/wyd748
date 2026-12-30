@@ -3915,6 +3915,7 @@ export interface components {
             gold?: number;
             direction?: number;
             clientMerchant?: number;
+            sizeCon?: number;
             learnedSkill?: number;
             skillBar?: number[];
             vende?: {

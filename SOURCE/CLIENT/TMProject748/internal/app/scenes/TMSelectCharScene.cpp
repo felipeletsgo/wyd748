@@ -801,9 +801,7 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 		m_pHuman[i]->m_cMantua = pSelChar->Equip[i][15].sIndex > 0;
 		m_pHuman[i]->m_sMantuaIndex = pSelChar->Equip[i][15].sIndex;
 
-		float fCon = (float)m_pHuman[i]->m_stScore.Con;
-
-		m_pHuman[i]->SetCharHeight(fCon);
+		m_pHuman[i]->SetCharHeight(m_pHuman[i]->m_stScore.Con);
 		m_pHuman[i]->SetRace(pSelChar->Equip[i][0].sIndex);
 
 		m_pHuman[i]->m_stScore.CurHP = 1;

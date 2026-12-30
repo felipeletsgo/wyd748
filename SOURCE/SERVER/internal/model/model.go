@@ -1075,6 +1075,10 @@ type NPCDef struct {
 	// Score is the NPC's only attribute source. As for characters, the WORD
 	// STRUCT_SCORE is only a projection created at the protocol boundary.
 	Score *Score `json:"score"`
+	// SizeCon replaces only the CON that the client uses for the size of a
+	// monster. The native files hold a signed CON: a negative one makes the
+	// monster smaller, and a Score has no sign.
+	SizeCon int32 `json:"sizeCon,omitempty"`
 	// Carry is the monster's DROP inventory (native WYD mechanic): the POSITION
 	// in the array is the slot (0..63) and sets the chance through the drop rate
 	// table (data/content/droprate.json, ported from WYD 7.48 g_pDropRate[64]). On death
@@ -1216,5 +1220,8 @@ func (n *NPCDef) MakeScore(currentHP uint32) *Score {
 		score.CurHP = score.MaxHP
 	}
 	score.CurMP = score.MaxMP
+	if n.SizeCon != 0 {
+		score.Con = uint32(n.SizeCon)
+	}
 	return &score
 }

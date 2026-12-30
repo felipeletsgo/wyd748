@@ -556,7 +556,7 @@ void TMHuman::GetLegType()
     }
 }
 
-void TMHuman::SetCharHeight(float fCon)
+void TMHuman::SetCharHeight(unsigned int con)
 {
     if (corrupted_crystal::IsFace(m_dwID, m_sHeadIndex))
     {
@@ -567,7 +567,7 @@ void TMHuman::SetCharHeight(float fCon)
     // The owner, observers, and character selection use the same CON rule.
     if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
     {
-        m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, fCon);
+        m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, static_cast<float>(con));
         return;
     }
 
@@ -584,8 +584,8 @@ void TMHuman::SetCharHeight(float fCon)
     }
 
     // Use the guard face for the miniature Kefra appearance. Other monsters
-    // use the capped scale from their unsigned CON.
-    m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);
+    // use the capped scale from their CON, which has a sign as in the native files.
+    m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, static_cast<float>(static_cast<int>(con)));
 }
 
 void TMHuman::SetAvatar(char cAvatar)

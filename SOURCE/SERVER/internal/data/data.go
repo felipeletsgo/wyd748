@@ -131,6 +131,9 @@ func validateNPCs(path string, npcs []model.NPCDef) error {
 		if npc.ClientMerchant != nil && (npc.Tipo != model.TipoNPC || *npc.ClientMerchant > 15) {
 			return fmt.Errorf("data: %s NPC[%d] %q has an invalid client merchant override", path, i, npc.Name)
 		}
+		if npc.SizeCon <= -2000 || npc.SizeCon > 5000 {
+			return fmt.Errorf("data: %s NPC[%d] %q has an invalid sizeCon %d", path, i, npc.Name, npc.SizeCon)
+		}
 		if score.ResistFire > 255 || score.ResistIce > 255 ||
 			score.ResistHoly > 255 || score.ResistThunder > 255 {
 			return fmt.Errorf("data: %s NPC[%d] %q has resistance outside the byte range",

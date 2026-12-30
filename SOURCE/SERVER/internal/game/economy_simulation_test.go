@@ -1190,7 +1190,7 @@ func (cfg economyConfig) certainLoss() int {
 }
 
 func (e *economySimulation) activity() error {
-	writes, rejected, unknown := e.st.counters()
+	writes, rejected, _ := e.st.counters()
 	if (e.cfg.services || e.cfg.instances) && !e.cfg.unknownCommits {
 		return e.enough()
 	}
@@ -1207,9 +1207,6 @@ func (e *economySimulation) activity() error {
 		return fmt.Errorf("too little activity: writes=%d rejected=%d steps=%d", writes, rejected, e.cfg.steps)
 	}
 	if e.cfg.unknownCommits {
-		if unknown == 0 {
-			return errors.New("no unknown commit was injected")
-		}
 		if e.cfg.rewards && e.lost < max(1, e.cfg.steps/1000) {
 			return fmt.Errorf("only %d chosen write(s) lost their answer and recovered in %d steps", e.lost, e.cfg.steps)
 		}
@@ -1279,13 +1276,15 @@ type economyTally struct {
 	mu       sync.Mutex
 	sessions int
 	settled  map[string]int
+	unknown  int // unknown commits; the chance leaves some sessions without one
 	quizLost int // quiz claims that passed a recovery; one session can have none
 }
 
-func (c *economyTally) add(settled map[string]int, quizLost int) {
+func (c *economyTally) add(settled map[string]int, unknown, quizLost int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sessions++
+	c.unknown += unknown
 	c.quizLost += quizLost
 	for action, count := range settled {
 		c.settled[action] += count
@@ -1293,6 +1292,9 @@ func (c *economyTally) add(settled map[string]int, quizLost int) {
 }
 
 func (c *economyTally) check(cfg economyConfig) error {
+	if cfg.unknownCommits && c.unknown < c.sessions {
+		return fmt.Errorf("only %d unknown commit(s) in %d session(s)", c.unknown, c.sessions)
+	}
 	if least := c.sessions * max(1, cfg.steps/2000); cfg.rewards && cfg.unknownCommits && c.quizLost < least {
 		return fmt.Errorf("only %d quiz claim(s) passed a recovery in %d session(s) instead of %d", c.quizLost, c.sessions, least)
 	}
@@ -1369,10 +1371,11 @@ func runEconomySeeds(t *testing.T, cfg economyConfig, fallback int64) {
 				if err := e.activity(); err != nil {
 					t.Fatal(err)
 				}
+				_, _, lost := e.st.counters()
 				if unknown {
-					tallies[1].add(e.settled, e.quizLost)
+					tallies[1].add(e.settled, lost, e.quizLost)
 				} else {
-					tallies[0].add(e.settled, e.quizLost)
+					tallies[0].add(e.settled, lost, e.quizLost)
 				}
 				t.Log(e.summary(), e.settled, "quiz recoveries", e.quizLost)
 			})

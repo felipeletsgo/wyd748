@@ -78,6 +78,7 @@
   },
   "classInfo": 1,
   "expReward": 350,
+  "sizeCon": -800,
   "score": {
     "version": 2,
     "level": 355,
@@ -91,7 +92,7 @@
     "str": 3,
     "int": 75,
     "dex": 90,
-    "con": 1000,
+    "con": 0,
     "critical": 255,
     "saveMana": 255,
     "mastery": [

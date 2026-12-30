@@ -618,6 +618,7 @@ The owner approved these corrections on 2026-12-29. They are in the source only:
 | Inventory deletion | A trash button to the left of the gold asks in a window and replaces the typed `/clearinv`. The server deletes nothing without the `confirm` argument, which the client sends after the answer. `UI/InventoryTrash.wyt` has the bin of the KR 7.70 `UI/Inventory2.wyt` | `EXTENSAO_COORDENADA` |
 | Empty castle login | The still camera of the castle scene has a negative angle. The camera then selected no map sector, and the walls, columns and trees stayed hidden. The native code has the same rule (`0x4EFEF1`). `TMCamera::UpdateCameraPosition` turns the angle by 360 degrees before the selection | `MODERNIZACAO_COMPATIVEL` |
 | BM summons | A new cast gives living creatures the present INT, CON, mastery and level of the owner. The share of lost HP stays. [Summons](server/operations.md#bm-learned-summons-2026-11-08) | `MODERNIZACAO_COMPATIVEL` |
+| Monster size | The client reads CON as the size of a monster. The native files hold a signed CON, and the import turned each negative one into 1,000. The Minor Dragon and the lizards were three times too large. `sizeCon` holds the native value in the 35 definitions that had a negative one. The 171 definitions with a native value above 1,000 stay limited. [Definitions](protocol/npc-definitions.md#monster-size) | `PARIDADE_NATIVA` |
 | Party and duel invitations | The same player can invite the same target one time in 2 seconds | `MODERNIZACAO_COMPATIVEL` |
 | Login limit | Login attempts count for each account and origin. A limit for all origins stays | `MODERNIZACAO_COMPATIVEL` |
 | Registration limit | Only requests with a human verification use the shared quota. [Limits](server/public-launch.md#registration-flood-controls-2026-10-12) | `MODERNIZACAO_COMPATIVEL` |
@@ -676,7 +677,7 @@ The owner approved these corrections on 2026-12-29. They are in the source only:
 The Release build of the client passed its architecture, socket, crash capture and WARP gates. The site and panel tests passed.
 The build also runs ten render and combat modes that no routine ran before. After the removals the complete Go suite, the store suite, the store and payment race checks and the client gates passed again.
 The 37 frames and metric files of the field gate are byte-identical to the set of 2026-12-16.
-The build of the final source is the client with SHA-256 `7C778E7F6BB1`. It passed the same gates.
+The build of the final source is the client with SHA-256 `DB009D25D4FF`. It passed the same gates.
 
 On 2026-12-30 the complete Go suite passed with every test database: 5,036 tests passed and 11 optional probes were skipped.
 The game suite passed three more times in random order. Twelve corrected defects were planted again, one at a time, and the tests found all twelve.

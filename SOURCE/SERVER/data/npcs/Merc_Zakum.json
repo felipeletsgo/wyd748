@@ -53,6 +53,7 @@
   },
   "classInfo": 1,
   "expReward": 0,
+  "sizeCon": -200,
   "score": {
     "version": 2,
     "level": 2,
@@ -66,7 +67,7 @@
     "str": 300,
     "int": 100,
     "dex": 30,
-    "con": 6,
+    "con": 0,
     "mastery": [
       255,
       7,

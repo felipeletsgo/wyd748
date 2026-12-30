@@ -170,7 +170,7 @@ func bossDefFrom(base *model.NPCDef, config model.BossConfig) *model.NPCDef {
 		def.Score.CurHP = *stats.MaxHP
 	}
 	if stats.Con != nil {
-		def.Score.Con = *stats.Con
+		def.Score.Con, def.SizeCon = *stats.Con, 0
 	}
 	if stats.Attack != nil {
 		def.Score.Attack = *stats.Attack

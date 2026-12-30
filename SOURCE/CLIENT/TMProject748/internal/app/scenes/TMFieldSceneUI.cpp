@@ -1462,7 +1462,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 	LOG_WRITELOG("Compat Field Scene: player object allocated\r\n");
 	m_pMyHuman->SetPacketMOBItem(pMobData);
 	LOG_WRITELOG("Compat Field Scene: player equipment materialized\r\n");
-	m_pMyHuman->SetCharHeight(static_cast<float>(m_pMyHuman->m_stScore.Con));
+	m_pMyHuman->SetCharHeight(m_pMyHuman->m_stScore.Con);
 	m_pMyHuman->SetRace(pMobData->Equip[0].sIndex);
 	m_pMyHuman->InitObject();
 	LOG_WRITELOG("Compat Field Scene: player render object initialized\r\n");

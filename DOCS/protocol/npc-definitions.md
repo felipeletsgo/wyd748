@@ -141,6 +141,15 @@ DeathWorm group 5134 at `(2137,2052)` was removed for incorrect coordinates by o
 - `ok` confirms World application. `saved_pending` confirms durable storage only.
   Refresh the catalog to compare `appliedVersion` with `version` before reporting application.
 
+## Monster size
+
+The client reads the CON word of a monster as its size: `0.9 * (1 + CON / 2000)`, with a limit of 5,000.
+The native monster files hold a signed CON. A negative value makes the monster smaller.
+A `Score` has no sign, so the optional field `sizeCon` holds that value, from -1,999 to 5,000.
+The server sends it as a signed word in place of CON. It changes no combat value.
+The source file owns the field. The panel cannot change it.
+Client revision 17 reads the sign. An older client shows the largest size.
+
 ## Atomic edits across channels
 
 Single-channel requests remain compatible. The optional `targets` field declares

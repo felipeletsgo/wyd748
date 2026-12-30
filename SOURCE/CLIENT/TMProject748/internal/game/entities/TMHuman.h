@@ -157,7 +157,7 @@ public:
     void UpdateGuildName();
     void GetLegType();
     void DelayDelete();
-    void SetCharHeight(float fCon);
+    void SetCharHeight(unsigned int con);
     int StartKhepraDieEffect();
     void SetAvatar(char cAvatar);
     void UpdateMount();

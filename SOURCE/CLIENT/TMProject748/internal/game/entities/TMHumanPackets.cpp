@@ -905,7 +905,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
     if (pSendItem->DestType == 0)
     {
         SetPacketMOBItem(pMobData);
-        SetCharHeight(static_cast<float>(m_stScore.Con));
+        SetCharHeight(m_stScore.Con);
         SetRace(pMobData->Equip[0].sIndex);
 
         if (m_nWeaponTypeL == 41)
@@ -989,9 +989,7 @@ int TMHuman::OnPacketUpdateEquip(MSG_STANDARD* pStd)
         SetMountCostume(pEquip->Equip2[14]);
 
     SetColorItem(pEquip->Equip2);
-    float fCon = static_cast<float>(m_stScore.Con);
-
-    SetCharHeight(fCon);
+    SetCharHeight(m_stScore.Con);
     SetRace(pEquip->sEquip[0] & 0xFFF);
 
     STRUCT_ITEM itemL{};
@@ -1184,7 +1182,7 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
             m_stGuildMark.pGuildMark->SetVisible(0);
     }
 
-    SetCharHeight(static_cast<float>(m_stScore.Con));
+    SetCharHeight(m_stScore.Con);
 
     if (m_nClass == 40)
         m_fScale *= (((float)m_stScore.Mastery[3] * 0.003f) + 1.0f);

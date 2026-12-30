@@ -572,8 +572,7 @@ void TMFieldScene::UpdateMyHuman()
 
 	appearance_refinement::Rebuild(*m_pMyHuman, *pMobData);
 
-	float fCon = (float)m_pMyHuman->m_stScore.Con;
-	m_pMyHuman->SetCharHeight(fCon);
+	m_pMyHuman->SetCharHeight(m_pMyHuman->m_stScore.Con);
 	m_pMyHuman->SetRace(pMobData->Equip[0].sIndex);
 
 	int nWeaponTypeL = BASE_GetItemAbility(&pMobData->Equip[6], 21);

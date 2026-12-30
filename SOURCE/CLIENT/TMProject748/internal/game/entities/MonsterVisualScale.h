@@ -31,7 +31,7 @@ namespace monster_visual_scale
 
     inline float FromCon(float con)
     {
-        // The field packets carry the canonical unsigned score.
+        // A negative CON makes the monster smaller: -1050 gives 0.4275.
         return Limit((con / 2000.0f + 1.0f) * Base);
     }
 

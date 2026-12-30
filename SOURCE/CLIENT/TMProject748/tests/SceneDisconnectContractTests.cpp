@@ -1475,7 +1475,7 @@ int RunSceneDisconnectContractTests(int& checks)
     // remaining source checks protect order, not complete callee/rendering parity.
     const char* appearanceSteps[] = {
         "appearance_refinement::Rebuild(*m_pMyHuman, *pMobData);",
-        "m_pMyHuman->SetCharHeight(fCon);",
+        "m_pMyHuman->SetCharHeight(m_pMyHuman->m_stScore.Con);",
         "m_pMyHuman->SetRace(pMobData->Equip[0].sIndex);",
         "BASE_GetItemAbility(&pMobData->Equip[6], 21);",
         "if (nWeaponTypeL == 41)",
@@ -1902,14 +1902,14 @@ int RunSceneDisconnectContractTests(int& checks)
         silverLayout != std::string::npos && markPrimitives.find("0xFFC0C0C0", silverLayout) != std::string::npos &&
         markPrimitives.find("0xFFFFD700") < silverLayout,
         "guild leader marks get a gold border and sub-leader marks a silver border");
-    // Players follow the native CON scale up to 500 CON. Mob Con uses the
-    // canonical unsigned score.
+    // Players follow the native CON scale up to 500 CON. Mob Con has
+    // a sign, and a negative one makes the monster smaller.
     const auto appearanceSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp");
-    const auto heightBody = source_contract::Method(appearanceSource, "void TMHuman::SetCharHeight(float fCon)");
+    const auto heightBody = source_contract::Method(appearanceSource, "void TMHuman::SetCharHeight(unsigned int con)");
     const auto playerGuard = heightBody.find("if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)");
-    const auto fixedPlayerScale = heightBody.find("m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, fCon);", playerGuard);
+    const auto fixedPlayerScale = heightBody.find("m_fScale = monster_visual_scale::ForPlayer(m_sHeadIndex, static_cast<float>(con));", playerGuard);
     const auto playerReturn = heightBody.find("return;", fixedPlayerScale);
-    const auto mobScale = heightBody.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);");
+    const auto mobScale = heightBody.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, static_cast<float>(static_cast<int>(con)));");
     check(playerGuard != std::string::npos && fixedPlayerScale != std::string::npos &&
         playerReturn != std::string::npos && source_contract::InOrder(playerReturn, mobScale),
         "player height uses the player rule before mob Con scaling");
@@ -1926,6 +1926,9 @@ int RunSceneDisconnectContractTests(int& checks)
         monster_visual_scale::ForMonster(362, 1000.0f) == monster_visual_scale::FromCon(1000.0f) &&
         monster_visual_scale::ForMonster(364, 1000.0f) == monster_visual_scale::FromCon(1000.0f),
         "the Kefra guard stays miniature while Kefra and Lich Kefra keep their Con scale");
+    check(std::abs(monster_visual_scale::ForMonster(300, static_cast<float>(static_cast<int>(0xFFFFFBE6u))) - 0.4275f) < 0.0001f &&
+        std::abs(monster_visual_scale::ForMonster(240, -1150.0f) - 0.3825f) < 0.0001f,
+        "a negative Con makes a monster smaller than the base size");
     for (unsigned con = 0; con <= 65535; ++con)
     {
         const float uncapped = (static_cast<float>(con) / 2000.0f + 1.0f) * monster_visual_scale::Base;

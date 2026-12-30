@@ -32,7 +32,7 @@ func Decode(raw []byte) (model.NPCDef, error) {
 
 func immutableNPCDefinitionChanged(old, next model.NPCDef) bool {
 	if old.Name != next.Name || old.Tipo != next.Tipo || old.ServiceIdentity != next.ServiceIdentity ||
-		old.CombatRole != next.CombatRole || old.Score == nil || next.Score == nil ||
+		old.CombatRole != next.CombatRole || old.SizeCon != next.SizeCon || old.Score == nil || next.Score == nil ||
 		old.Score.Merchant != next.Score.Merchant || old.ClientMerchant != nil && next.ClientMerchant == nil ||
 		old.ClientMerchant == nil && next.ClientMerchant != nil {
 		return true

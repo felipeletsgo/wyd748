@@ -34,10 +34,10 @@ int RunSummonVisualScaleTests(int& checks)
     check(!IsSummonName("Condor") && !IsSummonName("^Condor") && !IsSummonName("") && !IsSummonName(nullptr),
         "ordinary or malformed names are not summons");
 
-    const auto body = source_contract::Method(ReadAppearanceSource(), "void TMHuman::SetCharHeight(float fCon)");
+    const auto body = source_contract::Method(ReadAppearanceSource(), "void TMHuman::SetCharHeight(unsigned int con)");
     const auto summon = body.find("monster_visual_scale::IsSummonName(m_szName)");
     const auto base = body.find("m_fScale = monster_visual_scale::Base;", summon);
-    const auto monsterScale = body.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);");
+    const auto monsterScale = body.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, static_cast<float>(static_cast<int>(con)));");
     check(source_contract::InOrder(summon, base) && source_contract::InOrder(base, monsterScale),
         "SetCharHeight keeps summons at the base scale before applying CON");
     check(monster_visual_scale::Base < monster_visual_scale::FromCon(5000.0f),

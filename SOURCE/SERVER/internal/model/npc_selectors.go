@@ -15,7 +15,7 @@ func (n NPCDef) ServiceFaceChanged(next NPCDef) bool {
 // Mutable stock, cosmetic appearance, labels, and attributes remain staff-owned.
 func (n NPCDef) WithSourceSelectors(source NPCDef) NPCDef {
 	n.Name, n.Tipo = source.Name, source.Tipo
-	n.ServiceIdentity, n.CombatRole = source.ServiceIdentity, source.CombatRole
+	n.ServiceIdentity, n.CombatRole, n.SizeCon = source.ServiceIdentity, source.CombatRole, source.SizeCon
 	n.ClientMerchant = nil
 	if source.ClientMerchant != nil {
 		selector := *source.ClientMerchant

@@ -647,7 +647,7 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	pHuman->SetPacketEquipItem(pCreateMob->Equip);
 	pHuman->SetColorItem(reinterpret_cast<char*>(pCreateMob->Equip2));
 	memcpy(&pHuman->m_stScore, &pCreateMob->Score, sizeof(pHuman->m_stScore));
-	pHuman->SetCharHeight(static_cast<float>(pHuman->m_stScore.Con));
+	pHuman->SetCharHeight(pHuman->m_stScore.Con);
 	pHuman->SetRace(pCreateMob->Equip[0] & 0x0FFF);
 	pHuman->InitObject();
 	// Other characters receive their guild mark when they appear, as the own
