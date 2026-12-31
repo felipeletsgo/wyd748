@@ -5,6 +5,12 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48217 — 2026-12-31
+
+The owner authorized the preparation of the packages on 2026-12-30. Publication and activation wait for the owner.
+Client revision 17 and patch `48217` bring [BUG-128 and BUG-129](../../DOCS/bug-register.md). The database stays at schema v28.
+The receipt values follow after the publication.
+
 ### Patch 48216 — 2026-12-28
 
 The owner authorized the commit, the push, the patch, the update of the test server and four test accounts.

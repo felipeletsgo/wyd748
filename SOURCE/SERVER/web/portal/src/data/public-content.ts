@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.216',
-  feedVersion: 48216,
-  publishedAt: '2026-12-28' as string | null,
+  clientVersion: '7.48.217',
+  feedVersion: 48217,
+  publishedAt: '2026-12-31' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48216.zip' },
+  patch: { url: '/patch/patch-48217.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,31 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-31', category: 'Client and server', title: 'Client 7.48.217 — guild window, summons and corrections', entries: [
+    'A guild invitation now opens a window with Accept and Refuse. Only a player with citizenship can found a guild.',
+    'A trash button beside the gold deletes the complete inventory after a confirmation. It replaces the typed command.',
+    'Cast a Beast Master summon again to give the living creatures your present INT, CON and mastery.',
+    'The Minor Dragon, the lizards and 33 more creatures have their original size again.',
+    'The castle scene of the login screen shows its walls, columns and trees.',
+    'The ten timed premium mounts absorb 20% of the damage.',
+    'The mount master warns you before a treatment that can destroy the mount. A treatment that cannot work has no charge.',
+    'Ctrl and right click on a shield in the bag exchanges it with the equipped shield.',
+    'Kibita and all events use the Brasilia time. The exchange of Lac scrap for one hour of Soul ended.',
+    'Area skills no longer hit your guild, allies or party by mistake.',
+    'The Premium shop shows each item with an icon that is part of the game files.',
+  ], titlePT: 'Cliente 7.48.217 — janela da guild, evocações e correções', entriesPT: [
+    'O convite de guild agora abre uma janela com Aceitar e Recusar. Só quem tem cidadania pode fundar uma guild.',
+    'Uma lixeira ao lado do gold apaga todo o inventário depois de uma confirmação. Ela substitui o comando digitado.',
+    'Use a evocação do Beast Master de novo para dar às criaturas vivas sua INT, CON e maestria atuais.',
+    'O Dragão Menor, os lagartos e mais 33 criaturas voltaram ao tamanho original.',
+    'A cena do castelo na tela de login mostra os muros, as colunas e as árvores.',
+    'As dez montarias premium com prazo absorvem 20% do dano.',
+    'O mestre de montarias avisa antes de um tratamento que pode destruir a montaria. Um tratamento impossível não é cobrado.',
+    'Ctrl e botão direito em um escudo da mochila troca pelo escudo equipado.',
+    'O Kibita e todos os eventos usam o horário de Brasília. A troca de resto de Lac por uma hora de Soul acabou.',
+    'As habilidades em área não acertam mais sua guild, aliados ou grupo por engano.',
+    'A loja Premium mostra cada item com um ícone que já vem nos arquivos do jogo.',
+  ] },
   { date: '2026-12-28', category: 'Client and server', title: 'Client 7.48.216 — guild board, sky and visual corrections', entries: [
     'The new guild board opens with the F key, beside the party tab. Leaders manage the members, and each member sees who is online and the last visit.',
     'Item icons now stay in their cells at wide resolutions.',
