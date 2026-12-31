@@ -143,8 +143,8 @@ in progress. No publication or restart is authorized by this register.
 | BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
 | BUG-123 | P1 | Item icons leave their inventory, equipment and shop cells at resolutions wider than 4:3 | Corrected in source for client revision 16. `AUTOMATED TESTED` and checked in the local client at eight resolutions. Published in patch `48216`. [Wide item icons](#bug-123--wide-item-icons) |
 | BUG-124 | P2 | Parts of the client picture and the sky differ from the native 7.48 client | Corrected in source for client revision 16. Published in patch `48216`. [Native presentation differences](#bug-124--native-presentation-differences) |
-| BUG-129 | P2 | Full source audit of 2026-12-29: approved corrections in the server, portal, panel and client | Corrected in source for client revision 17. `AUTOMATED TESTED`. Not published and not active. `CLIENT-TESTED` pending. [Audit corrections](#bug-129--full-audit-corrections) |
-| BUG-128 | P2 | A ban or mute can fail to reach a player on another channel | Corrected in source. `AUTOMATED TESTED`. Not active on the server. [Sanction recheck](#bug-128--sanction-recheck) |
+| BUG-129 | P2 | Full source audit of 2026-12-29: approved corrections in the server, portal, panel and client | Corrected in source for client revision 17. `AUTOMATED TESTED`. Published in patch `48217` and active since release `20261231T050850Z`. `CLIENT-TESTED` pending. [Audit corrections](#bug-129--full-audit-corrections) |
+| BUG-128 | P2 | A ban or mute can fail to reach a player on another channel | Corrected in source. `AUTOMATED TESTED`. Active since release `20261231T050850Z`. [Sanction recheck](#bug-128--sanction-recheck) |
 | BUG-127 | P2 | A second action inside one round trip can wait for the acknowledgement of the first | Corrected in source for client revision 16. `AUTOMATED TESTED`. Published in patch `48216`. `CLIENT-TESTED` pending. [Delayed client packets](#bug-127--delayed-client-packets) |
 | BUG-126 | P2 | Monsters stand still at the edge of the view until the player comes closer | Corrected in source and `AUTOMATED TESTED`. Active since release `20261228T052320Z`. `CLIENT-TESTED` pending. [Visible monsters asleep](#bug-126--visible-monsters-asleep) |
 | BUG-125 | P2 | The character selection hall, the login lances and the character size differ from 7.48. Two Help pages are empty | Corrected in source for client revision 16. Published in patch `48216`. [Selection hall, Help and character size](#bug-125--selection-hall-help-and-character-size) |
@@ -604,7 +604,7 @@ The owner declined a load measurement for this change. The active area around on
 
 ### BUG-129 — Full audit corrections
 
-The owner approved these corrections on 2026-12-29. They are in the source only: no patch is published and no server is active with them. Client revision 17 is mandatory for them.
+The owner approved these corrections on 2026-12-29. Patch `48217` and release `20261231T050850Z` contain them since 2026-12-31. Client revision 17 is mandatory for them.
 
 | Subject | New behavior | Classification |
 | --- | --- | --- |

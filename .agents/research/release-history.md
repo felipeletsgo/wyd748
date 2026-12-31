@@ -10,7 +10,25 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized the push, the patch, the update of the beta server and `drop_rate=100` on 2026-12-30.
 Client revision 17 and patch `48217` bring [BUG-128 and BUG-129](../../DOCS/bug-register.md). The schema stays at v28.
 The owner decided on 2026-12-31 to keep the beta accounts for balance tests.
-The receipt values follow after the publication.
+
+- Release `20261231T050850Z` uses commit `c572b91211b2b3143ba11ec34bf1170ab051faaf` and Go 1.27.5. It became active at 05:17 UTC.
+  All GitHub jobs passed on its parent `c77f6a77c`. This commit changes only the release notes and this file.
+- Patch `48217` SHA-256 is `0781dc0d01317edc8b08a911c44533b398baf1a2aea48f4370ecd7546a5acc72`.
+  It has 999 entries: the client pair, 979 shop icons, the trash icon, texts and catalogs. The public HTTPS download matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `db009d25d4ff507cb70993a2232609e745be367871d94903c8b5a28d7d9aca34`.
+  The passed WER capture receipt is `ca4081cdb7b5478b8a0019671e4332fd`. The WARP gates passed.
+- Release archive SHA-256 is `20606b7d142939abe512d9ad0fb7efc0ace10afb8a79a831ff94fce5b0f8036b`.
+  Manifest SHA-256 is `5491da8cb6a5db03ef845015dbd8c951bf22b9dfc86116b61678f7f60e88f139`.
+- The image is `wyd:48217-20606b7d1429`. Both channel processes match SHA-256 `7452f0080196010367aad6e13589dfa2ee0c93baa6a65fae21c9738f08f5ff1a`.
+  The player API matches `f7706b84cb49da21659af7d3c86d804a842b6aee1498acbf1bac289e9662c518`.
+- All 14,388 files matched after extraction. Three deployment scripts and `server.txt` changed. Both channel files now have `drop_rate=100`.
+- An isolated copy of the beta database opened with the new image first. Accounts and items stayed identical. The new code decoded and validated the six accounts.
+- Nobody was connected. The database kept six accounts, 18 characters and schema v28. A dump is in `/var/backups/wyd-go/before-c572b912.dump`.
+- The owner approved the permanent removal of 11 earlier dumps, three configuration copies, 12 earlier releases and 13 earlier images.
+  The rollback release is `20261228T052320Z`, which accepts revision 16 and later.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+Launcher installation, login with revision 17, refusal of revision 16 and gameplay remain pending on the VPS. Payments stay off.
 
 ### Patch 48216 — 2026-12-28
 
