@@ -39,7 +39,6 @@ export const changelog = [
     'Area skills no longer hit your guild, allies or party by mistake.',
     'The Premium shop shows each item with an icon that is part of the game files.',
     'The base drop rate returns to 100%, the rate of the original game.',
-    'The beta starts again with a new database. Register your account again.',
   ], titlePT: 'Cliente 7.48.217 — janela da guild, evocações e correções', entriesPT: [
     'O convite de guild agora abre uma janela com Aceitar e Recusar. Só quem tem cidadania pode fundar uma guild.',
     'Uma lixeira ao lado do gold apaga todo o inventário depois de uma confirmação. Ela substitui o comando digitado.',
@@ -53,7 +52,6 @@ export const changelog = [
     'As habilidades em área não acertam mais sua guild, aliados ou grupo por engano.',
     'A loja Premium mostra cada item com um ícone que já vem nos arquivos do jogo.',
     'A taxa base de drop volta a 100%, a taxa do jogo original.',
-    'O beta recomeça com um banco de dados novo. Cadastre sua conta novamente.',
   ] },
   { date: '2026-12-28', category: 'Client and server', title: 'Client 7.48.216 — guild board, sky and visual corrections', entries: [
     'The new guild board opens with the F key, beside the party tab. Leaders manage the members, and each member sees who is online and the last visit.',
