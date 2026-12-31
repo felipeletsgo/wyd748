@@ -749,7 +749,7 @@ No trade discount applies. An open ghost shop gives one point for each ten minut
 `MODERNIZACAO_COMPATIVEL`. `drop_rate` in the server configuration is the base drop percentage of ordinary monster items.
 The default is 100. A value of 200 makes these items twice as frequent, and 50 makes them half as frequent. Use 1 to 10,000.
 Restart the server after a change. Put the same value in the file of each channel.
-The owner selected 300 for the local and VPS templates on 2026-12-26.
+The owner selected 100 for the local and VPS templates on 2026-12-30. The value was 300 from 2026-12-26.
 
 - The player bonus adds to it: `drop_rate=200` and a bonus of +32 % give 232 %. The native server adds its global setting in the same way.
 - The drop list and the staff content index include it. The client needs no patch.
