@@ -26,16 +26,11 @@ std::filesystem::path RepositoryFile(const char* relative)
     return test_fixture::FindFromExecutable(relative);
 }
 
+// A Windows checkout can have CRLF. Checks across lines need LF.
 std::string Source(const char* relative)
 {
     std::ifstream file(RepositoryFile(relative), std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
-
-// A Windows checkout can have CRLF. Checks across lines need LF.
-std::string SourceText(const char* relative)
-{
-    auto text = Source(relative);
+    std::string text{std::istreambuf_iterator<char>(file), {}};
     text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
     return text;
 }
@@ -610,14 +605,14 @@ int RunFieldSceneSafetyTests(int& checks)
     check(offsetof(login_scene::Actor, right) == 16 && offsetof(login_scene::Actor, left) == 20 &&
         source_contract::Before(Source("SOURCE/CLIENT/TMProject748/internal/core/Structures.h"), "short RightMesh;", "short LeftMesh;"),
         "login riders hold the weapon in the hand of 7.48");
-    const auto hall = SourceText("SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp");
+    const auto hall = Source("SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp");
     check(source_contract::Before(hall, "if (selectionScene)\n\t\t{\n\t\t\tm_pGroundEffectContainer->AddChild(effect);",
             "addToCell(m_pGroundEffectContainer, effectCells, effect, key);") &&
         source_contract::Before(hall, "range = 5.0f;\n\t\t\t\tconst auto index = TMLight::m_selectionLightCount++;", "range = 7.0f;"),
         "the selection hall keeps every torch and the native light ranges");
     const auto selectCreate = source_contract::Method(selection, "void TMSelectCharScene::VisibleSelectCreate(int bSelect)");
     check(source_contract::Before(selectCreate, "m_pBtnDelete->SetVisible(0);", "m_pBtnDelete->SetVisible(1);") &&
-        SourceText("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp").find(
+        Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp").find(
             "!m_pHuman[slot]->m_bSelected)\n\t\t\treturn 1;\n\t\tm_pMessageBox->SetMessage(g_pMessageStringTable[18], 4615, 0);") != std::string::npos,
         "Delete stays visible and needs a selected character");
     check(login_scene::NextStep(Kind::Battle, 0, 5000) == Step::None &&

@@ -8,6 +8,9 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location('matrix', Path(__file__).with_name('opcode-matrix.py'))
 matrix = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(matrix)
+spec = importlib.util.spec_from_file_location('prune', Path(__file__).with_name('include-prune.py'))
+prune = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(prune)
 
 GATE = """uint FUN_0055890a(short *param_1)
 {
@@ -116,10 +119,6 @@ class OpcodeMatrixTests(unittest.TestCase):
         self.assertEqual(sites[0x3b8]['send_sizes'], {0x20})
     def test_delete_control_acceptance_status(self):
         # No client grid had the delete type. The client sends no delete packet, and the wire handler stays.
-        ui = runpy.run_path(str(Path(__file__).with_name('ui-matrix.py')))
-        controls, parsed, _ = ui['resource_controls']()
-        self.assertIn('FieldScene2.bin', parsed)
-        self.assertIn('FieldScene2:grid', controls[337])
         source = matrix.CLIENT / 'internal'
         mix = (source / 'app/scenes/TMFieldSceneMix.cpp').read_text(encoding='utf-8')
         self.assertIn('SetInventoryGridType(static_cast<TMEGRIDTYPE>(mixIndex * 2 + 11))', mix)
@@ -129,6 +128,14 @@ class OpcodeMatrixTests(unittest.TestCase):
         report = (matrix.ROOT / 'DOCS/protocol/opcode-compatibility-matrix.md').read_text(encoding='utf-8')
         decision = report.split(matrix.DECISIONS_MARKER, 1)[1]
         self.assertRegex(decision, r'(?m)^\| 0x2E4 \| .*NOT SENT.*client')
+
+    # The control sizes come from a compiled probe, which needs the options of a local Debug build.
+    @unittest.skipUnless(prune.TLOG.is_file(), 'The Debug|Win32 client build is missing')
+    def test_delete_control_resource(self):
+        ui = runpy.run_path(str(Path(__file__).with_name('ui-matrix.py')))
+        controls, parsed, _ = ui['resource_controls']()
+        self.assertIn('FieldScene2.bin', parsed)
+        self.assertIn('FieldScene2:grid', controls[337])
 
     def test_missing_corpus_fails(self):
         with self.assertRaises(FileNotFoundError):
