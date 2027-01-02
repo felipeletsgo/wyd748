@@ -9,7 +9,30 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 The owner authorized the patch and the update of the beta server on 2027-01-02. The database stays.
 Client revision 18 and patch `48218` bring [BUG-130 to BUG-137](../../DOCS/bug-register.md). The schema stays at v28.
-The receipt values follow after the publication.
+
+- Release `20270102T161655Z` uses commit `6f0b3b43e87d90dbdf2fe70af6f821f243552458` and Go 1.27.5. It became active at 16:25 UTC.
+  The commit was local at the activation. No GitHub job ran on it.
+- Patch `48218` SHA-256 is `214d83a3e737c05a29e45165456d55024e5a514b446ac0f7b600247f35d79f97`.
+  It has 12 entries: the client pair and the ten mandatory catalogs. The public HTTPS download matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `b07981f711be338a947ac22bf5a297ce275817b400cd60df9e616b4b22f7737e`.
+  The passed WER capture receipt is `bb5393c4e820488d8198a6b0b98e5215`. The WARP gates passed.
+- Release archive SHA-256 is `2a5e5cd63a50d4f44359f01fef25bc08ee7f49bd5261912269c6a8931f2909bf`.
+  Manifest SHA-256 is `19d58fc82cb25125943a9f4993e78c26956daa3a20505170440361f5b9308cfa`.
+- The image is `wyd:48218-2a5e5cd63a50`. Both channel processes match SHA-256 `8af3b9e80fa033bd59fa49dd43041b5675b7a97acec98503ac57a1356888e151`.
+  The player API matches `96009ff68ce71b48398b3ff75965111c0a4d16d4e2192ba481ab3c357d4f10b8`.
+- All 14,388 files matched after extraction. No deployment file and no channel setting changed.
+- An isolated copy of the beta database opened with the new image first. Accounts and items stayed identical.
+- The owner approved the disconnection of the connected players. The shutdown saved two accounts with zero failures. The update took 43 seconds.
+- The database kept nine accounts, 20 characters and schema v28. A dump is in `/var/backups/wyd-go/before-6f0b3b43.dump`.
+- The server refused one login with revision 17. It accepted one player login with revision 18 about one minute after the activation.
+- The rollback release is `20261231T050850Z`, which accepts revision 17 and later.
+- Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.
+
+The launcher HTTPS probe passed with the installed `WYDLauncherLanguage.dll` build. It read feed `48218` and its ZIP matched. The launcher window was not opened.
+
+Count the connected players in the network namespace of each channel container. The host socket list does not show them.
+
+Gameplay acceptance remains pending. Payments stay off.
 
 ## December 2026 release records
 
@@ -31,7 +54,8 @@ The owner decided on 2026-12-31 to keep the beta accounts for balance tests.
   The player API matches `f7706b84cb49da21659af7d3c86d804a842b6aee1498acbf1bac289e9662c518`.
 - All 14,388 files matched after extraction. Three deployment scripts and `server.txt` changed. Both channel files now have `drop_rate=100`.
 - An isolated copy of the beta database opened with the new image first. Accounts and items stayed identical. The new code decoded and validated the six accounts.
-- Nobody was connected. The database kept six accounts, 18 characters and schema v28. A dump is in `/var/backups/wyd-go/before-c572b912.dump`.
+- The database kept six accounts, 18 characters and schema v28. A dump is in `/var/backups/wyd-go/before-c572b912.dump`.
+  The check for connected players used the host socket list, which cannot show them. This record does not prove that nobody was connected.
 - The owner approved the permanent removal of 11 earlier dumps, three configuration copies, 12 earlier releases and 13 earlier images.
   The rollback release is `20261228T052320Z`, which accepts revision 16 and later.
 - Public pages, readiness, the feed and both game ports passed. `forjago.com` returned 200.

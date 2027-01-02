@@ -1,27 +1,27 @@
 # Current project state
 
-Reviewed on 2026-12-31 UTC. Use this page for the latest recorded deployment and
+Reviewed on 2027-01-02 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.217 beta
+## Active release 7.48.218 beta
 
-Release `20261231T050850Z` became active at 05:17 UTC on 2026-12-31.
-It uses commit `c572b9121`. All GitHub jobs passed on its parent `c77f6a77c`. The commit changes only release notes.
-The launcher serves mandatory patch `48217`. Both channels require client
-revision `0x07480011` or later in this release line. The portal advertises
-7.48.217 in English and Brazilian Portuguese, with the public name WYD-Go.
+Release `20270102T161655Z` became active at 16:25 UTC on 2027-01-02.
+It uses commit `6f0b3b43e`. No GitHub job ran on this commit before the activation. The local checks passed.
+The launcher serves mandatory patch `48218`. Both channels require client
+revision `0x07480012` or later in this release line. The portal advertises
+7.48.218 in English and Brazilian Portuguese, with the public name WYD-Go.
 
-This update kept the test database, at schema v28. It has six accounts and 18 characters. The owner keeps them for balance tests. Delete the four test accounts before the launch. The daily backup timer is disabled at the owner's request.
+This update kept the test database, at schema v28. It had nine accounts and 20 characters at the activation. The owner keeps them for balance tests. Delete the four test accounts before the launch. The daily backup timer is disabled at the owner's request.
 The release keeps the email service. One real registration and one real recovery passed on 2026-12-24 with an earlier release.
 The economy history keeps two days of detail, and its cut is on.
 The donation page explains that Donate is a donation, by Pix only. A refund or dispute bans the account.
 Operator alerts, payments and the Google Drive backup are off. Each one needs owner credentials or an activation step.
 The base drop rate is 100 %, selected by the owner on 2026-12-30. See [`drop_rate`](server/operations.md#base-drop-rate).
-The rollback release is `20261228T052320Z`. It also uses schema v28 and accepts client revision 16 and later.
-The earlier releases, their images and the earlier dumps were removed on 2026-12-31. One dump from before this activation remains on the VPS.
+The rollback release is `20261231T050850Z`. It also uses schema v28 and accepts client revision 17 and later.
+Release `20261228T052320Z` and the dumps from before the last two activations also remain on the VPS.
 
 Gameplay acceptance for this release on the VPS remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48217--2026-12-31), the [previous patch receipt](../.agents/research/release-history.md#patch-48216--2026-12-28) and the [drop rate receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
+The [release receipt](../.agents/research/release-history.md#patch-48218--2027-01-02), the [previous patch receipt](../.agents/research/release-history.md#patch-48217--2026-12-31) and the [drop rate receipt](../.agents/research/release-history.md#server-update-with-the-base-drop-rate--2026-12-26) record the artifacts and the verification.
 
 ## Public portal and launcher routes
 
@@ -53,7 +53,7 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The Win32 revision 17 pair of the published 7.48.217 passed these checks. It has the [audit corrections](bug-register.md#bug-129--full-audit-corrections), the [wide item icons](bug-register.md#bug-123--wide-item-icons) and the [native presentation corrections](bug-register.md#bug-124--native-presentation-differences). It also has the [guild board](protocol/guild-board.md), the new day sky and the [Help and shortcut corrections](bug-register.md#bug-125--selection-hall-help-and-character-size). It sends [small packets without delay](bug-register.md#bug-127--delayed-client-packets).
+The Win32 revision 18 pair of the published 7.48.218 passed these checks. It has the [effect distances](bug-register.md#bug-136--effect-distances), the [audit corrections](bug-register.md#bug-129--full-audit-corrections), the [wide item icons](bug-register.md#bug-123--wide-item-icons) and the [native presentation corrections](bug-register.md#bug-124--native-presentation-differences). It also has the [guild board](protocol/guild-board.md), the new day sky and the [Help and shortcut corrections](bug-register.md#bug-125--selection-hall-help-and-character-size). It sends [small packets without delay](bug-register.md#bug-127--delayed-client-packets).
 See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
@@ -76,6 +76,7 @@ Published patch `48211` uses client revision 11 (`0x0748000B`). It adds the offi
 Crafting NPCs [spend one unit from each stack](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
 NPC prices [follow the stack amount](client/inventory-stack-and-cp-contract.md#purchase-and-sale-prices), and scrolls and potions have no resale.
 The [gold limit](client/inventory-stack-and-cp-contract.md#gold-limit) becomes 4,000,000,000 for each character and Cargo, and the Huntress pays the full price of silver bars.
+Published patch `48218` uses client revision 18 (`0x07480012`). It has the corrections of BUG-130 to BUG-137 in the [bug register](bug-register.md).
 Published patch `48217` uses client revision 17 (`0x07480011`). It has the [audit corrections](bug-register.md#bug-129--full-audit-corrections).
 Published patch `48216` uses client revision 16 (`0x07480010`). It has the [guild board](protocol/guild-board.md) and the corrections of [BUG-123 to BUG-127](bug-register.md#bug-123--wide-item-icons).
 Published patch `48215` uses client revision 15 (`0x0748000F`). It includes the [500 ms potion delay](server/combat-penalty-plan.md#potion-delay). `Lainy_` sells the Huntress grade C armor for the [grade C price](server/data-layout.md#equipment-prices-in-npc-shops).

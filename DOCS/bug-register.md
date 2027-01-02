@@ -143,14 +143,14 @@ in progress. No publication or restart is authorized by this register.
 | BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
 | BUG-123 | P1 | Item icons leave their inventory, equipment and shop cells at resolutions wider than 4:3 | Corrected in source for client revision 16. `AUTOMATED TESTED` and checked in the local client at eight resolutions. Published in patch `48216`. [Wide item icons](#bug-123--wide-item-icons) |
 | BUG-124 | P2 | Parts of the client picture and the sky differ from the native 7.48 client | Corrected in source for client revision 16. Published in patch `48216`. [Native presentation differences](#bug-124--native-presentation-differences) |
-| BUG-130 | P2 | One hit plays its sound up to five times | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Repeated hit sound](#bug-130--repeated-hit-sound) |
-| BUG-131 | P3 | The field lacks the native ambient sounds and particles | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Field ambience](#bug-131--field-ambience) |
-| BUG-132 | P3 | Four native sounds are absent: three of the Jackpot and the birth of spiders and worms | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Absent event sounds](#bug-132--absent-event-sounds) |
-| BUG-133 | P3 | Eight more visual and sound details differ from the native client | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Second native comparison](#bug-133--second-native-comparison) |
-| BUG-135 | P3 | At 1024 × 768 the bottom bar leaves a gap of about 12 pixels on each side | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Bottom bar width](#bug-135--bottom-bar-width) |
-| BUG-136 | P3 | Ground shadows, grass, trees, torch glows, lights, water and arrows appear and disappear as the player walks | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Effect distances](#bug-136--effect-distances) |
-| BUG-137 | P3 | With a lower camera, players and monsters appear at 32 tiles, before the fog | Corrected in source. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Entity view distance](#bug-137--entity-view-distance) |
-| BUG-134 | P3 | The party arrow, the periodic damage number and the Thunderbolt colors differ from the native client. Entry lights reveal an invisible character | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Third native comparison](#bug-134--third-native-comparison) |
+| BUG-130 | P2 | One hit plays its sound up to five times | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Repeated hit sound](#bug-130--repeated-hit-sound) |
+| BUG-131 | P3 | The field lacks the native ambient sounds and particles | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Field ambience](#bug-131--field-ambience) |
+| BUG-132 | P3 | Four native sounds are absent: three of the Jackpot and the birth of spiders and worms | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Absent event sounds](#bug-132--absent-event-sounds) |
+| BUG-133 | P3 | Eight more visual and sound details differ from the native client | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Second native comparison](#bug-133--second-native-comparison) |
+| BUG-135 | P3 | At 1024 × 768 the bottom bar leaves a gap of about 12 pixels on each side | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Bottom bar width](#bug-135--bottom-bar-width) |
+| BUG-136 | P3 | Ground shadows, grass, trees, torch glows, lights, water and arrows appear and disappear as the player walks | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Effect distances](#bug-136--effect-distances) |
+| BUG-137 | P3 | With a lower camera, players and monsters appear at 32 tiles, before the fog | Corrected in source. `AUTOMATED TESTED`. Active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Entity view distance](#bug-137--entity-view-distance) |
+| BUG-134 | P3 | The party arrow, the periodic damage number and the Thunderbolt colors differ from the native client. Entry lights reveal an invisible character | Corrected in source for client revision 18. `AUTOMATED TESTED`. Published in patch `48218` and active since release `20270102T161655Z`. `CLIENT-TESTED` pending. [Third native comparison](#bug-134--third-native-comparison) |
 | BUG-129 | P2 | Full source audit of 2026-12-29: approved corrections in the server, portal, panel and client | Corrected in source for client revision 17. `AUTOMATED TESTED`. Published in patch `48217` and active since release `20261231T050850Z`. `CLIENT-TESTED` pending. [Audit corrections](#bug-129--full-audit-corrections) |
 | BUG-128 | P2 | A ban or mute can fail to reach a player on another channel | Corrected in source. `AUTOMATED TESTED`. Active since release `20261231T050850Z`. [Sanction recheck](#bug-128--sanction-recheck) |
 | BUG-127 | P2 | A second action inside one round trip can wait for the acknowledgement of the first | Corrected in source for client revision 16. `AUTOMATED TESTED`. Published in patch `48216`. `CLIENT-TESTED` pending. [Delayed client packets](#bug-127--delayed-client-packets) |
@@ -649,7 +649,7 @@ A mob that only enters the view keeps type 0. A hatchling pet or a summon is als
 
 **Rejected report.** Sound `175` of skill 90 is not a difference. The native branch at `0x50C560` is unreachable, because `0x509BBD` handles event 90 first.
 
-**Build of BUG-130 to BUG-132, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+**Build of BUG-130 to BUG-132, 2027-01-01.** Revision 18, published later in patch `48218`. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
 The local installation had `WYD.exe` SHA-256 `4A811784B561D81768B8945313DACFEBC9CD20743A0DD6A67D851E0718CCFC6C`. No game test was done.
 
 ### BUG-133 — Second native comparison
@@ -679,7 +679,7 @@ The gust picture stops with hidden effects and in the light profile.
 
 **Evidence.** The new contract tests failed before the correction and pass after it. `TestPlayerEntryMarksOnlyAnEnteringPlayer` covers the entry, the later view and the metadata refresh. **CLIENT-TESTED.** Pending.
 
-**Build, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+**Build, 2027-01-01.** Revision 18, published later in patch `48218`. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
 The local installation had `WYD.exe` SHA-256 `30BB7A66F570559B135BC32341AED9171BF72E3997508453A3AFAEAE81F2098E`. It replaced the build of BUG-130 to BUG-132.
 
 ### BUG-135 — Bottom bar width
@@ -702,7 +702,7 @@ The owner approved this correction on 2027-01-02.
 
 **Evidence.** The settings tests check the bar edges at 800 × 600, 1024 × 768, 1280 × 960 and 1280 × 1024. The caption tests use the font size of the game and include scale 1.28. `AUTOMATED TESTED`. **CLIENT-TESTED.** Pending.
 
-**Build, 2027-01-02.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+**Build, 2027-01-02.** Revision 18, published later in patch `48218`. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
 The local installation had `WYD.exe` SHA-256 `8518E396CB967790C0999A1CB469A0D83D80154C053E80D617195ECE2082A012`. It replaces the build of BUG-134.
 
 ### BUG-136 — Effect distances
@@ -737,7 +737,7 @@ The gate also turns the camera in eight directions and checks scenery sectors, o
 
 **Evidence.** `AUTOMATED TESTED`. **CLIENT-TESTED.** Pending.
 
-**Build, 2027-01-02.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+**Build, 2027-01-02.** Revision 18, published later in patch `48218`. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
 The local installation has `WYD.exe` SHA-256 `B07981F711BE338A947AC22BF5A297CE275817B400CD60DF9E616B4B22F7737E`. It replaces the build of BUG-135.
 
 ### BUG-137 — Entity view distance
@@ -789,7 +789,7 @@ The Corrupted Crystal keeps its purple bolts.
 
 **Evidence.** `TestPlayerPoisonAlwaysShowsItsNumberToTheVictim` failed before the correction and passes after it. The party projection gate checks four directions against the minimap projection. **CLIENT-TESTED.** Pending.
 
-**Build, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture, all WARP gates, the full Go suite and `go vet` passed.
+**Build, 2027-01-01.** Revision 18, published later in patch `48218`. The Release Win32 build, the contract tests, the crash capture, all WARP gates, the full Go suite and `go vet` passed.
 The local installation has `WYD.exe` SHA-256 `F012102F9266EB1BE19DD0B08622B9DCDFB9AADAFAF33B7D0408994214418B8F`. It replaces the build of BUG-133.
 
 ### BUG-129 — Full audit corrections
