@@ -467,6 +467,26 @@ The current common fee is 4,000,000 gold. Approval sends 0x3D5 with type zero.
 Check the target identity again before approval. The server checks membership and funds on settlement.
 Promotion through subcreate costs zero. It differs from direct recruitment into a subleader position.
 
+### Mob appearance
+
+`CreateType` is the `uint16` at `+280` of `0x364`. The server sends these values:
+
+| Value | Actor |
+| --- | --- |
+| 0 | A player or a mob that enters the view, or a metadata refresh |
+| 2 | A player that enters the world |
+| 3 | A mob that appears in the world |
+
+The native client tests the low 15 bits (`0x48418F`). For type 3, the client plays sound `303` for skeletons 35 and 36, the spider and the worm.
+For type 2, the client shows the entry light and the level-up pose (BUG-133). Trade packets do not use this effect.
+The native picture of type 3 is not implemented.
+
+### Signed HP change
+
+`0x18A` has 20 bytes: the current HP (`uint32`) at `+12` and a signed `int16` at `+16`.
+A positive value is the heal of Aura of Life. A negative value is a periodic loss.
+The server sends a loss only to a poisoned player that does not see the caster (BUG-134). The attack packet shows the number in all other cases.
+
 ### Guild invitation window v1
 
 EXTENSAO_COORDENADA, client revision 17. Opcode 0xE7C asks the invited player for an answer.

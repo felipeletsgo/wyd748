@@ -3,6 +3,7 @@
 #include "SGrid.h"
 #include "SControl.h"
 #include "TMGlobal.h"
+#include "TMUtil.h"
 
 namespace
 {
@@ -145,7 +146,11 @@ void SReelPanel::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int in
 			const unsigned int stopThreshold = reel == 0 ? 1500u : (reel == 1 ? 900u : 300u);
 			const int finalPosition = (23 - m_StopPos[reel]) * reelHeight;
 			if (!m_bRoling && m_dwStopTime < stopThreshold)
+			{
+				if (m_RollPos[reel] != finalPosition)
+					GetSoundAndPlay(339, 0, 0);
 				m_RollPos[reel] = finalPosition;
+			}
 			else
 				m_RollPos[reel] = (m_RollPos[reel] + static_cast<int>(elapsed)) % totalHeight;
 
@@ -167,6 +172,15 @@ void SReelPanel::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int in
 					m_pGamBleBox[index]->SetVisible(m_bGamBleBox[index]);
 		}
 	}
+
+	if (!m_bRoling && m_dwStopTime == 0)
+	{
+		for (auto* box : m_pGamBleBox)
+			if (box)
+				box->m_GCPanel.nTextureSetIndex = ReelBoxTexture(serverTime);
+	}
+	if (m_counter.Step())
+		DrawCounter();
 
 	m_dwOldServerTime = serverTime;
 }
@@ -222,6 +236,13 @@ void SReelPanel::SetResult(char cResult)
 
 void SReelPanel::SetJackpot(unsigned int jackpot)
 {
+	m_counter.Set(jackpot);
+	DrawCounter();
+}
+
+void SReelPanel::DrawCounter()
+{
+	const unsigned int jackpot = m_counter.Shown();
 	static constexpr unsigned int divisor[10] = {
 		1000000000u, 100000000u, 10000000u, 1000000u, 100000u,
 		10000u, 1000u, 100u, 10u, 1u,

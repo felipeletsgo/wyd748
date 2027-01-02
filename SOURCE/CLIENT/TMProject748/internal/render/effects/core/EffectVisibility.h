@@ -32,5 +32,18 @@ inline bool IntersectsView(const WydVECTOR3& position, float radius, const WydMA
         (std::abs(up) - radius) * projection._22 <= extent;
 }
 
+// Distance from the camera to the far corner of a view with this depth.
+inline float CornerDistance(float depth, const WydMATRIX& projection)
+{
+    if (projection._11 <= 0.0f || projection._22 <= 0.0f)
+        return depth;
+    const float right = 1.0f / projection._11;
+    const float up = 1.0f / projection._22;
+    return depth * std::sqrt(1.0f + right * right + up * up);
+}
+
 bool InFieldView(const WydVECTOR3& position, float radius);
+
+// Farthest visible point of the field view, or zero in another scene.
+float FieldReach();
 }

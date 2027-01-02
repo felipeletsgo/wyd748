@@ -30,6 +30,7 @@ public:
 
 private:
 	TMVector3 UpdateCameraPosition(float sightLength);
+	void UpdateViewSectors() const;
 
 public:
 	int m_nQuaterView = -1;
@@ -51,13 +52,10 @@ public:
 	TMVector2 m_vecCamPos;
 	int m_bStandAlone{};
 	int m_bInWater{};
-	int m_nMethod{};
 	float m_fX1{};
 	float m_fY1{};
 	float m_fX2{};
 	float m_fY2{};
-	float m_fCX{};
-	float m_fCY{};
 	int m_bLockCamera{};
 	float m_fMinClose{};
 	float m_fMaxCamLen = 20.0f;

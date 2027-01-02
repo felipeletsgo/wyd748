@@ -142,15 +142,21 @@ Implemented (product decision: native layout):
 
 The 800x600 mode-2 layout looked too small at larger resolutions, so the
 whole UI now scales uniformly: `ClientSettings.txt` `UIScale=Auto` (default)
-sets `m_fUIScaleX/Y` to `min(W/800, H/600)`, at least 1 and rounded down to
-0.05 (`ResolveUIScale`); a fixed value overrides it. The font is
-`13 x scale` pixels (`ScaledFontSize`) and the glyph texture grows to 1024
+sets `m_fUIScaleX/Y` to `min(W/800, H/600)`, at least 1, without rounding since 2027-01-02
+(`ResolveUIScale`, BUG-135); a fixed value overrides it. The font is
+`13 x scale` pixels, with the scale in 0.05 steps (`ScaledFontSize`), and the glyph texture grows to 1024
 pixels above 20-pixel fonts. Controls multiply their resource position and
 size by the scale; the native anchors keep their formulas with the scaled
 sizes, and their fixed offsets go through `RenderDevice::UiPx` (for example
 the 4-pixel MainInfo shift, the 10-pixel Inventory gap, Character Select's
 30/90/65/40). `scaleResourcePos` maps through the scaled 800x600 layout. At
 800x600 every value equals native mode 2.
+
+The bottom HUD is 800 layout pixels wide (311 + 185 + 264 + 40). It fills the
+window only when the scale equals `W/800`, which occurs at 4:3 and 5:4 sizes.
+The former 0.05 steps gave 1.25 at 1024x768 and left about 12 pixels on each
+side. At wider sizes the height limits the scale and the gaps stay. The native
+client (scale 1) leaves about 112 pixels on each side at 1024x768.
 
 The 2026-10-10 review found a repeated-call defect in `PositionCompatPartyPanel`:
 adding five scaled pixels to the current hint X moved it on every invocation.

@@ -804,7 +804,8 @@ void TMHuman::PlayAttackFrame()
             }
         }
 
-        if (m_nClass == 2 || (int)m_eMotion < 7)
+        // 0x5182B7: the left hand hits in frames 8 to 10 of the swing.
+        if ((m_nClass == 2 || (int)m_eMotion < 7) && m_pSkinMesh->m_dwOffset >= 8 && m_pSkinMesh->m_dwOffset < 11)
         {
             int nWeaponTypeL = m_nWeaponTypeL;
             if (nWeaponTypeL == 1 && g_pItemList[m_sLeftIndex].nReqLvl > 90)

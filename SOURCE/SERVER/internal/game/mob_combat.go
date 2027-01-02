@@ -17,9 +17,8 @@ const (
 	mobAttackRange    = 1
 	mobRetentionRange = 7
 	mobLeashRange     = 16
-	// Mobs wake before they enter the view window of a walking player (BUG-126).
-	mobActivationMargin    = 4
-	mobActivationRange     = max(viewHalfX, viewHalfY) + mobActivationMargin
+	// A mob that a player can see is awake (BUG-126).
+	mobActivationRange     = max(viewHalfX, viewHalfY)
 	mobInstanceCombatRange = 16
 	mobAttackInterval      = 1500 * time.Millisecond
 )

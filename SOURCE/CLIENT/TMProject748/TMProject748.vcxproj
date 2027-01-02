@@ -272,6 +272,8 @@
     <ClInclude Include="internal\render\world\sky\LightingProfile.h" />
     <ClInclude Include="internal\game\entities\MantuaLength.h" />
     <ClInclude Include="internal\render\effects\weather\WeatherParticles.h" />
+    <ClInclude Include="internal\render\effects\weather\FieldAmbience.h" />
+    <ClInclude Include="internal\render\effects\weather\TMWindGust.h" />
     <ClInclude Include="internal\render\effects\weather\WeatherPresentation.h" />
     <ClInclude Include="internal\app\scenes\FieldCachePolicy.h" />
     <ClInclude Include="internal\app\scenes\GroundNeighborPolicy.h" />
@@ -603,6 +605,7 @@
     <ClCompile Include="internal\render\world\objects\TMObjectContainer.cpp" />
     <ClCompile Include="cmd\client\TMProject.cpp" />
     <ClCompile Include="internal\render\effects\core\TMRain.cpp" />
+    <ClCompile Include="internal\render\effects\weather\TMWindGust.cpp" />
     <ClCompile Include="internal\app\scenes\TMScene.cpp" />
     <ClCompile Include="internal\app\scenes\TMSceneResources.cpp" />
     <ClCompile Include="internal\app\scenes\TMSceneGround.cpp" />

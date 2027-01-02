@@ -9,10 +9,10 @@ import (
 )
 
 // The native WYD 7.48 grid uses a half-window of 16. This emulator expands it
-// to 32 so PvP and war maps retain entities up to the camera's visual limit.
-// The window remains local (65x65); it does not send the entire world.
-const viewHalfX = 32
-const viewHalfY = 32
+// to 40 so PvP and war maps retain entities up to the camera's visual limit.
+// The window remains local (81x81); it does not send the entire world.
+const viewHalfX = 40
+const viewHalfY = 40
 
 func inView(ax, ay, bx, by uint16) bool {
 	return absDiff(ax, bx) <= viewHalfX && absDiff(ay, by) <= viewHalfY
@@ -44,6 +44,12 @@ func (w *World) showMob(p *Player, m *Mob) {
 }
 
 func (w *World) showMobInBatch(p *Player, m *Mob, ids *roomMembers) {
+	w.sendMobCreation(p, m, ids, false)
+}
+
+// sendMobCreation marks the packet as an appearance when the mob is new in the
+// world. A mob that only enters the view keeps the neutral type.
+func (w *World) sendMobCreation(p *Player, m *Mob, ids *roomMembers, appears bool) {
 	if p == nil || !p.InWorld || m == nil || m.Dead ||
 		!w.mobVisibleInBatch(p, m, ids) || (p.hasVisible(m.ID) && !p.sceneRepairs[m.ID]) {
 		return
@@ -64,6 +70,9 @@ func (w *World) showMobInBatch(p *Player, m *Mob, ids *roomMembers) {
 		return
 	}
 	createPkt := w.mobCreationPacket(m, w.now())
+	if appears {
+		wire.MarkMobAppearance(createPkt)
+	}
 	if out := w.reactionOutput; out != nil && policyPkt == nil {
 		session := p.Session
 		*out = append(*out, reactionFrame{scene: func() {
@@ -238,8 +247,24 @@ func (w *World) hideGhostShop(p *Player, shop *GhostShop) {
 	p.hide(shop.ID)
 }
 
+// publishPlayerEntry marks the creations of this first view as an entry into
+// the world. A later view entry or metadata refresh keeps the neutral type.
+func (w *World) publishPlayerEntry(p *Player) {
+	p.entering = true
+	defer func() { p.entering = false }()
+	w.refreshPlayerVisibility(p)
+}
+
 // playerCreatePacket includes session labels in every player snapshot.
 func playerCreatePacket(subject *Player) []byte {
+	spawn := uint16(0)
+	if subject.entering {
+		spawn = wire.PlayerEntryType
+	}
+	return playerCreatePacketAs(subject, spawn)
+}
+
+func playerCreatePacketAs(subject *Player, spawn uint16) []byte {
 	clientChar := clientGuildProjection(subject, *subject.Char)
 	mesh, ancient := playerVisualEquipment(subject)
 	score := subject.expiredMountScore
@@ -248,7 +273,7 @@ func playerCreatePacket(subject *Player) []byte {
 	}
 	packet := wire.CreateMobWithGuildRank(subject.ID, subject.Char.Name, subject.X, subject.Y,
 		mesh, ancient, score,
-		subject.Char.Affects[:], 2, clientChar.GuildID, clientChar.GuildRank, subject.Char.CP, model.AppearanceCapeEmblem(*subject.Char))
+		subject.Char.Affects[:], spawn, clientChar.GuildID, clientChar.GuildRank, subject.Char.CP, model.AppearanceCapeEmblem(*subject.Char))
 	wire.PutCreateMobTab(packet, subject.TabText, subject.TabColor)
 	return packet
 }
@@ -612,7 +637,7 @@ func (w *World) publishMobSpawn(m *Mob) {
 func (w *World) publishRegisteredMobSpawn(m *Mob) {
 	for _, p := range w.nearbyWorldPlayers(m.X, m.Y, viewHalfX) {
 		if w.mobVisibleToPlayer(p, m) {
-			w.showMob(p, m)
+			w.sendMobCreation(p, m, nil, true)
 		}
 	}
 }

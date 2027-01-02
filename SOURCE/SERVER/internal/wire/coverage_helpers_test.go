@@ -43,6 +43,13 @@ func TestResourceAndAuraRecoveryPacketsCarryFullValues(t *testing.T) {
 		binary.LittleEndian.Uint16(aura[16:18]) != 32767 {
 		t.Fatalf("aura recovery packet=%x", aura)
 	}
+	for damage, want := range map[uint32]int16{1: -1, 900: -900, 32767: -32767, 70000: -32767} {
+		loss := PeriodicDamage(88, 65000, damage)
+		if ParseHeader(loss).Type != OpSetHpDam || len(loss) != 20 || binary.LittleEndian.Uint32(loss[12:16]) != 65000 ||
+			int16(binary.LittleEndian.Uint16(loss[16:18])) != want {
+			t.Fatalf("periodic damage packet=%x", loss)
+		}
+	}
 }
 
 func TestPhysicalTwoTargetWideResultAndVisualModifiers(t *testing.T) {

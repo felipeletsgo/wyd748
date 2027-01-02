@@ -76,5 +76,5 @@ private:
 	// Helpers extracted from TMGround::Render.
 	void EmitLavaEffects(int nX, int nY);
 	// Helpers extracted from TMGround::Render.
-	void BuildTileVertices(int nTickX, int nTickY, int nX, int nY);
+	void BuildTileVertices(int nX, int nY);
 };

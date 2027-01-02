@@ -9,6 +9,7 @@
 #include "TMMesh.h"
 #include "TMGround.h"
 #include "TMSky.h"
+#include "../../render/effects/core/EffectVisibility.h"
 #include "../../render/d3d11/FrameRenderer11.h"
 
 namespace
@@ -381,7 +382,8 @@ int TMObject::IsInView()
 	WydVECTOR3 vecCenter = WydVECTOR3(m_vecPosition.x, 0.0f, m_vecPosition.y);
 
 	WydVECTOR3 vTemp = vecCenter - WydVECTOR3(pCamera->m_cameraPos.x, 0.0f, pCamera->m_cameraPos.z);
-	if (WydVec3Length(&vTemp) > g_pDevice->m_fFogEnd + pMesh->m_fRadius)
+	const float reach = (std::max)(g_pDevice->m_fFogEnd, effect_visibility::FieldReach());
+	if (WydVec3Length(&vTemp) > reach + pMesh->m_fRadius)
 		return 0;
 
 	if (m_dwObjType == 3)
@@ -399,7 +401,7 @@ int TMObject::IsInView()
 	for (int i = 0; i < 9; ++i)
 	{
 		vTemp = vecPos[i] - WydVECTOR3(pCamera->m_cameraPos.x, pCamera->m_cameraPos.y, pCamera->m_cameraPos.z);
-		if (g_pDevice->m_fFogEnd + 3.0f > WydVec3Length(&vTemp))
+		if (reach + 3.0f > WydVec3Length(&vTemp))
 		{
 			WydVec3Project(&vPosTransformed[i], &vecPos[i], &g_pDevice->m_viewport, &g_pDevice->m_matProj, &g_pDevice->m_matView,	&g_pDevice->m_matWorld);
 

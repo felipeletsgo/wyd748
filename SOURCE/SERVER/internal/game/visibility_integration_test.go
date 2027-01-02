@@ -43,7 +43,7 @@ func TestVisibilityShowHidePlayerAndGhostShopPairs(t *testing.T) {
 
 func TestPlayerViewEntryAndRecoveryDoNotReplayTeleport(t *testing.T) {
 	walker, _ := networkedTestPlayer(1, "Walker", 2100, 2100)
-	observer, _ := networkedTestPlayer(2, "Observer", 2133, 2100)
+	observer, _ := networkedTestPlayer(2, "Observer", 2101+viewHalfX, 2100)
 	w := worldWithNetworkedPlayers(walker, observer)
 	walker.MovePublished = true
 	walker.MoveAuthorityRoute = []byte("666")

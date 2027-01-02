@@ -34,12 +34,12 @@ TMSkillHolyTouch::TMSkillHolyTouch(TMVector3 vecPosition, int nType, float groun
 			}
 		}
 
-		auto pEffect2 = new TMEffectBillBoard(55, 2000u, 0.0099999998f, 0.0099999998f, 0.0099999998f, 0.003f, 0);
+		auto pEffect2 = new TMEffectBillBoard2(55, 2000u, 0.0099999998f, 0.0099999998f, 0.0099999998f, 0.003f, 0);
 		if (pEffect2)
 		{
 			pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 			pEffect2->m_vecPosition = m_vecPosition;
-			pEffect2->m_vecPosition.y += 0.1f;
+			pEffect2->m_vecPosition.y = groundHeight + 0.1f;
 			g_pCurrentScene->m_pEffectContainer->AddChild(pEffect2);
 		}
 	}

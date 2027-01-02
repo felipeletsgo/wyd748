@@ -510,6 +510,12 @@
     <ClInclude Include="internal\render\effects\weather\TMRain.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
+    <ClInclude Include="internal\render\effects\weather\FieldAmbience.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\effects\weather\TMWindGust.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
     <ClInclude Include="internal\render\effects\weather\WeatherPresentation.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
@@ -1125,6 +1131,9 @@
       <Filter>Source Files\Engine</Filter>
     </ClCompile>
     <ClCompile Include="internal\render\world\terrain\TMLight.cpp">
+      <Filter>Source Files\Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="internal\render\effects\weather\TMWindGust.cpp">
       <Filter>Source Files\Engine</Filter>
     </ClCompile>
     <ClCompile Include="internal\render\effects\core\TMRain.cpp">

@@ -118,9 +118,6 @@ int TMGround::Render()
     const int lastX = (std::min)(nMaxX, terrain_tile_samples::kTilesPerSide);
     const int firstY = (std::max)(nMinY, 0);
     const int lastY = (std::min)(nMaxY, terrain_tile_samples::kTilesPerSide);
-    int xSteps[terrain_tile_samples::kTilesPerSide];
-    for (int x = firstX; x < lastX; ++x)
-        xSteps[x] = terrain_tile_samples::StepForAxis(nCamPosX, x);
 
     float quakeHeight = 0.0f;
     const bool quakeActive = terrain_quake::Amplitude(m_dwServertime, m_dwEffStart, m_fEffHeight, quakeHeight);
@@ -130,98 +127,90 @@ int TMGround::Render()
 
     for (int nY = firstY; nY < lastY; ++nY)
     {
-        int nTickY = terrain_tile_samples::StepForAxis(nCamPosY, nY);
-        if (nTickY != 0)
+        for (int nX = firstX; nX < lastX; ++nX)
         {
-            for (int nX = firstX; nX < lastX; ++nX)
+            char bCoordIndex = m_TileMapData[nX + (nY << 6)].byTileCoord;
+            const int frontTexture = m_TileMapData[nX + (nY << 6)].wTileIndex + TerrainFrontTextureBase;
+            int nTexIndex = frontTexture;
+
+            if (!usesBackTexture)
             {
-                int nTickX = xSteps[nX];
-                if (nTickX == 0)
-                    continue;
-
-                char bCoordIndex = m_TileMapData[nX + (nY << 6)].byTileCoord;
-                const int frontTexture = m_TileMapData[nX + (nY << 6)].wTileIndex + TerrainFrontTextureBase;
-                int nTexIndex = frontTexture;
-
-                if (!usesBackTexture)
-                {
-                    using namespace terrain_dungeon_material;
-                    const auto material = Resolve(frontTexture, dungeonSpecials, dungeonOverlay);
-                    dungeonOverlay = material.overlay;
-                    for (int corner = 0; corner < 4; ++corner) {
-                        auto& vertex = m_vertex[corner];
-                        SetCoordinates(material.surface, TileCoordList[static_cast<unsigned char>(bCoordIndex)][corner],
-                            corner, m_dwServertime, vertex.tu1, vertex.tv1, vertex.tu2, vertex.tv2);
-                        // Preserve one emission attempt per corner, including offscreen tiles.
-                        if (material.surface == Surface::Lava && !g_bHideEffect)
-                            EmitLavaEffects(nX, nY);
-                    }
-                    if (material.BindsOverlay())
-                        nTexIndex = material.front;
+                using namespace terrain_dungeon_material;
+                const auto material = Resolve(frontTexture, dungeonSpecials, dungeonOverlay);
+                dungeonOverlay = material.overlay;
+                for (int corner = 0; corner < 4; ++corner) {
+                    auto& vertex = m_vertex[corner];
+                    SetCoordinates(material.surface, TileCoordList[static_cast<unsigned char>(bCoordIndex)][corner],
+                        corner, m_dwServertime, vertex.tu1, vertex.tv1, vertex.tu2, vertex.tv2);
+                    // Preserve one emission attempt per corner, including offscreen tiles.
+                    if (material.surface == Surface::Lava && !g_bHideEffect)
+                        EmitLavaEffects(nX, nY);
                 }
+                if (material.BindsOverlay())
+                    nTexIndex = material.front;
+            }
 
-                BuildTileVertices(nTickX, nTickY, nX, nY);
-                if (quakeActive)
+            BuildTileVertices(nX, nY);
+            if (quakeActive)
+            {
+                for (int j = 0; j < 4; j++)
                 {
-                    for (int j = 0; j < 4; j++)
-                    {
-                        float fCos = cosf(((m_vecEffset.x - m_vertex[j].position.x)
-                            * (m_vecEffset.y - m_vertex[j].position.z))
-                            / 10.0f + (float)((float)m_dwServertime / 300.0f));
+                    float fCos = cosf(((m_vecEffset.x - m_vertex[j].position.x)
+                        * (m_vecEffset.y - m_vertex[j].position.z))
+                        / 10.0f + (float)((float)m_dwServertime / 300.0f));
 
-                        m_vertex[j].position.y = (float)(fCos * quakeHeight) + m_vertex[j].position.y;
-                    }
+                    m_vertex[j].position.y = (float)(fCos * quakeHeight) + m_vertex[j].position.y;
                 }
+            }
 
-                const int backTexture = m_TileMapData[nX + (nY << 6)].wBackTileIndex + TerrainBackTextureBase;
+            const int backTexture = m_TileMapData[nX + (nY << 6)].wBackTileIndex + TerrainBackTextureBase;
 
-                bool onScreen = false;
-                bool insideFog = false;
+            bool onScreen = false;
+            bool insideFog = false;
 
-                for (int m = 0; m < 4; ++m)
+            for (int m = 0; m < 4; ++m)
+            {
+                WydVECTOR3 tempVec;
+                tempVec.x = (m_vertex[m].position.x * 2.0f) + m_vecOffset.x;
+                tempVec.y = m_vertex[m].position.y * 0.1f;
+                tempVec.z = (m_vertex[m].position.z * 2.0f) + m_vecOffset.y;
+
+                WydVec3TransformCoord(&vTemp, &tempVec, &g_pDevice->m_matView);
+                WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
+                insideFog = insideFog || vTemp.z < farthestDepth;
+
+                if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
                 {
-                    WydVECTOR3 tempVec;
-                    tempVec.x = (m_vertex[m].position.x * 2.0f) + m_vecOffset.x;
-                    tempVec.y = m_vertex[m].position.y * 0.1f;
-                    tempVec.z = (m_vertex[m].position.z * 2.0f) + m_vecOffset.y;
+                    const int vPosInX = static_cast<int>((vPosTransformed.x + 1.0f) * viewportWidth / 2.0f);
+                    const int vPosInY = static_cast<int>((1.0f - vPosTransformed.y) * viewportHeight / 2.0f);
 
-                    WydVec3TransformCoord(&vTemp, &tempVec, &g_pDevice->m_matView);
-                    WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
-                    insideFog = insideFog || vTemp.z < farthestDepth;
-
-                    if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
+                    if (vPosInX > -horizontalMargin && vPosInX < viewportWidth + horizontalMargin
+                        && vPosInY > -verticalMargin && vPosInY < viewportHeight + verticalMargin)
                     {
-                        const int vPosInX = static_cast<int>((vPosTransformed.x + 1.0f) * viewportWidth / 2.0f);
-                        const int vPosInY = static_cast<int>((1.0f - vPosTransformed.y) * viewportHeight / 2.0f);
-
-                        if (vPosInX > -horizontalMargin && vPosInX < viewportWidth + horizontalMargin
-                            && vPosInY > -verticalMargin && vPosInY < viewportHeight + verticalMargin)
-                        {
-                            onScreen = true;
-                        }
+                        onScreen = true;
                     }
-                    if (onScreen && insideFog)
-                        break;
                 }
                 if (onScreen && insideFog)
+                    break;
+            }
+            if (onScreen && insideFog)
+            {
+                if (usesBackTexture)
                 {
-                    if (usesBackTexture)
+                    const auto& frontUV = TileCoordList[(unsigned char)bCoordIndex];
+                    const auto& backUV = BackTileCoordList[(unsigned char)m_TileMapData[nX + (nY << 6)].byBackTileCoord];
+                    for (int k = 0; k < 4; ++k)
                     {
-                        const auto& frontUV = TileCoordList[(unsigned char)bCoordIndex];
-                        const auto& backUV = BackTileCoordList[(unsigned char)m_TileMapData[nX + (nY << 6)].byBackTileCoord];
-                        for (int k = 0; k < 4; ++k)
-                        {
-                            m_vertex[k].tu1 = frontUV[k][0];
-                            m_vertex[k].tv1 = frontUV[k][1];
-                            m_vertex[k].tu2 = backUV[k][0];
-                            m_vertex[k].tv2 = backUV[k][1];
-                        }
+                        m_vertex[k].tu1 = frontUV[k][0];
+                        m_vertex[k].tv1 = frontUV[k][1];
+                        m_vertex[k].tu2 = backUV[k][0];
+                        m_vertex[k].tv2 = backUV[k][1];
                     }
-                    const auto overlay = usesBackTexture ? textured_draw11::TerrainOverlay::Modulate :
-                        (dungeonOverlay >= 0 ? textured_draw11::TerrainOverlay::Modulate2x : textured_draw11::TerrainOverlay::Disabled);
-                    nativeFrame->AddTile(m_vertex, nTexIndex, usesBackTexture ? backTexture : dungeonOverlay,
-                        overlay, *g_pTextureManager);
                 }
+                const auto overlay = usesBackTexture ? textured_draw11::TerrainOverlay::Modulate :
+                    (dungeonOverlay >= 0 ? textured_draw11::TerrainOverlay::Modulate2x : textured_draw11::TerrainOverlay::Disabled);
+                nativeFrame->AddTile(m_vertex, nTexIndex, usesBackTexture ? backTexture : dungeonOverlay,
+                    overlay, *g_pTextureManager);
             }
         }
     }
@@ -337,14 +326,14 @@ void TMGround::EmitLavaEffects(int nX, int nY)
     }
 }
 
-void TMGround::BuildTileVertices(int nTickX, int nTickY, int nX, int nY)
+void TMGround::BuildTileVertices(int nX, int nY)
 {
                 // One rule for interior, edge and corner tiles: a corner past the
                 // last row or column repeats that row or column. The legacy
                 // branches omitted (63, 63), which redrew the previous quad there
                 // (A25-06); every other tile keeps the same samples.
                 terrain_tile_samples::Quad quad{};
-                if (!terrain_tile_samples::Resolve(nX, nY, nTickX, nTickY, quad))
+                if (!terrain_tile_samples::Resolve(nX, nY, 1, 1, quad))
                     return;
 
                 m_vertex[0].diffuse = m_TileMapData[quad.i00].dwColor;
@@ -360,11 +349,11 @@ void TMGround::BuildTileVertices(int nTickX, int nTickY, int nX, int nY)
                 m_vertex[0].position = TMVector3((float)nX, (float)m_TileMapData[quad.i00].cHeight, (float)nY);
                 m_vertex[1].position = TMVector3((float)nX,
                     (float)m_TileMapData[quad.i01].cHeight,
-                    (float)(nTickY + nY));
-                m_vertex[2].position = TMVector3((float)(nTickX + nX),
+                    (float)(nY + 1));
+                m_vertex[2].position = TMVector3((float)(nX + 1),
                     (float)m_TileMapData[quad.i10].cHeight,
                     (float)nY);
-                m_vertex[3].position = TMVector3((float)(nTickX + nX),
+                m_vertex[3].position = TMVector3((float)(nX + 1),
                     (float)m_TileMapData[quad.i11].cHeight,
-                    (float)(nTickY + nY));
+                    (float)(nY + 1));
 }

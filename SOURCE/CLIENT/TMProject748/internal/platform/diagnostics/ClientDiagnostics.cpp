@@ -261,7 +261,7 @@ void WYD748_LayoutProbe(SControlContainer* container, unsigned int screenWidth,
     lastHeight = screenHeight;
     lastScale = uiScale;
 
-    WYD748_DiagnosticsLog("LAYOUT screen=%ux%u scale=%.2f\r\n", screenWidth, screenHeight, uiScale);
+    WYD748_DiagnosticsLog("LAYOUT screen=%ux%u scale=%.4f\r\n", screenWidth, screenHeight, uiScale);
     for (TreeNode* node = container->m_pControlRoot->m_pDown; node; node = node->m_pNextLink)
     {
         auto window = dynamic_cast<SControl*>(node);

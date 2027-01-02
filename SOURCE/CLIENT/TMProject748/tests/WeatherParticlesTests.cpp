@@ -1,3 +1,4 @@
+#include "../internal/render/effects/weather/FieldAmbience.h"
 #include "../internal/render/effects/weather/WeatherParticles.h"
 #include "../internal/render/effects/weather/WeatherPresentation.h"
 #include <cstdio>
@@ -132,5 +133,77 @@ int RunWeatherParticlesTests(int& checks)
     }
     check(Resolve(-1, 27, 21, 0, false) == 0 && Resolve(4, 10, 10, 0, false) == 0,
         "invalid weather is never displayed as precipitation");
+
+    {
+        using namespace field_ambience;
+        const auto place = [](int x, int y, int ground, int sky, bool clear) {
+            return Place{{x, y}, ground, sky, clear};
+        };
+        bool loops = true, particles = true, noatum = true;
+        for (int ground = 0; ground <= 5; ++ground)
+        for (int sky : {0, 1, 2, 3, 10, 11, 12, 13})
+        for (bool clear : {false, true})
+        for (int x = 0; x < 32; ++x)
+        for (int y = 0; y < 32; ++y)
+        {
+            const auto at = place(x, y, ground, sky, clear);
+            const bool open = clear && (ground == 0 || ground == 3 || ground == 4);
+            const bool night = sky == 3 || sky == 13;
+            const bool snowField = x >= 27 && x <= 30 && y >= 21 && y <= 24;
+            const bool sea = (x == 29 || x == 30) && y == 22;
+            loops = loops && LoopWanted(107, at) == (open && night) &&
+                LoopWanted(114, at) == (clear && ground == 0 && sea) &&
+                LoopWanted(341, at) == ((ground == 1 || ground == 2 || ground == 5) && x == 18 && y == 30) &&
+                !LoopWanted(6, at);
+            particles = particles && HasDayParticles(at) == (clear && ground == 0) &&
+                HasFireflies(at) == (open && night && !snowField) && DayTexture(at.cell) == (sea ? 2 : 95);
+            noatum = noatum && HasThunder(at) == (open && night && ground != 0) &&
+                HasFireballs(at) == (clear && ground == 3) && HasGusts(at) == ((clear && ground == 3 && sky == 0) || (clear && snowField && sky == 1)) &&
+                GustTexture(at) == (clear && snowField && sky == 1 ? 422 : 193);
+            auto indoors = at;
+            indoors.roof = true;
+            noatum = noatum && !HasSnowGusts(indoors) && HasGusts(indoors) == (clear && ground == 3 && sky == 0);
+        }
+        check(loops, "each ambient loop plays only in its native region, hour and weather");
+        check(particles, "day particles and fireflies follow the native region rules");
+        check(noatum, "thunder, fireballs and gusts belong to their terrain classes");
+        bool birds = true;
+        for (int roll = 0; roll < 70; ++roll)
+        {
+            const int expected = roll % 7 < 3 ? 367 + roll % 7 : 0;
+            birds = birds && BirdSound(place(28, 24, 0, 0, true), roll) == expected &&
+                BirdSound(place(19, 12, 0, 0, true), roll) == expected &&
+                BirdSound(place(19, 13, 0, 0, true), roll) == 0 && BirdSound(place(28, 24, 0, 1, false), roll) == 0;
+        }
+        check(birds, "the two bird regions play three sounds in seven rolls");
+
+        Pace pace;
+        check(pace.Due(5000, 1000) && !pace.Due(6000, 1000) && pace.Due(6001, 1000),
+            "an ambient interval must be exceeded");
+        Pace wrapped;
+        check(wrapped.Due(0xFFFFFF00u, 1000) && !wrapped.Due(0x10u, 1000) && wrapped.Due(0x400u, 1000),
+            "ambient intervals survive a clock wrap");
+        GustPace gusts;
+        unsigned int now = 100000;
+        bool series = true;
+        for (int gust = 0; gust < 10; ++gust, now += 1001)
+        {
+            series = series && gusts.Due(now) && !gusts.Due(now);
+            gusts.Blew(4);
+        }
+        check(series && !gusts.Due(now - 1001 + 27000) && gusts.Due(now - 1001 + 27001),
+            "ten gusts blow one second apart and then pause for the rolled time");
+
+        const auto born = Gust(0, 400.0f, 0, 1.0f);
+        const auto middle = Gust(2, 400.0f, GustLife(2) / 2, 1.0f);
+        const auto ended = Gust(4, 400.0f, GustLife(4) + 50, 1.0f);
+        const auto close = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+        check(close(born.quad[1].x - born.quad[0].x, 8.0f) && (born.color >> 24) == 8 &&
+            close(born.quad[0].x, -888.0f), "a gust starts small and almost transparent");
+        check(close(middle.quad[0].x, -100.0f) && close(middle.quad[2].x, 300.0f) &&
+            close(middle.quad[0].y, 0.0f) && middle.color == 0xFFFFFFFFu, "a gust peaks halfway");
+        check(close(ended.quad[1].x - ended.quad[0].x, 800.0f) && ended.color == 0 &&
+            close(ended.quad[0].u, 0.01f) && close(ended.quad[2].v, 0.99f), "a gust ends transparent at full size");
+    }
     return failures;
 }

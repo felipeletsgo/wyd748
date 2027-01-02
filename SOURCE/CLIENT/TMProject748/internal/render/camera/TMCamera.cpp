@@ -6,6 +6,7 @@
 #include "TMGlobal.h"
 #include "TMHuman.h"
 #include "Enums.h"
+#include "../effects/core/EffectVisibility.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -64,6 +65,26 @@ void TMCamera::InitCamera()
 TMVector3 TMCamera::GetCameraPos()
 {
     return UpdateCameraPosition(m_fSightLength);
+}
+
+// The view matrix is from the last frame. The sphere around a sector covers the difference.
+void TMCamera::UpdateViewSectors() const
+{
+    auto& view = TreeNode::s_viewSectors;
+    view = {};
+    if (effect_visibility::FieldReach() <= 0.0f)
+        return;
+
+    constexpr int size = TreeNode::kSectorSize;
+    constexpr int count = TreeNode::kViewSectors;
+    constexpr float radius = size * 1.25f;
+    view.x = static_cast<int>(m_cameraPos.x) / size - count / 2;
+    view.y = static_cast<int>(m_cameraPos.z) / size - count / 2;
+    const float height = m_pFocusedObject ? m_pFocusedObject->m_fHeight : 0.0f;
+    for (int row = 0; row < count; ++row)
+        for (int column = 0; column < count; ++column)
+            view.shown[row][column] = effect_visibility::InFieldView(
+                { (view.x + column + 0.5f) * size, height, (view.y + row + 0.5f) * size }, radius);
 }
 
 TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
@@ -129,11 +150,6 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     const float sectorAngle = m_fHorizonAngle < 0.0f ? m_fHorizonAngle + 6.2831855f : m_fHorizonAngle;
     int nIndex = (int)(sectorAngle / 0.39269909f);
 
-    m_nMethod = (nIndex - 1) / 2 % 2;
-
-    if (!nIndex)
-        m_nMethod = 1;
-
     int nX1 = (int)m_fX1;
     int nY1 = (int)m_fY1;
     int nX2 = (int)m_fX2;
@@ -185,8 +201,6 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     }
     else if (nIndex == 0 || nIndex == 15)
     {
-        m_fCX = vecCenterPos.x + (fSightLength * 1.5f);
-        m_fCY = vecCenterPos.z;
         nX1 = (int)(vecCenterPos.x - 4.0f);
         nX2 = (int)(vecCenterPos.x + (fSightLength * 0.80000001f));
         nY1 = (int)(vecCenterPos.z - (fSightLength * 0.80000001f));
@@ -194,8 +208,6 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     }
     else if (nIndex == 3 || nIndex == 4)
     {
-        m_fCX = vecCenterPos.x;
-        m_fCY = vecCenterPos.z + (fSightLength * 1.5f);
         nX1 = (int)(vecCenterPos.x - (fSightLength * 0.80000001f));
         nX2 = (int)(vecCenterPos.x + (fSightLength * 0.80000001f));
         nY1 = (int)(vecCenterPos.z - 4.0f);
@@ -203,8 +215,6 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     }
     else if (nIndex == 7 || nIndex == 8)
     {
-        m_fCX = vecCenterPos.x - (fSightLength * 1.5f);
-        m_fCY = vecCenterPos.z;
         nX2 = (int)(vecCenterPos.x - (fSightLength * 0.80000001f));
         nX1 = (int)(vecCenterPos.x + 4.0f);
         nY1 = (int)(vecCenterPos.z - (fSightLength * 0.80000001f));
@@ -212,8 +222,6 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
     }
     else if (nIndex == 11 || nIndex == 12)
     {
-        m_fCX = vecCenterPos.x;
-        m_fCY = vecCenterPos.z - (fSightLength * 1.5f);
         nX1 = (int)(vecCenterPos.x - (fSightLength * 0.80000001f));
         nX2 = (int)(vecCenterPos.x + (fSightLength * 0.80000001f));
         nY2 = (int)(vecCenterPos.z - (fSightLength * 0.80000001f));
@@ -269,6 +277,8 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
         { tempX1, tempY3 }, { tempX2, tempY3 }, { tempX3, tempY1 }, { tempX3, tempY2 }, { tempX3, tempY3 } };
     for (int i = 0; i < TreeNode::kAllSectors; ++i)
         TreeNode::s_cameraSectors[i] = PackVisualKey(sectors[i][0], sectors[i][1]);
+
+    UpdateViewSectors();
 
     TMVector2 vec(m_cameraPos.x, m_cameraPos.z);
 

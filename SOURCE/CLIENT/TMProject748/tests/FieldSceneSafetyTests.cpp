@@ -379,6 +379,20 @@ int RunFieldSceneSafetyTests(int& checks)
         source_contract::Before(shopReceipt, "delivery.DestPos = pBuy->MyCarryPos", "OnPacketSendItem(&delivery.Header)") &&
         source_contract::Lacks(shopReceipt, "AddItem("),
         "CS-062 a matching native receipt uses the same Carry replacement as an authoritative slot packet");
+    bool emerges = true;
+    for (int type = 0; type < 6; ++type)
+        for (int skin = 0; skin < 60; ++skin)
+            for (unsigned int flag : {0u, 0x8000u})
+                emerges = emerges && create_mob_view::EmergesFromGround(type | flag, skin) ==
+                    (type == 3 && (skin == 35 || skin == 36));
+    check(emerges, "only an appearing spider or worm uses the native sound 303");
+    bool enters = true;
+    for (unsigned int type = 0; type < 6; ++type)
+        enters = enters && create_mob_view::EntersWorld(type) == (type == 2) &&
+            create_mob_view::EntersWorld(type | 0x8000u) == (type == 2);
+    for (int skin = 0; skin < 60; ++skin)
+        enters = enters && create_mob_view::EntryLight(skin) == (skin < 2 ? 0 : 1);
+    check(enters, "BUG-133 only a player that enters the world has the entry light of its skeleton");
     const auto reelSource = Source("SOURCE/CLIENT/TMProject748/internal/ui/controls/SReelPanel.cpp");
     const auto setRoll = source_contract::Method(reelSource,
         "void SReelPanel::SetRoll(bool bRoll, int StopPos1, int StopPos2, int StopPos3, unsigned int StopTime)");
@@ -387,12 +401,29 @@ int RunFieldSceneSafetyTests(int& checks)
     check(!setRoll.empty() && !tickReel.empty() &&
         source_contract::Lacks(setRoll, "Jackpot") && source_contract::Lacks(tickReel, "Jackpot"),
         "starting or animating a wager preserves the last confirmed jackpot digits");
+    check(source_contract::Before(tickReel, "if (!m_bRoling && m_dwStopTime == 0)", "nTextureSetIndex = ReelBoxTexture(serverTime);") &&
+        source_contract::Before(tickReel, "if (m_counter.Step())", "DrawCounter();") &&
+        source_contract::Method(reelSource, "void SReelPanel::SetJackpot(unsigned int jackpot)").find("m_counter.Set(jackpot);") != std::string::npos,
+        "BUG-133 the winning cells blink and the jackpot counter rolls to the confirmed value");
     const auto resultGamble = source_contract::Method(
         Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp"),
         "int TMFieldScene::OnPacketRESULTGAMBLE(MSG_ResultGamble* pStd)");
     check(source_contract::Before(resultGamble, "if (stop >= 22)", "m_pReelPanel->SetJackpot(pStd->Jackpot)") &&
         source_contract::Before(resultGamble, "m_pReelPanel2->SetJackpot(pStd->Jackpot)", "pendingType != m_cGambleType"),
         "only a valid server result updates both jackpot displays, including after panel close");
+    // BUG-132: the native Jackpot sounds (0x40B133, 0x40B05D and 0x4898E3).
+    check(source_contract::Before(tickReel, "if (m_RollPos[reel] != finalPosition)", "GetSoundAndPlay(339, 0, 0);") &&
+        source_contract::Before(tickReel, "GetSoundAndPlay(339, 0, 0);", "m_RollPos[reel] = finalPosition;"),
+        "each reel plays its stop sound once");
+    check(source_contract::Before(resultGamble, "!reel->IsVisible()", "if (pStd->Result[1] == 14)") &&
+        source_contract::Before(resultGamble, "if (pStd->Result[1] == 14)", "GetSoundAndPlay(340, 0, 0);"),
+        "the jackpot line plays its sound for the player's own wager");
+    const auto fieldTimeouts = source_contract::Method(
+        Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp"),
+        "void TMFieldScene::UpdateFieldActionTimeouts()");
+    check(source_contract::Before(fieldTimeouts, "const bool won = reel && reel->m_prize.Won();", "reel->m_prize.Finish(") &&
+        source_contract::Before(fieldTimeouts, "if (won)", "GetSoundAndPlay(337, 0, 0);"),
+        "only a paid wager plays the prize sound");
     field_action::Pending wager;
     field_action::Pending composition;
     wager.Begin(1, UINT_MAX - 50);

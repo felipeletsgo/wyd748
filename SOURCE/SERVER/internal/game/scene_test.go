@@ -289,13 +289,13 @@ func TestGroupWarpOrdersMixedObserverQueues(t *testing.T) {
 	third, _ := networkedTestPlayer(3, "Third", 1850, 2100)
 	last, _ := networkedTestPlayer(4, "Last", 1750, 2100)
 	retained, _ := networkedTestPlayer(5, "Retained", 2100, 2101)
-	fresh, _ := networkedTestPlayer(6, "Fresh", 2133, 2100)
+	fresh, _ := networkedTestPlayer(6, "Fresh", 2101+viewHalfX, 2100)
 	fresh.Session = gameNet.NewTestSession(int64(fresh.ID), 12)
 	travelers := []*Player{first, second, third, last}
 	w := worldWithNetworkedPlayers(first, second, third, last, retained, fresh)
 	w.showPlayerTo(retained, first)
 	w.showPlayerPair(first, second)
-	oldMob := &Mob{ID: 1100, X: 2063, Y: 2100, HP: 100, Def: testNPCDef(model.Score{MaxHP: 100})}
+	oldMob := &Mob{ID: 1100, X: 2095 - viewHalfX, Y: 2100, HP: 100, Def: testNPCDef(model.Score{MaxHP: 100})}
 	w.registerMobSpatial(oldMob)
 	w.showMob(second, oldMob)
 	if !retained.hasVisible(first.ID) || !second.hasVisible(first.ID) || !second.hasVisible(oldMob.ID) || len(fresh.Visible) != 0 {
@@ -650,5 +650,71 @@ func TestSpawnWaveDefersUnpublishedActorsAndDrops(t *testing.T) {
 	if observer.Session.IsClosed() || observer.sceneIncomplete || len(observer.Visible) != 2 ||
 		!observer.hasVisible(mob.ID) || !observer.hasVisible(shop.ID) || observer.hasVisible(item.ID) {
 		t.Fatal("spawn retry did not use the live scene")
+	}
+}
+
+// The native client plays the birth sound of a spider or a worm only for
+// CreateType 3. An actor that merely enters the view keeps type 0.
+func TestMobAppearanceMarksOnlyANewMob(t *testing.T) {
+	observer, _ := networkedTestPlayer(1, "Observer", 2100, 2100)
+	observer.Session = gameNet.NewTestSession(1, 16)
+	w := worldWithNetworkedPlayers(observer)
+	mob := &Mob{ID: 1000, X: 2101, Y: 2101, Def: testNPCDef(model.Score{MaxHP: 100})}
+	createType := func() uint16 {
+		t.Helper()
+		packet, ok := observer.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCreateMob {
+			t.Fatal("expected a mob creation packet")
+		}
+		drainPackets(observer)
+		return binary.LittleEndian.Uint16(packet[280:])
+	}
+	w.publishMobSpawn(mob)
+	if got := createType(); got != 3 {
+		t.Fatalf("a new mob sends type %d, want 3", got)
+	}
+	observer.hide(mob.ID)
+	w.showMob(observer, mob)
+	if got := createType(); got != 0 {
+		t.Fatalf("a mob that enters the view sends type %d, want 0", got)
+	}
+}
+
+// The client shows the entry light only for CreateType 2. A player that merely
+// enters the view, and a later metadata refresh, keep type 0.
+func TestPlayerEntryMarksOnlyAnEnteringPlayer(t *testing.T) {
+	observer, _ := networkedTestPlayer(1, "Observer", 2100, 2100)
+	subject, _ := networkedTestPlayer(2, "Subject", 2101, 2101)
+	observer.Session = gameNet.NewTestSession(1, 16)
+	subject.Session = gameNet.NewTestSession(2, 16)
+	w := worldWithNetworkedPlayers(observer, subject)
+	createType := func(p *Player) uint16 {
+		t.Helper()
+		defer drainPackets(p)
+		for {
+			packet, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(packet) {
+				t.Fatal("expected a player creation packet")
+			}
+			if wire.ParseHeader(packet).Type == wire.OpCreateMob {
+				return binary.LittleEndian.Uint16(packet[280:])
+			}
+		}
+	}
+	w.publishPlayerEntry(subject)
+	if got := createType(observer); got != 2 {
+		t.Fatalf("an entering player sends type %d, want 2", got)
+	}
+	if got := createType(subject); got != 0 {
+		t.Fatalf("a player already in the world sends type %d, want 0", got)
+	}
+	w.syncPlayerChaos(subject)
+	if got := createType(observer); got != 0 {
+		t.Fatalf("a metadata refresh sends type %d, want 0", got)
+	}
+	observer.hide(subject.ID)
+	w.refreshPlayerVisibility(subject)
+	if got := createType(observer); got != 0 {
+		t.Fatalf("a player that enters the view sends type %d, want 0", got)
 	}
 }

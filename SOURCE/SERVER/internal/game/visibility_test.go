@@ -10,12 +10,12 @@ import (
 	"wydgo/internal/wire"
 )
 
-func TestInViewUsesExpanded65By65Window(t *testing.T) {
-	if !inView(100, 100, 132, 132) {
-		t.Fatal("a borda inclusiva de 32 tiles deveria estar visivel")
+func TestInViewUsesExpanded81By81Window(t *testing.T) {
+	if !inView(100, 100, 140, 140) {
+		t.Fatal("a borda inclusiva de 40 tiles deveria estar visivel")
 	}
-	if inView(100, 100, 133, 100) || inView(100, 100, 100, 133) {
-		t.Fatal("entidade fora da janela 65x65 nao deveria estar visivel")
+	if inView(100, 100, 141, 100) || inView(100, 100, 100, 141) {
+		t.Fatal("entidade fora da janela 81x81 nao deveria estar visivel")
 	}
 }
 

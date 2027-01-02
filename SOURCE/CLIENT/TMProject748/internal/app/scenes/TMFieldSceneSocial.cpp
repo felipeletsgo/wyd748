@@ -142,6 +142,7 @@ void TMFieldScene::SetVisibleParty()
 	m_pPartyPanel->SetVisible(visible);
 	if (m_pPartyBtn)
 		m_pPartyBtn->SetSelected(visible == 0);
+	GetSoundAndPlay(51, 0, 0);
 }
 
 void TMFieldScene::SetVisibleServerWar()

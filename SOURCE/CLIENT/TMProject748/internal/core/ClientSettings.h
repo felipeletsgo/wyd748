@@ -157,8 +157,8 @@ inline bool IdleHidesAmbient()
 }
 
 // Interface scale for a WxH back buffer. Automatic mode keeps the 800x600
-// layout proportions: the smaller of W/800 and H/600, never below 1 and
-// rounded down to 0.05 so the UI grows uniformly without stretching.
+// layout proportions: the smaller of W/800 and H/600, never below 1. The
+// exact ratio lets the bottom bar reach both window edges at 4:3 sizes.
 inline float ResolveUIScale(float setting, unsigned int width, unsigned int height)
 {
     if (setting > 0.0f)
@@ -172,13 +172,15 @@ inline float ResolveUIScale(float setting, unsigned int width, unsigned int heig
         scale = 1.0f;
     if (scale > 4.0f)
         scale = 4.0f;
-    return static_cast<float>(static_cast<int>(scale * 20.0f + 0.0001f)) / 20.0f;
+    return scale;
 }
 
-// Font pixel height for the scale: 13 px at 1.0, as FUN_0042ced1 uses.
+// Font pixel height for the scale: 13 px at 1.0, as FUN_0042ced1 uses. The
+// 0.05 steps keep 16 px at 1024x768; 17 px cuts the widest names.
 inline int ScaledFontSize(float scale)
 {
-    const int size = static_cast<int>(13.0f * scale + 0.5f);
+    const float step = static_cast<float>(static_cast<int>(scale * 20.0f + 0.0001f)) / 20.0f;
+    const int size = static_cast<int>(13.0f * step + 0.5f);
     return size < 13 ? 13 : size;
 }
 

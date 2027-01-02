@@ -2976,7 +2976,7 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto farGround = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp");
     check(source_contract::InOrder(farGround.find("? g_pDevice->SceneFog().end"),
         farGround.find("insideFog = insideFog || vTemp.z < farthestDepth;")) &&
-        farGround.find("if (onScreen && insideFog)\n                {") != std::string::npos,
+        farGround.find("if (onScreen && insideFog)\n            {") != std::string::npos,
         "ground past the outdoor fog leaves the sky visible");
     const auto login = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp");
     check(login.find("m_pSnow->SetActive(g_nSelServerWeather == 2);") != std::string::npos,

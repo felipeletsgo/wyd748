@@ -93,8 +93,8 @@ func TestIncrementalPlayerVisibilityHandlesSameCellPvPBoundary(t *testing.T) {
 	}
 
 	mover := newPlayer(1, 100, 100)
-	leaving := newPlayer(2, 68, 100)   // distance 32 -> 33
-	entering := newPlayer(3, 133, 100) // distance 33 -> 32
+	leaving := newPlayer(2, 100-viewHalfX, 100)  // leaves the view
+	entering := newPlayer(3, 101+viewHalfX, 100) // enters the view
 	stable := newPlayer(4, 101, 101)
 
 	w := inlineWorld(&World{
@@ -127,10 +127,10 @@ func TestIncrementalPlayerVisibilityHandlesSameCellPvPBoundary(t *testing.T) {
 	w.refreshPlayerVisibilityAfterMove(mover, 100, 100)
 
 	if mover.hasVisible(leaving.ID) || leaving.hasVisible(mover.ID) {
-		t.Fatal("player crossing the 32-tile boundary remained visible")
+		t.Fatal("player crossing the view boundary remained visible")
 	}
 	if !mover.hasVisible(entering.ID) || !entering.hasVisible(mover.ID) {
-		t.Fatal("player entering the 32-tile boundary was not materialized immediately")
+		t.Fatal("player entering the view boundary was not materialized immediately")
 	}
 	if !mover.hasVisible(stable.ID) || !stable.hasVisible(mover.ID) {
 		t.Fatal("player remaining in view lost visibility")
@@ -160,7 +160,7 @@ func TestIncrementalGroundItemVisibilityProjectsClientGateState(t *testing.T) {
 		},
 	})
 	w.registerGroundItem(&GroundItem{
-		ID: 10000, Item: model.Item{Index: 458}, X: 133, Y: 100,
+		ID: 10000, Item: model.Item{Index: 458}, X: 101 + viewHalfX, Y: 100,
 		Rotate: 2, Permanent: true, State: gateClosed,
 	})
 

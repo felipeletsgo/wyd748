@@ -3,6 +3,14 @@
 
 This archive preserves dated release and implementation records. Delivery and pending statements apply to each entry's date. Use [current state](../../DOCS/current-state.md) for the latest recorded baseline.
 
+## January 2027 release records
+
+### Patch 48218 — 2027-01-02
+
+The owner authorized the patch and the update of the beta server on 2027-01-02. The database stays.
+Client revision 18 and patch `48218` bring [BUG-130 to BUG-137](../../DOCS/bug-register.md). The schema stays at v28.
+The receipt values follow after the publication.
+
 ## December 2026 release records
 
 ### Patch 48217 — 2026-12-31

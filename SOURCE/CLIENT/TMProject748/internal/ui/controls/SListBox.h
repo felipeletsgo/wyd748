@@ -40,6 +40,10 @@ public:
     int m_nState;
     SText* m_pLevelText;
     SProgressBar* m_pHpProgress;
+    SPanel* m_pDirection;
+
+private:
+    bool PointToMember();
 };
 
 class SListBoxServerItem : public SListBoxItem

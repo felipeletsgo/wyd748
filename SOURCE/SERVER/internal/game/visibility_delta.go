@@ -67,7 +67,7 @@ func appendVisibilityBounds(out *[4]visibilityBounds, count *int, minX, maxX, mi
 
 // visibilityBoundsDifference returns a-b as up to four non-overlapping
 // rectangles. The fixed-size result keeps normal movement visibility free of
-// temporary slices/maps while preserving the exact 65x65 window semantics.
+// temporary slices/maps while preserving the exact 81x81 window semantics.
 func visibilityBoundsDifference(a, b visibilityBounds) ([4]visibilityBounds, int) {
 	var result [4]visibilityBounds
 	intersection, overlaps := intersectVisibilityBounds(a, b)

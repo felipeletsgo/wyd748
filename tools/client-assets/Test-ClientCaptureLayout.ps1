@@ -21,14 +21,14 @@ Assert-LayoutRefusal
 
 # Expected automatic scales from ResolveUIScale in resolution table order.
 $sizes = @(
-    (640,480,1.00), (800,600,1.00), (1024,768,1.25), (1280,720,1.20),
-    (1280,800,1.30), (1280,960,1.60), (1280,1024,1.60), (1440,900,1.50),
-    (1600,900,1.50), (1600,1024,1.70), (1600,1080,1.80)
+    (640,480,1.00), (800,600,1.00), (1024,768,1.28), (1280,720,1.20),
+    (1280,800,1.3333), (1280,960,1.60), (1280,1024,1.60), (1440,900,1.50),
+    (1600,900,1.50), (1600,1024,1.7067), (1600,1080,1.80)
 )
 foreach ($size in $sizes) {
     $width,$height,$auto = $size
     foreach ($scale in $auto,1.45) {
-        $number = $scale.ToString('F2', [Globalization.CultureInfo]::InvariantCulture)
+        $number = $scale.ToString('F4', [Globalization.CultureInfo]::InvariantCulture)
         "$prefix screen=$($width)x$height scale=$number" | Add-Content $log
         $actual = Get-ClientCaptureScale $log $offset 42 $width $height
         if ($actual -ne $scale) { throw "Wrong scale for $width x $height." }

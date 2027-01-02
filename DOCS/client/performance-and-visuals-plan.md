@@ -374,6 +374,8 @@ emitters and identify any remaining family. Do not treat completed cleanup as pe
 background mode. Use it for stability evidence. Measure foreground frame
 time separately.
 
+- Superseded on 2027-01-02: the terrain has no LOD steps.
+  [Effect distances](port-748.md#effect-distances-2027-01-02)
 - Reuse terrain LOD steps per axis and the quake amplitude per pass. Keep
   tile order, visibility, texture cache refreshes, and lava updates.
 - Bind the terrain vertex layout once per standard pass. Retry failed

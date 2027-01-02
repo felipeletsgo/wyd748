@@ -415,7 +415,8 @@ TMFieldScene::~TMFieldScene()
 	auto pSoundManager = g_pSoundManager;
 	if (pSoundManager)
 	{
-		pSoundManager->StopSound(107);
+		for (const int sound : field_ambience::kLoopSounds)
+			pSoundManager->StopSound(sound);
 		pSoundManager->StopSound(TMHouse::WaterfallSound);
 	}
 
@@ -3424,6 +3425,7 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 	TMScene::FrameMove(dwServerTime);
 	UpdateBerialAura(dwServerTime);
 	UpdateWeatherEffects();
+	UpdateAmbience(dwServerTime);
 	UpdateZoneMusic();
 	UpdateKefraDeathEffects(dwServerTime);
 	UpdateFieldActionTimeouts();

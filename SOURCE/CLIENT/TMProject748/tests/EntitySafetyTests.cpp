@@ -503,6 +503,9 @@ int RunEntitySafetyTests(int& checks)
         check(hpMp.find("resource_ui::Project(m_pTitleProgressBar, m_stScore.CurHP, m_stScore.MaxHP);") != std::string::npos &&
             source_contract::Before(hpDam, "if (m_pTitleProgressBar)", "m_pTitleProgressBar->SetCurrentProgress(pSetHpDam->Hp);"),
             "vitals and damage updates refresh the target HP bar");
+        check(source_contract::Before(hpDam, "if (pSetHpDam->Dam < 0)", "sprintf(szVal, \"%d\", -pSetHpDam->Dam);") &&
+            source_contract::Before(hpDam, "sprintf(szVal, \"%d\", -pSetHpDam->Dam);", "new TMFont3(szVal,"),
+            "BUG-134 a periodic loss writes its value before the number is created");
         const auto avatarDust = source_contract::Method(frame, "if (m_cAvatar == 1 && !m_cDie)");
         const auto dustBillboard = source_contract::Method(avatarDust, "if (pChild)");
         check(frame.find("if (m_pChatMsg && !m_pChatMsg->m_bVisible)") != std::string::npos &&
@@ -552,6 +555,11 @@ int RunEntitySafetyTests(int& checks)
         check(CountOf(attackFrame, "human_timer::Elapsed(now, m_dwAttackEffectTime, 100)") == 2 &&
             CountOf(attackFrame, "m_dwAttackEffectTime = now;") == 2,
             "both melee hands read and stamp the same effect timer");
+        // BUG-130: frames 8 to 10 own the left impact (0x5182B7) and frame 15 the right one.
+        const char* window = "if ((m_nClass == 2 || (int)m_eMotion < 7) && m_pSkinMesh->m_dwOffset >= 8 && m_pSkinMesh->m_dwOffset < 11)";
+        check(source_contract::Before(attackFrame, window, "PlayPunchedSound(nWeaponTypeL, 0);") &&
+            source_contract::Lacks(attackFrame, "if (m_nClass == 2 || (int)m_eMotion < 7)"),
+            "the left hand hits only in its native impact frames");
     }
     {
         // A13-07 / A13-08 / A13-09: frame loop.
@@ -693,7 +701,7 @@ int RunEntitySafetyTests(int& checks)
             }
             lineStart = lineEnd + 1;
         }
-        check(initialized && scalars >= 24, "every TMCamera scalar has a default initializer");
+        check(initialized && scalars >= 23, "every TMCamera scalar has a default initializer");
         check(camera.find("int m_nQuaterView = -1;") != std::string::npos &&
             camera.find("float m_fMaxCamLen = 20.0f;") != std::string::npos,
             "the constructor's SetViewMode(1) runs with the 20-unit maximum length");

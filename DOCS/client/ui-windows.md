@@ -78,6 +78,7 @@ The Jackpot window accepts bets from 1,000 to 1,000,000 gold in steps of
 1,000. The double arrows change the bet by up to 100,000. A losing round adds
 10% of the wager to the jackpot after the server commits the result.
 The window displays the last jackpot total received from the server.
+A higher total rolls up in steps. The winning cells blink each 500 ms.
 The reel symbols and line highlights scale with the frame.
 The frame sits ten logical pixels right of center. The bet caption and
 amount keep separate bounds when the UI scale changes.

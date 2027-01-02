@@ -252,6 +252,8 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     auto* pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
     const bool isIllusion = pStd->Type == MSG_Action2_Opcode;
     const bool showIllusion = !m_cHide && isIllusion;
+    // The arrival lights must not show where an invisible character is.
+    const bool hidden = IsHiddenFromObserver();
     if (showIllusion)
     {
         // Observers receive the caster's 0x368 too; only the local caster's
@@ -314,7 +316,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
 
         pScene->m_pEffectContainer->AddChild(pEffect);
     }
-    else if (!m_cHide && !isIllusion && pAction->Effect != 5)
+    else if (!hidden && !isIllusion && pAction->Effect != 5)
     {
         if (auto* effects = pScene->m_pEffectContainer)
         {
@@ -380,7 +382,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     }
 
     m_cDie = 0;
-    if (!m_waitingForGround && !m_cHide && pAction->Effect != 5 && !isIllusion)
+    if (!m_waitingForGround && !hidden && pAction->Effect != 5 && !isIllusion)
     {
         if (auto* effects = pScene->m_pEffectContainer)
         {
@@ -446,7 +448,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     else
     {
         SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
-        if (!m_waitingForGround && !m_cHide && pScene->m_pEffectContainer)
+        if (!m_waitingForGround && !hidden && pScene->m_pEffectContainer)
         {
             auto pLevelUp = new TMEffectLevelUp(TMVector3(m_vecPosition.x, levelUpHeight, m_vecPosition.y), 0);
             pScene->m_pEffectContainer->AddChild(pLevelUp);
@@ -662,7 +664,7 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
             m_nWillDie = removeType;
 
             TMVector3 vecStart{ m_vecPosition.x, (float)((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.05f, m_vecPosition.y };
-            if (!m_cHide && pScene->m_pEffectContainer)
+            if (!IsHiddenFromObserver() && pScene->m_pEffectContainer)
             {
                 if (m_nClass == 1 || m_nClass == 2 || m_nClass == 4 || m_nClass == 8 || m_nClass == 26)
                 {
@@ -1387,6 +1389,7 @@ int TMHuman::OnPacketSetHpDam(MSG_STANDARD* pStd)
 
         if (pSetHpDam->Dam < 0)
         {
+            sprintf(szVal, "%d", -pSetHpDam->Dam);
             if (g_pCurrentScene->m_pMyHuman == this)
             {
                 dwColor = 0xFFFF0000;

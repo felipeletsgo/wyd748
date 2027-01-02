@@ -13,7 +13,7 @@ function Get-ClientCaptureScale {
             }
         } finally { $reader.Dispose() }
     } finally { $stream.Dispose() }
-    if (!$layout -or $layout -notmatch 'LAYOUT screen=(\d+)x(\d+) scale=(\d+\.\d{2})$') {
+    if (!$layout -or $layout -notmatch 'LAYOUT screen=(\d+)x(\d+) scale=(\d+\.\d{2,4})$') {
         throw "Missing or invalid layout for process $ProcessId."
     }
     $scale = [double]::Parse($Matches[3], [Globalization.CultureInfo]::InvariantCulture)

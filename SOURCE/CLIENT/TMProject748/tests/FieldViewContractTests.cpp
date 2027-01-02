@@ -273,6 +273,35 @@ int RunFieldViewContractTests(int& checks)
         weatherEffects.find("m_berielAura.Active()") != std::string::npos &&
         weatherEffects.find("weather_presentation::Apply(weather, m_pRain, m_pSnow, m_pSnow2)") != std::string::npos,
         "the live field consumes the tested weather policy without changing authoritative state");
+    // BUG-131: the live field consumes the ambience policy.
+    const auto ambience = source_contract::Method(world, "void TMFieldScene::UpdateAmbience(unsigned int now)");
+    const auto destroy = source_contract::Method(scene, "TMFieldScene::~TMFieldScene()");
+    check(source_contract::InOrder(frame.find("UpdateWeatherEffects();"), frame.find("UpdateAmbience(dwServerTime);")) &&
+        ambience.find("g_nWeather == kWeatherClear") != std::string::npos &&
+        ambience.find("field_ambience::LoopWanted(sound, place)") != std::string::npos &&
+        source_contract::Before(ambience, "field_ambience::LoopWanted(sound, place)", "if (!m_ambience.tick.Due(now, field_ambience::kTick))") &&
+        ambience.find("!g_bHideEffect && !IdleHidesAmbient()") != std::string::npos,
+        "the field updates its ambience after the weather and pauses particles in the light profile");
+    check(destroy.find("for (const int sound : field_ambience::kLoopSounds)") != std::string::npos,
+        "leaving the field stops every ambient loop");
+    const auto createMob = source_contract::Method(world, "int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)");
+    check(source_contract::Before(createMob, "pHuman->InitObject();", "create_mob_view::EmergesFromGround(pCreateMob->CreateType, pHuman->m_nSkinMeshType)") &&
+        source_contract::Before(createMob, "create_mob_view::EmergesFromGround(", "GetSoundAndPlay(303, 0, 0);"),
+        "a spider or a worm that appears plays its native sound");
+    const auto entry = createMob.find("pStd->Type == MSG_CreateMob_Opcode && create_mob_view::EntersWorld(pCreateMob->CreateType)");
+    check(entry != std::string::npos && createMob.find("m_pHumanContainer->AddChild(pHuman);") < entry &&
+        createMob.rfind("if (!pHuman->IsHiddenFromObserver() && localHeight != -10000.0f", entry) != std::string::npos &&
+        createMob.find("new TMEffectStart(position, create_mob_view::EntryLight(pHuman->m_nSkinMeshType), nullptr)", entry) != std::string::npos &&
+        createMob.find("new TMEffectLevelUp(position, 0)", entry) != std::string::npos &&
+        createMob.find("pHuman->SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);", entry) != std::string::npos,
+        "BUG-133 a visible player that enters the world has the native light and pose");
+    check(ambience.find("m_pMyHuman->IsInHouse() != 0") != std::string::npos &&
+        ambience.find("new TMWindGust(index, static_cast<float>(rand() % 5 * 50 + 300), field_ambience::GustTexture(place))") != std::string::npos,
+        "BUG-133 the gust texture belongs to the region and no snow gust blows indoors");
+    const auto partyToggle = source_contract::Method(ReadClientSource("internal/app/scenes/TMFieldSceneSocial.cpp"),
+        "void TMFieldScene::SetVisibleParty()");
+    check(source_contract::Before(partyToggle, "m_pPartyPanel->SetVisible(visible);", "GetSoundAndPlay(51, 0, 0);"),
+        "BUG-133 the party window plays the window sound when it opens and closes");
     const auto ui = ReadClientSource("internal/app/scenes/TMFieldSceneUI.cpp");
     const auto initialize = source_contract::Method(ui, "int TMFieldScene::InitializeCompatFieldScene()");
     const auto ground = ReadClientSource("internal/app/scenes/TMSceneGround.cpp");

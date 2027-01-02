@@ -291,6 +291,15 @@ func AuraOfLifeRecovery(id uint16, hp, displayedHeal uint32) []byte {
 	return b
 }
 
+// PeriodicDamage is the loss form of the same packet. The client shows the
+// signed value as a damage number without an attacker.
+func PeriodicDamage(id uint16, hp, damage uint32) []byte {
+	b := Build(OpSetHpDam, id, 20)
+	putU32(b, 12, hp)
+	putU16(b, 16, uint16(-int16(min(damage, 32767))))
+	return b
+}
+
 // UpdateAffectsWithGuardsAt extends the private 140-byte snapshot with two
 // little-endian uint32 durations in seconds, ordered Asder then Sophia.
 // The base layout also clears both guard timers. No timer is persisted.
@@ -337,6 +346,21 @@ func CreateMobTrade(id uint16, name string, x, y uint16, mesh []uint16, score *m
 	copy(b[12:326], normal[12:326])
 	copy(b[326:350], title)
 	return b
+}
+
+// PlayerEntryType is the native 7.48 CreateType of a player that enters the
+// world. The client shows a light and a pose for it.
+const PlayerEntryType = 2
+
+// mobAppearanceType is the native 7.48 CreateType of an actor that appears in
+// the world (client 0x48418F). Type 0 only adds an actor to the view.
+const mobAppearanceType = 3
+
+// MarkMobAppearance changes only the CreateType of a mob creation packet.
+func MarkMobAppearance(packet []byte) {
+	if len(packet) == 328 && ParseHeader(packet).Type == OpCreateMob {
+		putU16(packet, 280, mobAppearanceType)
+	}
 }
 
 // PutCreateMobTab writes the 26-byte nickname and coordinated color v1.

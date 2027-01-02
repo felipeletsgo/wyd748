@@ -6,7 +6,15 @@ unsigned int TreeNode::s_cameraSectors[kAllSectors]{ ~0u, ~0u, ~0u, ~0u, ~0u, ~0
 
 bool TreeNode::InCameraSector(int sectors) const
 {
-	return m_dwKey == ~0u || std::find(s_cameraSectors, s_cameraSectors + sectors, m_dwKey) != s_cameraSectors + sectors;
+	return m_dwKey == ~0u || s_viewSectors.Contains(m_dwKey) ||
+		std::find(s_cameraSectors, s_cameraSectors + sectors, m_dwKey) != s_cameraSectors + sectors;
+}
+
+bool TreeNode::ViewSectors::Contains(unsigned int key) const
+{
+	const int column = static_cast<int>(key & 0xFFFF) - x;
+	const int row = static_cast<int>(key >> 16) - y;
+	return column >= 0 && column < kViewSectors && row >= 0 && row < kViewSectors && shown[row][column];
 }
 
 TreeNode::TreeNode(unsigned int id)

@@ -9,7 +9,7 @@ import (
 
 func TestSpatial40CellUnion(t *testing.T) {
 	w := testSpatialWorld(nil)
-	coords := []uint16{0, 1, 15, 16, 31, 32, 33, 47, 48, 63, 64, 65, 65502, 65503, 65504, 65519, 65520, 65535}
+	coords := []uint16{0, 1, 15, 16, 31, 32, 33, 39, 40, 41, 47, 48, 55, 56, 57, 63, 64, 65, 65494, 65495, 65496, 65502, 65503, 65504, 65519, 65520, 65535}
 	var ps []*Player
 	for _, x := range coords {
 		for _, y := range coords {
@@ -24,7 +24,7 @@ func TestSpatial40CellUnion(t *testing.T) {
 			w.visitMoveObservers(a, a, b, a, func(p *Player) { seen[p]++ })
 			for _, p := range ps {
 				want := 0
-				if chebyshev(p.X, p.Y, a, a) <= 32 || chebyshev(p.X, p.Y, b, a) <= 32 {
+				if chebyshev(p.X, p.Y, a, a) <= viewHalfX || chebyshev(p.X, p.Y, b, a) <= viewHalfX {
 					want = 1
 				}
 				if seen[p] != want {
@@ -48,7 +48,7 @@ func TestSpatial40CellUnion(t *testing.T) {
 			t.Fatal("removed observer")
 		}
 	})
-	if count != len(ps)/2 {
+	if count != (len(ps)+1)/2 {
 		t.Fatal(count)
 	}
 }

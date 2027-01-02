@@ -143,6 +143,14 @@ in progress. No publication or restart is authorized by this register.
 | BUG-119 | P2 | Buffs and an equipped fairy lose time while the player is offline | Corrected and `AUTOMATED TESTED`. Active in release `20261227T090215Z` since 2026-12-27. `CLIENT-TESTED` pending. [Offline lifetimes](#bug-119--offline-lifetimes) |
 | BUG-123 | P1 | Item icons leave their inventory, equipment and shop cells at resolutions wider than 4:3 | Corrected in source for client revision 16. `AUTOMATED TESTED` and checked in the local client at eight resolutions. Published in patch `48216`. [Wide item icons](#bug-123--wide-item-icons) |
 | BUG-124 | P2 | Parts of the client picture and the sky differ from the native 7.48 client | Corrected in source for client revision 16. Published in patch `48216`. [Native presentation differences](#bug-124--native-presentation-differences) |
+| BUG-130 | P2 | One hit plays its sound up to five times | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Repeated hit sound](#bug-130--repeated-hit-sound) |
+| BUG-131 | P3 | The field lacks the native ambient sounds and particles | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Field ambience](#bug-131--field-ambience) |
+| BUG-132 | P3 | Four native sounds are absent: three of the Jackpot and the birth of spiders and worms | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Absent event sounds](#bug-132--absent-event-sounds) |
+| BUG-133 | P3 | Eight more visual and sound details differ from the native client | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Second native comparison](#bug-133--second-native-comparison) |
+| BUG-135 | P3 | At 1024 × 768 the bottom bar leaves a gap of about 12 pixels on each side | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Bottom bar width](#bug-135--bottom-bar-width) |
+| BUG-136 | P3 | Ground shadows, grass, trees, torch glows, lights, water and arrows appear and disappear as the player walks | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Effect distances](#bug-136--effect-distances) |
+| BUG-137 | P3 | With a lower camera, players and monsters appear at 32 tiles, before the fog | Corrected in source. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Entity view distance](#bug-137--entity-view-distance) |
+| BUG-134 | P3 | The party arrow, the periodic damage number and the Thunderbolt colors differ from the native client. Entry lights reveal an invisible character | Corrected in source for client revision 18. `AUTOMATED TESTED`. Not published. `CLIENT-TESTED` pending. [Third native comparison](#bug-134--third-native-comparison) |
 | BUG-129 | P2 | Full source audit of 2026-12-29: approved corrections in the server, portal, panel and client | Corrected in source for client revision 17. `AUTOMATED TESTED`. Published in patch `48217` and active since release `20261231T050850Z`. `CLIENT-TESTED` pending. [Audit corrections](#bug-129--full-audit-corrections) |
 | BUG-128 | P2 | A ban or mute can fail to reach a player on another channel | Corrected in source. `AUTOMATED TESTED`. Active since release `20261231T050850Z`. [Sanction recheck](#bug-128--sanction-recheck) |
 | BUG-127 | P2 | A second action inside one round trip can wait for the acknowledgement of the first | Corrected in source for client revision 16. `AUTOMATED TESTED`. Published in patch `48216`. `CLIENT-TESTED` pending. [Delayed client packets](#bug-127--delayed-client-packets) |
@@ -592,7 +600,7 @@ The owner reported on 2026-12-27 that monsters stand still before they wake.
 **Cause.** The server sends a monster to players at 32 tiles, but woke it at 20. The native view of 16 tiles fits inside 20.
 The larger view of this server does not. Between 21 and 32 tiles, a monster without another player near it was visible and asleep.
 
-**Correction (`MODERNIZACAO_COMPATIVEL`).** The wake range is the view distance plus 4 tiles, now 36. The code calculates it from the view window.
+**Correction (`MODERNIZACAO_COMPATIVEL`).** The wake range is the view distance plus 4 tiles, then 36. The code calculates it from the view window. [BUG-137](#bug-137--entity-view-distance) replaces the distances and removes the margin.
 Acquisition stays at 4 tiles, retention at 7 and the leash at 16. [World behavior](server/operations.md#systems)
 
 **Limits.** Patrol legs start every two seconds. A player who runs or teleports into view can see a short stop.
@@ -601,6 +609,188 @@ Monsters also stop at route points, and monsters without a route do not move.
 **Evidence.** `mob_view_activation_test.go` failed before the correction and passes after it. It checks each tile of an approach and a departure in six directions, and a patrol at 32 tiles without aggro.
 Two older tests used positions for the 20-tile range. They now calculate them from the wake range. The Go suite and vet pass, with the PostgreSQL tests skipped.
 The owner declined a load measurement for this change. The active area around one player grows about 3.2 times. **CLIENT-TESTED.** Pending.
+
+### BUG-130 — Repeated hit sound
+
+The owner heard the hit sound of one monster attack two or three times.
+
+**Cause.** `TMHuman::PlayAttackFrame` ran the left impact in every frame of the swing. The right impact already had its window.
+Native 7.48 runs the left impact only in animation frames 8 to 10 (`0x5182B7`). Extra frames gave three to five sounds and an early flash.
+
+**Correction (`PARIDADE_NATIVA`).** The left impact uses the native window. One hit now gives a maximum of two sounds, at the impact.
+
+**Evidence.** `EntitySafetyTests` failed before the correction and passes after it. **CLIENT-TESTED.** Pending.
+
+### BUG-131 — Field ambience
+
+A static comparison with the native client on 2026-12-31 found that the field had no ambience code (`0x4776C3`).
+
+**Correction (`PARIDADE_NATIVA`).** [`FieldAmbience.h`](../SOURCE/CLIENT/TMProject748/internal/render/effects/weather/FieldAmbience.h) owns the rules. [Field ambience](client/port-748.md#field-ambience) lists them.
+Billboard motions 4 and 5 were also absent. The day particles use them.
+
+**Differences from the native client.** Each loop stops when the weather changes or the player leaves the region. The native client keeps the night and sea loops in bad weather.
+Particles stop with hidden effects and in the light profile. The gust follows the interface scale.
+
+**Evidence.** The region, hour, weather, interval and gust rules have tests. The scene tests failed before the correction and pass after it. **CLIENT-TESTED.** Pending.
+
+### BUG-132 — Absent event sounds
+
+| Sound | Event | Native code |
+| --- | --- | --- |
+| `339` | Each Jackpot reel stops | `0x40B133` |
+| `337` | A spin ends with a prize | `0x40B05D` |
+| `340` | The middle line pays the accumulated jackpot | `0x489882` |
+| `303` | A spider or a worm appears in the world | `0x48418F` |
+
+**Correction.** The Jackpot sounds are `PARIDADE_NATIVA`. Sound `303` is an `EXTENSAO_COORDENADA`: the server now sends `CreateType` 3 for a new mob.
+A mob that only enters the view keeps type 0. A hatchling pet or a summon is also a new mob. [Mob appearance](wire-opcode-catalog.md#mob-appearance)
+
+**Evidence.** The client contracts and `TestMobAppearanceMarksOnlyANewMob` pass. **CLIENT-TESTED.** Pending.
+
+**Rejected report.** Sound `175` of skill 90 is not a difference. The native branch at `0x50C560` is unreachable, because `0x509BBD` handles event 90 first.
+
+**Build of BUG-130 to BUG-132, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+The local installation had `WYD.exe` SHA-256 `4A811784B561D81768B8945313DACFEBC9CD20743A0DD6A67D851E0718CCFC6C`. No game test was done.
+
+### BUG-133 — Second native comparison
+
+The owner approved these corrections on 2027-01-01. All rows are `PARIDADE_NATIVA`.
+
+| Subject | Before | Now | Native code |
+| --- | --- | --- | --- |
+| Fire (32) | The flame lived 500 ms with 11 ms frames | It lives 1000 ms with 111 ms frames | `0x4E2D96` |
+| Holy Touch (1) | The ring stood upright | The ring grows flat, 0.1 above the terrain | `0x4E5650` |
+| Thunderbolt (33) | Two thin bolts, 10 high | One bolt 1.2 wide and one 0.55 wide, 8 high | `0x4EE190` |
+| Player entry | Other players saw no effect | They see the entry light and the pose | `0x48418F` |
+| Snow region | No wind | Gusts with sound `304` while the regional snow falls | `0x47CB10` |
+| Party window | No sound | Sound `51` when it opens and closes | `0x44DA6F` |
+| Jackpot cells | The winning cells were steady | They alternate sets 350 and 351 each 500 ms | `0x40ACD2` |
+| Jackpot counter | The value jumped | The value rises in steps. A lower value appears at once | `0x40B57F` |
+
+The server marks only the first view after `EnterWorld` as an entry. [Mob appearance](wire-opcode-catalog.md#mob-appearance) owns the values.
+The position packet of the login and of a teleport already showed the effect to its receivers.
+
+**Differences from the native client.** The native ring of Holy Touch uses the cast height. The project keeps it on the terrain, as the other ground planes.
+The gust picture stops with hidden effects and in the light profile.
+
+**Rejected report.** Growth (13) already agrees. Native constructor `0x4E5650` draws the rising lights and the ring only for type 0.
+
+**Thunderbolt colors.** [BUG-134](#bug-134--third-native-comparison) owns this difference.
+
+**Evidence.** The new contract tests failed before the correction and pass after it. `TestPlayerEntryMarksOnlyAnEnteringPlayer` covers the entry, the later view and the metadata refresh. **CLIENT-TESTED.** Pending.
+
+**Build, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+The local installation had `WYD.exe` SHA-256 `30BB7A66F570559B135BC32341AED9171BF72E3997508453A3AFAEAE81F2098E`. It replaced the build of BUG-130 to BUG-132.
+
+### BUG-135 — Bottom bar width
+
+The owner approved this correction on 2027-01-02.
+
+**Cause.** `ResolveUIScale` rounded the automatic interface scale down to steps of 0.05. At 1024 × 768 it used 1.25, not 1.28. The bar was 1,000 pixels wide in a window of 1,024.
+**Correction.** The automatic scale is the exact smaller ratio of `W/800` and `H/600`. Classification: `MODERNIZACAO_COMPATIVEL`.
+**Font.** `ScaledFontSize` keeps the steps of 0.05. The text stays at 16 pixels at 1024 × 768. A text of 17 pixels cut a name of 13 wide letters.
+
+| Window | Scale before | Scale now | Gaps |
+| --- | --- | --- | --- |
+| 1024 × 768 | 1.25 | 1.28 | Closed |
+| 1280 × 800 | 1.30 | 1.3333 | They stay, because the height limits the scale |
+| 1600 × 1024 | 1.70 | 1.7067 | They stay, because the height limits the scale |
+| Other listed sizes | No change | No change | No change |
+
+**Native comparison.** The native client does not enlarge the interface. Its bar fills 800 × 600 and leaves about 112 pixels on each side at 1024 × 768. [Anchors](../.agents/research/client748/flows/ui/field-ui-scale-and-anchors.md).
+**Capture tools.** The layout diagnostic writes the scale with four decimals. The capture tools accept two to four decimals.
+
+**Evidence.** The settings tests check the bar edges at 800 × 600, 1024 × 768, 1280 × 960 and 1280 × 1024. The caption tests use the font size of the game and include scale 1.28. `AUTOMATED TESTED`. **CLIENT-TESTED.** Pending.
+
+**Build, 2027-01-02.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+The local installation had `WYD.exe` SHA-256 `8518E396CB967790C0999A1CB469A0D83D80154C053E80D617195ECE2082A012`. It replaces the build of BUG-134.
+
+### BUG-136 — Effect distances
+
+The owner reported the ground shadows in Armia Field and approved the correction on 2027-01-02. Classification: `MODERNIZACAO_COMPATIVEL`.
+
+**Cause.** The field camera is farther than the native camera, but old limits of the native client stayed. The player saw places past these limits.
+
+| Subject | Before | Now |
+| --- | --- | --- |
+| Ground | Past 32 units from the camera, one tile in two on each axis. The skipped corners lost their baked shadow (`0x535A2F`) | Each tile, to the end of the fog |
+| Trees, butterflies, boats, torch and portal glows | Four map sectors near the camera. The limit could be about 10 units ahead of the player | Each sector in the view |
+| Grass and flowers | They faded from 20 to 28 units from the camera. The player is about 19 units from it | They fade from 48 to 64 units |
+| Point lights | A fixed area that was correct for only one camera direction | The camera view, in each direction |
+| Arrows and projectiles | A box of about 18 units | The camera view |
+| Water | The box of a mesh, or 36 units from the player to the grid center | The bounds of the grid in the view |
+| Characters in dungeons | The fog end without the camera distance | The far corner of the view |
+
+The fog end and the camera distance stay. [BUG-137](#bug-137--entity-view-distance) owns the server visibility. [Distances](client/port-748.md#effect-distances-2027-01-02) owns the rules.
+
+**Reproduction.** The new `--field-distance` gate draws the real `Field2016` with one dark corner at the reported point. Before the correction, the shadow covered 256 pixels from X 2644 and none from X 2643. Now it covers 205 to 284 pixels from X 2640 to 2648.
+The gate also turns the camera in eight directions and checks scenery sectors, one light and distant water.
+
+**Cost.** Paired Release runs of a walk in `Field2016` on the development graphics card, one map block, mean CPU time for each frame:
+
+| Step | Before | Now |
+| --- | --- | --- |
+| Update | 0.36 ms | 0.45 ms |
+| Ground and scenery draw | 1.55 ms | 2.65 ms |
+
+`D3D11FrameRendererTests <runtime> --field-timing` repeats the measurement. The full frame rate in the game is not measured.
+
+**Evidence.** `AUTOMATED TESTED`. **CLIENT-TESTED.** Pending.
+
+**Build, 2027-01-02.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture and all WARP gates passed.
+The local installation has `WYD.exe` SHA-256 `B07981F711BE338A947AC22BF5A297CE275817B400CD60DF9E616B4B22F7737E`. It replaces the build of BUG-135.
+
+### BUG-137 — Entity view distance
+
+The owner selected a view distance of 40 and a wake range of 40 on 2027-01-02. Classification: `MODERNIZACAO_COMPATIVEL`.
+
+**Cause.** The server published players, monsters and ground items within 32 tiles on each axis. The default camera shows about 28 tiles ahead. A lower camera shows about 50 tiles, with fog from about 40.
+
+| Subject | Before | Now |
+| --- | --- | --- |
+| View window | 65 × 65 | 81 × 81 |
+| Wake range | 36 | 40, equal to the view distance |
+
+Acquisition stays at 4 tiles, retention at 7 and the leash at 16. Rules that need two players in view follow the window.
+The wake range has no margin now. A monster can wake at the moment it appears, and its first patrol leg can start up to two seconds later.
+In the open field, the client loads neighbor terrain at 64 units, so it has the ground below each published entity. Elsewhere, an entity waits for its ground.
+
+**Load.** Three paired runs of `TestLoadProbeMovementAndTick` on the development PC, in the densest monster blocks:
+
+| Players | Packets for each player, each second | Channel cycle, median | Channel cycle, 99 % |
+| --- | --- | --- | --- |
+| 50 | 52 → 60 | 2.8 → 3.0 ms | 10.9 → 11.2 ms |
+| 150 | 74 → 82 | 8.1 → 8.0 ms | 20.4 → 20.8 ms |
+| 300 | 98 → 107 | 17.8 → 17.2 ms | 34.7 → 35.8 ms |
+
+An arrival next to 200 players sends 619 packets, not 596, and the scene is complete in four ticks, not three. No session closes with the queue of 256.
+The probe runs in the process. It does not measure the network or the client frame rate.
+
+**Evidence.** The view, approach, departure and boundary tests use the new limits. **CLIENT-TESTED.** Pending.
+
+### BUG-134 — Third native comparison
+
+The owner approved these corrections on 2027-01-01.
+
+| Subject | Before | Now | Classification |
+| --- | --- | --- | --- |
+| Party arrow | No arrow | Each row has the 16 × 16 arrow of set 3. It points to the member as the minimap does | `PARIDADE_NATIVA`, `0x4077CE` and `0x513D52` |
+| Party HP bar | 110 wide | 104 wide | `PARIDADE_NATIVA`, `0x4077CE` |
+| Thunderbolt (33) | First color on the wide bolt, second color on the thin bolt | Second color on the wide bolt, white thin bolt | `PARIDADE_NATIVA`, `0x4EE190` |
+| Negative `0x18A` | The client drew an empty text | It draws the lost HP. The own number is red and the others are yellow | `PARIDADE_NATIVA`, `0x52CBAA` |
+| Poison from an unseen caster | The HP of the victim fell without a number | The server adds `0x18A` with the loss for the victim | `EXTENSAO_COORDENADA` |
+| Entry, teleport and logout lights | They showed the place of an invisible character | Only a viewer that can see the character gets them | `MODERNIZACAO_COMPATIVEL` |
+
+**Corrected report.** Poison with a visible caster already showed its number. Each pulse sends an attack packet with the damage. The missing case was a caster out of view.
+The second packet goes only to the victim in that case, so no number appears twice. This change supersedes the presentation decision of B09#01.
+
+**Differences from the native client.** The native client also draws a fixed arrow for the own row and for absent members. The project hides it, because it points to nothing.
+The Corrupted Crystal keeps its purple bolts.
+
+**Evidence.** `TestPlayerPoisonAlwaysShowsItsNumberToTheVictim` failed before the correction and passes after it. The party projection gate checks four directions against the minimap projection. **CLIENT-TESTED.** Pending.
+
+**Build, 2027-01-01.** Revision 18, not published. The Release Win32 build, the contract tests, the crash capture, all WARP gates, the full Go suite and `go vet` passed.
+The local installation has `WYD.exe` SHA-256 `F012102F9266EB1BE19DD0B08622B9DCDFB9AADAFAF33B7D0408994214418B8F`. It replaces the build of BUG-133.
 
 ### BUG-129 — Full audit corrections
 
@@ -9580,6 +9770,7 @@ records build provenance, server activation, and the owner decision.
 
 ### B09#01. Negative 0x18A display branch allocates an empty number
 
+- **Superseded.** [BUG-134](#bug-134--third-native-comparison) writes the value and adds a server producer.
 - **Partial, duplicate of CL-008.** The negative branch builds empty text.
   The sole server producer sends Aura of Life recovery with a nonnegative
   display value. The native handler also draws recovery for positive gain.

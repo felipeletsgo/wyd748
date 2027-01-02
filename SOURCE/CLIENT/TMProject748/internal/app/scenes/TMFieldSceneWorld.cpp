@@ -24,6 +24,8 @@
 #include "TMSky.h"
 #include "TMSnow.h"
 #include "TMRain.h"
+#include "ClientSettings.h"
+#include "../../render/effects/weather/TMWindGust.h"
 #include "TMSkinMesh.h"
 #include "TMEffectBillBoard.h"
 #include "TMEffectBillBoard2.h"
@@ -40,6 +42,7 @@
 #include "TMEffectStart.h"
 #include "TMSkillJudgement.h"
 #include "TMSkillTownPortal.h"
+#include "TMSkillMagicArrow.h"
 #include "TMEffectLevelUp.h"
 #include "TMCannon.h"
 #include "TMSkillExplosion2.h"
@@ -553,6 +556,91 @@ void TMFieldScene::UpdateWeatherEffects()
 	}
 }
 
+// Ambient sounds and particles around the player (WYD.exe 7.48, 0x4776C3).
+void TMFieldScene::UpdateAmbience(unsigned int now)
+{
+	if (!m_pMyHuman || !m_pGround || !m_pEffectContainer)
+		return;
+
+	const TMVector3 player{ m_pMyHuman->m_vecPosition.x, m_pMyHuman->m_fHeight, m_pMyHuman->m_vecPosition.y };
+	const field_ambience::Place place{ map_region::CellOf(m_pMyHuman->m_vecPosition), m_pGround->m_bDungeon,
+		m_pSky ? m_pSky->m_nState : weather_presentation::kSkyDay, g_nWeather == kWeatherClear,
+		m_pMyHuman->IsInHouse() != 0 };
+
+	for (const int sound : field_ambience::kLoopSounds)
+	{
+		if (field_ambience::LoopWanted(sound, place))
+			GetSoundAndPlayIfNot(sound, 0, 1);
+		else if (g_pSoundManager)
+			g_pSoundManager->StopSound(sound);
+	}
+
+	if (!m_ambience.tick.Due(now, field_ambience::kTick))
+		return;
+
+	const bool showParticles = !g_bHideEffect && !IdleHidesAmbient();
+	const auto addParticle = [&](int texture, float size, int roll, const TMVector3& start,
+		float speed, float horizontal, float vertical, int motion, unsigned int color)
+	{
+		auto* particle = new TMEffectBillBoard(texture, 20000, size, size, size, 0.0f, 1, 80);
+		particle->m_vecPosition = start;
+		particle->m_vecStartPos = start;
+		particle->m_fCircleSpeed = speed + static_cast<float>(roll) * 0.1f;
+		particle->m_fParticleH = horizontal;
+		particle->m_fParticleV = vertical;
+		particle->m_nParticleType = motion;
+		particle->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+		particle->SetColor(color);
+		m_pEffectContainer->AddChild(particle);
+	};
+
+	if (const int bird = field_ambience::BirdSound(place, rand()))
+		GetSoundAndPlayIfNot(bird, 0, 0);
+	if (showParticles && field_ambience::HasDayParticles(place))
+	{
+		const int roll = rand() % 7;
+		const float offset = static_cast<float>(2 - roll);
+		const int drift = rand() % 7;
+		addParticle(field_ambience::DayTexture(place.cell), 0.2f, roll,
+			{ player.x + offset, player.y + static_cast<float>(roll) * 0.2f + 1.0f, player.z + offset },
+			1.0f, static_cast<float>(rand() % 7) * 0.5f + 7.0f, static_cast<float>(drift) * 0.1f + 1.0f,
+			drift % 3 + 3, 0xAAAAAAAA);
+	}
+	if (showParticles && field_ambience::HasFireflies(place))
+	{
+		const int roll = rand() % 7;
+		const float offset = static_cast<float>(2 - roll);
+		const TMVector3 start{ player.x + offset, player.y + 1.5f + static_cast<float>(roll) * 0.2f, player.z + offset };
+		const float horizontal = static_cast<float>(roll) * 0.5f + 5.0f;
+		const float vertical = static_cast<float>(roll) * 0.05f + 0.2f;
+		addParticle(56, 0.2f, roll, start, 1.5f, horizontal, vertical, roll % 3 + 6, 0xFFFFFF00);
+		addParticle(60, 0.07f, roll, start, 1.5f, horizontal, vertical, roll % 3 + 6, 0xFFFFFF00);
+	}
+	if (field_ambience::HasThunder(place) && m_ambience.thunder.Due(now, field_ambience::kThunderInterval))
+		GetSoundAndPlay(field_ambience::kThunderSound, 0, 0);
+	if (field_ambience::HasGusts(place) && m_ambience.gusts.Due(now))
+	{
+		GetSoundAndPlay(field_ambience::kGustSound, 0, 0);
+		for (int index = 0; showParticles && index < field_ambience::kGustQuads; ++index)
+			m_pEffectContainer->AddChild(new TMWindGust(index, static_cast<float>(rand() % 5 * 50 + 300), field_ambience::GustTexture(place)));
+		m_ambience.gusts.Blew(rand());
+	}
+	if (showParticles && field_ambience::HasFireballs(place) &&
+		m_ambience.fireballs.Due(now, field_ambience::kFireballInterval))
+	{
+		for (int index = 0; index < field_ambience::kFireballs; ++index)
+		{
+			const int along = rand() % 5;
+			const int across = rand() % 5;
+			const TMVector3 start{ player.x - 16.0f + static_cast<float>(index + 4 * along), player.y + 8.0f,
+				player.z - 12.0f + static_cast<float>(index + 2 * across) };
+			const TMVector3 target{ player.x + 4.0f + static_cast<float>(index + 2 * along), player.y + 0.5f,
+				player.z + 4.0f + static_cast<float>(index + across) };
+			m_pEffectContainer->AddChild(new TMSkillMagicArrow(start, target, 3, nullptr));
+		}
+	}
+}
+
 int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 {
 	// The compact 7.48 field path materializes only renderable entities.  The
@@ -712,6 +800,19 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	else
 		pHuman->InitPosition(vecPosition.x, localHeight, vecPosition.y);
 	m_pHumanContainer->AddChild(pHuman);
+	if (!pHuman->m_cHide &&
+		create_mob_view::EmergesFromGround(pCreateMob->CreateType, pHuman->m_nSkinMeshType))
+		GetSoundAndPlay(303, 0, 0);
+	// The own character shows this at the position packet of the login.
+	// An invisible character must not show where it enters.
+	if (!pHuman->IsHiddenFromObserver() && localHeight != -10000.0f && m_pEffectContainer &&
+		pStd->Type == MSG_CreateMob_Opcode && create_mob_view::EntersWorld(pCreateMob->CreateType))
+	{
+		const TMVector3 position{ vecPosition.x, localHeight + 0.05f, vecPosition.y };
+		m_pEffectContainer->AddChild(new TMEffectStart(position, create_mob_view::EntryLight(pHuman->m_nSkinMeshType), nullptr));
+		pHuman->SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
+		m_pEffectContainer->AddChild(new TMEffectLevelUp(position, 0));
+	}
 	return 1;
 }
 

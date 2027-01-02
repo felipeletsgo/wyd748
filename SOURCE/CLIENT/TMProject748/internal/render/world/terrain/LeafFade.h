@@ -1,9 +1,10 @@
 #pragma once
 
 namespace leaf_fade {
-inline constexpr float StartDistanceSquared = 20.0f * 20.0f;
-inline constexpr float EndDistanceSquared = 28.0f * 28.0f;
-inline constexpr float CullDistanceSquared = 30.0f * 30.0f;
+// The native limits are 20, 28 and 30. They end near the actor at the field camera distance.
+inline constexpr float StartDistanceSquared = 48.0f * 48.0f;
+inline constexpr float EndDistanceSquared = 64.0f * 64.0f;
+inline constexpr float CullDistanceSquared = 68.0f * 68.0f;
 
 struct Fade {
     float opacity;

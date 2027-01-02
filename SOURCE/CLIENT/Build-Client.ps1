@@ -157,7 +157,7 @@ $adapterProject = Join-Path $PSScriptRoot 'TMProject748/TMProject748.vcxproj'
 if ($LASTEXITCODE -ne 0) { throw 'D3D11FrameRendererTests failed to build.' }
 & (Join-Path $temporaryRoot 'dx11/Release/D3D11FrameRendererTests.exe') $runtime
 if ($LASTEXITCODE -ne 0) { throw "D3D11FrameRendererTests failed with exit code $LASTEXITCODE." }
-foreach ($mode in 'travel-ui', 'inventory-trash', 'login-scene', 'party-projection', 'party-retirement', 'swing-state', 'cast-decision',
+foreach ($mode in 'travel-ui', 'inventory-trash', 'login-scene', 'field-distance', 'party-projection', 'party-retirement', 'swing-state', 'cast-decision',
     'skill-feedback', 'illusion-feedback', 'approach-timing', 'material-surfaces', 'materials') {
     & (Join-Path $temporaryRoot 'dx11/Release/D3D11FrameRendererTests.exe') $runtime "--$mode"
     if ($LASTEXITCODE -ne 0) { throw "D3D11FrameRendererTests --$mode failed with exit code $LASTEXITCODE." }

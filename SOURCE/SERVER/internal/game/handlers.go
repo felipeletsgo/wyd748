@@ -652,7 +652,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	s.Send(enter)
 	// 2) Self-CreateMob (spawn=2), observed in-game. Without it, a second login
 	// in the same client process retains stale HP/MP. ActionStop follows it.
-	s.Send(playerCreatePacket(p))
+	s.Send(playerCreatePacketAs(p, wire.PlayerEntryType))
 	// 3) Login sequence in WYD 7.48 order: 3A8 -> 336 -> 185 -> 337 -> 36B -> 181 -> 366.
 	s.Send(wire.WarInfo())
 	s.Send(playerScorePacket(p))
@@ -670,7 +670,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	w.sendNoatumPhase(p)
 
 	// 4) Publish nearby mobs, players, and items, then populate p.Visible.
-	w.refreshPlayerVisibility(p)
+	w.publishPlayerEntry(p)
 	w.restoreNightmareSession(p)
 	w.issueClientIntegrityChallenge(p)
 	log.Printf("[#%d] initial visibility: %d entities", s.ID, len(p.Visible))

@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.217',
-  feedVersion: 48217,
-  publishedAt: '2026-12-31' as string | null,
+  clientVersion: '7.48.218',
+  feedVersion: 48218,
+  publishedAt: '2027-01-02' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48217.zip' },
+  patch: { url: '/patch/patch-48218.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,29 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2027-01-02', category: 'Client and server', title: 'Client 7.48.218 — farther view, field sounds and visual corrections', entries: [
+    'Players, monsters and ground items appear at 40 tiles, not 32. Monsters start to walk at the same distance.',
+    'Ground shadows, grass, trees, torches, lights, water and arrows no longer appear and disappear near you as you walk.',
+    'One hit no longer repeats its sound.',
+    'The field has the original ambient sounds and particles, and gusts of wind in the snow region.',
+    'The Jackpot, spiders and worms have their original sounds again. The winning Jackpot cells blink.',
+    'The Fire, Holy Touch and Thunderbolt skills have effects closer to the original ones.',
+    'Each party member has an arrow that shows the direction.',
+    'Poison and other periodic damage show their number.',
+    'The lights of a login, teleport or logout no longer show the place of an invisible character.',
+    'The bottom bar fills the complete width of the window at 1024 x 768.',
+  ], titlePT: 'Cliente 7.48.218 — visão mais longe, sons do campo e correções visuais', entriesPT: [
+    'Jogadores, monstros e itens no chão aparecem a 40 posições, e não mais a 32. Os monstros começam a andar nessa mesma distância.',
+    'Sombras do chão, grama, árvores, tochas, luzes, água e flechas não aparecem e somem mais perto de você enquanto anda.',
+    'Um único golpe não repete mais o som.',
+    'O campo tem os sons e as partículas de ambiente originais, e rajadas de vento na região de neve.',
+    'O Jackpot, as aranhas e os vermes voltaram a ter os sons originais. As casas premiadas do Jackpot piscam.',
+    'As habilidades Fire, Holy Touch e Thunderbolt têm efeitos mais próximos dos originais.',
+    'Cada membro do grupo tem uma seta que mostra a direção.',
+    'O veneno e os outros danos contínuos mostram o número do dano.',
+    'As luzes de entrada, teleporte e saída não mostram mais onde está um personagem invisível.',
+    'A barra de baixo ocupa toda a largura da janela em 1024 x 768.',
+  ] },
   { date: '2026-12-31', category: 'Client and server', title: 'Client 7.48.217 — guild window, summons and corrections', entries: [
     'A guild invitation now opens a window with Accept and Refuse. Only a player with citizenship can found a guild.',
     'A trash button beside the gold deletes the complete inventory after a confirmation. It replaces the typed command.',

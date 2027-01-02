@@ -1380,6 +1380,10 @@ func (w *World) tickPlayerAffects(now time.Time) {
 								playerCombatMP(owner.Char), 0, false))
 						})
 					}
+					// The client shows the number of an attack only when it knows the attacker.
+					if damage > 0 && (owner == nil || owner != p && !p.hasVisible(owner.ID)) {
+						w.combatFrame(p, wire.PeriodicDamage(p.ID, playerCurHP(p.Char), damage))
+					}
 				}
 				if a.FinalTickAtExpiry {
 					a.NextTick = a.NextTick.Add(8 * time.Second)

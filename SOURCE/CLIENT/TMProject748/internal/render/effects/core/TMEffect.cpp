@@ -62,3 +62,12 @@ bool effect_visibility::InFieldView(const WydVECTOR3& position, float radius)
     return IntersectsView(position, radius, g_pDevice->m_matView, g_pDevice->m_matProj,
         FieldDepth(g_pDevice->m_fFogEnd, camera->m_fSightLength));
 }
+
+float effect_visibility::FieldReach()
+{
+    const auto* camera = g_pObjectManager ? g_pObjectManager->m_pCamera : nullptr;
+    if (!g_pDevice || !camera || !g_pCurrentScene ||
+        g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
+        return 0.0f;
+    return CornerDistance(FieldDepth(g_pDevice->m_fFogEnd, camera->m_fSightLength), g_pDevice->m_matProj);
+}

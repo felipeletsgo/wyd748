@@ -364,7 +364,7 @@ Fixed terrain bounds and both ground cursor queries add one tile ring at
 distance 22 and two at 24. Each tile spans two world units. Existing terrain
 clamps remain in use. Terrain paths that already follow camera distance and
 the existing zoom-dependent fog adjustment also follow the new distance.
-The server still publishes entities within 32 cells on each axis; packet,
+The server still publishes entities within 40 cells on each axis; packet,
 combat and interaction rules have no changes.
 
 `STATICALLY VERIFIED`: field initialization, preset selection, entry animation,
@@ -440,6 +440,17 @@ block needs both adjacent blocks; without one, its cut side shows in the air. Th
 step takes a background block instead of loading it again. Released blocks go to
 the `FieldCache`.
 
+### Effect distances, 2027-01-02
+
+`MODERNIZACAO_COMPATIVEL`. In the field, the camera view to the end of the fog limits
+all effects, lights, water and arrows. `effect_visibility::InFieldView` owns this test.
+`TMCamera::UpdateViewSectors` marks the 32-unit map sectors in the view.
+`TreeNode::InCameraSector` accepts these sectors and the native sectors.
+The ground draws each tile, so its baked shadows do not change with the distance.
+Grass fades from 48 to 64 units from the camera. It has many small meshes, so it
+does not follow the fog. Other scenes keep the native sectors.
+[Cause, reproduction and cost](../bug-register.md#bug-136--effect-distances)
+
 ### Field scenery visibility, 2026-12-10
 
 `MODERNIZACAO_COMPATIVEL`. Test a static field mesh against the view frustum
@@ -454,7 +465,8 @@ Keep camera keys for legacy updates and specialized effects that still use them.
 
 `MODERNIZACAO_COMPATIVEL`. Cull animated field vegetation with its DX11 skin
 bounds, the active view, and the existing distance limit. Update animation
-after the draw passes those checks. Keep the existing leaf opacity curve.
+after the draw passes those checks. [Effect distances](#effect-distances-2027-01-02)
+owns the leaf limits.
 [Regression and acceptance](../bug-register.md#december-20-client-visual-follow-up)
 
 ## Input on release and deactivation
@@ -705,6 +717,24 @@ Parts 0 to 7 are day, 8 and 9 are sunset, and 10 and 11 are night. The native co
 Rain and snow use the rain sky at every hour. Dungeons keep their own sky.
 The moon and the stars appear only at night.
 The project draws 120 larger stars. Native 7.48 draws 20 small stars.
+
+### Field ambience
+
+The rules come from `0x4776C3`. A region is a square of 128 positions. All rows except the Kefra hall need clear server weather.
+
+| Region and hour | Sound | Picture |
+| --- | --- | --- |
+| Open field | None | One particle each second |
+| Open field, Noatum and class 4 at night | Loop `107` | Two yellow lights each second, not in the snow region |
+| Regions (29, 22) and (30, 22) | Loop `114` | Another particle texture |
+| Regions (28, 24) and (19, 12) | `367`, `368` or `369` at random | None |
+| Noatum | None | Eight falling fireballs each two seconds |
+| Noatum by day | `304` | Ten wind gusts, then a pause of 15 to 42 seconds |
+| Noatum and class 4 at night | `111` each 25 seconds | None |
+| Kefra hall (18, 30) | Loop `341` | None |
+| Snow region outdoors, while its regional snow falls | `304` | The same gusts with texture `422` |
+
+The fireballs are only a picture and cause no damage.
 
 ## Cataloged costumes: selection and loading
 

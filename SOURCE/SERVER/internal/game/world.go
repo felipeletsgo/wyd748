@@ -122,6 +122,7 @@ type Player struct {
 	CharSlot                  int
 	ID                        uint16
 	InWorld                   bool
+	entering                  bool // Only during publishPlayerEntry.
 	// Character-session labels; never persisted or shared by account slots.
 	TabText       string
 	TabColor      byte

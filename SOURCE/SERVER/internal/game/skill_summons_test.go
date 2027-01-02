@@ -664,7 +664,7 @@ func TestTeleportPublishesDistantHatchlingOnlyAtDestination(t *testing.T) {
 		t.Fatal("fixture did not spawn the hatchling")
 	}
 	oldX, oldY := hatchling.X, hatchling.Y
-	hatchling.X, hatchling.Y = 2040, 2000
+	hatchling.X, hatchling.Y = 2001+viewHalfX, 2000
 	w.publishMobMove(hatchling, oldX, oldY, 4)
 	if owner.hasVisible(hatchling.ID) {
 		t.Fatal("fixture left the distant hatchling in the owner's view")

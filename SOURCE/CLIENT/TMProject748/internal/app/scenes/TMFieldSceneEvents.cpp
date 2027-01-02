@@ -195,12 +195,15 @@ void TMFieldScene::UpdateFieldActionTimeouts()
 	{
 		auto* reel = m_cGambleType == 1 ? m_pReelPanel : m_pReelPanel2;
 		char text[48]{};
+		const bool won = reel && reel->m_prize.Won();
 		if (reel && reel->m_prize.Finish(connection, m_pGambleStore && m_pGambleStore->IsVisible() &&
 			reel->IsVisible() && m_pMessagePanel, reel->m_bRoling || reel->m_dwStopTime != 0,
 			ui_text::RowOr(g_UIString, ui_text::kPrize, "Prize: %d"), text))
 		{
 			m_pMessagePanel->SetMessage(text, 4000);
 			m_pMessagePanel->SetVisible(1, 1);
+			if (won)
+				GetSoundAndPlay(337, 0, 0);
 		}
 	}
 	auto& composition = g_pObjectManager->m_compositionReply;
@@ -521,6 +524,10 @@ int TMFieldScene::OnPacketRESULTGAMBLE(MSG_ResultGamble* pStd)
 	SReelPanel* reel = pendingType == 1 ? m_pReelPanel : m_pReelPanel2;
 	if (!reel || !reel->IsVisible())
 		return 1;
+
+	// The jackpot symbol on the middle line pays the accumulated jackpot.
+	if (pStd->Result[1] == 14)
+		GetSoundAndPlay(340, 0, 0);
 
 	for (char line = 0; line < 5; ++line)
 		if (pStd->Result[line] > 0)

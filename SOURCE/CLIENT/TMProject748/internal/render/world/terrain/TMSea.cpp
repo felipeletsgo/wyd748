@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "../../d3d11/FrameRenderer11.h"
 #include "TMSea.h"
+#include "../../effects/core/EffectVisibility.h"
 #include "TMCamera.h"
 #include "TMGlobal.h"
 #include "TMLog.h"
@@ -200,6 +201,14 @@ int TMSea::IsVisible()
 {
     if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER)
         return 1;
+
+    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+    {
+        // The grid spans two world units per cell. Use the sphere around it.
+        const float radius = std::hypot(static_cast<float>(m_nGridNumX), static_cast<float>(m_nGridNumY));
+        m_bVisible = effect_visibility::InFieldView({ m_vecPosition.x, m_fHeight, m_vecPosition.y }, radius);
+        return m_bVisible;
+    }
 
     if (TMObject::IsVisible() == 1)
         return 1;

@@ -1,3 +1,4 @@
+#include "../internal/core/ClientSettings.h"
 #include "../internal/platform/windows/SingleLineTextLayout.h"
 #include "../internal/platform/windows/FontGdiResources.h"
 #include "../internal/ui/FieldCaptionLayout.h"
@@ -193,7 +194,7 @@ int RunSingleLineTextLayoutTests(int& checks)
         "A long caption crossing the forty-two-byte texture boundary",
         "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
     };
-    for (float uiScale : {1.0f, 1.25f, 1.5f, 2.0f}) {
+    for (float uiScale : {1.0f, 1.25f, 1.28f, 1.5f, 2.0f}) {
         for (int weight : {500, 700}) {
             HDC dc = nullptr;
             HBITMAP bitmap = nullptr;
@@ -201,7 +202,7 @@ int RunSingleLineTextLayoutTests(int& checks)
             unsigned int* bits = nullptr;
             BITMAPINFO info{};
             font_gdi::NativeApi api;
-            const bool created = font_gdi::Ensure(api, 1024, static_cast<int>(13.0f * uiScale),
+            const bool created = font_gdi::Ensure(api, 1024, ScaledFontSize(uiScale),
                 weight, "Tahoma", dc, bitmap, font, bits, info);
             check(created, "real client-sized GDI font is available");
             if (created) {

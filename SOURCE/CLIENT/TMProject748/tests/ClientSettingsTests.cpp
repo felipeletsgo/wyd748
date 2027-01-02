@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <string>
+#include <utility>
 
 int RunClientSettingsTests(int& checks)
 {
@@ -86,11 +87,25 @@ int RunClientSettingsTests(int& checks)
     check(scale.uiScale == 4.0f, "the fixed scale is bounded");
     check(ResolveUIScale(0.0f, 800, 600) == 1.0f && ResolveUIScale(0.0f, 640, 480) == 1.0f,
         "800x600 and smaller keep the native size");
-    check(ResolveUIScale(0.0f, 1024, 768) == 1.25f, "1024x768 scales by 1.25 (1.28 rounded down)");
+    check(ResolveUIScale(0.0f, 1024, 768) == 1.28f, "1024x768 uses the exact ratio");
+    // Bottom bar widths in layout pixels: chat 311, center 185, skills 264 and
+    // menu button 40. The center panel sits 4 pixels right of the middle.
+    for (const auto& size : {std::pair{800u, 600u}, {1024u, 768u}, {1280u, 960u}, {1280u, 1024u}})
+    {
+        const float barScale = ResolveUIScale(0.0f, size.first, size.second);
+        const float width = static_cast<float>(size.first);
+        const float center = width * 0.5f - 185.0f * barScale * 0.5f + 4.0f * barScale;
+        const float left = center - 311.0f * barScale;
+        const float right = (width - 40.0f * barScale) - (center + (185.0f + 264.0f) * barScale);
+        check(left >= 0.0f && left <= 1.0f && right >= -1.0f && right <= 1.0f,
+            "the bottom bar fills the window width without gaps");
+    }
     check(ResolveUIScale(0.0f, 1280, 1024) == 1.6f, "1280x1024 is limited by its width");
     check(ResolveUIScale(0.0f, 1920, 1080) == 1.8f, "1920x1080 is limited by its height");
     check(ResolveUIScale(1.5f, 1920, 1080) == 1.5f, "a fixed scale overrides the automatic one");
     check(ScaledFontSize(1.0f) == 13 && ScaledFontSize(1.8f) == 23, "the font follows the scale");
+    check(ScaledFontSize(1.28f) == 16 && ScaledFontSize(4.0f / 3.0f) == 17 && ScaledFontSize(1.6f) == 21,
+        "the exact interface ratio keeps the font size of its 0.05 step");
     check(FontTextureSizeFor(13) == 512 && FontTextureSizeFor(23) == 1024,
         "larger fonts use a wider glyph texture");
 

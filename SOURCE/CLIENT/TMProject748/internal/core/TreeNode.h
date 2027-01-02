@@ -44,6 +44,17 @@ public:
 	static constexpr int kNearSectors = 4;
 	static constexpr int kAllSectors = 9;
 	static unsigned int s_cameraSectors[kAllSectors];
+	// In the field, each map sector in the camera view is also near.
+	static constexpr int kSectorSize = 32;
+	static constexpr int kViewSectors = 11;
+	struct ViewSectors
+	{
+		int x{};
+		int y{};
+		bool shown[kViewSectors][kViewSectors]{};
+		bool Contains(unsigned int key) const;
+	};
+	inline static ViewSectors s_viewSectors;
 private:
 	inline static unsigned long long s_destructionCount = 0;
 };

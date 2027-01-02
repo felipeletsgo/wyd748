@@ -15,6 +15,7 @@
 #include "TMEffectParticle.h"
 #include "EntitySafetyPolicy.h"
 #include "EffectTiming.h"
+#include "../../render/effects/core/EffectVisibility.h"
 #include "../../render/d3d11/FrameRenderer11.h"
 
 // The scene owns the beam and lets it fade after the arrow retires.
@@ -338,70 +339,10 @@ int TMArrow::IsVisible()
         return 1;
     }
 
-    auto pCamera = g_pObjectManager->m_pCamera;
-    if (pCamera->m_nMethod)
-    {
-        if ((float)(fabsf(pCamera->m_fCX - m_vecCurrentPos.x) + fabsf(pCamera->m_fCY - m_vecCurrentPos.z)) < 18.0f)
-        {
-            m_bVisible = TMArrow::IsInView();
-            return m_bVisible;
-        }
-    }
-    else if (m_vecCurrentPos.x > pCamera->m_fX1 && pCamera->m_fX2 > m_vecCurrentPos.x && m_vecCurrentPos.z > pCamera->m_fY1 && pCamera->m_fY2 > m_vecCurrentPos.z)
-    {
-        m_bVisible = TMArrow::IsInView();
-        return m_bVisible;
-    }
-
-    m_bVisible = 0;
-    return 0;
-}
-
-int TMArrow::IsInView()
-{
-    if (g_pObjectManager->m_pCamera->m_fVerticalAngle >= -0.39269909f)
-        return 1;
-
-    bool bVisible = false;
-    WydVECTOR3 vTemp{};
-    WydVECTOR3 vPosTransformed{};
-    WydVECTOR3 vecPos[9]{};
-    for (int i = 0; i < 9; ++i)
-    {
-        vecPos[i].x = m_vecCurrentPos.x;
-        vecPos[i].y = m_vecCurrentPos.y;
-        vecPos[i].z = m_vecCurrentPos.z;
-    }
-
-    vecPos[1].x = vecPos[1].x - 1.0f;
-    vecPos[2].x = vecPos[2].x + 1.0f;
-    vecPos[3].z = vecPos[3].z - 1.0f;
-    vecPos[4].z = vecPos[4].z + 1.0f;
-    vecPos[5].x = vecPos[5].x - 1.0f;
-    vecPos[5].z = vecPos[5].z - 1.0f;
-    vecPos[6].x = vecPos[6].x - 1.0f;
-    vecPos[6].z = vecPos[6].z + 1.0f;
-    vecPos[7].x = vecPos[7].x + 1.0f;
-    vecPos[7].z = vecPos[7].z - 1.0f;
-    vecPos[8].x = vecPos[8].x + 1.0f;
-    vecPos[8].z = vecPos[8].z + 1.0f;
-
-    for (int i = 0; i < 9; ++i)
-    {
-        WydVec3TransformCoord(&vTemp, &vecPos[i], &g_pDevice->m_matView);
-        WydVec3TransformCoord(&vPosTransformed, &vTemp, &g_pDevice->m_matProj);
-        if (vPosTransformed.z >= -0.0099999998f && vPosTransformed.z < 1.0f)
-        {
-            int vPosInX = (int)(((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth)) / 2.0f);
-            int vPosInY = (int)(((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight)) / 2.0f);
-            if (vPosInX > -30 && vPosInX < (int)(g_pDevice->m_dwScreenWidth + 30) &&
-                vPosInY > -30 && vPosInY < (int)(g_pDevice->m_dwScreenHeight + 30))
-            {
-                return 1;
-            }
-        }
-    }
-    return bVisible;
+    constexpr float trail = 2.0f;
+    m_bVisible = effect_visibility::InFieldView(
+        { m_vecCurrentPos.x, m_vecCurrentPos.y, m_vecCurrentPos.z }, trail);
+    return m_bVisible;
 }
 
 int TMArrow::FrameMove(unsigned int dwServerTime)

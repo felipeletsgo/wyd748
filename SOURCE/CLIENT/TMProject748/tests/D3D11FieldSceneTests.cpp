@@ -1196,11 +1196,11 @@ void CompareLeaf(const fs::path& root, const fs::path& folder,
         return frame;
     };
     // Use the reference distances independently of the native fade policy.
-    const auto full = capture("map leaf 311 at fade start", 400.0f, 1.0f);
-    const auto half = capture("map leaf 311 at half opacity", 592.0f, 0.5f);
-    capture("map leaf 311 at fade end", 784.0f, 0.0f);
-    capture("map leaf 311 beyond fade end", 880.0f, -0.25f);
-    const auto restored = capture("map leaf 311 after fade", 400.0f, 1.0f);
+    const auto full = capture("map leaf 311 at fade start", 2304.0f, 1.0f);
+    const auto half = capture("map leaf 311 at half opacity", 3200.0f, 0.5f);
+    capture("map leaf 311 at fade end", 4096.0f, 0.0f);
+    capture("map leaf 311 beyond fade end", 4544.0f, -0.25f);
+    const auto restored = capture("map leaf 311 after fade", 2304.0f, 1.0f);
     Check(Changes(full, half) > 500, "Leaf alpha modulation had no effect");
     Check(full == restored, "Leaf retained alpha modulation");
 }

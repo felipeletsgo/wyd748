@@ -363,11 +363,11 @@ The server has these systems. The server has authority on each system.
   client/server contract carries 35 uint32 fields (140 bytes) directly in
   `STRUCT_SCORE`, with no legacy sidecar. See [Score](../SCORE.md).
 - **World** — The server uses the native height map and attribute map for
-  collision. A player within 36 tiles in the same gameplay space keeps
+  collision. A player within 40 tiles in the same gameplay space keeps
   ordinary monsters active, including while dead or hidden. Monsters patrol
   their configured routes when they have no eligible target. Ordinary
-  monsters sleep when all players leave range. The view window is 65 by 65
-  tiles. The wake range is the view distance of 32 plus a margin of 4. A
+  monsters sleep when all players leave range. The view window is 81 by 81
+  tiles. The wake range is equal to the view distance of 40. A
   change of the view window also moves it. It leaves acquisition at 4,
   retention at 7, and the pursuit leash at 16. Room-wide target selection
   still requires presence within 16 tiles. Protection events and donation prompts keep their own

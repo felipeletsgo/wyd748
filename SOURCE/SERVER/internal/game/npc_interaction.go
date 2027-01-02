@@ -7,7 +7,7 @@ import (
 
 // npcInteractionRange is the maximum Chebyshev interaction distance.
 // Captured 7.48 clicks reached at least six tiles; eight accommodates those
-// clicks while remaining well below the 32-tile visibility half-window.
+// clicks while remaining well below the 40-tile visibility half-window.
 // The former four-tile estimate rejected legitimate interactions.
 const npcInteractionRange = 8
 

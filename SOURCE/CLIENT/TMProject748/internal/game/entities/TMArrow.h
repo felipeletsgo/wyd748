@@ -25,7 +25,6 @@ public:
     // Consultas sem transferência de ownership. Retornam o estado calculado
     // pela seta para renderização e descarte fora da câmera.
     virtual int IsVisible();
-    int IsInView();
     int FrameMove(unsigned int dwServerTime) override;
 
 public:

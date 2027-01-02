@@ -53,7 +53,7 @@ int RunUiGridSafetyTests(int& checks)
     // inside the rectangle maps to the cell that SGridControl::FrameMove2 draws
     // under it (origin k * extent / count), at every UI scale.
     {
-        const float scales[] = { 1.0f, 1.2f, 1.25f, 1.6f, 1.8f };
+        const float scales[] = { 1.0f, 1.2f, 1.25f, 1.28f, 1.6f, 1.8f };
         bool inRange = true;
         bool matchesDrawing = true;
         for (const float scale : scales)

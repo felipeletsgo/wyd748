@@ -5,6 +5,7 @@
 #include "../internal/application/LoginScenePolicy.h"
 #include "../internal/application/UiText.h"
 #include "../internal/render/d3d11/FrameRenderer11.h"
+#include "../internal/render/effects/core/EffectVisibility.h"
 #include "CameraZoom.h"
 #include "CMesh.h"
 #include "CFrame.h"
@@ -25,13 +26,16 @@
 #include "TMGround.h"
 #include "TMHuman.h"
 #include "TMLeaf.h"
+#include "TMLight.h"
 #include "TMMesh.h"
 #include "TMObjectContainer.h"
+#include "TMSea.h"
 #include "TMSkinMesh.h"
 #include "TMEffectSWSwing.h"
 #include "TMTree.h"
 #include "TMButterFly.h"
 #include "TMFish.h"
+#include "TreeAttachment.h"
 #include "WYD748Assets.h"
 
 #include <algorithm>
@@ -445,7 +449,7 @@ void CheckSceneryDraw(FrameRenderer11& renderer, HWND window, RenderDevice& owne
     checkLeaf(-1.0f, "Cull the nearby flowerbed outside the view");
     owner.m_matView._41 -= 100.0f;
     checkLeaf(1.0f, "Restore the flowerbed as soon as it returns to view");
-    camera.z -= 30.0f;
+    camera.z -= 65.0f;
     checkLeaf(-1.0f, "Cull the flowerbed beyond the leaf distance limit");
     camera = savedCamera;
     WydMatrixIdentity(&owner.m_matView);
@@ -1221,6 +1225,138 @@ void CheckLoginScenery(TimerManager& timer, ObjectManager& objects, FrameRendere
     std::puts("Login scenery PASS");
 }
 
+// Walk in Armia Field and compare what the camera sees with what the client shows.
+// The timing mode prints the cost of the same walk on the graphics card.
+void CheckFieldDistance(TimerManager& timer, ObjectManager& objects, TMFieldScene& scene, FrameRenderer11& renderer,
+    HWND window, RenderDevice& owner, TextureManager& textures, bool timing)
+{
+    Expect(textures.InitModelTextureList() != 0 && textures.InitEnvTextureList() != 0 &&
+        textures.InitEffectTextureList() != 0, "Load the field textures");
+    RenderDevice::m_bDungeon = 0;
+    auto* ground = new TMGround();
+    Expect(ground->LoadTileMap("Env\\Field2016.trn") != 0, "Load the field terrain");
+    scene.m_pGround = ground;
+    auto* region = new TMObjectContainer(ground);
+    scene.m_pGroundObjectContainer->AddChild(region);
+    Expect(region->Load("Env\\Field2016.dat") == 1, "Load the field scenery");
+    auto* actor = new TMHuman(&scene);
+    scene.m_pMyHuman = actor;
+    auto& camera = *objects.m_pCamera;
+    camera.SetFocusedObject(actor);
+    camera.m_bStandAlone = 0;
+    camera.m_fVerticalAngle = -0.77f;
+    camera.m_fSightLength = camera.m_fWantLength = camera_zoom::FieldDefaultDistance;
+    camera.m_fCamHeight = 0.33f;
+
+    constexpr float skyOffset = 5.0f + camera_zoom::FieldDefaultDistance - 10.0f;
+    owner.m_bFog = 1;
+    owner.m_fFogStart = 16.0f + camera_zoom::OutdoorFogStartExtension + 5.0f;
+    owner.m_fFogEnd = 33.0f + camera_zoom::OutdoorFogEndExtension + skyOffset;
+    owner.m_viewport = {0, 0, Width, Height, 0, 1};
+    g_ClipFar = camera_zoom::OutdoorFarClip;
+    WydMatrixIdentity(&owner.m_matWorld);
+    RequireOk(owner.SetProjectionMatrix(), "Set the field projection");
+    const auto look = [&](float x, float y, float horizon) {
+        actor->m_vecPosition = {x, y};
+        actor->m_fHeight = scene.GroundGetMask(actor->m_vecPosition) * 0.1f;
+        camera.m_fHorizonAngle = horizon;
+        // The second call uses the view matrix of this position.
+        for (int i = 0; i < 2; ++i) {
+            const auto target = camera.GetCameraLookatPos();
+            camera.GetCameraPos();
+            owner.SetViewVector(camera.m_cameraPos, target);
+        }
+    };
+    const auto walk = [&](bool draw) {
+        using tree_attachment::Walk;
+        tree_attachment::WalkTree<TreeNode>(region, [&](TreeNode* node) {
+            return (draw ? node->Render() : node->FrameMove(timer.GetServerTime())) ? Walk::Descend : Walk::SkipChildren;
+        });
+    };
+
+    if (timing) {
+        LARGE_INTEGER frequency, start, end;
+        QueryPerformanceFrequency(&frequency);
+        for (const float horizon : {0.80142671f, 2.37f, 3.94f, 5.51f}) {
+            double update = 0, draw = 0;
+            constexpr int warmUp = 60, frames = 400;
+            for (int frame = 0; frame < warmUp + frames; ++frame) {
+                timer.SetServerTime(10000 + frame * 16);
+                QueryPerformanceCounter(&start);
+                look(2645.0f - frame * 0.04f, 2110.0f, horizon);
+                walk(false);
+                QueryPerformanceCounter(&end);
+                if (frame >= warmUp) update += static_cast<double>(end.QuadPart - start.QuadPart);
+                RequireOk(renderer.BeginFrame(window, Black), "Begin the timed frame");
+                owner.SetRenderStateBlock(1);
+                QueryPerformanceCounter(&start);
+                ground->Render();
+                walk(true);
+                QueryPerformanceCounter(&end);
+                if (frame >= warmUp) draw += static_cast<double>(end.QuadPart - start.QuadPart);
+                RequireOk(renderer.Present(), "Present the timed frame");
+            }
+            const double scale = 1000.0 / frequency.QuadPart / frames;
+            std::printf("Field walk, heading %.2f: update %.3f ms, draw %.3f ms\n", horizon, update * scale, draw * scale);
+        }
+        return;
+    }
+
+    for (auto& tile : ground->m_TileMapData)
+        tile.dwColor = 0xFFFFFFFF;
+    const auto drawGround = [&] {
+        RequireOk(renderer.BeginFrame(window, Black), "Begin the ground frame");
+        owner.SetRenderStateBlock(1);
+        owner.m_dwRenderStateList[D3DRS_LIGHTING] = FALSE;
+        ground->Render();
+        const auto pixels = Capture(renderer);
+        RequireOk(renderer.Present(), "Present the ground frame");
+        return pixels;
+    };
+    // The reported point: local tile (52, 33) is at (2664, 2114).
+    auto& stain = ground->m_TileMapData[33 * 64 + 52].dwColor;
+    for (int step = 0; step <= 8; ++step) {
+        look(2648.0f - step, 2110.0f, 0.80142671f);
+        stain = 0xFFFFFFFF;
+        const auto clean = drawGround();
+        stain = 0xFF000000;
+        const auto stained = drawGround();
+        int changed = 0;
+        for (size_t i = 0; i < clean.size(); ++i)
+            changed += clean[i] != stained[i];
+        std::printf("Ground shadow from X %d: %d pixels\n", 2648 - step, changed);
+        Expect(changed > 20, "A ground shadow stays visible while the player walks");
+    }
+
+    int visible = 0;
+    for (int heading = 0; heading < 8; ++heading) {
+        const float horizon = 0.80142671f + heading * 0.78539816f;
+        look(2624.0f, 2112.0f, horizon);
+        for (int i = 0; i < region->m_nObjectIndex; ++i) {
+            const auto* object = region->m_pObjectList[i];
+            if (!object || !effect_visibility::InFieldView(
+                    {object->m_vecPosition.x, object->m_fHeight, object->m_vecPosition.y}, 0.0f))
+                continue;
+            ++visible;
+            Expect(object->InCameraSector(), "Scenery in the view is in a near sector");
+        }
+        const TMVector2 ahead{2624.0f + cosf(horizon) * 24.0f, 2112.0f + sinf(horizon) * 24.0f};
+        const TMVector2 behind{2624.0f - cosf(horizon) * 50.0f, 2112.0f - sinf(horizon) * 50.0f};
+        TMLight light({1.0f, 1.0f, 0.0f, 1.0f}, 1, 4.0f);
+        light.InitPosition(ahead.x, actor->m_fHeight, ahead.y);
+        Expect(light.IsVisible() == 1, "A light ahead of the player shows in each direction");
+        light.InitPosition(behind.x, actor->m_fHeight, behind.y);
+        Expect(light.IsVisible() == 0, "A light behind the camera stays out of the list");
+        TMSea sea;
+        sea.m_nMaskIndex = sea.m_nTextureSetIndex = 32;
+        Expect(sea.InitObject() == 1, "Create the water");
+        sea.InitPosition(2624.0f + cosf(horizon) * 40.0f, actor->m_fHeight, 2112.0f + sinf(horizon) * 40.0f);
+        Expect(sea.IsVisible() == 1, "Distant water shows when its near edge is in the view");
+    }
+    Expect(visible > 100, "The walk sees scenery");
+    std::puts("Field view distance PASS");
+}
+
 void CheckTextBrightness()
 {
     const int previous = RenderDevice::m_nBright;
@@ -1267,7 +1403,7 @@ void CheckPartyProjection(TMFieldScene& scene)
         hp.MaxHp = 2000000000;
         hp.Hp = 1000000000;
         actor->OnPacketSetHpMp(&hp);
-        Expect(bar->GetCurrentProgress() == 1000000000 && bar->m_nProgressWidth == bar->m_nWidth / 2,
+        Expect(bar->GetCurrentProgress() == 1000000000 && std::fabs(bar->m_nProgressWidth - bar->m_nWidth / 2) < 0.001f,
             "Large HP uses the new maximum before current");
         actor->m_nWillDie = 1;
         scene.ProjectPartyMember(actor->m_dwID, actor, TMFieldScene::PartyUpdate::Death);
@@ -1297,6 +1433,31 @@ void CheckPartyProjection(TMFieldScene& scene)
     scene.m_pMyHuman = leader;
     scene.ProjectPartyMember(50, leader);
     Expect(leader->m_bParty && !leader->m_pInMiniMap, "No teammate marker for self");
+    // The arrow picture points up. The minimap shows world (+1,+1) up and (+1,-1) right.
+    auto* second = static_cast<SListBoxPartyItem*>(list->m_pItemList[1]);
+    auto* member = g_pObjectManager->GetHumanByID(51);
+    Expect(member && second->m_dwCharID == 51 && second->m_nState == 0, "Visible member");
+    leader->m_vecPosition = TMVector2(2100.0f, 2100.0f);
+    const auto draws = [](SListBoxPartyItem* row) {
+        stGeomList lists[MAX_DRAW_CONTROL]{};
+        row->FrameMove2(lists, TMVector2(0.0f, 0.0f), 0, 0);
+        for (auto* node = lists[0].pHeadGeom; node; node = node->m_pNextGeom)
+            if (node == &row->m_pDirection->m_GCPanel)
+                return true;
+        return false;
+    };
+    struct { float x, y, side, up; } headings[] = {{5, 5, 0, 1}, {5, -5, 1, 0}, {-5, -5, 0, -1}, {-5, 5, -1, 0}};
+    for (const auto& heading : headings) {
+        member->m_vecPosition = TMVector2(2100.0f + heading.x, 2100.0f + heading.y);
+        const bool drawn = draws(second);
+        const float angle = second->m_pDirection->m_GCPanel.fAngle;
+        Expect(drawn && std::fabs(std::sin(angle) - heading.side) < 0.001f && std::fabs(std::cos(angle) - heading.up) < 0.001f,
+            "The party arrow points to the member as the minimap does");
+    }
+    Expect(!draws(first), "No arrow for self");
+    scene.ProjectPartyMember(51, member, TMFieldScene::PartyUpdate::Departure);
+    Expect(!draws(second), "No arrow for a member out of view");
+    Expect(second->m_pHpProgress->m_nWidth == 104.0f, "Native party HP width");
     std::puts("Party projection PASS (13 slots)");
 }
 
@@ -1580,6 +1741,8 @@ int wmain(int argc, wchar_t** argv)
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     const bool travel = argc == 3 && std::wstring_view(argv[2]) == L"--travel-ui";
     const bool trash = argc == 3 && std::wstring_view(argv[2]) == L"--inventory-trash";
+    const bool distanceTiming = argc == 3 && std::wstring_view(argv[2]) == L"--field-timing";
+    const bool distance = distanceTiming || (argc == 3 && std::wstring_view(argv[2]) == L"--field-distance");
     const bool login = argc == 3 && std::wstring_view(argv[2]) == L"--login-scene";
     const bool skills = argc == 3 && (std::wstring_view(argv[2]) == L"--swing-state" || std::wstring_view(argv[2]) == L"--cast-decision" || std::wstring_view(argv[2]) == L"--skill-feedback" ||
         std::wstring_view(argv[2]) == L"--illusion-feedback" || std::wstring_view(argv[2]) == L"--approach-timing");
@@ -1589,8 +1752,8 @@ int wmain(int argc, wchar_t** argv)
     const bool materials = argc == 3 && std::wstring_view(argv[2]) == L"--materials";
     const bool sceneryOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery";
     const bool drawOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery-draw";
-    if (argc != 2 && !sceneryOnly && !drawOnly && !materials && !surfaces && !party && !retirement && !skills && !travel && !trash && !login) {
-        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path> [--scenery|--scenery-draw|--materials|--material-surfaces|--party-projection|--party-retirement|--swing-state|--cast-decision|--skill-feedback|--illusion-feedback|--approach-timing|--travel-ui|--inventory-trash]\n");
+    if (argc != 2 && !sceneryOnly && !drawOnly && !materials && !surfaces && !party && !retirement && !skills && !travel && !trash && !login && !distance) {
+        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path> [--scenery|--scenery-draw|--materials|--material-surfaces|--party-projection|--party-retirement|--swing-state|--cast-decision|--skill-feedback|--illusion-feedback|--approach-timing|--travel-ui|--inventory-trash|--login-scene|--field-distance|--field-timing]\n");
         return 2;
     }
     try {
@@ -1609,7 +1772,7 @@ int wmain(int argc, wchar_t** argv)
         timer.SetServerTime(1000);
         std::puts("Creating render device and texture tables");
         RenderDevice owner(Width, Height, 32);
-        if (sceneryOnly || drawOnly || materials || surfaces || party || retirement || skills || travel || trash || login) {
+        if (sceneryOnly || drawOnly || materials || surfaces || party || retirement || skills || travel || trash || login || distance) {
             NewApp app;
             auto* objects = new ObjectManager();
             auto* scene = new TMFieldScene();
@@ -1617,8 +1780,9 @@ int wmain(int argc, wchar_t** argv)
             g_pCurrentScene = scene;
             owner.m_pTextureManager = new TextureManager;
             Expect(owner.InitMeshManager(), "Load scenery meshes");
-            auto renderer = std::make_unique<FrameRenderer11>(owner, Width, Height, D3D_DRIVER_TYPE_WARP);
-            RequireOk(renderer->Open(window.handle), "Open scenery adapter with WARP");
+            auto renderer = std::make_unique<FrameRenderer11>(owner, Width, Height,
+                distanceTiming ? D3D_DRIVER_TYPE_HARDWARE : D3D_DRIVER_TYPE_WARP);
+            RequireOk(renderer->Open(window.handle), "Open the scenery adapter");
             if (trash) {
                 NativeFrameOf(owner) = std::move(renderer);
                 CheckInventoryTrash(*scene, *owner.NativeFrame(), window.handle, owner, *owner.m_pTextureManager,
@@ -1627,6 +1791,10 @@ int wmain(int argc, wchar_t** argv)
                 NativeFrameOf(owner) = std::move(renderer);
                 CheckLoginScenery(timer, *objects, *owner.NativeFrame(), window.handle, owner, *owner.m_pTextureManager,
                     std::filesystem::path(missingAssets).replace_filename("login-scene.ppm"));
+            } else if (distance) {
+                NativeFrameOf(owner) = std::move(renderer);
+                CheckFieldDistance(timer, *objects, *scene, *owner.NativeFrame(), window.handle, owner,
+                    *owner.m_pTextureManager, distanceTiming);
             } else if (travel) {
                 CheckTravelUI(*scene);
             } else if (skills) {

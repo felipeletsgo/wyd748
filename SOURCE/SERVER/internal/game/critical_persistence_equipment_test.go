@@ -159,7 +159,7 @@ func TestCriticalEquipmentSwapDetachedDeadlineAndMountPublication(t *testing.T) 
 			if pet != nil && previousPet == nil && p.hasVisible(pet.ID) {
 				anct := pet.Def.Equip.AncientCodes()
 				followerPackets = append(followerPackets, wire.CreateMobVisual(pet.ID, pet.Def.Name, pet.X, pet.Y,
-					pet.Def.Mesh(), anct[:], mobPublicExtendedAt(pet, w.now()), pet.Affects[:], 0))
+					pet.Def.Mesh(), anct[:], mobPublicExtendedAt(pet, w.now()), pet.Affects[:], 3))
 			} else if previousPet != nil {
 				followerPackets = append(followerPackets, wire.RemoveMob(previousPet.ID, 0))
 			}

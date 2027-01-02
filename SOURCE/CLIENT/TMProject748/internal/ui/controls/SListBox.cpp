@@ -90,7 +90,8 @@ SListBoxPartyItem::SListBoxPartyItem(char* iStrText, unsigned int idwFontColor, 
 	sprintf(szLevel, "%d", m_nLevel + 1);
 
 	m_pLevelText = new SText(-1, szLevel, 0xFFFFFFAA, 74.0f, 3.0f, 8.0f, 12.0f, 0, 0x77777777, 1, 0);
-	m_pHpProgress = new SProgressBar(7, nHp, nMaxHp, 0.0f, 15.0f, 110.0f, 8.0f, 0xFFFFFFFF, 0xFFFFFFFF, SProgressBar::TMPROGRESS_STYLE_PARTY);
+	m_pHpProgress = new SProgressBar(7, nHp, nMaxHp, 0.0f, 15.0f, 104.0f, 8.0f, 0xFFFFFFFF, 0xFFFFFFFF, SProgressBar::TMPROGRESS_STYLE_PARTY);
+	m_pDirection = new SPanel(3, 66.0f, 0.0f, 16.0f, 16.0f, 0xFFFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
 
 	char *pDest = strchr(iStrText, '^');
 	if (pDest && !IsClearString2(iStrText, pDest - iStrText))
@@ -112,12 +113,29 @@ SListBoxPartyItem::~SListBoxPartyItem()
 {
 	SAFE_DELETE(m_pLevelText);
 	SAFE_DELETE(m_pHpProgress);
+	SAFE_DELETE(m_pDirection);
+}
+
+// Native 0x513D52 turns the arrow toward a member in view. The native client also
+// draws a fixed arrow for the own row and for absent members; the project hides it.
+bool SListBoxPartyItem::PointToMember()
+{
+	const auto* me = g_pCurrentScene ? g_pCurrentScene->m_pMyHuman : nullptr;
+	const auto* member = g_pObjectManager ? g_pObjectManager->GetHumanByID(m_dwCharID) : nullptr;
+	const bool absent = m_nState == 3 || m_nState == 4;
+	if (!me || !member || member == me || absent)
+		return false;
+	m_pDirection->m_GCPanel.fAngle = atan2f(me->m_vecPosition.x - member->m_vecPosition.x,
+		me->m_vecPosition.y - member->m_vecPosition.y) + 2.3561945f;
+	return true;
 }
 
 void SListBoxPartyItem::FrameMove2(stGeomList* pDrawList, TMVector2 ivItemPos, int inParentLayer, int nFlag)
 {
 	m_pLevelText->FrameMove2(pDrawList, ivItemPos, inParentLayer, nFlag);
 	m_pHpProgress->FrameMove2(pDrawList, ivItemPos, inParentLayer, nFlag);
+	if (PointToMember())
+		m_pDirection->FrameMove2(pDrawList, ivItemPos, inParentLayer, nFlag);
 
 	ivItemPos.x -= 4.0f;
 	ivItemPos.y -= 1.0f;

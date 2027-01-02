@@ -15,6 +15,10 @@ public:
     void SetResult(char cResult);
     void SetJackpot(unsigned int jackpot);
 
+private:
+    void DrawCounter();
+    ReelCounter m_counter;
+
 public:
     SPanel* m_pGamBleReel[3][22];
     SPanel* m_pGamBleBox[9];

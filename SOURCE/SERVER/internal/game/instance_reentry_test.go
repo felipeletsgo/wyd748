@@ -80,7 +80,7 @@ func TestCriticalInstanceFirstWaveUsesGeneratorSearchRadius(t *testing.T) {
 }
 
 // Crossing a logical room edge changes visibility even when every mob stays
-// inside both 32-tile view windows. No mob movement is needed for recovery.
+// inside both view windows. No mob movement is needed for recovery.
 func TestInstanceVisibilityReconcilesRoomBoundaryCrossing(t *testing.T) {
 	w, p, outsider, _, _ := instanceTestWorld()
 	p.Party, outsider.Party = nil, nil
@@ -180,7 +180,7 @@ func TestInstanceLastFiveMobsRemainAuthoritativeAcrossReentry(t *testing.T) {
 	for id := range inst.MobIDs {
 		m := w.mobsByID[id]
 		oldX, oldY := m.X, m.Y
-		m.X, m.Y = 2232, row
+		m.X, m.Y = 2200+viewHalfX, row
 		row++
 		w.moveMobSpatial(m, oldX, oldY)
 	}
@@ -190,7 +190,7 @@ func TestInstanceLastFiveMobsRemainAuthoritativeAcrossReentry(t *testing.T) {
 		x                    uint16
 		wantCreate, wantDrop int
 	}{
-		{2199, 0, 5}, // All five leave the 32-tile window.
+		{2199, 0, 5}, // All five leave the view window.
 		{2200, 5, 0}, // Reenter before the client's ten-second deletion expires.
 		{2201, 0, 0}, // Walking within the window does not resend known actors.
 	} {

@@ -137,6 +137,19 @@ inline unsigned char Citizen(const unsigned char* frame, std::size_t size, unsig
         ? kCreateMobTradeServerOffset : kCreateMobServerOffset;
     return frame && offset < size ? frame[offset] : 0;
 }
+
+// WYD.exe 7.48 (0x48418F): an actor that appears (type 3) with the spider or
+// the worm skeleton plays sound 303. The high bit is a separate flag.
+constexpr bool EmergesFromGround(unsigned int createType, int skinMeshType)
+{
+    return (createType & 0x7FFF) == 3 && (skinMeshType == 35 || skinMeshType == 36);
+}
+
+// A player that enters the world (type 2) appears with a light and a pose.
+constexpr bool EntersWorld(unsigned int createType) { return (createType & 0x7FFF) == 2; }
+
+// The light of a human skeleton (0 and 1) differs from the other skeletons.
+constexpr int EntryLight(int skinMeshType) { return skinMeshType == 0 || skinMeshType == 1 ? 0 : 1; }
 }
 
 namespace mastery_index

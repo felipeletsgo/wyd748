@@ -249,6 +249,22 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 		m_vecPosition.z = (fCos * m_fParticleH) + m_vecStartPos.z;
 	}
 	break;
+	case 3:
+	{
+		float fSin = sinf((m_fProgress * 3.1415927f) * m_fCircleSpeed);
+		m_vecPosition.y = (m_fProgress * m_fParticleV) + m_vecStartPos.y;
+		m_vecPosition.x = (fSin * m_fParticleH) + m_vecStartPos.x;
+		m_vecPosition.z = (m_fProgress * m_fParticleH) + m_vecStartPos.z;
+	}
+	break;
+	case 4:
+	{
+		float fSin = sinf((m_fProgress * 3.1415927f) * m_fCircleSpeed);
+		m_vecPosition.y = (m_fProgress * m_fParticleV) + m_vecStartPos.y;
+		m_vecPosition.x = (m_fProgress * m_fParticleH) + m_vecStartPos.x;
+		m_vecPosition.z = (fSin * m_fParticleH) + m_vecStartPos.z;
+	}
+	break;
 	case 5:
 	{
 		float fSin = sinf((m_fProgress * 3.1415927f) * m_fCircleSpeed);

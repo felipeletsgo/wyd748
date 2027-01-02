@@ -148,7 +148,7 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 					}
 				}
 				else
-					pEffect = new TMEffectBillBoard(33, 500u, 0.69999999f, 0.69999999f, 0.69999999f, 0.001f, 9, 11);
+					pEffect = new TMEffectBillBoard(33, 1000u, 0.69999999f, 0.69999999f, 0.69999999f, 0.001f, 9, 111);
 
 				if (!pEffect)
 					return 0;

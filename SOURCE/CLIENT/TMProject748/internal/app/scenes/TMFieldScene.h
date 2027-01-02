@@ -19,6 +19,7 @@
 #include "../../wire/KefraPortalPacket.h"
 #include "../../wire/MerchantPricePolicyPacket.h"
 #include "../../game/entities/BerielAuraPolicy.h"
+#include "../../render/effects/weather/FieldAmbience.h"
 #include "../../ui/NativeScoreHud.h"
 #include "TMHuman.h"
 #include "Structures.h"
@@ -235,6 +236,7 @@ public:
 	int GetWeaponDamage();
 	void SetWeather(int nWeather);
 	void UpdateWeatherEffects();
+	void UpdateAmbience(unsigned int now);
 	void UpdateBerialAura(unsigned int now);
 	int LoadMsgText(SListBox* pListBox, const char* szFileName);
 	void StartPotionDelay(STRUCT_ITEM* item, unsigned int now);
@@ -1005,6 +1007,7 @@ public:
 	int m_bSkillBeltSwitch{};
 	// Server weather and the BerialGuard darkness override (BerielAuraPolicy.h).
 	beriel_aura::WeatherOverride m_berielAura{};
+	field_ambience::Clock m_ambience{};
 	unsigned short m_sShopTarget{};
     unsigned int m_shopSequence{};
     unsigned int m_shopPending{};

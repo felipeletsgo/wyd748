@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -53,6 +54,10 @@ void TestFieldEffectRange(int& checks, int& failures)
         effect_visibility::IntersectsView({0, 0, 79}, 2.0f, view, projection, depth) &&
         !effect_visibility::IntersectsView({0, 0, 80}, 2.0f, view, projection, depth),
         "the effect extent is respected at side and far clipping planes");
+    const float corner = effect_visibility::CornerDistance(depth, projection);
+    const float side = depth / projection._11, top = depth / projection._22;
+    check(std::abs(corner - std::sqrt(depth * depth + side * side + top * top)) < 0.01f,
+        "the reach includes the far corners of the view");
     view._11 = view._33 = 0.0f;
     view._13 = 1.0f;
     view._31 = -1.0f;
@@ -680,6 +685,18 @@ void TestSourceContracts(int& checks, int& failures)
         source_contract::Before(fire, "g_pObjectManager->DeleteObject(this);return1;", "if(UpdateVisibility())") &&
         source_contract::Before(fire, "if(age>m_dwLifeTime/2){m_pOwner=nullptr;m_pLightMap=nullptr;}", "if(UpdateVisibility())"),
         "B16#04 fire retires and detaches its follow aliases before visibility gates");
+    check(fire.find("newTMEffectBillBoard(33,1000u,0.69999999f,0.69999999f,0.69999999f,0.001f,9,111)") != std::string::npos,
+        "BUG-133 the Fire flame has the native life and frame time");
+    const auto thunder = Squeeze(ReadSource("internal/render/effects/skills/TMSkillThunderBolt.cpp"));
+    check(source_contract::Before(thunder, "newTMEffectBillBoard(45,m_dwLifeTime,1.2f,8.0f,1.2f,0.0f,6,80)",
+        "newTMEffectBillBoard(45,m_dwLifeTime,0.55f,8.0f,0.55f,0.0f,6,80)"),
+        "BUG-133 Thunderbolt has one wide and one thin bolt of the native height");
+    check(thunder.find("pThunder->SetColor(dwCol[nRow][crystal?0:1]);") != std::string::npos &&
+        thunder.find("if(crystal)pThunder2->SetColor(dwCol[nRow][1]);") != std::string::npos,
+        "BUG-134 only the crystal colours the thin Thunderbolt bolt");
+    const auto holyTouch = Squeeze(ReadSource("internal/render/effects/skills/TMSkillHolyTouch.cpp"));
+    check(holyTouch.find("newTMEffectBillBoard2(55,2000u,0.0099999998f,0.0099999998f,0.0099999998f,0.003f,0)") != std::string::npos,
+        "BUG-133 the Holy Touch ring grows flat on the ground");
     const auto meteorFrame = Squeeze(source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillMeteorStorm.cpp"),
         "int TMSkillMeteorStorm::FrameMove(unsigned int dwServerTime)"));
     check(source_contract::Before(meteorFrame,
@@ -739,6 +756,10 @@ void TestSourceContracts(int& checks, int& failures)
         billboardUpdate.find("constautofElapsed=static_cast<float>(timespent);") != std::string::npos &&
         source_contract::InOrder(billboardUpdate.find(scaleUpdate), billboardUpdate.rfind(scaleUpdate)),
         "B15#06 an ordinary billboard shares age across its expiry, cycle, fade and both scale paths");
+    check(source_contract::Before(billboardUpdate, "case3:{floatfSin=", "case4:{floatfSin=") &&
+        billboardUpdate.find("m_vecPosition.x=(fSin*m_fParticleH)+m_vecStartPos.x;m_vecPosition.z=(m_fProgress*m_fParticleH)+m_vecStartPos.z;") != std::string::npos &&
+        billboardUpdate.find("m_vecPosition.x=(m_fProgress*m_fParticleH)+m_vecStartPos.x;m_vecPosition.z=(fSin*m_fParticleH)+m_vecStartPos.z;") != std::string::npos,
+        "BUG-131 billboard types 4 and 5 drift on one axis and wave on the other");
     const auto billboardVisible = source_contract::Method(billboards, "int TMEffectBillBoard::IsVisible()");
     check(billboardVisible.find("m_matEffect._41, m_matEffect._42, m_matEffect._43") != std::string::npos &&
         billboardVisible.find("m_vecPosition.DistanceFrom") == std::string::npos,
